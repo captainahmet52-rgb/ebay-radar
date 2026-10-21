@@ -21,10 +21,20 @@ export const PATCH = requireAuth(async (req, { userId, params }) => {
 
   const campaign = await prisma.metaCampaign.findFirst({
     where: { id, userId },
-    include: { metaAccount: { select: { accessTokenEncrypted: true } } },
+    include: {
+      metaAccount: { select: { accessTokenEncrypted: true } },
+      listing: { select: { status: true } },
+    },
   });
   if (!campaign) {
     return NextResponse.json({ error: "Kampanya bulunamadı" }, { status: 404 });
+  }
+  // Vitrinde olmayan (stoksuz/duraklatılmış/sonlanmış) ürüne reklam açılmaz — tıklayan alamaz, para boşa gider
+  if (parsed.data.status === "ACTIVE" && campaign.listing.status !== "active") {
+    return NextResponse.json(
+      { error: "Ürün şu an stokta yok — stok gelince kampanya otomatik açılır" },
+      { status: 409 }
+    );
   }
 
   try {
@@ -32,7 +42,9 @@ export const PATCH = requireAuth(async (req, { userId, params }) => {
     await setCampaignStatus(campaign.metaCampaignId, token, parsed.data.status);
     await prisma.metaCampaign.update({
       where: { id },
-      data: { status: parsed.data.status, lastError: null },
+      // Elle yapılan değişiklik sistemin otomatik durdurma işaretini kaldırır:
+      // kullanıcı durdurduysa stok dönünce sistem onu açmaz.
+      data: { status: parsed.data.status, autoPausedReason: null, lastError: null },
     });
     return NextResponse.json({ ok: true, status: parsed.data.status });
   } catch (err) {

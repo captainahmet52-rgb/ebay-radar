@@ -14,6 +14,7 @@ import { decryptToken } from "@/lib/crypto";
 import { fetchShopifyOrders } from "@/lib/shopify/orders";
 import type { FetchedShopifyOrder } from "@/lib/shopify/orders";
 import type { ShopifyPollOrdersJobData } from "@/lib/queues";
+import { hasOutOfStockItem, stockIssueDeadline } from "@/lib/shopify/stock-issues";
 
 // İlk senkronda en fazla bu kadar geriye bakılır; sonraki turlar kaldığı yerden
 // 1 saat overlap ile devam eder (saat kayması/geciken sipariş kaçmasın).
@@ -80,17 +81,23 @@ async function upsertOrder(
         shopifyOrderId: order.shopifyOrderId,
       },
     },
-    select: { id: true },
+    select: { id: true, stockIssueStatus: true },
   });
 
   if (existing) {
     // Durum akışı (ödeme/kargo) değişmiş olabilir — kalem/kaynak analizi ilk
     // kayıttaki haliyle kalır (sipariş anındaki fotoğraf değerlidir).
+    // Satıcı siparişi Shopify'da kendisi iade ettiyse açık stok sorunu kapanır
+    // (sistem iptal edilmiş siparişi tekrar iptal etmeye çalışmasın).
+    const refundedOutside =
+      (order.financialStatus === "REFUNDED" || order.financialStatus === "VOIDED") &&
+      (existing.stockIssueStatus === "open" || existing.stockIssueStatus === "contacted");
     await prisma.shopifyOrder.update({
       where: { id: existing.id },
       data: {
         financialStatus: order.financialStatus,
         fulfillmentStatus: order.fulfillmentStatus,
+        ...(refundedOutside ? { stockIssueStatus: "resolved" } : {}),
       },
     });
     return false;
@@ -119,16 +126,22 @@ async function upsertOrder(
   let aliCostUsd = 0;
   let matchedAny = false;
   let stockRisk = false;
+  const stockStatuses: string[] = [];
   const storedItems: StoredLineItem[] = order.lineItems.map((li) => {
     const listing = li.shopifyProductId ? byGid.get(li.shopifyProductId) : undefined;
     if (!listing) return { ...li };
     matchedAny = true;
     aliCostUsd += (listing.product.aliCostUsd + listing.product.aliShippingUsd) * li.quantity;
     if (listing.product.aliStockStatus !== "in_stock") stockRisk = true;
+    stockStatuses.push(listing.product.aliStockStatus);
     return { ...li, listingId: listing.id, depotProductId: listing.productId, aliId: listing.product.aliId };
   });
 
   const sourcingStatus = !matchedAny ? "unlinked" : stockRisk ? "ali_stock_risk" : "ok";
+  // Tedarikçide HİÇ yoksa satıcıya karar süresi başlar (48 sa sonra otomatik iade —
+  // shopify-stock-issues worker'ı). İptal/iade edilmiş siparişte sorun açılmaz.
+  const alreadyClosed = order.financialStatus === "REFUNDED" || order.financialStatus === "VOIDED";
+  const openStockIssue = hasOutOfStockItem(stockStatuses) && !alreadyClosed;
 
   await prisma.shopifyOrder.create({
     data: {
@@ -143,6 +156,9 @@ async function upsertOrder(
       lineItems: storedItems as unknown as Prisma.InputJsonValue,
       sourcingStatus,
       aliCostUsd: matchedAny ? Math.round(aliCostUsd * 100) / 100 : null,
+      ...(openStockIssue
+        ? { stockIssueStatus: "open", stockIssueDeadline: stockIssueDeadline(new Date()) }
+        : {}),
       shopifyCreatedAt: new Date(order.createdAt),
     },
   });

@@ -255,12 +255,15 @@ export async function updateShopifyListing(
   await setInventoryQuantity(shopDomain, token, ids.inventoryItemId, qty);
 }
 
-/** Ürünü vitrine açar/kapatır. Pause = DRAFT + adet 0 (oversell imkansız). */
+/**
+ * Ürünü vitrine açar/kapatır. Pause = DRAFT + adet 0 (oversell imkansız).
+ * ARCHIVED: uzun süre stoksuz kalan ürün (mağaza panelinde arşive gider).
+ */
 export async function setShopifyProductStatus(
   shopDomain: string,
   token: string,
   productId: string,
-  status: "ACTIVE" | "DRAFT"
+  status: "ACTIVE" | "DRAFT" | "ARCHIVED"
 ): Promise<void> {
   const data = await shopifyGraphql<{
     productUpdate: { userErrors: UserError[] };

@@ -255,6 +255,24 @@ export const shopifyPollOrdersQueue = createQueue<ShopifyPollOrdersJobData, void
   }
 );
 
+// ─── Shopify Stok Sorunları (stoksuz sipariş iadesi + uzun stoksuz arşiv) ──────
+export interface ShopifyStockIssuesJobData {
+  _trigger?: string;
+}
+
+export const shopifyStockIssuesQueue = createQueue<ShopifyStockIssuesJobData, void, string>(
+  "shopify-stock-issues",
+  {
+    connection,
+    defaultJobOptions: {
+      attempts: 2,
+      backoff: { type: "fixed", delay: 30_000 },
+      removeOnComplete: { count: 50 },
+      removeOnFail: { count: 100 },
+    },
+  }
+);
+
 // ─── Meta Kampanya Senkronu (harcama/gösterim/tıklama metrikleri) ─────────────
 export interface MetaPollCampaignsJobData {
   _trigger?: string;

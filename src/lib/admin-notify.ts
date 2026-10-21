@@ -135,3 +135,39 @@ export async function notifyLowBalanceIfNeeded(userId: string): Promise<void> {
     userEmail: user.email,
   });
 }
+
+/**
+ * Stok yokluğunda Shopify siparişi iptal/iade EDİLEMEDİ → admin paneline KRİTİK uyarı.
+ * Müşterinin parası çekilmiş, ürün gönderilemiyor: elle müdahale edilmezse
+ * chargeback ve satıcının Shopify/PayPal hesabında kısıtlama riski.
+ */
+export async function notifyStockRefundFailed(
+  userId: string,
+  orderName: string,
+  detail: string
+): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  await createIfNotDuplicate({
+    type: "shopify_stock_refund_failed",
+    title: "Shopify iadesi yapılamadı — stoksuz sipariş",
+    message: `${user?.email ?? userId} mağazasındaki ${orderName} siparişi stok yokluğu nedeniyle iade edilmeliydi ama iptal başarısız: ${detail}. Satıcıyla iletişime geçip Shopify panelinden elle iade ettirin.`,
+    userId,
+    userEmail: user?.email ?? null,
+  });
+}
+
+/**
+ * Karışık sipariş (bir kalem stoksuz, diğerleri gönderilebilir) satıcının süresi
+ * dolduğu halde çözülmedi. Tüm siparişi iptal etmek satılabilir ürünleri de
+ * kaybettireceği için sistem otomatik iade YAPMADI → elle müdahale gerekli.
+ */
+export async function notifyStockManualRequired(userId: string, orderName: string): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  await createIfNotDuplicate({
+    type: "shopify_stock_manual_required",
+    title: "Stoksuz sipariş elle çözülmeli",
+    message: `${user?.email ?? userId} mağazasındaki ${orderName} siparişinde bir ürün stoksuz, diğerleri gönderilebilir. Satıcı 48 saatte karar vermedi; otomatik iade yapılmadı. Satıcıyla iletişime geçip yalnız stoksuz ürünün iadesini Shopify panelinden yaptırın.`,
+    userId,
+    userEmail: user?.email ?? null,
+  });
+}

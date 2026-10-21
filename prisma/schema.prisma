@@ -674,6 +674,10 @@ model MetaCampaign {
   clicks         Int       @default(0)
   lastSyncAt     DateTime?
   lastError      String?
+  // Sistem bu kampanyayı kendisi durdurduysa sebebi (listing_paused = ürün stokta
+  // yok/duraklatıldı). Ürün geri gelince YALNIZ bu işaretli olanlar yeniden açılır —
+  // kullanıcının elle durdurduğu kampanyaya dokunulmaz.
+  autoPausedReason String?
   createdAt      DateTime  @default(now())
 
   user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -700,6 +704,9 @@ model ShopifyListing {
   currentQty       Int      @default(2)
   lastError        String?
   status           String   @default("active")
+  // Duraklatıldığı an (stok yok / fiyat sıçraması). Uzun süre (14+ gün) dönmeyen
+  // ürün shopify-stock-issues worker'ında arşivlenir. Yeniden açılınca null.
+  pausedSince      DateTime?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -765,6 +772,13 @@ model ShopifyOrder {
   sourcingStatus    String   @default("ok")
   // Eşleşen kalemlerin AliExpress maliyeti (ürün+kargo, adetle çarpılı toplam)
   aliCostUsd        Float?
+  // STOK SORUNU: sipariş geldiğinde tedarikçide stok yoksa açılır.
+  // open | contacted | manual_required | resolved | restocked | refunding | refunded
+  // | auto_refunded | refund_failed
+  // Satıcı süre (stockIssueDeadline) içinde seçim yapmazsa sistem iade eder.
+  stockIssueStatus   String?
+  stockIssueDeadline DateTime?
+  stockIssueError    String?
   shopifyCreatedAt  DateTime
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -774,6 +788,7 @@ model ShopifyOrder {
 
   @@unique([shopifyAccountId, shopifyOrderId])
   @@index([userId, shopifyCreatedAt])
+  @@index([stockIssueStatus])
 }
 
 // ─── Kredi cüzdanı hareketleri (audit ledger) ─────────────────────────────────

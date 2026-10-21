@@ -132,3 +132,85 @@ export async function fetchShopifyOrders(
 
   return out;
 }
+
+const ORDER_CANCEL_MUTATION = /* GraphQL */ `
+  mutation CancelForInventory($orderId: ID!, $staffNote: String) {
+    orderCancel(
+      orderId: $orderId
+      reason: INVENTORY
+      refundMethod: { originalPaymentMethodsRefund: true }
+      restock: false
+      notifyCustomer: true
+      staffNote: $staffNote
+    ) {
+      job {
+        id
+      }
+      orderCancelUserErrors {
+        code
+        message
+      }
+    }
+  }
+`;
+
+/**
+ * Stok yokluğu nedeniyle siparişi iptal eder: ödeme ORİJİNAL yönteme iade edilir,
+ * müşteriye Shopify'ın kendi iptal e-postası gider. GERİ ALINAMAZ — yalnız
+ * satıcının "iade et" seçimiyle ya da 48 saatlik süre dolunca çağrılır.
+ * İptal Shopify'da arka plan işi olarak yürür; hata varsa userErrors'ta döner.
+ */
+export async function cancelOrderForInventory(
+  shopDomain: string,
+  accessToken: string,
+  orderGid: string
+): Promise<void> {
+  const data = await shopifyGraphql<{
+    orderCancel: { orderCancelUserErrors: Array<{ code: string | null; message: string }> };
+  }>(shopDomain, accessToken, ORDER_CANCEL_MUTATION, {
+    orderId: orderGid,
+    staffNote: "Lean Automation: tedarikçide stok yok — sipariş iptal edildi, ödeme iade edildi.",
+  });
+  const errors = data.orderCancel.orderCancelUserErrors;
+  if (errors.length > 0) {
+    throw new Error(`orderCancel: ${errors.map((e) => `${e.code ?? "?"} ${e.message}`).join("; ")}`);
+  }
+}
+
+export interface LiveOrderState {
+  cancelled: boolean;
+  financialStatus: string | null;
+  fulfillmentStatus: string | null;
+}
+
+/**
+ * Siparişin Shopify'daki CANLI durumu. Sipariş senkronu yalnız yeni siparişleri
+ * çektiği için sonradan satıcının Shopify'da yaptığı kargo/iade/iptal bizde
+ * görünmeyebilir — iade gibi geri alınamaz işlemlerden hemen önce buradan bakılır.
+ */
+export async function fetchLiveOrderState(
+  shopDomain: string,
+  accessToken: string,
+  orderGid: string
+): Promise<LiveOrderState | null> {
+  const data = await shopifyGraphql<{
+    order: {
+      cancelledAt: string | null;
+      displayFinancialStatus: string | null;
+      displayFulfillmentStatus: string | null;
+    } | null;
+  }>(
+    shopDomain,
+    accessToken,
+    `query LiveOrderState($id: ID!) {
+      order(id: $id) { cancelledAt displayFinancialStatus displayFulfillmentStatus }
+    }`,
+    { id: orderGid }
+  );
+  if (!data.order) return null;
+  return {
+    cancelled: Boolean(data.order.cancelledAt),
+    financialStatus: data.order.displayFinancialStatus,
+    fulfillmentStatus: data.order.displayFulfillmentStatus,
+  };
+}

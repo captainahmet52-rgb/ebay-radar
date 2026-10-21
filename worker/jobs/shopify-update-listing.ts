@@ -12,6 +12,7 @@ import {
   setShopifyProductStatus,
 } from "@/lib/shopify/products";
 import { ensureProductMedia } from "@/lib/ugc-video/product-media";
+import { pauseAdsForListing, resumeAdsForListing } from "@/lib/meta/listing-ads";
 import type { ShopifyUpdateListingJobData } from "@/lib/queues";
 
 async function processShopifyUpdateListing(job: Job<ShopifyUpdateListingJobData>): Promise<void> {
@@ -80,22 +81,35 @@ async function processShopifyUpdateListing(job: Job<ShopifyUpdateListingJobData>
       await updateShopifyListing(shopDomain, token, ids, price, 0);
       await prisma.shopifyListing.update({
         where: { id: listingId },
-        data: { currentQty: 0, status: "paused", lastError: null },
+        data: { currentQty: 0, status: "paused", pausedSince: listing.pausedSince ?? new Date(), lastError: null },
       });
       job.log(`Duraklatıldı (DRAFT + qty 0): listing=${listingId}`);
+      // Vitrinden kalkan ürüne reklam parası yanmasın
+      await pauseAdsForListing(listingId, (m) => void job.log(m));
       return;
     }
 
     // Normal senkron: fiyat + adet; ürün duraklatılmışsa yeniden vitrine aç
-    if (listing.status === "paused") {
+    const wasPaused = listing.status === "paused";
+    const nowPaused = qty === 0;
+    if (wasPaused) {
       await setShopifyProductStatus(shopDomain, token, ids.productId, "ACTIVE");
     }
     await updateShopifyListing(shopDomain, token, ids, price, qty);
     await prisma.shopifyListing.update({
       where: { id: listingId },
-      data: { salePrice: price, currentQty: qty, status: qty === 0 ? "paused" : "active", lastError: null },
+      data: {
+        salePrice: price,
+        currentQty: qty,
+        status: nowPaused ? "paused" : "active",
+        pausedSince: nowPaused ? (listing.pausedSince ?? new Date()) : null,
+        lastError: null,
+      },
     });
     job.log(`Güncellendi: listing=${listingId} | $${price.toFixed(2)} | Qty=${qty}`);
+    const adLog = (m: string) => void job.log(m);
+    if (nowPaused) await pauseAdsForListing(listingId, adLog);
+    else if (wasPaused) await resumeAdsForListing(listingId, adLog);
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
     await prisma.shopifyListing

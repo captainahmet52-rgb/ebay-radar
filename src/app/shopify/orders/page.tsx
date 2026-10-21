@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Loader2, ShoppingCart, AlertTriangle, ExternalLink } from "lucide-react";
 import { PageHeader, InfoCard, Empty, SHOPIFY_ACCENT } from "@/components/shopify/shared";
+import { StockIssuePanel } from "@/components/shopify/stock-issue-panel";
 
 interface OrderLineItem {
   title: string;
@@ -21,9 +22,14 @@ interface OrderRow {
   lineItems: OrderLineItem[];
   sourcingStatus: string; // ok | ali_stock_risk | unlinked
   aliCostUsd: number | null;
+  stockIssueStatus: string | null;
+  stockIssueDeadline: string | null;
+  stockIssueError: string | null;
   shopifyCreatedAt: string;
   shopifyAccount: { shopDomain: string };
 }
+
+const NEEDS_DECISION = new Set(["open", "contacted", "manual_required", "refund_failed"]);
 
 const SOURCING_TEXT: Record<string, { label: string; color: string }> = {
   ok: { label: "Kaynak hazır", color: "#22c55e" },
@@ -34,12 +40,18 @@ const SOURCING_TEXT: Record<string, { label: string; color: string }> = {
 export default function ShopifyOrdersPage() {
   const [orders, setOrders] = useState<OrderRow[] | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     fetch("/api/shopify/orders")
       .then((res) => (res.ok ? res.json() : { orders: [] }))
       .then((j) => setOrders(j.orders ?? []))
       .catch(() => setOrders([]));
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const pendingIssues = orders?.filter((o) => o.stockIssueStatus && NEEDS_DECISION.has(o.stockIssueStatus)).length ?? 0;
 
   return (
     <>
@@ -62,8 +74,23 @@ export default function ShopifyOrdersPage() {
         </div>
       ) : (
         <div className="space-y-3 max-w-4xl">
+          {pendingIssues > 0 && (
+            <div
+              className="rounded-2xl p-4 flex items-start gap-3"
+              style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.35)" }}
+            >
+              <AlertTriangle className="h-5 w-5 flex-shrink-0 mt-0.5" style={{ color: "#ef4444" }} />
+              <div>
+                <p className="text-sm font-bold">{pendingIssues} siparişte stok sorunu var — kararını bekliyor</p>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Tedarikçide ürün yok. Müşteriye benzer ürün ya da iade teklif et; 48 saat içinde karar
+                  vermezsen sistem müşteriyi korumak için siparişi otomatik iptal edip iade eder.
+                </p>
+              </div>
+            </div>
+          )}
           {orders.map((o) => (
-            <OrderCard key={o.id} order={o} />
+            <OrderCard key={o.id} order={o} onChanged={load} />
           ))}
         </div>
       )}
@@ -71,7 +98,7 @@ export default function ShopifyOrdersPage() {
   );
 }
 
-function OrderCard({ order }: { order: OrderRow }) {
+function OrderCard({ order, onChanged }: { order: OrderRow; onChanged: () => void }) {
   const sourcing = SOURCING_TEXT[order.sourcingStatus] ?? SOURCING_TEXT.unlinked;
   const date = new Date(order.shopifyCreatedAt).toLocaleString("tr-TR", {
     day: "2-digit",
@@ -142,6 +169,8 @@ function OrderCard({ order }: { order: OrderRow }) {
           ))}
         </div>
       )}
+
+      <StockIssuePanel order={order} onChanged={onChanged} />
     </div>
   );
 }

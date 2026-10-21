@@ -26,6 +26,7 @@ import {
   retierProductsQueue,
   scraperUsageCheckQueue,
   shopifyPollOrdersQueue,
+  shopifyStockIssuesQueue,
   metaPollCampaignsQueue,
 } from "@/lib/queues";
 
@@ -116,6 +117,16 @@ export async function setupScheduler(): Promise<void> {
     { repeat: { every: 30 * 60 * 1000 } }
   );
   console.log("[scheduler] shopify-poll-orders kuruldu: her 30 dakika");
+
+  // ── shopify-stock-issues: saatte bir (stoksuz sipariş 48 sa → otomatik iade,
+  //    stok dönünce sorunu kapat, 14+ gün stoksuz ürünü arşivle) ─────────────────
+  await clearRepeatableJobs(shopifyStockIssuesQueue, "shopify-stock-issues");
+  await shopifyStockIssuesQueue.add(
+    "shopify-stock-issues",
+    {},
+    { repeat: { every: 60 * 60 * 1000 } }
+  );
+  console.log("[scheduler] shopify-stock-issues kuruldu: saatte bir");
 
   // ── meta-poll-campaigns: her 30 dakika (harcama/gösterim/tıklama senkronu) ───
   await clearRepeatableJobs(metaPollCampaignsQueue, "meta-poll-campaigns");
