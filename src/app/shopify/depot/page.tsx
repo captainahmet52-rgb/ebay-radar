@@ -14,6 +14,7 @@ interface DepotRow {
   aliRating: number;
   suggestedPrice: number;
   estimatedProfitUsd: number;
+  adCostUsd: number;
 }
 
 interface AccountOpt {
@@ -67,7 +68,7 @@ export default function ShopifyDepotPage() {
       });
       const j = await res.json();
       setMsg(res.ok
-        ? { text: `Yüklendi — tahmini kâr $${j.estimatedProfitUsd?.toFixed?.(2) ?? "?"} / satış`, ok: true }
+        ? { text: `Yüklendi — reklam sonrası tahmini net kâr $${j.estimatedProfitUsd?.toFixed?.(2) ?? "?"} / satış`, ok: true }
         : { text: j.error ?? "Yükleme başarısız", ok: false });
     } catch {
       setMsg({ text: "Bağlantı hatası — tekrar dene", ok: false });
@@ -145,9 +146,11 @@ export default function ShopifyDepotPage() {
                   <div className="flex items-center justify-between mt-2.5">
                     <div className="leading-tight">
                       <p className="text-sm font-black">${p.suggestedPrice.toFixed(2)}</p>
-                      <p className="text-[10px]" style={{ color: SHOPIFY_ACCENT }}>
-                        +${p.estimatedProfitUsd.toFixed(2)} kâr
+                      <p className="text-[10px]" style={{ color: SHOPIFY_ACCENT }}
+                        title={`Satış başına ~$${p.adCostUsd.toFixed(2)} reklam maliyeti düşülmüş`}>
+                        +${p.estimatedProfitUsd.toFixed(2)} net kâr
                       </p>
+                      <p className="text-[9px] text-slate-500">reklam dahil</p>
                     </div>
                     <button
                       onClick={() => upload(p.id)}

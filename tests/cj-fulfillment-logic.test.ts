@@ -1,6 +1,8 @@
 import { describe, test, expect } from "vitest";
 import {
   cjOrderNumberFor,
+  orderProfitCheck,
+  isLossCoveredByApproval,
   fulfillmentChargeUsd,
   isEligibleForAutoFulfill,
   planCjOrder,
@@ -149,5 +151,43 @@ describe("trackingFromCjOrder", () => {
   test("henüz yoksa null", () => {
     expect(trackingFromCjOrder({ orderStatus: "UNSHIPPED", trackNumber: "", logisticName: "USPS+" })).toBeNull();
     expect(trackingFromCjOrder(null)).toBeNull();
+  });
+});
+
+describe("orderProfitCheck", () => {
+  const base = { paymentFeeRate: 0.03, maxLossUsd: 0 };
+
+  test("kârlı sipariş geçer", () => {
+    expect(orderProfitCheck({ ...base, revenueUsd: 20, chargeUsd: 10 })).toEqual({ ok: true, profitUsd: 9.4 });
+  });
+
+  test("zararına sipariş durur (satıcıya sorulur)", () => {
+    expect(orderProfitCheck({ ...base, revenueUsd: 20, chargeUsd: 21 })).toEqual({ ok: false, profitUsd: -1.6 });
+  });
+
+  test("kabul edilen zarar sınırı içindeyse geçer", () => {
+    expect(orderProfitCheck({ ...base, maxLossUsd: 2, revenueUsd: 20, chargeUsd: 21 }).ok).toBe(true);
+  });
+
+  test("sabit işlem ücreti de düşülür", () => {
+    expect(orderProfitCheck({ ...base, paymentFixedFeeUsd: 0.3, revenueUsd: 20, chargeUsd: 10 }).profitUsd).toBe(9.1);
+  });
+
+  test("gelir bilinmiyorsa (USD dışı mağaza) kontrol yapılamaz, geçer", () => {
+    expect(orderProfitCheck({ ...base, revenueUsd: null, chargeUsd: 50 })).toEqual({ ok: true, profitUsd: null });
+  });
+});
+
+describe("isLossCoveredByApproval", () => {
+  test("onay yoksa karşılamaz", () => {
+    expect(isLossCoveredByApproval(1, null)).toBe(false);
+  });
+
+  test("küçük oynama aynı onayla geçer", () => {
+    expect(isLossCoveredByApproval(2.4, 2)).toBe(true);
+  });
+
+  test("belirgin büyük zarar yeniden sorulur", () => {
+    expect(isLossCoveredByApproval(5, 2)).toBe(false);
   });
 });

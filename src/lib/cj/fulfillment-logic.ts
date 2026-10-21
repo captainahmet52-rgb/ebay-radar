@@ -70,6 +70,33 @@ export function fulfillmentChargeUsd(cjAmountUsd: number, feePct: number): numbe
   return Math.round(cjAmountUsd * (1 + fee / 100) * 100) / 100;
 }
 
+/**
+ * Sipariş anı kâr kontrolü: müşterinin ödediği (ödeme ücreti düşülmüş) − satıcıdan
+ * tahsil edilecek tedarikçi tutarı. Gelir bilinmiyorsa (USD dışı mağaza) kontrol
+ * yapılamaz → geçer. Zarar kabul sınırını aşarsa ok=false (satıcıya sorulur).
+ */
+export function orderProfitCheck(input: {
+  revenueUsd: number | null;
+  chargeUsd: number;
+  paymentFeeRate: number;
+  paymentFixedFeeUsd?: number;
+  maxLossUsd: number;
+}): { ok: boolean; profitUsd: number | null } {
+  if (input.revenueUsd === null || !Number.isFinite(input.revenueUsd)) return { ok: true, profitUsd: null };
+  const fees = input.revenueUsd * input.paymentFeeRate + (input.paymentFixedFeeUsd ?? 0);
+  const profit = Math.round((input.revenueUsd - fees - input.chargeUsd) * 100) / 100;
+  return { ok: profit >= -input.maxLossUsd, profitUsd: profit };
+}
+
+/**
+ * Satıcının onayladığı zarar yeni zararı karşılıyor mu? Küçük oynamalar (CJ kargo
+ * kuruşları) yeniden sormaz: %10 ya da $0.50 tolerans (hangisi büyükse).
+ */
+export function isLossCoveredByApproval(lossUsd: number, approvedLossUsd: number | null): boolean {
+  if (approvedLossUsd === null) return false;
+  return lossUsd <= approvedLossUsd + Math.max(0.5, approvedLossUsd * 0.1);
+}
+
 export interface ShopifyShippingAddress {
   name?: string | null;
   address1?: string | null;

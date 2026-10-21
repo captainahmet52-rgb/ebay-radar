@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, ShoppingCart, AlertTriangle, ExternalLink } from "lucide-react";
 import { PageHeader, InfoCard, Empty, SHOPIFY_ACCENT } from "@/components/shopify/shared";
 import { StockIssuePanel } from "@/components/shopify/stock-issue-panel";
+import { LossReviewPanel } from "@/components/shopify/loss-review-panel";
 
 interface OrderLineItem {
   title: string;
@@ -42,6 +43,7 @@ const AUTO_FULFILL_TEXT: Record<string, { label: string; color: string }> = {
   placing: { label: "Tedarikçiye veriliyor", color: "#3b82f6" },
   unknown: { label: "Tedarikçi yanıtı bekleniyor", color: "#3b82f6" },
   awaiting_balance: { label: "Bakiye yetersiz", color: "#f59e0b" },
+  loss_review: { label: "Zararına — onayın bekleniyor", color: "#f59e0b" },
   placed: { label: "Tedarikçiye verildi", color: "#22c55e" },
   shipped: { label: "Kargoda", color: "#22c55e" },
   manual: { label: "Elle vermen gerek", color: "#f59e0b" },
@@ -203,6 +205,9 @@ function OrderCard({ order, onChanged }: { order: OrderRow; onChanged: () => voi
         </div>
       )}
 
+      {order.autoFulfillStatus === "loss_review" && (
+        <LossReviewPanel orderId={order.id} message={order.autoFulfillError} onChanged={onChanged} />
+      )}
       <StockIssuePanel order={order} onChanged={onChanged} />
     </div>
   );

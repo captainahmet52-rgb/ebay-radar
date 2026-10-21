@@ -143,7 +143,9 @@ type ShopifySource =
 export function chooseShopifySource(
   ali: { listingQty: number; totalCostUsd: number },
   cj: { supplierId: string; listingQty: number; totalCostUsd: number } | null,
-  currentSalePrice: number | null
+  currentSalePrice: number | null,
+  /** Mevcut fiyatın hesaplandığı gerçek reklam maliyeti — yeni fiyat AYNI temelle kıyaslanır */
+  currentRealAdCostUsd: number | null = null
 ): ShopifySource {
   const aliSellable = ali.listingQty > 0;
   const cjSellable = cj !== null && cj.listingQty > 0;
@@ -155,7 +157,7 @@ export function chooseShopifySource(
   if (!cjSellable) return { source: "none", supplierId: null, totalCostUsd: null, reason: "out_of_stock" };
 
   if (currentSalePrice !== null && currentSalePrice > 0) {
-    const newPrice = calculateShopifyPrice(cj.totalCostUsd, 0).salePrice;
+    const newPrice = calculateShopifyPrice(cj.totalCostUsd, 0, { realAdCostUsd: currentRealAdCostUsd }).salePrice;
     if (newPrice > currentSalePrice * (1 + SOURCE_SWITCH_MAX_PRICE_RISE)) {
       return { source: "none", supplierId: null, totalCostUsd: null, reason: "price_rise" };
     }

@@ -13,6 +13,8 @@ export interface OrderForFulfillment {
   test: boolean;
   /** 50'den fazla kalem — kısmi sipariş verilmesin */
   hasMoreLineItems: boolean;
+  /** Müşterinin ürün + kargo için ödediği (indirimli, vergisiz) tutar */
+  revenue: { amount: number; currency: string } | null;
   financialStatus: string | null;
   fulfillmentStatus: string | null;
   email: string | null;
@@ -29,6 +31,8 @@ export async function fetchOrderForFulfillment(
     order: {
       cancelledAt: string | null;
       test: boolean;
+      currentSubtotalPriceSet: { shopMoney: { amount: string; currencyCode: string } } | null;
+      totalShippingPriceSet: { shopMoney: { amount: string } } | null;
       displayFinancialStatus: string | null;
       displayFulfillmentStatus: string | null;
       email: string | null;
@@ -45,6 +49,8 @@ export async function fetchOrderForFulfillment(
       order(id: $id) {
         cancelledAt
         test
+        currentSubtotalPriceSet { shopMoney { amount currencyCode } }
+        totalShippingPriceSet { shopMoney { amount } }
         displayFinancialStatus
         displayFulfillmentStatus
         email
@@ -60,6 +66,14 @@ export async function fetchOrderForFulfillment(
     cancelled: Boolean(o.cancelledAt),
     test: o.test,
     hasMoreLineItems: o.lineItems.pageInfo.hasNextPage,
+    revenue: o.currentSubtotalPriceSet
+      ? {
+          amount:
+            (parseFloat(o.currentSubtotalPriceSet.shopMoney.amount) || 0) +
+            (parseFloat(o.totalShippingPriceSet?.shopMoney.amount ?? "0") || 0),
+          currency: o.currentSubtotalPriceSet.shopMoney.currencyCode,
+        }
+      : null,
     financialStatus: o.displayFinancialStatus,
     fulfillmentStatus: o.displayFulfillmentStatus,
     email: o.email,

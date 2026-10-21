@@ -55,7 +55,9 @@ export const GET = requireAuth(async (req) => {
       return {
         ...p,
         suggestedPrice: pricing.salePrice,
+        // reklam SONRASI net kâr (reklam = tahmini oran; gerçek veri mağazaya yüklenince)
         estimatedProfitUsd: pricing.estimatedProfitUsd,
+        adCostUsd: pricing.adCostUsd,
       };
     }),
   });

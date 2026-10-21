@@ -21,12 +21,15 @@ import {
   cjOrderNumberFor,
   fulfillmentChargeUsd,
   isEligibleForAutoFulfill,
+  isLossCoveredByApproval,
+  orderProfitCheck,
   planCjOrder,
   toCjShippingAddress,
   trackingFromCjOrder,
 } from "./fulfillment-logic";
 import type { PlannedLine } from "./fulfillment-logic";
 import { isCjDataFresh } from "./logic";
+import { SHOPIFY_PRICING } from "@/lib/shopify/pricing";
 import { fetchOrderForFulfillment, fulfillOrderWithTracking } from "@/lib/shopify/fulfillment";
 import type { OrderForFulfillment } from "@/lib/shopify/fulfillment";
 import { notifyAutoFulfillAttention, notifyAutoFulfillFailed, notifyInsufficientBalance } from "@/lib/admin-notify";
@@ -74,6 +77,7 @@ async function loadOrder(orderId: string) {
       stockIssueStatus: true,
       cjOrderId: true,
       cjOrderAttempt: true,
+      autoFulfillApprovedLossUsd: true,
       fulfillChargedUsd: true,
       shopifyCreatedAt: true,
       shopifyAccount: {
@@ -272,6 +276,44 @@ function manualReasonFor(order: LoadedOrder, live: OrderForFulfillment): string 
   return null;
 }
 
+/** Müşteri geliri (USD) — USD dışı mağazada bilinmez (null → kontrol atlanır). */
+function revenueUsdOf(live: OrderForFulfillment): number | null {
+  return live.revenue && live.revenue.currency === "USD" ? live.revenue.amount : null;
+}
+
+/**
+ * Zarar koruması: tahsil edilecek tutar müşterinin ödediğini (kabul sınırının ötesinde)
+ * aşıyorsa ve satıcı bu kadar zararı onaylamadıysa sipariş durur. Zararı döner; geçerse null.
+ */
+function detectLoss(
+  order: LoadedOrder,
+  live: OrderForFulfillment,
+  chargeUsd: number,
+  log: Log
+): { lossUsd: number; message: string } | null {
+  const revenueUsd = revenueUsdOf(live);
+  if (revenueUsd === null) {
+    log(`Zarar kontrolü yapılamadı (${order.name}): mağaza para birimi ${live.revenue?.currency ?? "?"}, USD değil`);
+    return null;
+  }
+  const check = orderProfitCheck({
+    revenueUsd,
+    chargeUsd,
+    paymentFeeRate: SHOPIFY_PRICING.paymentFeeRate,
+    paymentFixedFeeUsd: SHOPIFY_PRICING.paymentFixedFeeUsd,
+    maxLossUsd: SHOPIFY_PRICING.maxOrderLossUsd,
+  });
+  if (check.ok || check.profitUsd === null) return null;
+  const lossUsd = -check.profitUsd;
+  if (isLossCoveredByApproval(lossUsd, order.autoFulfillApprovedLossUsd)) return null;
+  return {
+    lossUsd,
+    message:
+      `Zararına sipariş: müşteri $${revenueUsd.toFixed(2)} ödedi, tedarikçi tutarı $${chargeUsd.toFixed(2)} ` +
+      `→ zarar $${lossUsd.toFixed(2)} (ödeme ücretleri dahil). Onaylarsan yine de verilir.`,
+  };
+}
+
 const PLAN_FAIL_TEXT = {
   not_cj: "Siparişte CJ'ye bağlı olmayan ürün var — elle ver",
   out_of_stock: "CJ'de stok yok ya da stok bilgisi eski",
@@ -320,6 +362,13 @@ export async function placeAutoFulfillOrder(orderId: string, log: Log): Promise<
   if (!address.ok) {
     await setStatus(order.id, "manual", `Kargo adresi eksik: ${address.missing.join(", ")}`);
     return "manual";
+  }
+
+  // Zarar ön kontrolü (tahmini maliyetle): belli bir zarar varsa CJ'de sipariş açma
+  const estimatedLoss = detectLoss(order, live, fulfillmentChargeUsd(Math.max(estimatedCostUsd, 0.01), FEE_PCT), log);
+  if (estimatedLoss) {
+    await setStatus(order.id, "loss_review", estimatedLoss.message, { autoFulfillLossUsd: estimatedLoss.lossUsd });
+    return "loss_review";
   }
 
   // Bakiye ön kontrolü: yetmeyeceği belliyse CJ'de boşuna sipariş açma
@@ -390,6 +439,14 @@ export async function placeAutoFulfillOrder(orderId: string, log: Log): Promise<
     }
   }
   await prisma.shopifyOrder.update({ where: { id: order.id }, data: { cjOrderId } });
+
+  // Zarar kontrolü (CJ'nin gerçek tutarıyla) — tahsilattan ÖNCE; ödenmemiş siparişi bırak
+  const actualLoss = cjAmountUsd > 0 ? detectLoss(order, live, fulfillmentChargeUsd(cjAmountUsd, FEE_PCT), log) : null;
+  if (actualLoss && !order.fulfillChargedUsd) {
+    await abandonCjOrder(order.id, cjOrderId, log);
+    await setStatus(order.id, "loss_review", actualLoss.message, { autoFulfillLossUsd: actualLoss.lossUsd });
+    return "loss_review";
+  }
 
   // 3) Bakiyeden tahsil (gerçek CJ tutarı + hizmet payı)
   let charge: "ok" | "insufficient" | "already";

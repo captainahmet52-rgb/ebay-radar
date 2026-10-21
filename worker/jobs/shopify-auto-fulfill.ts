@@ -74,8 +74,9 @@ async function markNewOrders(log: Log): Promise<void> {
 /** Sırada kalamayacak siparişleri elle verilmeye bırakır (Shopify/CJ çağrısı yapmadan). */
 async function releaseStaleQueue(log: Log): Promise<void> {
   const cutoff = new Date(Date.now() - QUEUE_MAX_DAYS * 24 * 60 * 60 * 1000);
+  // Satıcının zarar onayını bekleyenler de süresiz beklemez
   const tooOld = await prisma.shopifyOrder.updateMany({
-    where: { autoFulfillStatus: { in: QUEUED_STATUSES }, shopifyCreatedAt: { lt: cutoff } },
+    where: { autoFulfillStatus: { in: [...QUEUED_STATUSES, "loss_review"] }, shopifyCreatedAt: { lt: cutoff } },
     data: {
       autoFulfillStatus: "manual",
       autoFulfillError: `${QUEUE_MAX_DAYS} gün içinde otomatik verilemedi — siparişi elle ver`,

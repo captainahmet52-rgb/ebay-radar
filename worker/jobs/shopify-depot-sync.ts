@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { isSignificantChange } from "@/lib/repricer";
 import { determineAmazonQty } from "@/lib/amazon-repricer";
 import type { AliStockStatus } from "@/lib/amazon-repricer";
-import { calculateShopifyPrice } from "@/lib/shopify/pricing";
+import { calculateShopifyPrice, realAdCostPerSale } from "@/lib/shopify/pricing";
 import { chooseShopifySource, isCjDataFresh, pickBestCjSupplier } from "@/lib/cj/logic";
 import { shopifyUpdateListingQueue } from "@/lib/queues";
 
@@ -45,6 +45,40 @@ export async function pauseShopifyListings(depotProductId: string): Promise<numb
 }
 
 /**
+ * Listeleme başına GERÇEK satış başına reklam maliyeti (Meta harcaması ÷ satış adedi).
+ * Yeterli veri yoksa listede yer almaz → fiyat tahmini reklam oranıyla hesaplanır.
+ * Her satıcının reklamı farklıdır → aynı ürün farklı mağazalarda farklı fiyatlanabilir.
+ */
+async function realAdCostByListing(
+  listings: ReadonlyArray<{ id: string; userId: string; shopifyAccountId: string }>
+): Promise<Map<string, number>> {
+  const result = new Map<string, number>();
+  if (listings.length === 0) return result;
+  const byId = new Map(listings.map((l) => [l.id, l]));
+  const spend = await prisma.metaCampaign.groupBy({
+    by: ["listingId"],
+    where: { listingId: { in: listings.map((l) => l.id) }, spendUsd: { gt: 0 } },
+    _sum: { spendUsd: true },
+  });
+  for (const row of spend) {
+    const listing = byId.get(row.listingId);
+    if (!listing) continue;
+    // Mağaza içinde say: [userId, shopifyCreatedAt] indeksi kullanılır (tüm tabloyu taramaz)
+    const orders = await prisma.shopifyOrder.count({
+      where: {
+        userId: listing.userId,
+        shopifyAccountId: listing.shopifyAccountId,
+        lineItems: { array_contains: [{ listingId: row.listingId }] },
+        financialStatus: { notIn: ["REFUNDED", "VOIDED"] },
+      },
+    });
+    const adCost = realAdCostPerSale(row._sum.spendUsd ?? 0, orders);
+    if (adCost !== null) result.set(row.listingId, adCost);
+  }
+  return result;
+}
+
+/**
  * Tedarikçiyi seçer, Shopify listelemelerini yeniden fiyatlar/açar ya da durdurur.
  * ali: AliExpress maliyeti + stoğu (amazon-poll-product'ta taze tarama; cj-suppliers'ta
  * depodaki son bilinen değer — AliExpress taraması patlasa da CJ değişimi işlensin).
@@ -56,9 +90,10 @@ export async function syncShopifyListings(
 ): Promise<void> {
   const listings = await prisma.shopifyListing.findMany({
     where: { productId: depotProductId, ...SYNCABLE_LISTING },
-    select: { id: true, salePrice: true, currentQty: true, status: true },
+    select: { id: true, userId: true, shopifyAccountId: true, salePrice: true, currentQty: true, status: true },
   });
   if (listings.length === 0) return;
+  const adCosts = await realAdCostByListing(listings);
 
   const suppliers = await prisma.productSupplier.findMany({
     where: { depotProductId, provider: "cj" },
@@ -86,14 +121,17 @@ export async function syncShopifyListings(
     }));
   const bestCj = pickBestCjSupplier(cjOptions);
 
-  const prices = listings.map((l) => l.salePrice).filter((p): p is number => p !== null && p > 0);
-  const currentSalePrice = prices.length > 0 ? Math.max(...prices) : null;
+  // Geçiş kontrolü en pahalı listelemeye göre — onun fiyatı hangi reklam temeliyle hesaplandıysa o
+  const priciest = listings
+    .filter((l) => l.salePrice !== null && l.salePrice > 0)
+    .reduce<(typeof listings)[number] | null>((best, l) => (!best || (l.salePrice ?? 0) > (best.salePrice ?? 0) ? l : best), null);
+  const currentSalePrice = priciest?.salePrice ?? null;
 
   const aliSide = {
     listingQty: determineAmazonQty(ali.stockStatus, ali.stockQty),
     totalCostUsd: ali.costUsd + ali.shippingUsd,
   };
-  const decision = chooseShopifySource(aliSide, bestCj, currentSalePrice);
+  const decision = chooseShopifySource(aliSide, bestCj, currentSalePrice, priciest ? adCosts.get(priciest.id) ?? null : null);
 
   await prisma.amazonDepotProduct.update({
     where: { id: depotProductId },
@@ -107,9 +145,11 @@ export async function syncShopifyListings(
   }
 
   const qty = decision.source === "cj" ? (bestCj?.listingQty ?? 0) : aliSide.listingQty;
-  const pricing = calculateShopifyPrice(decision.totalCostUsd, 0);
   let updated = 0;
+  let capped = 0;
   for (const l of listings) {
+    const pricing = calculateShopifyPrice(decision.totalCostUsd, 0, { realAdCostUsd: adCosts.get(l.id) ?? null });
+    if (pricing.cappedByMaxPrice) capped += 1;
     const wasPaused = l.status === "paused";
     const priceChanged = isSignificantChange(l.salePrice, pricing.salePrice);
     if (!wasPaused && !priceChanged && l.currentQty === qty) continue;
@@ -120,5 +160,9 @@ export async function syncShopifyListings(
       { jobId: `shopify-update-listing-${l.id}-${Date.now()}` }
     );
   }
-  log(`Shopify: kaynak=${decision.source} | $${pricing.salePrice.toFixed(2)} qty=${qty} | güncelle=${updated}`);
+  log(
+    `Shopify: kaynak=${decision.source} maliyet=$${decision.totalCostUsd.toFixed(2)} qty=${qty} | ` +
+      `güncelle=${updated} | gerçek reklam verili=${adCosts.size}` +
+      (capped > 0 ? ` | ${capped} listing fiyat tavanında (reklam kârı yemiyor)` : "")
+  );
 }

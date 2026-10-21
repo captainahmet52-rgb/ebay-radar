@@ -793,7 +793,7 @@ model ShopifyOrder {
   stockIssueDeadline DateTime?
   stockIssueError    String?
   // OTOMATİK SİPARİŞ (CJ) — null: değerlendirilmedi
-  // pending | placing | awaiting_balance | placed | shipped | manual | failed | unknown
+  // pending | placing | awaiting_balance | loss_review | placed | shipped | manual | failed | unknown
   autoFulfillStatus  String?
   autoFulfillError   String?
   // Son otomatik sipariş işleminin zamanı ("placing" kapısı / takip kontrolü) —
@@ -802,6 +802,10 @@ model ShopifyOrder {
   cjOrderId          String?
   // CJ sipariş numarası denemesi (LA-<id>[-n]) — CJ siparişi silinince/iptal olunca artar
   cjOrderAttempt     Int      @default(0)
+  // Zarar koruması: tespit edilen zarar (USD, pozitif) ve satıcının onayladığı zarar.
+  // Onay TUTARA bağlıdır — gerçek zarar belirgin büyük çıkarsa satıcıya yeniden sorulur.
+  autoFulfillLossUsd         Float?
+  autoFulfillApprovedLossUsd Float?
   // Satıcının bakiyesinden düşülen tutar (CJ tutarı + hizmet payı); iade edilince null
   fulfillChargedUsd  Float?
   trackingNumber     String?
