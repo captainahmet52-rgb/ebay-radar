@@ -16,6 +16,7 @@ import { createAmazonUpdateListingWorker } from "./jobs/amazon-update-listing";
 import { createShopifyUpdateListingWorker } from "./jobs/shopify-update-listing";
 import { createShopifyPollOrdersWorker } from "./jobs/shopify-poll-orders";
 import { createShopifyStockIssuesWorker } from "./jobs/shopify-stock-issues";
+import { createCjSuppliersWorker } from "./jobs/cj-suppliers";
 import { createMetaPollCampaignsWorker } from "./jobs/meta-poll-campaigns";
 import { createDispatchAmazonPollsWorker } from "./jobs/amazon-dispatch-polls";
 import { createAmazonPollOrdersWorker } from "./jobs/amazon-poll-orders";
@@ -50,6 +51,7 @@ const workers: Worker[] = [
   createShopifyUpdateListingWorker(connection),
   createShopifyPollOrdersWorker(connection),
   createShopifyStockIssuesWorker(connection),
+  createCjSuppliersWorker(connection),
   createMetaPollCampaignsWorker(connection),
   createDispatchAmazonPollsWorker(connection),
   createAmazonPollOrdersWorker(connection),

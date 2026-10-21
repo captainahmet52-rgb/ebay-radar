@@ -273,6 +273,20 @@ export const shopifyStockIssuesQueue = createQueue<ShopifyStockIssuesJobData, vo
   }
 );
 
+// ─── CJ Tedarikçi Senkronu (sourcing gönder/sorgula + stok/kargo tazele) ──────
+export interface CjSuppliersJobData {
+  _trigger?: string;
+}
+
+export const cjSuppliersQueue = createQueue<CjSuppliersJobData, void, string>("cj-suppliers", {
+  connection,
+  defaultJobOptions: {
+    attempts: 1, // tur kendi içinde ürün bazında hata toleranslı; bir sonraki tur telafi eder
+    removeOnComplete: { count: 50 },
+    removeOnFail: { count: 100 },
+  },
+});
+
 // ─── Meta Kampanya Senkronu (harcama/gösterim/tıklama metrikleri) ─────────────
 export interface MetaPollCampaignsJobData {
   _trigger?: string;

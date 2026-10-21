@@ -14,15 +14,15 @@ import {
   determineAmazonQty,
   isPriceSpike,
 } from "@/lib/amazon-repricer";
-import { amazonUpdateListingQueue, shopifyUpdateListingQueue } from "@/lib/queues";
+import { amazonUpdateListingQueue } from "@/lib/queues";
 import type { AmazonPollProductJobData } from "@/lib/queues";
-import { calculateShopifyPrice } from "@/lib/shopify/pricing";
+import { pauseShopifyListings, syncShopifyListings } from "./shopify-depot-sync";
 
 // ─── Aktif listing'leri duraklat + Amazon'a qty 0 GÖNDER (oversell koruması) ────
 // Sadece DB'yi değil Amazon'u da güncellemek şart; yoksa Amazon'da satılabilir kalır.
 // SIRA KRİTİK: ÖNCE Amazon qty-0 işini (Redis'te kalıcı) kuyruğa at, SONRA DB'yi
 // paused yap — eBay'deki pauseAllListings ile birebir aynı sıra mantığı.
-async function pauseAllListings(depotProductId: string): Promise<void> {
+async function pauseAmazonListings(depotProductId: string): Promise<void> {
   const listings = await prisma.amazonListing.findMany({
     where: { productId: depotProductId, status: "active" },
     select: { id: true, salePrice: true },
@@ -40,25 +40,12 @@ async function pauseAllListings(depotProductId: string): Promise<void> {
     where: { productId: depotProductId, status: "active" },
     data: { status: "paused", currentQty: 0 },
   });
+}
 
-  // ORTAK DEPO: aynı ürünün Shopify listelemeleri de duraklatılır (DRAFT + qty 0)
-  const shopifyListings = await prisma.shopifyListing.findMany({
-    where: { productId: depotProductId, status: "active" },
-    select: { id: true, salePrice: true },
-  });
-  await Promise.all(
-    shopifyListings.map((l) =>
-      shopifyUpdateListingQueue.add(
-        "shopify-update-listing",
-        { listingId: l.id, price: l.salePrice ?? 0, qty: 0, pause: true },
-        { jobId: `pause-shopify-listing-${l.id}` }
-      )
-    )
-  );
-  await prisma.shopifyListing.updateMany({
-    where: { productId: depotProductId, status: "active" },
-    data: { status: "paused", currentQty: 0 },
-  });
+/** Fiyat sıçraması gibi kaynağın kendisinden şüphe edilen durumlarda HER kanal durur. */
+async function pauseAllListings(depotProductId: string): Promise<void> {
+  await pauseAmazonListings(depotProductId);
+  await pauseShopifyListings(depotProductId);
 }
 
 async function processAmazonPollProduct(job: Job<AmazonPollProductJobData>): Promise<void> {
@@ -132,8 +119,10 @@ async function processAmazonPollProduct(job: Job<AmazonPollProductJobData>): Pro
   });
 
   if (shouldPause) {
-    await pauseAllListings(depotProductId);
-    await job.log(`Stok yetersiz (${ali.stockStatus}) — duraklatıldı: ${product.aliId}`);
+    await pauseAmazonListings(depotProductId);
+    await job.log(`Stok yetersiz (${ali.stockStatus}) — Amazon duraklatıldı: ${product.aliId}`);
+    // Shopify, CJ yedek tedarikçisi stoktaysa satışa devam eder (yoksa o da durur)
+    await syncShopifyListings(depotProductId, ali, (m) => void job.log(m));
     // Depo doldurma artık Radar projesinin zamanlanmış taramasında (yerel tetikleme yok).
     return;
   }
@@ -175,37 +164,12 @@ async function processAmazonPollProduct(job: Job<AmazonPollProductJobData>): Pro
     );
   }
 
-  // 5. ORTAK DEPO: aynı ürünün Shopify listelemelerini de yeniden fiyatla + senkronla
-  const shopifyListings = await prisma.shopifyListing.findMany({
-    where: {
-      productId: depotProductId,
-      OR: [
-        { status: "active" },
-        { status: "paused", lastError: null, shopifyAccount: { isActive: true } },
-      ],
-    },
-    select: { id: true, salePrice: true, currentQty: true, status: true },
-  });
-
-  let shopifyUpdateCount = 0;
-  for (const sl of shopifyListings) {
-    const pricing = calculateShopifyPrice(newCost, ali.shippingUsd);
-    const wasPaused = sl.status === "paused";
-    const priceChanged = isSignificantChange(sl.salePrice, pricing.salePrice);
-    const qtyChanged = sl.currentQty !== newQty;
-    if (!wasPaused && !priceChanged && !qtyChanged) continue;
-
-    shopifyUpdateCount++;
-    await shopifyUpdateListingQueue.add(
-      "shopify-update-listing",
-      { listingId: sl.id, price: pricing.salePrice, qty: newQty },
-      { jobId: `shopify-update-listing-${sl.id}-${Date.now()}` }
-    );
-  }
+  // 5. ORTAK DEPO: Shopify listelemeleri — tedarikçi seçimi (AliExpress/CJ) + fiyat + adet
+  await syncShopifyListings(depotProductId, ali, (m) => void job.log(m));
 
   await job.log(
     `Tamam: ${product.aliId} | amazon güncelle=${updateCount} reaktive=${reactivateCount} ` +
-    `atlanan(histerezis)=${skipCount} | shopify güncelle=${shopifyUpdateCount}`
+    `atlanan(histerezis)=${skipCount}`
   );
 }
 

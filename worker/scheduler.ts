@@ -27,6 +27,7 @@ import {
   scraperUsageCheckQueue,
   shopifyPollOrdersQueue,
   shopifyStockIssuesQueue,
+  cjSuppliersQueue,
   metaPollCampaignsQueue,
 } from "@/lib/queues";
 
@@ -127,6 +128,12 @@ export async function setupScheduler(): Promise<void> {
     { repeat: { every: 60 * 60 * 1000 } }
   );
   console.log("[scheduler] shopify-stock-issues kuruldu: saatte bir");
+
+  // ── cj-suppliers: 2 saatte bir (CJ sourcing gönder/sorgula + stok/kargo tazele).
+  //    CJ_API_KEY yoksa job kendini atlar. ─────────────────────────────────────────
+  await clearRepeatableJobs(cjSuppliersQueue, "cj-suppliers");
+  await cjSuppliersQueue.add("cj-suppliers", {}, { repeat: { every: 2 * 60 * 60 * 1000 } });
+  console.log("[scheduler] cj-suppliers kuruldu: 2 saatte bir");
 
   // ── meta-poll-campaigns: her 30 dakika (harcama/gösterim/tıklama senkronu) ───
   await clearRepeatableJobs(metaPollCampaignsQueue, "meta-poll-campaigns");

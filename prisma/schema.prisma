@@ -516,10 +516,16 @@ model AmazonDepotProduct {
   // Shopify deposunda görünür, Amazon'a hiç yüklenmez (ABD viral sinyalinden
   // bulunan ürünler — Radar'ın 2026-07-22 ayrımı, bkz. urun-radari/CLAUDE.md)
   sourceChannel      String    @default("amazon")
+  // Shopify kanalında siparişin karşılanacağı tedarikçi: null = AliExpress,
+  // dolu = ProductSupplier (CJ). amazon-poll-product her taramada yeniden seçer
+  // (stok/maliyet → src/lib/cj/logic.ts chooseShopifySource).
+  shopifySupplierId  String?
   lastScrapedAt      DateTime?
   createdAt          DateTime  @default(now())
 
   listings AmazonListing[]
+  suppliers        ProductSupplier[]
+  sourcingRequests SupplierSourcingRequest[]
 
   // Tablo hâlâ tek/paylaşılan ama sourceChannel'a göre görünüm ayrılıyor:
   // Amazon admin/oto-yükleme SADECE sourceChannel="amazon" görür, Shopify
@@ -948,4 +954,59 @@ model ImportedListing {
   @@index([userId, matchStatus])
   @@index([ebayAccountId, matchStatus])
   @@index([matchStatus, trackingEnabled])
+}
+
+// ─── Tedarikçi seçenekleri (CJ Dropshipping) ─────────────────────────────────
+// Ortak depo ürününün AliExpress dışındaki tedarikçisi. Ürün başına BİR KEZ
+// bulunur, tüm kullanıcılar paylaşır. Stok/kargo cj-suppliers worker'ıyla tazelenir.
+model ProductSupplier {
+  id                String    @id @default(cuid())
+  depotProductId    String
+  provider          String    @default("cj")
+  externalProductId String
+  externalVariantId String
+  variantSku        String?
+  // Ürün fiyatı + çıkış deposundan ABD'ye en ucuz kargo (USD)
+  costUsd           Float
+  shippingUsd       Float?
+  logisticName      String?
+  shippingDays      String?
+  // Gönderim deposu ülkesi (US = 2-5 gün, CN = 7-15 gün)
+  fromCountryCode   String?
+  stockQty          Int       @default(0)
+  // in_stock | low | out
+  stockStatus       String    @default("out")
+  lastCheckedAt     DateTime?
+  lastError         String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  depotProduct AmazonDepotProduct @relation(fields: [depotProductId], references: [id], onDelete: Cascade)
+
+  @@unique([depotProductId, provider, externalVariantId])
+  @@index([depotProductId])
+  @@index([lastCheckedAt])
+}
+
+// CJ'ye "bu ürünü bul" (sourcing) talepleri — ürün başına sağlayıcı başına bir talep.
+model SupplierSourcingRequest {
+  id                String   @id @default(cuid())
+  depotProductId    String
+  provider          String   @default("cj")
+  externalRequestId String?
+  // pending | found | failed | submit_failed
+  status            String   @default("pending")
+  failReason        String?
+  // Satıcının "Request sourcing" tıklamasıyla mı açıldı (yoksa sistem otomatik)
+  requestedByUserId String?
+  // CJ'ye son gönderim anı — günlük gönderim limiti buna göre sayılır
+  submittedAt       DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  depotProduct AmazonDepotProduct @relation(fields: [depotProductId], references: [id], onDelete: Cascade)
+
+  @@unique([depotProductId, provider])
+  @@index([status])
+  @@index([submittedAt])
 }
