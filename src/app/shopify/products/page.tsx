@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Loader2, Clapperboard, Megaphone, Copy, Check, ChevronDown, Package, Rocket,
+  Loader2, Clapperboard, Megaphone, Copy, Check, ChevronDown, Package, Rocket, Truck,
 } from "lucide-react";
 import { PageHeader, InfoCard, StatusBadge, SHOPIFY_ACCENT } from "@/components/shopify/shared";
 import type { CampaignDraft } from "@/lib/campaign-draft";
+import { SuppliersPanel } from "@/components/shopify/suppliers-panel";
 
 interface ListingRow {
   id: string;
@@ -69,6 +70,7 @@ function ListingCard({ listing }: { listing: ListingRow }) {
   const [draftBusy, setDraftBusy] = useState(false);
   const [draftErr, setDraftErr] = useState("");
   const [open, setOpen] = useState(false);
+  const [suppliersOpen, setSuppliersOpen] = useState(false);
 
   async function makeDraft() {
     setDraftBusy(true); setDraftErr("");
@@ -135,8 +137,17 @@ function ListingCard({ listing }: { listing: ListingRow }) {
           {draft ? "Kampanya Taslağı" : "AI Kampanya Taslağı"}
           {draft && <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />}
         </button>
+        <button
+          onClick={() => setSuppliersOpen(!suppliersOpen)}
+          className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3 py-2 text-white bg-white/5 border border-white/10 hover:bg-white/10 transition-colors"
+        >
+          <Truck className="h-3.5 w-3.5" /> Tedarikçiler
+          <ChevronDown className={`h-3.5 w-3.5 transition-transform ${suppliersOpen ? "rotate-180" : ""}`} />
+        </button>
         {draftErr && <p className="text-xs text-red-400 self-center">{draftErr}</p>}
       </div>
+
+      {suppliersOpen && <SuppliersPanel listingId={listing.id} />}
 
       {draft && open && <DraftView draft={draft} listingId={listing.id} metaConnected={listing.shopifyAccount.metaConnected} />}
     </div>

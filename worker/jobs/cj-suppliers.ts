@@ -1,6 +1,8 @@
 // cj-suppliers worker — 2 saatte bir, CJ Dropshipping tedarikçi katmanı:
 //   1) Shopify'a yüklenmiş ama CJ karşılığı olmayan ürünler için CJ'ye sourcing
-//      ("bu ürünü bul") talebi gönder (günlük limitli).
+//      ("bu ürünü bul") talebi gönder (günlük limitli). Satıcının Ürünlerim'de
+//      "CJ'de ara" ile istedikleri (status=queued) önce gider; o tıklama ayrıca
+//      yalnız gönderim yapan anlık bir tur tetikler (_trigger: "sourcing").
 //   2) Bekleyen talepleri sorgula; bulunanları ProductSupplier olarak kaydet.
 //   3) Kayıtlı tedarikçilerin stok/fiyat/kargosunu tazele; satılabilirlik ya da
 //      maliyet değiştiyse ürünün Shopify listelemelerini HEMEN yeniden senkronla
@@ -58,28 +60,60 @@ function errText(err: unknown): string {
 }
 
 // ── 1) Sourcing talebi gönder ────────────────────────────────────────────────
-async function submitSourcing(log: Log): Promise<void> {
+type SourcingCandidate = { id: string; aliId: string; title: string | null; imageUrl: string | null; aliCostUsd: number };
+const CANDIDATE_SELECT = { id: true, aliId: true, title: true, imageUrl: true, aliCostUsd: true } as const;
+
+/** Satıcının "CJ'de ara" ile istediği talepler — otomatik adaylardan ÖNCE gönderilir. */
+async function queuedCandidates(take: number, log: Log): Promise<SourcingCandidate[]> {
+  const queued = await prisma.supplierSourcingRequest.findMany({
+    where: { provider: "cj", status: "queued" },
+    select: { id: true, depotProduct: { select: CANDIDATE_SELECT } },
+    orderBy: { updatedAt: "asc" },
+    take,
+  });
+  const ready: SourcingCandidate[] = [];
+  for (const q of queued) {
+    if (q.depotProduct.imageUrl) {
+      ready.push(q.depotProduct);
+      continue;
+    }
+    // Görselsiz ürün CJ'ye gönderilemez — sırada sonsuza dek beklemesin
+    await prisma.supplierSourcingRequest.update({
+      where: { id: q.id },
+      data: { status: "failed", failReason: "Ürün görseli yok" },
+    });
+    log(`Sourcing atlandı (görsel yok): ${q.depotProduct.aliId}`);
+  }
+  return ready;
+}
+
+async function submitSourcing(log: Log, onlyQueued = false): Promise<void> {
   const sentToday = await prisma.supplierSourcingRequest.count({
     where: { provider: "cj", submittedAt: { gte: new Date(Date.now() - DAY_MS) } },
   });
   const budget = SOURCING_DAILY_LIMIT - sentToday;
   if (budget <= 0) return;
 
+  const queued = await queuedCandidates(budget, log);
   const retryCutoff = new Date(Date.now() - RESUBMIT_FAILED_SUBMIT_AFTER_MS);
-  const candidates = await prisma.amazonDepotProduct.findMany({
-    where: {
-      ...ON_SHOPIFY,
-      imageUrl: { not: null },
-      OR: [
-        { sourcingRequests: { none: { provider: "cj" } } },
-        { sourcingRequests: { some: { provider: "cj", status: "submit_failed", submittedAt: { lt: retryCutoff } } } },
-      ],
-    },
-    select: { id: true, aliId: true, title: true, imageUrl: true, aliCostUsd: true },
-    // En çok mağazada satılan ürün önce
-    orderBy: { shopifyListings: { _count: "desc" } },
-    take: budget,
-  });
+  const auto =
+    onlyQueued || budget - queued.length <= 0
+      ? []
+      : await prisma.amazonDepotProduct.findMany({
+          where: {
+            ...ON_SHOPIFY,
+            imageUrl: { not: null },
+            OR: [
+              { sourcingRequests: { none: { provider: "cj" } } },
+              { sourcingRequests: { some: { provider: "cj", status: "submit_failed", submittedAt: { lt: retryCutoff } } } },
+            ],
+          },
+          select: CANDIDATE_SELECT,
+          // En çok mağazada satılan ürün önce
+          orderBy: { shopifyListings: { _count: "desc" } },
+          take: budget - queued.length,
+        });
+  const candidates = [...queued, ...auto];
 
   let sent = 0;
   for (const p of candidates) {
@@ -87,7 +121,7 @@ async function submitSourcing(log: Log): Promise<void> {
     try {
       const sourcingId = await createCjSourcing({
         productName: p.title ?? `AliExpress product ${p.aliId}`,
-        productImage: p.imageUrl as string,
+        productImage: p.imageUrl as string, // adaylar görselli olarak seçildi
         productUrl: `https://www.aliexpress.com/item/${p.aliId}.html`,
         priceUsd: p.aliCostUsd,
         thirdProductId: p.aliId,
@@ -340,6 +374,11 @@ async function processCjSuppliers(job: Job<CjSuppliersJobData>): Promise<void> {
   const log: Log = (msg) => void job.log(msg);
   if (!isCjConfigured()) {
     log("CJ_API_KEY tanımlı değil — atlandı");
+    return;
+  }
+  // Satıcının "CJ'de ara" tıklaması: yalnız sıradaki talepleri hemen gönder
+  if (job.data._trigger === "sourcing") {
+    await submitSourcing(log, true);
     return;
   }
   // Sıra: önce yeni bulunanlar (anında stok tazelemesiyle), sonra eski tedarikçiler, en son yeni talepler
