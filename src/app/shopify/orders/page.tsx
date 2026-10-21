@@ -25,11 +25,28 @@ interface OrderRow {
   stockIssueStatus: string | null;
   stockIssueDeadline: string | null;
   stockIssueError: string | null;
+  autoFulfillStatus: string | null;
+  autoFulfillError: string | null;
+  fulfillChargedUsd: number | null;
+  trackingNumber: string | null;
+  trackingCompany: string | null;
   shopifyCreatedAt: string;
   shopifyAccount: { shopDomain: string };
 }
 
 const NEEDS_DECISION = new Set(["open", "contacted", "manual_required", "refund_failed"]);
+
+// Otomatik sipariş (CJ) durumları — satıcının anlayacağı dille
+const AUTO_FULFILL_TEXT: Record<string, { label: string; color: string }> = {
+  pending: { label: "Otomatik sipariş sırada", color: "#3b82f6" },
+  placing: { label: "Tedarikçiye veriliyor", color: "#3b82f6" },
+  unknown: { label: "Tedarikçi yanıtı bekleniyor", color: "#3b82f6" },
+  awaiting_balance: { label: "Bakiye yetersiz", color: "#f59e0b" },
+  placed: { label: "Tedarikçiye verildi", color: "#22c55e" },
+  shipped: { label: "Kargoda", color: "#22c55e" },
+  manual: { label: "Elle vermen gerek", color: "#f59e0b" },
+  failed: { label: "Otomatik sipariş verilemedi", color: "#ef4444" },
+};
 
 const SOURCING_TEXT: Record<string, { label: string; color: string }> = {
   ok: { label: "Kaynak hazır", color: "#22c55e" },
@@ -100,6 +117,7 @@ export default function ShopifyOrdersPage() {
 
 function OrderCard({ order, onChanged }: { order: OrderRow; onChanged: () => void }) {
   const sourcing = SOURCING_TEXT[order.sourcingStatus] ?? SOURCING_TEXT.unlinked;
+  const autoFulfill = order.autoFulfillStatus ? AUTO_FULFILL_TEXT[order.autoFulfillStatus] : undefined;
   const date = new Date(order.shopifyCreatedAt).toLocaleString("tr-TR", {
     day: "2-digit",
     month: "2-digit",
@@ -144,7 +162,22 @@ function OrderCard({ order, onChanged }: { order: OrderRow; onChanged: () => voi
         </Badge>
         {order.financialStatus && <Badge color="#94a3b8">{prettyStatus(order.financialStatus)}</Badge>}
         {order.fulfillmentStatus && <Badge color="#94a3b8">{prettyStatus(order.fulfillmentStatus)}</Badge>}
+        {autoFulfill && <Badge color={autoFulfill.color}>{autoFulfill.label}</Badge>}
       </div>
+
+      {(order.trackingNumber || order.fulfillChargedUsd !== null) && (
+        <p className="text-[11px] text-slate-400 mt-2">
+          {order.trackingNumber && (
+            <>Takip: <span className="text-slate-200 font-mono">{order.trackingNumber}</span>
+              {order.trackingCompany && ` (${order.trackingCompany})`}</>
+          )}
+          {order.trackingNumber && order.fulfillChargedUsd !== null && " · "}
+          {order.fulfillChargedUsd !== null && <>Bakiyeden düşen: ${order.fulfillChargedUsd.toFixed(2)}</>}
+        </p>
+      )}
+      {order.autoFulfillError && ["manual", "failed", "awaiting_balance", "placed"].includes(order.autoFulfillStatus ?? "") && (
+        <p className="text-[11px] text-amber-400/80 mt-1">{order.autoFulfillError}</p>
+      )}
 
       {order.lineItems.length > 0 && (
         <div className="mt-3 space-y-1.5">

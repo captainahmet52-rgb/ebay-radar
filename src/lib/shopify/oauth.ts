@@ -13,7 +13,17 @@ import { createHmac, timingSafeEqual } from "crypto";
 
 /** Admin API izinleri: ürün yaz/oku, stok yaz/oku, sipariş oku. */
 // write_orders: stok yokken siparişi iptal + iade (orderCancel) için.
-export const SHOPIFY_SCOPES = "read_products,write_products,read_inventory,write_inventory,read_orders,write_orders";
+// *_merchant_managed_fulfillment_orders: otomatik siparişte takip numarasıyla "gönderildi".
+export const SHOPIFY_SCOPES = [
+  "read_products",
+  "write_products",
+  "read_inventory",
+  "write_inventory",
+  "read_orders",
+  "write_orders",
+  "read_merchant_managed_fulfillment_orders",
+  "write_merchant_managed_fulfillment_orders",
+].join(",");
 
 export function isShopifyConfigured(): boolean {
   return Boolean(process.env.SHOPIFY_APP_KEY && process.env.SHOPIFY_APP_SECRET);

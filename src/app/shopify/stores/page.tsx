@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Store, Plug, Trash2, Loader2 } from "lucide-react";
+import { Store, Plug, Trash2, Loader2, Truck } from "lucide-react";
 import { PageHeader, InfoCard, Card, SHOPIFY_ACCENT } from "@/components/shopify/shared";
 
 interface ShopifyAccountRow {
@@ -13,6 +13,7 @@ interface ShopifyAccountRow {
   plan: string;
   productLimit: number;
   listingCount: number;
+  autoFulfillEnabled: boolean;
 }
 
 interface PlanRow {
@@ -171,6 +172,7 @@ function StoresContent() {
                     </button>
                   </div>
                 </div>
+                <AutoFulfillToggle accountId={a.id} enabled={a.autoFulfillEnabled} onChange={load} />
                 {/* Paket seçimi — Shopify Billing açıkken görünür; ödeme Shopify
                     admin onayıyla alınır (deneme biten/donan mağazayı canlandırır) */}
                 {plans.length > 0 && a.accessState !== "active" && (
@@ -229,6 +231,67 @@ function PlanPicker({ accountId, plans, currentPlan }: { accountId: string; plan
               : <>{p.name} · ${p.priceUsd}/ay · {p.productLimit} ürün</>}
           </button>
         ))}
+      </div>
+      {err && <p className="text-xs text-red-400 mt-2">{err}</p>}
+    </div>
+  );
+}
+
+function AutoFulfillToggle({ accountId, enabled, onChange }: { accountId: string; enabled: boolean; onChange: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  async function toggle() {
+    const next = !enabled;
+    if (next && !confirm(
+      "Otomatik sipariş açılsın mı?\n\nBundan sonra gelen ödenmiş siparişler tedarikçiden (CJ) otomatik verilir, " +
+      "ürün + kargo tutarı bakiyenden düşer. Takip numarası gelince müşteriye Shopify'dan kargo e-postası gider.\n\n" +
+      "Açmadan önce gelmiş siparişlere dokunulmaz."
+    )) return;
+    setBusy(true); setErr("");
+    try {
+      const res = await fetch(`/api/shopify/accounts/${accountId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ autoFulfillEnabled: next }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { setErr(j.error ?? "Kaydedilemedi — tekrar dene"); return; }
+      onChange();
+    } catch {
+      setErr("Bağlantı hatası — tekrar dene");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 pt-4 border-t border-white/5">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold flex items-center gap-2">
+            <Truck className="h-4 w-4" style={{ color: SHOPIFY_ACCENT }} /> Otomatik sipariş
+          </p>
+          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+            {enabled
+              ? "Açık — ödenmiş siparişler tedarikçiden otomatik verilir, tutar bakiyenden düşer."
+              : "Kapalı — siparişleri sen veriyorsun. Açarsan tedarikçiden otomatik verilir."}
+          </p>
+        </div>
+        <button
+          onClick={toggle}
+          disabled={busy}
+          role="switch"
+          aria-checked={enabled}
+          aria-label="Otomatik sipariş"
+          className="relative w-11 h-6 rounded-full flex-shrink-0 transition-colors disabled:opacity-50"
+          style={{ background: enabled ? SHOPIFY_ACCENT : "rgba(255,255,255,0.1)" }}
+        >
+          <span
+            className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform"
+            style={{ transform: enabled ? "translateX(20px)" : "translateX(0)" }}
+          />
+        </button>
       </div>
       {err && <p className="text-xs text-red-400 mt-2">{err}</p>}
     </div>

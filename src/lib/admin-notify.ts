@@ -171,3 +171,41 @@ export async function notifyStockManualRequired(userId: string, orderName: strin
     userEmail: user?.email ?? null,
   });
 }
+
+/**
+ * Shopify otomatik siparişi (CJ) verilemedi → admin'e KRİTİK uyarı. En olası
+ * sebepler: sahibin CJ cüzdanı boş, CJ siparişi reddetti (adres/kargo), ürün kalktı.
+ * Müşterinin siparişi beklemede — elle verilmeli ya da sorun giderilmeli.
+ */
+/**
+ * Otomatik siparişte ELLE BAKILMASI gereken durum (para tutarsızlığı, uzun süre
+ * belirsiz kalan sipariş, Shopify'a kargo bildirilemedi). "failed" uyarısından ayrı
+ * türdür — okunmamış eski bir hata uyarısı bunu gizlemesin.
+ */
+export async function notifyAutoFulfillAttention(
+  userId: string,
+  orderName: string,
+  detail: string,
+  // Para tutarsızlığı gibi kritik durumlar kendi türüyle gelir (tekrarlayan uyarılar gizlemesin)
+  kind: "attention" | "charge_missing" = "attention"
+): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  await createIfNotDuplicate({
+    type: `shopify_auto_fulfill_${kind}`,
+    title: "Shopify otomatik sipariş: elle kontrol gerekli",
+    message: `${user?.email ?? userId} mağazasındaki ${orderName} siparişi: ${detail}`,
+    userId,
+    userEmail: user?.email ?? null,
+  });
+}
+
+export async function notifyAutoFulfillFailed(userId: string, orderName: string, detail: string): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  await createIfNotDuplicate({
+    type: "shopify_auto_fulfill_failed",
+    title: "Shopify otomatik siparişi verilemedi",
+    message: `${user?.email ?? userId} mağazasındaki ${orderName} siparişi CJ'den otomatik verilemedi: ${detail}. Bakiye kesildiyse iade edildi. CJ cüzdanını ve siparişi kontrol edin.`,
+    userId,
+    userEmail: user?.email ?? null,
+  });
+}

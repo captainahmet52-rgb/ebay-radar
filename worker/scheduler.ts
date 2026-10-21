@@ -27,6 +27,7 @@ import {
   scraperUsageCheckQueue,
   shopifyPollOrdersQueue,
   shopifyStockIssuesQueue,
+  shopifyAutoFulfillQueue,
   cjSuppliersQueue,
   metaPollCampaignsQueue,
 } from "@/lib/queues";
@@ -134,6 +135,12 @@ export async function setupScheduler(): Promise<void> {
   await clearRepeatableJobs(cjSuppliersQueue, "cj-suppliers");
   await cjSuppliersQueue.add("cj-suppliers", {}, { repeat: { every: 2 * 60 * 60 * 1000 } });
   console.log("[scheduler] cj-suppliers kuruldu: 2 saatte bir");
+
+  // ── shopify-auto-fulfill: 15 dakikada bir (açık mağazalarda ödenmiş siparişi CJ'den
+  //    ver, belirsizleri düzelt, takip numarasını Shopify'a yaz). CJ yoksa atlar. ───
+  await clearRepeatableJobs(shopifyAutoFulfillQueue, "shopify-auto-fulfill");
+  await shopifyAutoFulfillQueue.add("shopify-auto-fulfill", {}, { repeat: { every: 15 * 60 * 1000 } });
+  console.log("[scheduler] shopify-auto-fulfill kuruldu: 15 dakikada bir");
 
   // ── meta-poll-campaigns: her 30 dakika (harcama/gösterim/tıklama senkronu) ───
   await clearRepeatableJobs(metaPollCampaignsQueue, "meta-poll-campaigns");

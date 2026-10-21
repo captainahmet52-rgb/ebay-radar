@@ -19,7 +19,9 @@ export class CjApiError extends Error {
   constructor(
     message: string,
     public code: number | null,
-    public requestId: string | null
+    public requestId: string | null,
+    /** HTTP durumu — 5xx yanıtı "reddedildi" değil BELİRSİZ sayılır */
+    public httpStatus: number | null = null
   ) {
     super(message);
     this.name = "CjApiError";
@@ -56,6 +58,14 @@ async function waitForSlot(): Promise<void> {
   const slot = Math.max(now, state.__cjNextSlot ?? 0);
   state.__cjNextSlot = slot + MIN_INTERVAL_MS;
   if (slot > now) await sleep(slot - now);
+}
+
+/** Hız limiti ya da token sorunu — CJ işi reddetmedi, sonra tekrar denenebilir. */
+export function isTransientCjError(err: unknown): boolean {
+  if (!(err instanceof CjApiError)) return false;
+  const body = { message: err.message } as CjEnvelope<unknown>;
+  const status = err.httpStatus ?? 0;
+  return isRateLimited(status, body) || isAuthError(status, body);
 }
 
 function isRateLimited(status: number, body: CjEnvelope<unknown> | null): boolean {
@@ -168,7 +178,8 @@ export async function cjRequest<T>(
     throw new CjApiError(
       `CJ ${method} ${path} hatası: ${body?.message ?? `HTTP ${status}`}`,
       body?.code ?? null,
-      body?.requestId ?? null
+      body?.requestId ?? null,
+      status
     );
   }
 }

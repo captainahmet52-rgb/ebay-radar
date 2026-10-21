@@ -22,6 +22,7 @@ export const GET = requireAuth(async (_req, { userId }) => {
       plan: true,
       productLimit: true,
       metaPixelId: true,
+      autoFulfillEnabled: true,
       feedToken: true,
       createdAt: true,
       _count: { select: { listings: true } },

@@ -287,6 +287,24 @@ export const cjSuppliersQueue = createQueue<CjSuppliersJobData, void, string>("c
   },
 });
 
+// ─── Shopify Otomatik Sipariş (CJ'den ver + takip numarasını Shopify'a yaz) ───
+export interface ShopifyAutoFulfillJobData {
+  _trigger?: string;
+}
+
+export const shopifyAutoFulfillQueue = createQueue<ShopifyAutoFulfillJobData, void, string>(
+  "shopify-auto-fulfill",
+  {
+    connection,
+    defaultJobOptions: {
+      // Para hareketi var: job TEKRARLANMAZ — belirsizlikleri bir sonraki tur reconcile eder
+      attempts: 1,
+      removeOnComplete: { count: 50 },
+      removeOnFail: { count: 100 },
+    },
+  }
+);
+
 // ─── Meta Kampanya Senkronu (harcama/gösterim/tıklama metrikleri) ─────────────
 export interface MetaPollCampaignsJobData {
   _trigger?: string;
