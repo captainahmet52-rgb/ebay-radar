@@ -87,7 +87,12 @@ async function processAmazonPollProduct(job: Job<AmazonPollProductJobData>): Pro
     },
   });
 
-  if (!product || product.status === "paused") return;
+  // Duraklatılmış (stok yok / fiyat sıçraması / bayat) ürünler YENİDEN taranır —
+  // dispatcher'ın auto-recovery'si saatte bir bunları kuyruğa koyar; burada erken
+  // dönülürse stok geri geldiğinde ürün (ve Shopify reklamı) asla geri açılmazdı.
+  // Fiyat sıçramasında yeni maliyet zaten kaydedildiği için ikinci okuma aynı
+  // fiyatı teyit ederse listing yeni fiyatla (marj korunarak) geri açılır.
+  if (!product || product.status === "rejected") return;
 
   // 1. AliExpress'ten taze veri (API yoksa job fail olur — beklenen)
   const ali = await fetchAliExpressProduct(product.aliId);
