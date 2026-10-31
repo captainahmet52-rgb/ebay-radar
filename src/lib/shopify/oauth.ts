@@ -23,6 +23,9 @@ export const SHOPIFY_SCOPES = [
   "write_orders",
   "read_merchant_managed_fulfillment_orders",
   "write_merchant_managed_fulfillment_orders",
+  // API ile oluşan ürün satış kanalına ayrıca yayınlanmalı (publishablePublish)
+  "read_publications",
+  "write_publications",
 ].join(",");
 
 export function isShopifyConfigured(): boolean {

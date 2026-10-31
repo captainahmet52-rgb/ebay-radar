@@ -505,6 +505,9 @@ model AmazonDepotProduct {
   // Nano Banana ile 3 temiz görsel (stüdyo/kullanım/yakın çekim) + Kling kısa video
   aiImageUrls        Json?
   aiVideoUrl         String?   @db.Text
+  // AI ÜRÜN METNİ (ortak depo — ürün başına BİR KEZ): başlık, açıklama, maddeler,
+  // SEO, etiketler (src/lib/shopify/product-copy.ts). null = henüz üretilmedi.
+  aiCopy             Json?
   // Radar
   radarScore         Int?      // 0-100
   // hot | normal | dead

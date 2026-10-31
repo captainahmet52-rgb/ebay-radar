@@ -12,6 +12,7 @@ import {
   setShopifyProductStatus,
 } from "@/lib/shopify/products";
 import { ensureProductMedia } from "@/lib/ugc-video/product-media";
+import { ensureProductCopy } from "@/lib/shopify/product-copy";
 import { pauseAdsForListing, resumeAdsForListing } from "@/lib/meta/listing-ads";
 import type { ShopifyUpdateListingJobData } from "@/lib/queues";
 
@@ -47,8 +48,12 @@ async function processShopifyUpdateListing(job: Job<ShopifyUpdateListingJobData>
         imageUrls: listing.product.imageUrl ? [listing.product.imageUrl] : [],
       }));
 
+      // AI ürün metni (başlık/açıklama/SEO — ortak depoda önbellekli). Üretilemezse
+      // temizlenmiş tedarikçi başlığıyla devam edilir; yükleme durmaz.
+      const copy = await ensureProductCopy(listing.productId, (m) => void job.log(m));
+
       const ids = await createShopifyProduct(shopDomain, token, {
-        title: listing.product.title ?? `AliExpress Ürünü ${listing.product.aliId}`,
+        ...copy,
         imageUrls: media.imageUrls,
         price,
         qty,
@@ -62,9 +67,10 @@ async function processShopifyUpdateListing(job: Job<ShopifyUpdateListingJobData>
           salePrice: price,
           currentQty: qty,
           status: "active",
-          lastError: null,
+          lastError: ids.publishError ?? null,
         },
       });
+      if (ids.publishError) job.log(ids.publishError);
       job.log(`Oluşturuldu: listing=${listingId} | ${ids.productId} | $${price.toFixed(2)} | Qty=${qty}`);
       return;
     }
