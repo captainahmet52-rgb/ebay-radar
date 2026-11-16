@@ -10,6 +10,8 @@
 import { prisma } from "@/lib/prisma";
 import { runBatched, DB_CONCURRENCY } from "@/lib/batch";
 
+import type { DemandEvidence } from "@/lib/shopify/why-product";
+
 /** Radar'ın gönderdiği kazanan ürün (skorlanmış, marka-güvenli). Doğrulama şeması: lib/amazon-depot-intake.ts */
 export interface AmazonDepotIntakeItem {
   aliId: string;
@@ -31,6 +33,9 @@ export interface AmazonDepotIntakeItem {
   // deposunda görünür, Amazon'a hiç yüklenmez. Eski Radar payload'ları bu
   // alanı göndermeyebilir — "amazon" varsayılır (önceki davranışla aynı).
   sourceChannel?: "amazon" | "shopify";
+  // "Neden bu ürün?" kanıtı (viral keşiften gelen ürünlerde)
+  demandEvidence?: DemandEvidence[];
+  searchQuery?: string;
 }
 
 /**
@@ -74,6 +79,9 @@ async function upsertOne(it: AmazonDepotIntakeItem): Promise<void> {
     amazonSoldByAmazon: it.amazonSoldByAmazon ?? false,
     radarScore: it.radarScore,
     sourceChannel: it.sourceChannel ?? "amazon",
+    // Kanıt yalnız gönderildiyse yazılır — sonraki kanıtsız tur eskisini silmesin
+    ...(it.demandEvidence && it.demandEvidence.length > 0 ? { demandEvidence: it.demandEvidence } : {}),
+    ...(it.searchQuery ? { searchQuery: it.searchQuery } : {}),
     lastScrapedAt: new Date(),
   };
   await prisma.amazonDepotProduct.upsert({

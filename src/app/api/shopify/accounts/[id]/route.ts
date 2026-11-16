@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { isCjConfigured } from "@/lib/cj/client";
+import { autoUploadSettingsSchema } from "@/lib/shopify/auto-upload";
+import { shopifyAutoUploadQueue } from "@/lib/queues";
 import { z } from "zod";
 
 const patchSchema = z
@@ -11,18 +13,20 @@ const patchSchema = z
     // Otomatik sipariş (CJ) — sipariş tutarı satıcının bakiyesinden düşer
     autoFulfillEnabled: z.boolean().optional(),
   })
-  .refine((d) => d.metaPixelId !== undefined || d.autoFulfillEnabled !== undefined, {
+  // Otomatik ürün akışı ayarları (açık/kapalı + kurallar)
+  .merge(autoUploadSettingsSchema)
+  .refine((d) => Object.values(d).some((v) => v !== undefined), {
     message: "Değiştirilecek alan yok",
   });
 
-/** PATCH /api/shopify/accounts/[id] — hesap ayarları (Meta Pixel ID, otomatik sipariş). */
+/** PATCH /api/shopify/accounts/[id] — hesap ayarları (Meta Pixel ID, otomatik sipariş, otomatik ürün akışı). */
 export const PATCH = requireAuth(async (req, { userId, params }) => {
   const { id } = await params;
 
   const body = await req.json().catch(() => null);
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Geçersiz ayar (Pixel ID yalnız rakam olmalı)" }, { status: 400 });
+    return NextResponse.json({ error: "Geçersiz ayar — değerleri kontrol et" }, { status: 400 });
   }
 
   const account = await prisma.shopifyAccount.findFirst({ where: { id, userId } });
@@ -30,7 +34,7 @@ export const PATCH = requireAuth(async (req, { userId, params }) => {
     return NextResponse.json({ error: "Mağaza bulunamadı veya erişim yetkiniz yok" }, { status: 404 });
   }
 
-  const { metaPixelId, autoFulfillEnabled } = parsed.data;
+  const { metaPixelId, autoFulfillEnabled, ...autoUpload } = parsed.data;
   if (autoFulfillEnabled && !isCjConfigured()) {
     return NextResponse.json({ error: "Otomatik sipariş henüz açılamıyor — tedarikçi bağlantısı kurulmadı" }, { status: 409 });
   }
@@ -47,9 +51,17 @@ export const PATCH = requireAuth(async (req, { userId, params }) => {
             autoFulfillEnabledAt: autoFulfillEnabled ? new Date() : null,
           }
         : {}),
+      ...Object.fromEntries(Object.entries(autoUpload).filter(([, v]) => v !== undefined)),
     },
-    select: { id: true, metaPixelId: true, autoFulfillEnabled: true },
+    select: { id: true, metaPixelId: true, autoFulfillEnabled: true, autoUploadEnabled: true },
   });
+
+  // Akış yeni açıldıysa 3 saatlik turu bekletme — bu mağaza için hemen bir tur
+  if (autoUpload.autoUploadEnabled && !account.autoUploadEnabled) {
+    await shopifyAutoUploadQueue
+      .add("shopify-auto-upload", { shopifyAccountId: id }, { jobId: `shopify-auto-upload-now-${id}-${Date.now()}` })
+      .catch((err: unknown) => console.warn("[shopify-accounts] otomatik akış turu kuyruğa eklenemedi:", err));
+  }
 
   return NextResponse.json({ ok: true, account: updated });
 });

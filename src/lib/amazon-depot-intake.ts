@@ -2,6 +2,7 @@
 // Tek bozuk ürün 500'lük partinin TAMAMINI reddetmesin diye ürün başına doğrulanır;
 // geçerliler kaydedilir, geçersizler aliId'leriyle Radar'a geri bildirilir.
 import { z } from "zod";
+import { DemandEvidenceSchema, MAX_EVIDENCE } from "@/lib/shopify/why-product";
 
 export const AmazonDepotItemSchema = z.object({
   aliId: z.string().min(1).max(64),
@@ -19,6 +20,13 @@ export const AmazonDepotItemSchema = z.object({
   amazonSoldByAmazon: z.boolean().optional(),
   radarScore: z.number().min(0).max(100),
   sourceChannel: z.enum(["amazon", "shopify"]).optional(),
+  // "Neden bu ürün?" — eski Radar sürümleri göndermez. Fazlası kesilir (ürün reddedilmez).
+  demandEvidence: z
+    .array(DemandEvidenceSchema)
+    .max(50)
+    .transform((a) => a.slice(0, MAX_EVIDENCE))
+    .optional(),
+  searchQuery: z.string().min(1).max(120).optional(),
 });
 
 export type AmazonDepotIntakeItem = z.infer<typeof AmazonDepotItemSchema>;

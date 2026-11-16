@@ -305,6 +305,24 @@ export const shopifyAutoFulfillQueue = createQueue<ShopifyAutoFulfillJobData, vo
   }
 );
 
+// ─── Shopify Otomatik Ürün Akışı (depodan kurallara uyan ürünleri yükle) ───────
+export interface ShopifyAutoUploadJobData {
+  shopifyAccountId?: string; // undefined → akışı açık tüm mağazalar
+}
+
+export const shopifyAutoUploadQueue = createQueue<ShopifyAutoUploadJobData, void, string>(
+  "shopify-auto-upload",
+  {
+    connection,
+    defaultJobOptions: {
+      // Tekrar denenmez: bir sonraki tur zaten 3 saat sonra; yarım tur limiti aşmaz
+      attempts: 1,
+      removeOnComplete: { count: 50 },
+      removeOnFail: { count: 100 },
+    },
+  }
+);
+
 // ─── Meta Kampanya Senkronu (harcama/gösterim/tıklama metrikleri) ─────────────
 export interface MetaPollCampaignsJobData {
   _trigger?: string;

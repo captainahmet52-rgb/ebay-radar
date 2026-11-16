@@ -28,6 +28,7 @@ import {
   shopifyPollOrdersQueue,
   shopifyStockIssuesQueue,
   shopifyAutoFulfillQueue,
+  shopifyAutoUploadQueue,
   cjSuppliersQueue,
   metaPollCampaignsQueue,
 } from "@/lib/queues";
@@ -141,6 +142,12 @@ export async function setupScheduler(): Promise<void> {
   await clearRepeatableJobs(shopifyAutoFulfillQueue, "shopify-auto-fulfill");
   await shopifyAutoFulfillQueue.add("shopify-auto-fulfill", {}, { repeat: { every: 15 * 60 * 1000 } });
   console.log("[scheduler] shopify-auto-fulfill kuruldu: 15 dakikada bir");
+
+  // ── shopify-auto-upload: 3 saatte bir (otomatik ürün akışı açık mağazalara depodan
+  //    kurallara uyan yeni ürünleri yükler; günlük adet + paket limiti aşılmaz). ───
+  await clearRepeatableJobs(shopifyAutoUploadQueue, "shopify-auto-upload");
+  await shopifyAutoUploadQueue.add("shopify-auto-upload", {}, { repeat: { every: 3 * 60 * 60 * 1000 } });
+  console.log("[scheduler] shopify-auto-upload kuruldu: 3 saatte bir");
 
   // ── meta-poll-campaigns: her 30 dakika (harcama/gösterim/tıklama senkronu) ───
   await clearRepeatableJobs(metaPollCampaignsQueue, "meta-poll-campaigns");

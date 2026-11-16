@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Search, Star, UploadCloud } from "lucide-react";
 import { PageHeader, InfoCard, SHOPIFY_ACCENT } from "@/components/shopify/shared";
+import { WhyProductButton, type WhyProduct } from "@/components/shopify/why-product-card";
 
 interface DepotRow {
   id: string;
@@ -15,6 +16,7 @@ interface DepotRow {
   suggestedPrice: number;
   estimatedProfitUsd: number;
   adCostUsd: number;
+  why: WhyProduct;
 }
 
 interface AccountOpt {
@@ -137,6 +139,7 @@ export default function ShopifyDepotPage() {
                 </div>
                 <div className="p-3.5 flex flex-col flex-1">
                   <p className="text-xs font-medium leading-snug line-clamp-2 flex-1">{p.title ?? "—"}</p>
+                  <WhyProductButton why={p.why} />
                   <div className="flex items-center gap-2 mt-2 text-[11px] text-slate-500">
                     <span className="flex items-center gap-0.5">
                       <Star className="h-3 w-3 fill-current text-amber-400" /> {p.aliRating.toFixed(1)}

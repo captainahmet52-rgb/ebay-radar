@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { shopifyUpdateListingQueue } from "@/lib/queues";
-import { calculateShopifyPrice } from "@/lib/shopify/pricing";
-import { determineAmazonQty } from "@/lib/amazon-repricer";
+import { createShopifyListingFromDepot } from "@/lib/shopify/listing-create";
 import { hasStoreAccess } from "@/lib/store-access";
 import { z } from "zod";
 
@@ -59,44 +56,16 @@ export const POST = requireAuth(async (req, { userId }) => {
     );
   }
 
-  const pricing = calculateShopifyPrice(product.aliCostUsd, product.aliShippingUsd);
-  const qty = determineAmazonQty(
-    product.aliStockStatus as "in_stock" | "low" | "out" | "unknown",
-    product.aliStockQty
-  );
-  if (qty === 0) {
-    return NextResponse.json({ error: "Ürünün AliExpress stoğu şu an yok — yüklenemez" }, { status: 409 });
+  const result = await createShopifyListingFromDepot({ userId, accountId, product, source: "manual" });
+  if (!result.ok) {
+    return result.reason === "duplicate"
+      ? NextResponse.json({ error: "Bu ürün bu mağazaya zaten yüklü" }, { status: 409 })
+      : NextResponse.json({ error: "Ürünün AliExpress stoğu şu an yok — yüklenemez" }, { status: 409 });
   }
-
-  let listing;
-  try {
-    listing = await prisma.shopifyListing.create({
-      data: {
-        userId,
-        shopifyAccountId: accountId,
-        productId,
-        salePrice: pricing.salePrice,
-        currentQty: qty,
-        status: "active",
-      },
-    });
-  } catch (err) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      return NextResponse.json({ error: "Bu ürün bu mağazaya zaten yüklü" }, { status: 409 });
-    }
-    throw err;
-  }
-
-  // Gerçek Shopify ürün oluşturma asenkron (worker) — API hızlı döner
-  await shopifyUpdateListingQueue.add(
-    "shopify-update-listing",
-    { listingId: listing.id, price: pricing.salePrice, qty },
-    { jobId: `shopify-create-listing-${listing.id}` }
-  );
 
   return NextResponse.json({
     ok: true,
-    listing: { id: listing.id, salePrice: pricing.salePrice, qty },
-    estimatedProfitUsd: pricing.estimatedProfitUsd,
+    listing: { id: result.listingId, salePrice: result.salePrice, qty: result.qty },
+    estimatedProfitUsd: result.estimatedProfitUsd,
   });
 });

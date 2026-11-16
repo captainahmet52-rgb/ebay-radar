@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { calculateShopifyPrice } from "@/lib/shopify/pricing";
+import { buildProfitBreakdown, parseDemandEvidence, supplyTrustLine } from "@/lib/shopify/why-product";
 
 /**
  * GET /api/shopify/depot — ORTAK DEPO'nun kullanıcıya açık görünümü.
  * Admin deposundan (GET /api/amazon/depot) farkı: radar istihbaratı (BSR, satıcı
  * sayısı, skor) SIZDIRILMAZ; yalnız seçim için gereken alanlar + önerilen satış
- * fiyatı/kâr döner. Kullanıcı buradan seçip "Shopify'a Yükle" der.
+ * fiyatı/kâr + "Neden bu ürün?" kartı (talep kanıtı, tedarik güveni, kâr dökümü) döner. Kullanıcı buradan seçip "Shopify'a Yükle" der.
  */
 export const GET = requireAuth(async (req) => {
   const { searchParams } = new URL(req.url);
@@ -39,6 +40,7 @@ export const GET = requireAuth(async (req) => {
         aliOrders: true,
         aliRating: true,
         aliStockStatus: true,
+        demandEvidence: true,
       },
       orderBy: [{ aliOrders: "desc" }, { createdAt: "desc" }],
       skip: (page - 1) * PAGE_SIZE,
@@ -50,10 +52,16 @@ export const GET = requireAuth(async (req) => {
     total,
     page,
     pageSize: PAGE_SIZE,
-    products: products.map((p) => {
+    products: products.map(({ demandEvidence, ...p }) => {
       const pricing = calculateShopifyPrice(p.aliCostUsd, p.aliShippingUsd);
       return {
         ...p,
+        // "Neden bu ürün?" kartı
+        why: {
+          evidence: parseDemandEvidence(demandEvidence),
+          supply: supplyTrustLine(p.aliOrders, p.aliRating),
+          profit: buildProfitBreakdown(pricing),
+        },
         suggestedPrice: pricing.salePrice,
         // reklam SONRASI net kâr (reklam = tahmini oran; gerçek veri mağazaya yüklenince)
         estimatedProfitUsd: pricing.estimatedProfitUsd,

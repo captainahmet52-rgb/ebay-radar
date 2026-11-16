@@ -4,8 +4,9 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Store, Plug, Trash2, Loader2, Truck } from "lucide-react";
 import { PageHeader, InfoCard, Card, SHOPIFY_ACCENT } from "@/components/shopify/shared";
+import { AutoUploadPanel, type AutoUploadSettings } from "@/components/shopify/auto-upload-panel";
 
-interface ShopifyAccountRow {
+interface ShopifyAccountRow extends AutoUploadSettings {
   id: string;
   shopDomain: string;
   accessState: "trial" | "active" | "frozen";
@@ -173,6 +174,7 @@ function StoresContent() {
                   </div>
                 </div>
                 <AutoFulfillToggle accountId={a.id} enabled={a.autoFulfillEnabled} onChange={load} />
+                <AutoUploadPanel accountId={a.id} settings={a} onChange={load} />
                 {/* Paket seçimi — Shopify Billing açıkken görünür; ödeme Shopify
                     admin onayıyla alınır (deneme biten/donan mağazayı canlandırır) */}
                 {plans.length > 0 && a.accessState !== "active" && (
