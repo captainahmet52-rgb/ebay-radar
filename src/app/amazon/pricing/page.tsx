@@ -128,7 +128,12 @@ export default async function AmazonPricingPage({
 
       <p className="text-center text-slate-600 text-xs">
         Satın alma işlemi canlı destek üzerinden tamamlanır — &quot;Satın Al&quot;a tıkla,
-        sohbet açılır. Her paket tek bir Amazon hesabı içindir; istediğin zaman iptal edebilirsin.
+        sohbet açılır. Her paket tek bir Amazon hesabı içindir ve 1 ay geçerlidir.{" "}
+        <strong className="text-slate-500">Otomatik ödeme çekilmez</strong>; yenileme yalnız senin
+        onayınla yapılır.{" "}
+        <a href="/terms#ucretler" className="underline">
+          Ücret ve iptal koşulları
+        </a>
       </p>
     </div>
   );

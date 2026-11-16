@@ -161,6 +161,7 @@ interface VideoJob {
 function VideoGenerator({ listingId }: { listingId: string }) {
   const [charFile, setCharFile] = useState<File | null>(null);
   const [charPreview, setCharPreview] = useState("");
+  const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [quality, setQuality] = useState<"standard" | "pro">("standard");
   const [seconds, setSeconds] = useState<15 | 30 | 45>(15);
   const [priceTable, setPriceTable] = useState<Record<string, Record<number, number>> | null>(null);
@@ -197,12 +198,13 @@ function VideoGenerator({ listingId }: { listingId: string }) {
   }
 
   async function generate() {
-    if (!listingId || !charFile) return;
+    if (!listingId || !charFile || !rightsConfirmed) return;
     setBusy(true); setErr(""); setJob(null);
     try {
       // 1. Karakter fotoğrafını yükle
       const fd = new FormData();
       fd.append("image", charFile);
+      fd.append("rightsConfirmed", String(rightsConfirmed));
       const up = await fetch("/api/shopify/ugc-video/character", { method: "POST", body: fd });
       const upJson = await up.json();
       if (!up.ok || !upJson.url) { setErr(upJson.error ?? "Fotoğraf yüklenemedi"); return; }
@@ -287,7 +289,7 @@ function VideoGenerator({ listingId }: { listingId: string }) {
 
             <button
               onClick={generate}
-              disabled={busy || !charFile || (job?.status === "processing")}
+              disabled={busy || !charFile || !rightsConfirmed || (job?.status === "processing")}
               className="px-5 py-2.5 rounded-xl text-sm font-bold text-black disabled:opacity-50 inline-flex items-center gap-2"
               style={{ background: SHOPIFY_ACCENT }}
             >
@@ -295,6 +297,21 @@ function VideoGenerator({ listingId }: { listingId: string }) {
               {busy ? "Başlatılıyor..." : `Video Üret${price ? ` · $${price.toFixed(2)}` : ""}`}
             </button>
           </div>
+          <label className="mt-3 flex items-start gap-2 text-xs text-slate-400 cursor-pointer max-w-xl">
+            <input
+              type="checkbox"
+              checked={rightsConfirmed}
+              onChange={(e) => setRightsConfirmed(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded"
+            />
+            <span>
+              Bu fotoğraf bana ait ya da kullanma iznim var. Fotoğraftaki kişi, reklamda kullanılmasına
+              izin verdi. Başkasına ait veya telifli görsel yüklemiyorum.{" "}
+              <a href="/terms#kullanici-icerigi" target="_blank" className="underline">
+                Kullanıcı içeriği kuralları
+              </a>
+            </span>
+          </label>
           {err && <p className="text-xs text-red-400 mt-3">{err}</p>}
 
           {/* İş durumu */}

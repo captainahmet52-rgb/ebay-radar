@@ -232,6 +232,13 @@ function PlanPicker({ accountId, plans, currentPlan }: { accountId: string; plan
           </button>
         ))}
       </div>
+      <p className="text-[11px] text-slate-500 mt-2.5">
+        Abonelik iptal edilene kadar <strong className="text-slate-400">her ay otomatik yenilenir</strong> ve
+        Shopify faturana eklenir. Uygulamayı mağazandan kaldırarak istediğin an iptal edebilirsin.{" "}
+        <a href="/terms#ucretler" target="_blank" className="underline">
+          Ücret ve iptal koşulları
+        </a>
+      </p>
       {err && <p className="text-xs text-red-400 mt-2">{err}</p>}
     </div>
   );

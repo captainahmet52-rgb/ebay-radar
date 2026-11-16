@@ -181,14 +181,15 @@ export default function RegisterPage() {
               className="mt-0.5 h-4 w-4 rounded border-slate-600 bg-slate-800 text-violet-500 focus:ring-violet-500 focus:ring-offset-slate-900"
             />
             <span>
+              {/* KVKK: aydınlatma metni "kabul" edilmez, okunduğu bildirilir — sözleşmeden ayrı */}
               <Link href="/terms" target="_blank" className="text-violet-400 hover:text-violet-300 underline">
                 Kullanım Şartları
-              </Link>{" "}
-              ve{" "}
-              <Link href="/privacy" target="_blank" className="text-violet-400 hover:text-violet-300 underline">
-                Gizlilik Politikası
               </Link>
-              &apos;nı okudum, kabul ediyorum.
+              &apos;nı kabul ediyorum. Kişisel verilerimin işlenmesine ilişkin{" "}
+              <Link href="/privacy" target="_blank" className="text-violet-400 hover:text-violet-300 underline">
+                KVKK Aydınlatma Metni
+              </Link>
+              &apos;ni okudum.
             </span>
           </label>
 

@@ -26,5 +26,12 @@ export const SITE = {
   ],
 } as const;
 
-export const absoluteUrl = (path = ""): string =>
+/** KVKK veri sorumlusu ve hukuki iletişim (şirket yok — gerçek kişi olarak işletiliyor). */
+export const LEGAL = {
+  controller: "Ahmet Kadir Atlı",
+  email: "captainahmet52@gmail.com",
+  updated: "16 Kasım 2026",
+} as const;
+
+export const absoluteUrl =(path = ""): string =>
   `${SITE.url}${path.startsWith("/") ? path : `/${path}`}`;

@@ -1,36 +1,41 @@
 "use client";
 
-import Script from "next/script";
+import { useEffect, useState } from "react";
+import { MessageCircle } from "lucide-react";
+import {
+  isSupportChatConfigured,
+  openSupportChat,
+  SUPPORT_CHAT_LOADED_EVENT,
+} from "@/lib/open-support-chat";
 
 /**
- * Tawk.to canlı destek widget'ı (sağ alt köşede sohbet balonu).
+ * Canlı destek düğmesi (sağ alt köşe). Tawk.to scripti sayfa açılışında DEĞİL,
+ * kullanıcı tıklayınca yüklenir — KVKK: ziyaretçinin IP'si izinsiz yurt dışına
+ * gitmesin. Yüklendikten sonra Tawk'ın kendi balonu devralır, bu düğme gizlenir.
  *
- * ID Coolify env'den okunur: `NEXT_PUBLIC_TAWK_ID = "propertyId/widgetId"`
- * (tawk.to panelinde Admin → Channels → Chat Widget'taki embed src'nin
- *  `https://embed.tawk.to/` sonrası kısmı).
- *
- * ID yoksa hiçbir şey render edilmez → kurulana kadar güvenle pasif kalır.
- * Tawk ID gizli değildir (sayfada public embed edilir), bu yüzden NEXT_PUBLIC uygundur.
+ * ID Coolify env'den okunur: `NEXT_PUBLIC_TAWK_ID = "propertyId/widgetId"`.
+ * ID yoksa hiçbir şey render edilmez.
  */
 export function TawkWidget() {
-  const tawkId = process.env.NEXT_PUBLIC_TAWK_ID;
-  if (!tawkId) return null;
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    const onLoaded = () => setLoaded(true);
+    window.addEventListener(SUPPORT_CHAT_LOADED_EVENT, onLoaded);
+    return () => window.removeEventListener(SUPPORT_CHAT_LOADED_EVENT, onLoaded);
+  }, []);
+
+  if (!isSupportChatConfigured() || loaded) return null;
 
   return (
-    // lazyOnload: sohbet balonu sayfanın kendi JS'iyle yarışmasın, tarayıcı
-    // boşa düşünce yüklensin — ilk açılış hızı için kritik.
-    <Script id="tawk-to" strategy="lazyOnload">
-      {`
-        var Tawk_API=Tawk_API||{}, Tawk_LoadStart=new Date();
-        (function(){
-          var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
-          s1.async=true;
-          s1.src='https://embed.tawk.to/${tawkId}';
-          s1.charset='UTF-8';
-          s1.setAttribute('crossorigin','*');
-          s0.parentNode.insertBefore(s1,s0);
-        })();
-      `}
-    </Script>
+    <button
+      type="button"
+      onClick={openSupportChat}
+      title="Sohbet, yurt dışındaki tawk.to hizmeti üzerinden açılır"
+      className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-violet-600 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-violet-500"
+    >
+      <MessageCircle className="h-4 w-4" />
+      Canlı destek
+    </button>
   );
 }

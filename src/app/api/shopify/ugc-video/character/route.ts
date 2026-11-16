@@ -36,6 +36,14 @@ export const POST = requireAuth(async (req, { userId }) => {
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "Görsel dosyası gerekli (image alanı)" }, { status: 400 });
   }
+  // Telif/kişilik hakkı: kullanıcı görseli kullanma hakkı olduğunu beyan etmeli
+  // (bkz. /terms "Kullanıcı İçeriği"; yer sağlayıcı olarak beyan + şikayette kaldırma)
+  if (form?.get("rightsConfirmed") !== "true") {
+    return NextResponse.json(
+      { error: "Fotoğrafı kullanma hakkın olduğunu onaylaman gerekiyor" },
+      { status: 400 }
+    );
+  }
   if (!ALLOWED.has(file.type)) {
     return NextResponse.json({ error: "Yalnız JPG/PNG/WEBP kabul edilir" }, { status: 400 });
   }
