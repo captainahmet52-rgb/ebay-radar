@@ -13,6 +13,7 @@ interface AccountRow {
   accessState: string;
   metaConnected: boolean;
   metaBusinessName: string | null;
+  metaAutoStopLosers: boolean;
 }
 
 interface CampaignRow {
@@ -26,6 +27,9 @@ interface CampaignRow {
   clicks: number;
   lastSyncAt: string | null;
   lastError: string | null;
+  optVerdict: string | null;
+  optNote: string | null;
+  ordersAttributed: number;
   metaAccount: { adAccountId: string; businessName: string | null };
   listing: { product: { title: string | null; imageUrl: string | null } };
 }
@@ -109,6 +113,70 @@ function MetaContent() {
   );
 }
 
+// Optimizasyon kararının rengi (src/lib/meta/optimizer.ts)
+const VERDICT_COLOR: Record<string, string> = {
+  learning: "#94a3b8",
+  ok: "#94a3b8",
+  winning: "#22c55e",
+  losing: "#f87171",
+  kill: "#f87171",
+};
+
+function LossGuardToggle({ accountId, enabled }: { accountId: string; enabled: boolean }) {
+  const [on, setOn] = useState(enabled);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  async function toggle() {
+    const next = !on;
+    setBusy(true); setErr("");
+    try {
+      const res = await fetch(`/api/shopify/accounts/${accountId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ metaAutoStopLosers: next }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { setErr(j.error ?? "Kaydedilemedi"); return; }
+      setOn(next);
+    } catch {
+      setErr("Bağlantı hatası — tekrar dene");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mb-4 rounded-xl bg-white/5 border border-white/5 p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">Zarar koruması</p>
+          <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+            {on
+              ? "Açık — satış getirmeden ya da her satışta zarar ettirerek para yakan kampanya otomatik durdurulur. Bütçe asla otomatik artırılmaz."
+              : "Kapalı — zarar eden kampanyalar yalnız işaretlenir, durdurmak sana kalır."}
+          </p>
+        </div>
+        <button
+          onClick={toggle}
+          disabled={busy}
+          role="switch"
+          aria-checked={on}
+          aria-label="Zarar koruması"
+          className="relative w-11 h-6 rounded-full flex-shrink-0 transition-colors disabled:opacity-50"
+          style={{ background: on ? SHOPIFY_ACCENT : "rgba(255,255,255,0.1)" }}
+        >
+          <span
+            className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform"
+            style={{ transform: on ? "translateX(20px)" : "translateX(0)" }}
+          />
+        </button>
+      </div>
+      {err && <p className="text-xs text-red-400 mt-2">{err}</p>}
+    </div>
+  );
+}
+
 function AccountMetaCard({ account, metaConfigured }: { account: AccountRow; metaConfigured: boolean }) {
   const [pixel, setPixel] = useState(account.metaPixelId ?? "");
   const [saving, setSaving] = useState(false);
@@ -159,6 +227,7 @@ function AccountMetaCard({ account, metaConfigured }: { account: AccountRow; met
           </a>
         )}
       </div>
+      {account.metaConnected && <LossGuardToggle accountId={account.id} enabled={account.metaAutoStopLosers} />}
       {!metaConfigured && !account.metaConnected && (
         <p className="text-xs text-amber-400/80 mb-4">Meta uygulaması sunucuda henüz yapılandırılmadı.</p>
       )}
@@ -224,8 +293,13 @@ function CampaignCard({ campaign, onChange }: { campaign: CampaignRow; onChange:
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium truncate">{campaign.headline ?? campaign.name}</p>
           <p className="text-xs text-slate-500 mt-0.5">
-            ${campaign.dailyBudgetUsd}/gün · {campaign.impressions} gösterim · {campaign.clicks} tıklama · ${campaign.spendUsd.toFixed(2)} harcandı
+            ${campaign.dailyBudgetUsd}/gün · {campaign.impressions} gösterim · {campaign.clicks} tıklama · ${campaign.spendUsd.toFixed(2)} harcandı · {campaign.ordersAttributed} satış
           </p>
+          {campaign.optNote && (
+            <p className="text-[11px] mt-1" style={{ color: VERDICT_COLOR[campaign.optVerdict ?? ""] ?? "#94a3b8" }}>
+              {campaign.optNote}
+            </p>
+          )}
           {campaign.lastError && <p className="text-[11px] text-red-400/80 mt-1 truncate">{campaign.lastError}</p>}
         </div>
         <StatusBadge status={campaign.status === "ACTIVE" ? "active" : "paused"} />

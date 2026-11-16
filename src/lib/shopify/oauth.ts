@@ -26,6 +26,10 @@ export const SHOPIFY_SCOPES = [
   // API ile oluşan ürün satış kanalına ayrıca yayınlanmalı (publishablePublish)
   "read_publications",
   "write_publications",
+  // Mağaza kurulumu: iade/kargo/iletişim politikaları + Hakkımızda/SSS/İletişim sayfaları
+  "write_legal_policies",
+  "read_online_store_pages",
+  "write_online_store_pages",
 ].join(",");
 
 export function isShopifyConfigured(): boolean {

@@ -1,11 +1,13 @@
 // meta-poll-campaigns worker — MetaCampaign performans metriklerini senkronlar
-// (harcama/gösterim/tıklama) ve gerekirse uzun ömürlü token'ı yeniler.
+// (harcama/gösterim/tıklama), gerekirse uzun ömürlü token'ı yeniler, sonra
+// kampanyaları siparişlerle karşılaştırıp optimize eder (zarar koruması).
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { prisma } from "@/lib/prisma";
 import { encryptToken, decryptToken } from "@/lib/crypto";
 import { getCampaignInsights } from "@/lib/meta/campaigns";
 import { refreshLongLivedToken } from "@/lib/meta/oauth";
+import { optimizeCampaigns } from "@/lib/meta/optimize-campaigns";
 import type { MetaPollCampaignsJobData } from "@/lib/queues";
 
 // Token 60 gün geçerli — 10 güne kalınca yenile (freeze-amazon-accounts'taki
@@ -69,6 +71,10 @@ async function processMetaPollCampaigns(job: Job<MetaPollCampaignsJobData>): Pro
   }
 
   job.log(`${campaigns.length} kampanya senkronlandı, ${failed} hata`);
+
+  // Senkron biter bitmez güncel harcamayla değerlendir
+  const opt = await optimizeCampaigns((m) => void job.log(m));
+  job.log(`Optimizasyon: ${opt.evaluated} kampanya değerlendirildi, ${opt.paused} zarar korumasıyla durduruldu`);
 }
 
 export function createMetaPollCampaignsWorker(connection: ConnectionOptions): Worker {

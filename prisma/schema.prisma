@@ -646,6 +646,10 @@ model ShopifyAccount {
   autoUploadMaxCostUsd  Float     @default(30)  // ürün + kargo maliyeti tavanı
   autoUploadLastRunAt   DateTime?
   autoUploadLastResult  String?
+  // MAĞAZA KURULUMU: satıcının girdileri + önizlenen içerik (uygulama BU içeriği
+  // yazar — AI metni önizlemeyle aynı kalsın) ve son uygulama anı
+  storeSetupDraft       Json?
+  storeSetupAppliedAt   DateTime?
   // Katalog feed'i için gizli erişim anahtarı (feed URL'i tahmin edilemesin)
   feedToken            String    @unique @default(cuid())
   // Sipariş çekme imleci: son başarılı sipariş senkronu (worker/jobs/shopify-poll-orders)
@@ -675,6 +679,9 @@ model MetaAccount {
   adAccountId          String    // "act_XXXXXXXXX"
   businessName         String?
   pageId               String?   // reklam kreatifi için Facebook Page ID
+  // Zarar koruması: siparişsiz/zararına harcayan kampanyayı otomatik durdurur
+  // (yalnız durdurur — bütçe artırma hiçbir zaman otomatik değil)
+  autoStopLosers       Boolean   @default(true)
   createdAt            DateTime  @default(now())
 
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -710,6 +717,16 @@ model MetaCampaign {
   // yok/duraklatıldı). Ürün geri gelince YALNIZ bu işaretli olanlar yeniden açılır —
   // kullanıcının elle durdurduğu kampanyaya dokunulmaz.
   autoPausedReason String?
+  // OPTİMİZASYON (src/lib/meta/optimizer.ts): learning | kill | losing | winning | ok
+  optVerdict       String?
+  optNote          String?
+  // Kampanya açıldıktan sonra bu ürünün aldığı sipariş sayısı (ürün bazında)
+  ordersAttributed Int       @default(0)
+  // Zarar koruması bu kampanyayı durdurduysa anı ve o andaki harcama — satıcı yeniden
+  // açarsa kararına saygı: koruma ancak bu harcamanın üstüne yeni bir eşik kadar
+  // daha harcanınca tekrar devreye girer
+  lossGuardPausedAt DateTime?
+  lossGuardSpendUsd Float?
   createdAt      DateTime  @default(now())
 
   user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)

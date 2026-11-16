@@ -12,6 +12,8 @@ const patchSchema = z
     metaPixelId: z.string().regex(/^\d{5,20}$/).nullable().optional(),
     // Otomatik sipariş (CJ) — sipariş tutarı satıcının bakiyesinden düşer
     autoFulfillEnabled: z.boolean().optional(),
+    // Meta zarar koruması (siparişsiz/zararına harcayan kampanyayı otomatik durdurur)
+    metaAutoStopLosers: z.boolean().optional(),
   })
   // Otomatik ürün akışı ayarları (açık/kapalı + kurallar)
   .merge(autoUploadSettingsSchema)
@@ -34,9 +36,20 @@ export const PATCH = requireAuth(async (req, { userId, params }) => {
     return NextResponse.json({ error: "Mağaza bulunamadı veya erişim yetkiniz yok" }, { status: 404 });
   }
 
-  const { metaPixelId, autoFulfillEnabled, ...autoUpload } = parsed.data;
+  const { metaPixelId, autoFulfillEnabled, metaAutoStopLosers, ...autoUpload } = parsed.data;
   if (autoFulfillEnabled && !isCjConfigured()) {
     return NextResponse.json({ error: "Otomatik sipariş henüz açılamıyor — tedarikçi bağlantısı kurulmadı" }, { status: 409 });
+  }
+
+  // Meta zarar koruması: 409 kontrollerinden SONRA yazılır (yarım kayıt olmasın)
+  if (metaAutoStopLosers !== undefined) {
+    const meta = await prisma.metaAccount.updateMany({
+      where: { shopifyAccountId: id, userId },
+      data: { autoStopLosers: metaAutoStopLosers },
+    });
+    if (meta.count === 0) {
+      return NextResponse.json({ error: "Önce Meta hesabını bağla" }, { status: 409 });
+    }
   }
 
   // Yalnız gönderilen alanlar değişir (biri değişirken diğeri silinmesin)

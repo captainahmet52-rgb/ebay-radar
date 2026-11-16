@@ -33,7 +33,7 @@ export const GET = requireAuth(async (_req, { userId }) => {
       feedToken: true,
       createdAt: true,
       _count: { select: { listings: true } },
-      metaAccount: { select: { businessName: true, adAccountId: true } },
+      metaAccount: { select: { businessName: true, adAccountId: true, autoStopLosers: true } },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -51,6 +51,7 @@ export const GET = requireAuth(async (_req, { userId }) => {
       listingCount: a._count.listings,
       metaConnected: Boolean(a.metaAccount),
       metaBusinessName: a.metaAccount?.businessName ?? null,
+      metaAutoStopLosers: a.metaAccount?.autoStopLosers ?? true,
     })),
   });
 });
