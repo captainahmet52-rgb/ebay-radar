@@ -136,13 +136,38 @@ async function loadOrders() {
   renderOrders(r.data || []);
   const d = await chrome.storage.local.get("la_log");
   renderLog(d.la_log || []);
+  loadScanState();
 }
 
 $("refresh").addEventListener("click", loadOrders);
+// ── Amazon taraması durumu ──────────────────────────────────────────────────
+function timeText(ms) {
+  return new Date(ms).toLocaleString([], { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+}
+
+async function loadScanState() {
+  const r = await bg({ action: "LA_SCAN_STATE" });
+  const box = $("scanState");
+  if (!r.ok) { box.textContent = ""; return; }
+  if (r.running) { box.textContent = `Tarama sürüyor: ${r.step || "…"}`; return; }
+  const parts = [];
+  const last = r.last;
+  if (last?.error) parts.push(`Son tarama hata: ${last.error}`);
+  else if (last?.at) parts.push(`Son tarama ${timeText(Date.parse(last.at))}: ${last.scanned} okundu, ${last.matched} eşleşti, ${last.trackingSent} takip yüklendi`);
+  if (r.nextAt) parts.push(`Sonraki: ${timeText(r.nextAt)}`);
+  box.textContent = parts.join(" · ");
+}
+
 $("track").addEventListener("click", async () => {
+  const btn = $("track");
+  btn.disabled = true;
+  $("scanState").textContent = "Tarama sürüyor… (sekmeler kendiliğinden açılıp kapanacak)";
   const r = await bg({ action: "LA_TRACK_SWEEP" });
-  if (r.ok) setMsg(r.count ? `${r.count} sipariş için takip aranıyor (arka planda)` : "Takip bekleyen sipariş yok");
-  else setMsg(r.error || "Başlatılamadı", false);
+  btn.disabled = false;
+  if (r.ok) setMsg(`${r.scanned} sipariş okundu · ${r.trackingSent} takip yüklendi`);
+  else setMsg(r.error || "Tarama başlatılamadı", false);
+  await loadScanState();
+  await loadOrders();
 });
 
 // ── Ayarlar ───────────────────────────────────────────────────────────────────
@@ -152,6 +177,7 @@ async function loadSettings() {
   $("token").value = s.token || "";
   $("apiBase").value = s.apiBase || "https://leanautomation.pro";
   $("autoPlace").checked = Boolean(s.autoPlace);
+  $("autoStart").checked = Boolean(s.autoStart);
 }
 
 $("save").addEventListener("click", async () => {
@@ -159,7 +185,7 @@ $("save").addEventListener("click", async () => {
   const apiBase = $("apiBase").value.trim() || "https://leanautomation.pro";
   if (token && !/^lean_ext_[A-Za-z0-9_-]{20,}$/.test(token)) { setMsg("Anahtar biçimi hatalı", false); return; }
   if (!/^https:\/\//.test(apiBase) && !/^http:\/\/localhost/.test(apiBase)) { setMsg("Panel adresi https olmalı", false); return; }
-  await chrome.storage.local.set({ [SETTINGS_KEY]: { token, apiBase, autoPlace: $("autoPlace").checked } });
+  await chrome.storage.local.set({ [SETTINGS_KEY]: { token, apiBase, autoPlace: $("autoPlace").checked, autoStart: $("autoStart").checked } });
   setMsg("Kaydedildi");
 });
 

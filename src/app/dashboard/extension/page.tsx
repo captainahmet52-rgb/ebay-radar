@@ -43,7 +43,8 @@ const features = [
   "Seçili ASIN'leri kopyala → panele \"Toplu ASIN\" ile yapıştır",
   "OTO SİPARİŞ: eBay siparişlerin eklentide listelenir → \"Siparişi ver\" → kendi Amazon hesabında alıcının adresiyle sipariş hazırlanır (ücretsiz)",
   "Adres güvenliği: ödeme sayfasında alıcı adı + posta kodu doğrulanır; istersen son onayı da eklenti verir",
-  "TAKİP: \"Takipleri çek\" → Amazon siparişindeki takip numarası okunur ve eBay'e yüklenir",
+  "YENİ SATIŞ BİLDİRİMİ: 15 dakikada bir kontrol — masaüstü bildirimine tıkla, sipariş Amazon'da hazırlansın (istersen tamamen kendiliğinden)",
+  "OTO TAKİP: 6 saatte bir Amazon \"Siparişlerim\" sabit sekmede taranır; elle verdiğin siparişler de eşleşir, takip numaraları eBay'e kendiliğinden yüklenir",
 ];
 
 export default function ExtensionPage() {
@@ -73,7 +74,7 @@ export default function ExtensionPage() {
       <div className="bg-gradient-to-br from-violet-600/15 to-blue-600/10 border border-violet-500/20 rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div>
           <p className="text-white font-semibold">Lean Automation — ASIN Grabber + Oto Sipariş</p>
-          <p className="text-sm text-slate-400 mt-1">Sürüm 0.5.0 · Chrome / Edge · ~25 KB</p>
+          <p className="text-sm text-slate-400 mt-1">Sürüm 0.6.0 · Chrome / Edge · ~30 KB</p>
         </div>
         <a
           href={EXTENSION_ZIP}

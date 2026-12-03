@@ -48,12 +48,14 @@
   <main class="body hidden" id="tab-orders">
     <p class="info">
       eBay siparişlerin burada. <b>Siparişi ver</b> → kendi Amazon hesabında alıcının adresine
-      sipariş hazırlanır. Kargoya verilince <b>Takipleri çek</b> → numara eBay'e yüklenir.
+      sipariş hazırlanır. Takipler <b>6 saatte bir kendiliğinden</b> taranır (Amazon "Siparişlerim"
+      sabit sekmede okunur, elle verdiğin siparişler de eşleşir). Beklemek istemezsen <b>Şimdi tara</b>.
     </p>
     <div class="actions">
       <button id="refresh" class="btn ghost">Yenile</button>
-      <button id="track" class="btn primary">Takipleri çek</button>
+      <button id="track" class="btn primary">Şimdi tara</button>
     </div>
+    <p class="log-line" id="scanState"></p>
     <div class="list orders" id="orders">
       <p class="empty">Yükleniyor…</p>
     </div>
@@ -73,6 +75,10 @@
     <label class="check">
       <input id="autoPlace" type="checkbox" />
       <span>Son onayı otomatik ver (adres alıcıyla eşleşirse "Siparişi ver"e kendisi basar)</span>
+    </label>
+    <label class="check">
+      <input id="autoStart" type="checkbox" />
+      <span>Yeni siparişi kendiliğinden hazırla (15 dk'da bir kontrol; kapalıysa sadece bildirim gelir, tıklayınca hazırlar)</span>
     </label>
     <div class="actions">
       <button id="save" class="btn primary">Kaydet</button>

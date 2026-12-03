@@ -1,10 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Lean Automation — ASIN Grabber + Oto Sipariş",
-  "version": "0.5.0",
-  "description": "Amazon'da kârlı ürünleri filtrele, ASIN topla. eBay siparişlerini kendi Amazon hesabınla tek tıkla ver, takip numarasını eBay'e yükle.",
+  "version": "0.6.0",
+  "description": "Amazon'da kârlı ürünleri filtrele, ASIN topla. eBay siparişlerini kendi Amazon hesabınla ver, yeni satışta bildirim al, takipleri otomatik eBay'e yükle.",
   "permissions": [
-    "storage"
+    "storage",
+    "alarms",
+    "notifications",
+    "scripting"
   ],
   "host_permissions": [
     "https://www.amazon.com/*",
@@ -20,7 +23,11 @@
   ],
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "Lean Automation"
+    "default_title": "Lean Automation",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
   },
   "background": {
     "service_worker": "background.js"
@@ -64,5 +71,10 @@
       "run_at": "document_idle",
       "all_frames": true
     }
-  ]
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
 }

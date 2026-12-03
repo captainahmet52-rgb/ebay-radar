@@ -6,7 +6,7 @@
 //   checkout → ödeme sayfası: adresi DOĞRULA (ad + posta kodu sayfada mı?);
 //              ayarda "son onay otomatik" açıksa ve adres doğruysa "Siparişi ver"
 //   thankyou → sipariş numarasını oku → panele bildir
-//   takip: order-details → "Track package" → takip no + kargo firması → panele
+//   (takip artık background.js'teki "Siparişlerim" taramasıyla okunur)
 (() => {
   if (window.__laAutoOrder) return;
   window.__laAutoOrder = true;
@@ -191,42 +191,6 @@
     await send({ action: "LA_FINISH_TASK", result: { ok: true, amazonOrderId: m[0] } });
   }
 
-  // ── Takip ────────────────────────────────────────────────────────────────────
-  function guessCarrier(number, text) {
-    const m = text.match(/(?:shipped with|delivered by|carrier|zustellung durch|versand mit)[:\s]+([A-Za-z][A-Za-z .]{1,30})/i);
-    if (m) return m[1].trim();
-    if (/^TBA/i.test(number)) return "Amazon";
-    if (/^1Z/i.test(number)) return "UPS";
-    if (/^9[2-5]\d{18,24}$/.test(number)) return "USPS";
-    if (/^\d{12}$|^\d{15}$/.test(number)) return "FedEx";
-    return "USPS";
-  }
-
-  function readTracking() {
-    const text = pageText();
-    const m = text.match(/(?:tracking id|tracking number|sendungsnummer|tracking-id|sendungs-id)[:\s#]*([A-Z0-9-]{8,40})/i);
-    if (!m) return null;
-    return { trackingNumber: m[1], carrier: guessCarrier(m[1], text) };
-  }
-
-  async function doTrackDetails() {
-    const direct = readTracking();
-    if (direct) return send({ action: "LA_FINISH_TASK", result: { ok: true, ...direct } });
-    const link = await waitFor(
-      () => document.querySelector('a[href*="ship-track"], a[href*="progress-tracker"], a[href*="track-package"]'),
-      10000
-    );
-    if (!link) return fail("Henüz kargoya verilmemiş");
-    await update({ step: "tracker" });
-    location.href = link.href;
-  }
-
-  async function doTracker() {
-    const t = await waitFor(readTracking, 15000);
-    if (!t) return fail("Takip numarası sayfada yok (henüz kargoda değil olabilir)");
-    await send({ action: "LA_FINISH_TASK", result: { ok: true, ...t } });
-  }
-
   // ── Yönlendirici ─────────────────────────────────────────────────────────────
   async function run() {
     const res = await send({ action: "LA_GET_TASK" });
@@ -249,10 +213,6 @@
         return doCheckout(task, res.autoPlace);
       }
       return;
-    }
-    if (task.kind === "track") {
-      if (task.step === "details") return doTrackDetails();
-      if (task.step === "tracker") return doTracker();
     }
   }
 

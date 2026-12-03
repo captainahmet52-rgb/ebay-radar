@@ -4,6 +4,9 @@
 //     adres ekle (varsayılan yap) → ürün sayfası "Şimdi Al" → ödeme sayfası (adres
 //     doğrulama, istenirse son onay) → sipariş no'yu panele bildir.
 //  3) TAKİP: verilen siparişlerin Amazon takip numarasını okuyup eBay'e yükletir.
+//  4) ZAMANLAYICI (0.6.0): chrome.alarms ile 15 dk'da bir yeni sipariş kontrolü
+//     (masaüstü bildirimi; "oto başlat" açıksa siparişi kendisi hazırlar) ve
+//     6 saatte bir takip taraması. MV3 service worker uyur; setInterval değil alarm.
 //
 // Panel API çağrıları YALNIZ buradan yapılır (content script'ler sayfanın CORS'una
 // takılır). Anahtar chrome.storage.local'da durur, hiçbir sayfaya verilmez.
@@ -11,13 +14,27 @@
 const STORAGE_KEY = "la_selected_asins";
 const SETTINGS_KEY = "la_settings";
 const TASK_KEY = "la_task"; // aktif görev (tek seferde bir sipariş/takip)
-const TRACK_QUEUE_KEY = "la_track_queue";
+const SCAN_KEY = "la_last_scan"; // son Amazon taraması özeti (popup gösterir)
 
 const DEFAULT_SETTINGS = {
   apiBase: "https://leanautomation.pro",
   token: "",
   autoPlace: false, // son onay ("Place your order") otomatik mi
+  autoStart: false, // yeni siparişi kendiliğinden hazırla (arka plan sekmesinde)
 };
+
+const ORDER_ALARM = "la_orders";
+const TRACK_ALARM = "la_track";
+const ORDER_PERIOD_MIN = 15;
+const TRACK_PERIOD_MIN = 6 * 60;
+const SEEN_KEY = "la_seen_orders"; // bildirimi gitmiş sipariş id'leri
+const SEEN_CAP = 300;
+// Kilit süresi: sipariş sekmesi son onayda unutulursa eklenti sonsuza kadar
+// kilitli kalmasın. Sipariş görevinin süresi dolunca YALNIZ yerel kilit kalkar,
+// panele "başarısız" yazılmaz — kullanıcı o sekmede sonradan onaylamış olabilir;
+// "failed" yazmak siparişi yeniden "Siparişi ver"e açar ve ÇİFT ALIM riski doğar.
+const STALE_ORDER_MS = 20 * 60_000;
+const SCAN_COOLDOWN_MS = 60_000; // üst üste basmaya karşı (Amazon'a otomat gibi görünmeyelim)
 
 const AMAZON_DOMAINS = {
   US: "https://www.amazon.com",
@@ -78,8 +95,21 @@ async function setTask(task) {
   else await chrome.storage.local.remove(TASK_KEY);
 }
 
-async function startOrder(order) {
-  const active = await getTask();
+/** Süresi dolmuş görevi temizler; canlı görev yoksa null döner. */
+async function getLiveTask() {
+  const task = await getTask();
+  if (!task) return null;
+  const age = Date.now() - (task.startedAt || 0);
+  if (task.kind === "order" && age > STALE_ORDER_MS) {
+    await setTask(null);
+    await addLog("Sipariş sekmesi 20 dk'dır bekliyordu, kilit kaldırıldı — panelden siparişi kontrol et");
+    return null;
+  }
+  return task;
+}
+
+async function startOrder(order, { background = false } = {}) {
+  const active = await getLiveTask();
   if (active) throw new Error("Önce açık olan sipariş işlemini bitir");
   if (!order?.product?.asin) throw new Error("Ürün ASIN'i yok");
   if (!order.shipTo?.name || !order.shipTo?.line1 || !order.shipTo?.zip) {
@@ -87,7 +117,7 @@ async function startOrder(order) {
   }
   await api(`/api/extension/orders/${order.id}`, "POST", { action: "claim" });
   const base = amazonBase(order.product.amazonMarket);
-  const tab = await chrome.tabs.create({ url: `${base}/a/addresses/add?ref=la_autoorder`, active: true });
+  const tab = await chrome.tabs.create({ url: `${base}/a/addresses/add?ref=la_autoorder`, active: !background });
   await setTask({
     kind: "order",
     step: "address",
@@ -110,60 +140,397 @@ async function finishTask(result) {
       } else {
         await api(`/api/extension/orders/${task.orderId}`, "POST", { action: "failed", error: String(result.error || "bilinmeyen hata").slice(0, 300) });
       }
-    } else if (task.kind === "track" && result.ok) {
-      await api(`/api/extension/orders/${task.orderId}`, "POST", {
-        action: "tracking",
-        trackingNumber: result.trackingNumber,
-        carrier: result.carrier,
-      });
     }
   } finally {
     await setTask(null);
     await notify(task, result);
-    if (task.kind === "track") {
-      if (task.tabId) chrome.tabs.remove(task.tabId).catch(() => {});
-      runNextTrack();
+    if (task.kind === "order" && (await getSettings()).autoStart) {
+      await maybeAutoStart().catch(() => {});
     }
   }
 }
 
-async function notify(task, result) {
+async function addLog(text) {
   const d = await chrome.storage.local.get("la_log");
   const log = Array.isArray(d.la_log) ? d.la_log : [];
-  const text =
-    task.kind === "order"
-      ? result.ok
-        ? `Sipariş verildi: ${result.amazonOrderId}`
-        : `Sipariş verilemedi: ${result.error}`
-      : result.ok
-        ? `Takip yüklendi: ${result.carrier} ${result.trackingNumber}`
-        : `Takip yok: ${result.error}`;
   log.unshift({ at: Date.now(), text });
   await chrome.storage.local.set({ la_log: log.slice(0, 20) });
 }
 
-// ── Takip taraması (verilmiş siparişler) ──────────────────────────────────────
-async function startTrackingSweep() {
-  const { data } = await api("/api/extension/orders");
-  const placed = (data || []).filter((o) => o.autoOrderStatus === "placed" && o.amazonOrderId);
-  await chrome.storage.local.set({ [TRACK_QUEUE_KEY]: placed.map((o) => ({ orderId: o.id, amazonOrderId: o.amazonOrderId, base: amazonBase(o.product?.amazonMarket) })) });
-  await runNextTrack();
-  return placed.length;
+/**
+ * Masaüstü bildirimi. Eski Chrome'larda notifications.create söz döndürmüyor;
+ * dönen değere .catch zincirlemek satırı patlatır — yan iş asıl işi durdurmasın.
+ */
+function toast(id, title, message) {
+  try {
+    const r = chrome.notifications.create(id, {
+      type: "basic",
+      iconUrl: chrome.runtime.getURL("icons/icon128.png"),
+      title,
+      message: String(message).slice(0, 200),
+      priority: 1,
+    });
+    if (r && typeof r.then === "function") r.then(() => {}, () => {});
+  } catch {
+    /* bildirim gösterilemedi — önemli değil */
+  }
 }
 
-async function runNextTrack() {
-  if (await getTask()) return;
-  const d = await chrome.storage.local.get(TRACK_QUEUE_KEY);
-  const queue = Array.isArray(d[TRACK_QUEUE_KEY]) ? d[TRACK_QUEUE_KEY] : [];
-  const next = queue.shift();
-  await chrome.storage.local.set({ [TRACK_QUEUE_KEY]: queue });
-  if (!next) return;
-  const tab = await chrome.tabs.create({
-    url: `${next.base}/gp/your-account/order-details?orderID=${encodeURIComponent(next.amazonOrderId)}`,
-    active: false,
-  });
-  await setTask({ kind: "track", step: "details", tabId: tab.id, ...next, startedAt: Date.now() });
+async function notify(task, result) {
+  const text = result.ok ? `Sipariş verildi: ${result.amazonOrderId}` : `Sipariş verilemedi: ${result.error}`;
+  await addLog(text);
+  toast(`la-done-${task.orderId}`, result.ok ? "Amazon siparişi verildi" : "Sipariş tamamlanamadı", text);
 }
+
+// ── Amazon taraması: "Siparişlerim" → eşleştirme → takip ─────────────────────
+// Sabit (pinned) "Siparişlerim" sekmesi okunur, sunucu eBay siparişleriyle
+// eşleştirir (elle verilen siparişler dahil), dönen takip sayfaları arka plan
+// sekmesinde açılıp takip no okunur ve eBay'e yüklenir. Sipariş görevinden
+// bağımsızdır: tarama sürerken sipariş verilebilir.
+const ORDERS_PATH = "/gp/css/order-history?timeFilter=months-3";
+const SCAN_MAX_PAGES = 5;
+const SCAN_PAGE_SIZE = 10;
+let scanning = false;
+let scanStep = "";
+
+function waitForTabLoad(tabId, timeoutMs = 45_000) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      chrome.tabs.onUpdated.removeListener(listener);
+      reject(new Error("Amazon sayfası zamanında yüklenmedi"));
+    }, timeoutMs);
+    const listener = (id, info) => {
+      if (id !== tabId || info.status !== "complete") return;
+      clearTimeout(timer);
+      chrome.tabs.onUpdated.removeListener(listener);
+      setTimeout(resolve, 1200); // Amazon bazı alanları yüklemeden sonra dolduruyor
+    };
+    chrome.tabs.onUpdated.addListener(listener);
+  });
+}
+
+async function execInTab(tabId, func, args = []) {
+  const [res] = await chrome.scripting.executeScript({ target: { tabId }, func, args });
+  return res?.result;
+}
+
+async function ensureOrdersTab(base) {
+  const [existing] = await chrome.tabs.query({ url: `${base}/gp/css/order-history*` });
+  if (existing) {
+    if (!existing.pinned) await chrome.tabs.update(existing.id, { pinned: true });
+    await chrome.tabs.reload(existing.id); // günlerdir açık sekme bayat olur
+    await waitForTabLoad(existing.id);
+    return existing.id;
+  }
+  const tab = await chrome.tabs.create({ url: `${base}${ORDERS_PATH}`, pinned: true, index: 0, active: false });
+  await waitForTabLoad(tab.id);
+  return tab.id;
+}
+
+/**
+ * Amazon "Siparişlerim" okuyucusu — sekmeye ENJEKTE edilir, kendi kendine yeter.
+ * Seçiciler gerçek sayfada ölçülmüş yapıya göre (ListFlow okuyucusundan uyarlandı,
+ * sahibinin izniyle). Amazon düzeni değişirse burası güncellenir.
+ */
+function parseOrdersInPage() {
+  const clean = (t) => (t || "").replace(/\s+/g, " ").trim();
+  // <br> satır sonu sayılır: düz textContent "RD N<br>AMITYVILLE" satırlarını yapıştırır
+  const textLines = (el) => {
+    if (!el) return [];
+    const out = [];
+    let buf = "";
+    const walk = (node) => {
+      for (const n of node.childNodes) {
+        if (n.nodeType === 3) buf += n.textContent;
+        else if (n.tagName === "BR") { out.push(buf); buf = ""; }
+        else walk(n);
+      }
+    };
+    walk(el);
+    out.push(buf);
+    return out.map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean);
+  };
+  const asinFrom = (href) => {
+    const m = /\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i.exec(href || "");
+    return m ? m[1].toUpperCase() : null;
+  };
+  const STATUS_RE = /^(delivered|arriving|arrives|shipped|out for delivery|now arriving|running late|delayed|refunded|return|cancell?ed)\b/i;
+
+  const cards = [...document.querySelectorAll(".order-header")]
+    .map((h) => h.closest(".a-box-group") || h.parentElement)
+    .filter(Boolean);
+
+  const orders = [];
+  for (const card of cards) {
+    const labelled = (name) => {
+      for (const li of card.querySelectorAll(".order-header__header-list-item")) {
+        if (clean(li.querySelector(".a-text-caps")?.textContent).toLowerCase() === name.toLowerCase()) {
+          const rows = [...li.querySelectorAll(".a-row")];
+          return clean(rows[rows.length - 1]?.textContent);
+        }
+      }
+      return null;
+    };
+    const amazonOrderId = clean(card.querySelector('.yohtmlc-order-id span[dir="ltr"]')?.textContent);
+    if (!/^\d{3}-\d{7}-\d{7}$/.test(amazonOrderId)) continue;
+
+    const preload = card.querySelector(".a-popover-preload");
+    const addressLines = preload
+      ? [...preload.querySelectorAll("h5, .a-row")].filter((el) => !el.querySelector("h5, .a-row")).flatMap((el) => textLines(el))
+      : [];
+    const shipToName = clean(card.querySelector(".yohtmlc-recipient .a-popover-trigger")?.textContent) || addressLines[0] || null;
+
+    // Bir sipariş birden çok pakete bölünebilir; iki takip adresi biçimi var
+    const trackingUrls = [...new Set(
+      [...card.querySelectorAll('a[href*="/gp/your-account/ship-track"], a[href*="/progress-tracker/package"]')]
+        .map((a) => a.getAttribute("href")).filter(Boolean).map((h) => new URL(h, location.origin).href)
+    )];
+
+    let deliveryStatus = null;
+    for (const el of card.querySelectorAll("span, div, h3, h4")) {
+      if (el.children.length > 1) continue;
+      const t = clean(el.textContent);
+      if (!t || t.length > 60 || !STATUS_RE.test(t)) continue;
+      if (/^delivered/i.test(t)) { deliveryStatus = t; break; }
+      if (!deliveryStatus) deliveryStatus = t;
+    }
+
+    const asins = [];
+    for (const box of card.querySelectorAll(".item-box")) {
+      const link = box.querySelector(".yohtmlc-product-title a") || box.querySelector(".product-image a");
+      const a = asinFrom(link?.getAttribute("href"));
+      if (a && !asins.includes(a)) asins.push(a);
+    }
+
+    orders.push({
+      amazonOrderId,
+      orderedAt: labelled("Order placed"),
+      shipToName,
+      addressLines: addressLines.slice(0, 12),
+      trackingUrls: trackingUrls.slice(0, 10),
+      delivered: Boolean(deliveryStatus && /^delivered/i.test(deliveryStatus)),
+      // İptal: Amazon'un kendi durum satırı ya da açık "order cancelled" cümlesi
+      cancelled: Boolean(
+        (deliveryStatus && /^cancell?ed\b/i.test(deliveryStatus)) ||
+        /\border (?:was |has been )?cancell?ed\b/i.test(clean(card.textContent).slice(0, 400))
+      ),
+      asins: asins.slice(0, 30),
+    });
+  }
+  return { orders };
+}
+
+/** Takip sayfası okuyucusu — enjekte edilir. Takip no + kargo firması + teslim durumu. */
+function readTrackingInPage() {
+  const text = document.body ? document.body.innerText : "";
+  const m = text.match(/(?:tracking id|tracking number|sendungsnummer|tracking-id|sendungs-id)[:\s#]*([A-Z0-9-]{8,40})/i);
+  if (!m) return { found: false };
+  const number = m[1];
+  const c = text.match(/(?:shipped with|delivered by|carrier|zustellung durch|versand mit)[:\s]+([A-Za-z][A-Za-z .]{1,30})/i);
+  let carrier = c ? c[1].trim() : null;
+  if (!carrier) {
+    if (/^TBA/i.test(number)) carrier = "Amazon";
+    else if (/^1Z/i.test(number)) carrier = "UPS";
+    else if (/^9[2-5]\d{18,24}$/.test(number)) carrier = "USPS";
+    else if (/^\d{12}$|^\d{15}$/.test(number)) carrier = "FedEx";
+    else carrier = "USPS";
+  }
+  return { found: true, trackingNumber: number, carrier };
+}
+
+async function readInTempTab(url, func) {
+  const tab = await chrome.tabs.create({ url, active: false });
+  try {
+    await waitForTabLoad(tab.id);
+    return await execInTab(tab.id, func);
+  } finally {
+    chrome.tabs.remove(tab.id).catch(() => {}); // hata olsa da sekme birikmesin
+  }
+}
+
+async function scanMarket(base) {
+  const tabId = await ensureOrdersTab(base);
+  const seen = new Set();
+  const orders = [];
+  let pages = 0;
+  for (let page = 0; page < SCAN_MAX_PAGES; page++) {
+    if (page > 0) {
+      scanStep = `${page + 1}. sayfa okunuyor…`;
+      await chrome.tabs.update(tabId, { url: `${base}${ORDERS_PATH}&startIndex=${page * SCAN_PAGE_SIZE}` });
+      await waitForTabLoad(tabId);
+    }
+    const read = await execInTab(tabId, parseOrdersInPage);
+    pages++;
+    const list = read?.orders ?? [];
+    // Yeni sipariş gelmediyse dur — Amazon startIndex'i yok sayarsa aynı sayfa döner
+    const fresh = list.filter((o) => !seen.has(o.amazonOrderId));
+    if (!fresh.length) break;
+    for (const o of fresh) { seen.add(o.amazonOrderId); orders.push(o); }
+    if (list.length < SCAN_PAGE_SIZE) break;
+  }
+  // Sabit sekme ilk sayfaya dönsün: boş bir sayfada kalırsa "siparişlerim kayboldu" sanılıyor
+  if (pages > 1) {
+    await chrome.tabs.update(tabId, { url: `${base}${ORDERS_PATH}` }).catch(() => {});
+  }
+  return orders;
+}
+
+async function runScan(trigger) {
+  if (scanning) return { ok: false, error: "Tarama zaten sürüyor" };
+  if (!(await hasToken())) return { ok: false, error: "Önce eklenti anahtarını gir (Panel → Eklenti)" };
+  const d = await chrome.storage.local.get(SCAN_KEY);
+  const last = d[SCAN_KEY];
+  if (last?.at && Date.now() - Date.parse(last.at) < SCAN_COOLDOWN_MS) {
+    return { ok: false, error: "Az önce tarandı — 1 dakika sonra tekrar dene" };
+  }
+
+  scanning = true;
+  scanStep = "Başlıyor…";
+  try {
+    if (trigger === "manual") toast("la-scan-start", "Amazon taraması başladı", "Siparişlerim okunuyor; sekmeler kendiliğinden açılıp kapanacak.");
+    const { data } = await api("/api/extension/orders");
+    const markets = [...new Set((data || []).map((o) => amazonBase(o.product?.amazonMarket)))];
+    if (!markets.length) markets.push(amazonBase("US"));
+
+    const orders = [];
+    for (const base of markets) {
+      scanStep = `${new URL(base).hostname} siparişleri okunuyor…`;
+      orders.push(...(await scanMarket(base)));
+    }
+
+    scanStep = `${orders.length} Amazon siparişi eşleştiriliyor…`;
+    const result = await api("/api/extension/scan", "POST", {
+      orders: orders.slice(0, 80),
+      version: chrome.runtime.getManifest().version,
+    });
+
+    const tasks = result.trackingTasks || [];
+    let sent = 0;
+    const failed = [];
+    for (const [i, t] of tasks.entries()) {
+      scanStep = `Takip ${i + 1}/${tasks.length} okunuyor…`;
+      try {
+        const tr = await readInTempTab(t.trackingUrl, readTrackingInPage);
+        if (!tr?.found) continue; // henüz kargoya verilmemiş — sonraki turda
+        await api(`/api/extension/orders/${t.orderId}`, "POST", {
+          action: "tracking",
+          trackingNumber: tr.trackingNumber,
+          carrier: tr.carrier,
+        });
+        sent++;
+        await addLog(`Takip yüklendi: ${tr.carrier} ${tr.trackingNumber}`);
+      } catch (err) {
+        // Bir takip düşerse tur durmaz
+        failed.push(`${t.amazonOrderId}: ${err instanceof Error ? err.message : String(err)}`.slice(0, 160));
+      }
+    }
+
+    const summary = {
+      at: new Date().toISOString(),
+      trigger,
+      scanned: orders.length,
+      matched: result.matched ?? 0,
+      linked: result.linked ?? 0,
+      ambiguous: (result.ambiguous || []).length,
+      trackingSent: sent,
+      failed: failed.slice(0, 5),
+    };
+    await chrome.storage.local.set({ [SCAN_KEY]: summary });
+    if (trigger === "manual" || sent > 0 || summary.linked > 0) {
+      toast("la-scan-done", "Amazon taraması bitti",
+        `${summary.scanned} sipariş okundu · ${summary.matched} eşleşti · ${sent} takip eBay'e yüklendi` +
+        (failed.length ? ` · ${failed.length} hata` : ""));
+    }
+    return { ok: true, ...summary };
+  } catch (err) {
+    const error = err instanceof Error ? err.message : String(err);
+    await chrome.storage.local.set({ [SCAN_KEY]: { at: new Date().toISOString(), trigger, error: error.slice(0, 200) } });
+    toast("la-scan-fail", "Amazon taraması tamamlanamadı", error);
+    return { ok: false, error };
+  } finally {
+    scanning = false;
+    scanStep = "";
+  }
+}
+
+// ── Zamanlayıcı: yeni sipariş kontrolü + periyodik takip ──────────────────────
+async function hasToken() {
+  return Boolean((await getSettings()).token);
+}
+
+function isStartable(o) {
+  return !o.autoOrderStatus && o.product?.asin && o.shipTo?.name && o.shipTo?.line1 && o.shipTo?.zip;
+}
+
+/** Bekleyen ilk siparişi arka plan sekmesinde hazırlar (oto başlat açıksa). */
+async function maybeAutoStart(list) {
+  if (await getLiveTask()) return false;
+  const orders = list || (await api("/api/extension/orders")).data || [];
+  // Yalnız hiç denenmemiş siparişler: "failed" olanı tekrar tekrar denemek döngü olur.
+  const next = orders.find(isStartable);
+  if (!next) return false;
+  await startOrder(next, { background: true });
+  toast(`la-auto-${next.id}`, "Oto sipariş başladı",
+    `${(next.product?.title || next.product?.asin || "Ürün").slice(0, 70)} — Amazon sekmesinde hazırlanıyor.`);
+  return true;
+}
+
+async function checkNewOrders() {
+  if (!(await hasToken())) return;
+  const { data } = await api("/api/extension/orders");
+  const orders = data || [];
+  const d = await chrome.storage.local.get(SEEN_KEY);
+  const seen = new Set(Array.isArray(d[SEEN_KEY]) ? d[SEEN_KEY] : []);
+  const fresh = orders.filter((o) => !o.autoOrderStatus && !seen.has(o.id));
+  for (const o of fresh) seen.add(o.id);
+  await chrome.storage.local.set({ [SEEN_KEY]: [...seen].slice(-SEEN_CAP) });
+
+  const settings = await getSettings();
+  if (settings.autoStart) {
+    await maybeAutoStart(orders);
+    return;
+  }
+  for (const o of fresh.slice(0, 3)) {
+    toast(`la-new-${o.id}`, `Yeni eBay satışı — $${(o.soldPrice ?? 0).toFixed(2)}`,
+      `${(o.product?.title || o.product?.asin || "Ürün").slice(0, 70)}\nTıkla: Amazon'da siparişi hazırlayayım.`);
+  }
+  if (fresh.length > 3) toast("la-new-more", "Yeni siparişler", `${fresh.length} yeni sipariş var — eklentiyi aç.`);
+}
+
+// Bildirime tıklamak bir kullanıcı hareketi: siparişi o an başlatmak güvenli.
+chrome.notifications.onClicked.addListener(async (id) => {
+  chrome.notifications.clear(id);
+  if (!id.startsWith("la-new-") || id === "la-new-more") return;
+  const orderId = id.slice("la-new-".length);
+  try {
+    const { data } = await api("/api/extension/orders");
+    const order = (data || []).find((o) => o.id === orderId);
+    if (!order || !isStartable(order)) {
+      toast("la-new-gone", "Sipariş başlatılamadı", "Sipariş artık beklemede değil ya da adresi eksik — panele bak.");
+      return;
+    }
+    await startOrder(order);
+  } catch (err) {
+    toast("la-new-err", "Sipariş başlatılamadı", err instanceof Error ? err.message : String(err));
+  }
+});
+
+function ensureAlarms() {
+  // Aynı adla create var olanı değiştirir — çift alarm olmaz.
+  chrome.alarms.create(ORDER_ALARM, { periodInMinutes: ORDER_PERIOD_MIN, delayInMinutes: 1 });
+  chrome.alarms.create(TRACK_ALARM, { periodInMinutes: TRACK_PERIOD_MIN, delayInMinutes: 5 });
+}
+chrome.runtime.onInstalled.addListener(ensureAlarms);
+chrome.runtime.onStartup.addListener(ensureAlarms);
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  const run =
+    alarm.name === ORDER_ALARM ? checkNewOrders :
+    alarm.name === TRACK_ALARM ? async () => { if (await hasToken()) await runScan("alarm"); } :
+    null;
+  if (!run) return;
+  run().catch((err) => addLog(`Otomatik kontrol hatası: ${err instanceof Error ? err.message : String(err)}`));
+});
 
 // Görev sekmesi kapatılırsa görevi düşür (sipariş "başarısız" → admin havuzuna döner)
 chrome.tabs.onRemoved.addListener(async (tabId) => {
@@ -186,7 +553,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await startOrder(msg.order);
         return { ok: true };
       case "LA_TRACK_SWEEP":
-        return { ok: true, count: await startTrackingSweep() };
+        return await runScan("manual");
+      case "LA_SCAN_STATE": {
+        const alarm = await chrome.alarms.get(TRACK_ALARM);
+        const d = await chrome.storage.local.get(SCAN_KEY);
+        return { ok: true, running: scanning, step: scanStep, nextAt: alarm?.scheduledTime ?? null, last: d[SCAN_KEY] ?? null };
+      }
+      case "LA_CHECK_NOW":
+        await checkNewOrders();
+        return { ok: true };
       case "LA_CANCEL_TASK": {
         const t = await getTask();
         if (t) await finishTask({ ok: false, error: "Kullanıcı iptal etti" });

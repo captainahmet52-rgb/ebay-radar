@@ -1,8 +1,8 @@
-# Lean Automation — Amazon ASIN Grabber (v0.4.0)
+# Lean Automation — ASIN Grabber + Oto Sipariş (v0.6.0)
 
 Amazon'da kârlı ürünleri **filtrele** ve **ASIN'leri topla**. Tek tık kopyala → Lean Automation
-panelinde "Toplu ASIN" ile yapıştır. **Sadece ASIN toplar — başka hiçbir şey yapmaz.**
-eBay/Amazon otomasyonu, otomatik form doldurma, sahte tıklama vb. YOKTUR.
+panelinde "Toplu ASIN" ile yapıştır. Ayrıca **Oto Sipariş** (eBay siparişini kendi Amazon
+hesabınla verme) ve **otomatik takip** (Amazon takip no → eBay) yapar — aşağıdaki bölümler.
 
 ## Nasıl çalışır
 ### Arama sayfasında (çoklu ürün)
@@ -45,3 +45,11 @@ listeye eklersin (tekrar tıklayınca "Listeden Çıkar" olur).
 
 Anahtar yalnız `chrome.storage.local`'da durur; panel çağrıları yalnız arka plan
 service worker'ından yapılır.
+
+## 0.6.0 — Otomatik takip + yeni satış bildirimi
+
+- **Yeni satış:** 15 dakikada bir panel kontrol edilir; yeni eBay siparişi masaüstü bildirimi olarak gelir. Bildirime tıkla → sipariş Amazon'da hazırlanır. Ayarlarda **"Yeni siparişi kendiliğinden hazırla"** açıksa tıklamaya da gerek kalmaz (arka plan sekmesinde, sırayla).
+- **Otomatik takip:** 6 saatte bir Amazon "Siparişlerim" sayfası soldaki **sabit sekmede** okunur, sunucu eBay siparişleriyle eşleştirir (ASIN + alıcı adı + posta kodu; şüpheliyse bağlamaz). Elle verdiğin siparişler de yakalanır ve admin havuzundan çıkar. Takip sayfaları arka planda açılıp kapanır, numara eBay'e yüklenir. Beklemek istemezsen **Şimdi tara**.
+- **Kilit:** son onayda unutulan sipariş sekmesi 20 dk sonra eklentiyi kilitlemez (panelde sipariş "veriliyor" kalır; çift alım olmasın diye "başarısız" yazılmaz).
+- Siparişler **sırayla** verilir: alıcı adresi Amazon'da varsayılan yapıldığı için aynı anda iki sipariş adresleri karıştırabilir.
+- Yeni izinler: alarms (zamanlayıcı), notifications (bildirim), scripting (Siparişlerim / takip sayfasını okuma).
