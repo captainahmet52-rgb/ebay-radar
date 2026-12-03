@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { claimTrackingForOrder, InsufficientWalletError } from "@/lib/ebay/fulfill-order";
 import { TrackCaptainOutOfCreditsError } from "@/lib/trackcaptain";
+import { TrackingConversionDisabledError } from "@/lib/tracking";
 
 /**
  * POST /api/orders/[id]/pay-tracking
@@ -28,6 +29,9 @@ export const POST = requireAuth(async (_req, { userId, params }) => {
     // Geçerli takip no kullanıcıya gösterilir (reveal); eBay'e yükleme ayrı butonla
     return NextResponse.json({ ok: true, trackingNumber: result.trackingNumber, carrierCode: result.carrierCode });
   } catch (err) {
+    if (err instanceof TrackingConversionDisabledError) {
+      return NextResponse.json({ error: err.message, manualTracking: true }, { status: 409 });
+    }
     if (err instanceof InsufficientWalletError) {
       return NextResponse.json({ error: "Takip ücreti için yetersiz bakiye", needTopUp: true }, { status: 402 });
     }

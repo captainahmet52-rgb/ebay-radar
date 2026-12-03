@@ -92,10 +92,37 @@ export default function OrdersPage() {
       setBusyId(null);
     }
   }
-  const fulfill = (id: string) => post(id, "fulfill");
   const payOrder = (id: string) => post(id, "pay-order", "Sipariş ödemesi alındı.");
-  const payTracking = (id: string) => post(id, "pay-tracking", "Takip kodu oluşturuldu ✓ Şimdi eBay'e gönder.");
   const pushTracking = (id: string) => post(id, "push-tracking", "Takip kodu eBay'e gönderildi ✓");
+
+  // TrackCaptain kapalı: takip numarası elle girilir (Amazon kargo no ya da Aquiline no)
+  async function enterTracking(id: string) {
+    const trackingNumber = window.prompt("Takip numarası:")?.trim();
+    if (!trackingNumber) return;
+    const carrier = window
+      .prompt("Kargo firması (USPS, UPS, FedEx, DHL, Amazon, Aquiline, Royal Mail, Australia Post…):", "USPS")
+      ?.trim();
+    if (!carrier) return;
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/orders/${id}/tracking`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trackingNumber, carrier, push: true }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (res.ok) {
+        alert("Takip eBay'e yüklendi ✓");
+        mutate();
+      } else {
+        alert(j.error ?? "Takip yüklenemedi.");
+      }
+    } catch {
+      alert("Bir hata oluştu.");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
     <motion.div
@@ -248,21 +275,14 @@ export default function OrdersPage() {
                         >
                           {busyId === order.id ? "…" : `Sipariş Öde $${((order.sourceCostUsd ?? 0) + (order.markupUsd ?? 0)).toFixed(2)}`}
                         </button>
-                      ) : order.managedStatus === "awaiting_tracking_payment" ? (
-                        <button
-                          onClick={() => payTracking(order.id)}
-                          disabled={busyId === order.id}
-                          className="text-xs font-medium px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-50 whitespace-nowrap"
-                        >
-                          {busyId === order.id ? "…" : "Takip Öde $0.43"}
-                        </button>
                       ) : (
                         <button
-                          onClick={() => fulfill(order.id)}
+                          onClick={() => enterTracking(order.id)}
                           disabled={busyId === order.id}
                           className="text-xs font-medium px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-50 whitespace-nowrap"
+                          title="Amazon kargo numarasını ya da Aquiline numarasını gir — eBay'e yüklenir (ücretsiz)"
                         >
-                          {busyId === order.id ? "…" : "Kargola"}
+                          {busyId === order.id ? "…" : "Takip Gir"}
                         </button>
                       )}
                     </td>

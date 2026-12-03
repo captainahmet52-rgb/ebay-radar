@@ -18,7 +18,7 @@ const PROCESSORS: Array<{ name: string; purpose: string; data: string }> = [
   { name: "ElevenLabs (ABD)", purpose: "Video seslendirme", data: "Video konuşma metni" },
   { name: "eBay, Amazon, Etsy, Shopify, Meta (ABD/AB)", purpose: "Bağladığın hesaplar üzerinden listeleme, sipariş ve reklam işlemleri", data: "Erişim jetonları, ürün, sipariş ve reklam verileri" },
   { name: "CJ Dropshipping, AliExpress (Çin)", purpose: "Tedarik ve siparişin alıcıya gönderilmesi", data: "Sipariş içeriği ve alıcının teslimat bilgileri" },
-  { name: "Kargo takip servisleri (TrackCaptain, 17TRACK, AfterShip)", purpose: "Kargo durumunun takibi", data: "Takip numarası ve kargo firması" },
+  { name: "Kargo takip servisleri (kargo firmaları, takip doğrulama)", purpose: "Kargo durumunun takibi", data: "Takip numarası ve kargo firması" },
   { name: "tawk.to (yurt dışı)", purpose: "Canlı destek sohbeti — yalnız sen sohbeti açınca yüklenir", data: "Sohbet içeriği, IP adresi, tarayıcı bilgisi" },
 ];
 

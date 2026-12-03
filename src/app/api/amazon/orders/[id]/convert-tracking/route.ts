@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { convertTracking, TRACKING_CONVERSION_FEE_USD } from "@/lib/tracking";
+import { convertTracking, isTrackingConversionEnabled, TRACKING_CONVERSION_FEE_USD } from "@/lib/tracking";
 import { TrackCaptainOutOfCreditsError } from "@/lib/trackcaptain";
 import {
   notifyInsufficientBalance,
@@ -17,6 +17,14 @@ import {
 export const POST = requireAuth(async (_req, { userId, params }) => {
   const { id } = await params;
   const FEE = TRACKING_CONVERSION_FEE_USD;
+
+  // TrackCaptain kapatıldı (2026-12-03): ÜCRET ALMADAN reddet
+  if (!isTrackingConversionEnabled()) {
+    return NextResponse.json(
+      { error: "Takip numarası çevirme şu an kapalı — geçerli numarayı elle gir", manualTracking: true },
+      { status: 409 }
+    );
+  }
 
   const order = await prisma.amazonOrder.findFirst({ where: { id, userId } });
   if (!order) return NextResponse.json({ error: "Sipariş bulunamadı" }, { status: 404 });

@@ -14,7 +14,13 @@
  */
 
 import { prisma } from "@/lib/prisma";
-import { convertTracking, TRACKING_CONVERSION_FEE_USD } from "@/lib/tracking";
+import {
+  convertTracking,
+  isTrackingConversionEnabled,
+  TRACKING_CONVERSION_FEE_USD,
+  TrackingConversionDisabledError,
+} from "@/lib/tracking";
+import { findCarrier, isPlausibleTrackingNumber } from "@/lib/carriers";
 import { createShippingFulfillment } from "@/lib/ebay/fulfillment";
 import { TrackCaptainOutOfCreditsError } from "@/lib/trackcaptain";
 import { notifyInsufficientBalance, notifyTrackCaptainOutOfCredits } from "@/lib/admin-notify";
@@ -27,13 +33,9 @@ export class InsufficientWalletError extends Error {
   }
 }
 
-/** TrackCaptain carrier adını eBay'in beklediği koda çevirir. */
+/** Kayıtlı kargo adını eBay'in beklediği koda çevirir. */
 function ebayCarrierCode(carrier: string): string {
-  const c = carrier.toLowerCase();
-  if (c.includes("usps")) return "USPS";
-  if (c.includes("fedex")) return "FedEx";
-  if (c.includes("ups")) return "UPS";
-  return carrier.toUpperCase();
+  return findCarrier(carrier)?.ebayCode ?? carrier.toUpperCase();
 }
 
 export interface ClaimResult {
@@ -63,6 +65,8 @@ export async function claimTrackingForOrder(orderId: string): Promise<ClaimResul
   if (!order.ebayOrderId || !order.ebayLineItemId) {
     throw new Error("eBay sipariş/satır bilgisi eksik — takip oluşturulamaz");
   }
+  // Çevirme kapalıysa (TrackCaptain kapatıldı) ÜCRET ALMADAN dur
+  if (!isTrackingConversionEnabled()) throw new TrackingConversionDisabledError();
 
   const FEE = TRACKING_CONVERSION_FEE_USD;
 
@@ -121,6 +125,35 @@ export async function claimTrackingForOrder(orderId: string): Promise<ClaimResul
     }
     throw err;
   }
+}
+
+/**
+ * Takip numarasını ELLE / EKLENTİDEN kaydeder (ücretsiz). Örn. Amazon siparişinin
+ * kargo numarası ya da Aquiline numarası. Zaten eBay'e yüklenmişse değiştirmez.
+ * @throws Error geçersiz numara / bilinmeyen kargo / sipariş yok
+ */
+export async function setOrderTracking(
+  orderId: string,
+  userId: string,
+  trackingNumber: string,
+  carrier: string
+): Promise<{ trackingNumber: string; carrierCode: string }> {
+  const number = trackingNumber.replace(/\s+/g, "");
+  if (!isPlausibleTrackingNumber(number)) throw new Error("Takip numarası geçersiz görünüyor");
+  const c = findCarrier(carrier);
+  if (!c) throw new Error("Kargo firması tanınmadı");
+  const order = await prisma.order.findFirst({ where: { id: orderId, userId } });
+  if (!order) throw new Error("Sipariş bulunamadı");
+  if (order.ebayFulfillmentId) throw new Error("Bu siparişin takibi zaten eBay'e yüklendi");
+  await prisma.order.update({
+    where: { id: order.id },
+    data: {
+      trackingNumber: number,
+      carrierCode: c.key,
+      ...(order.managedStatus ? { managedStatus: "awaiting_ebay_push" } : {}),
+    },
+  });
+  return { trackingNumber: number, carrierCode: c.key };
 }
 
 /**

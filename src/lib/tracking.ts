@@ -13,6 +13,26 @@ import {
   type TrackCaptainDestination,
 } from "@/lib/trackcaptain";
 
+/**
+ * SAHİP KARARI (2026-12-03): TrackCaptain KAPALI. Kapalıyken çevirme ÜCRET ALINMADAN
+ * hemen reddedilir (TrackingConversionDisabledError). Yerine takip numarası elle /
+ * eklentiden girilir (fulfill-order.setOrderTracking). Aquiline kurulacak: herkese açık
+ * API'si yok (yalnız AutoDS/Yaballe ortaklığı) — erişim alınınca sağlayıcı buraya eklenir.
+ */
+export const TRACKCAPTAIN_ENABLED = false;
+
+/** Takip çevirme kapalı — ücret alınmaz, numara elle girilmeli. */
+export class TrackingConversionDisabledError extends Error {
+  constructor() {
+    super("Takip numarası çevirme kapalı — takip numarasını elle ya da eklentiden gir");
+    this.name = "TrackingConversionDisabledError";
+  }
+}
+
+export function isTrackingConversionEnabled(): boolean {
+  return TRACKCAPTAIN_ENABLED && isTrackCaptainConfigured();
+}
+
 /** Çevirme başına kullanıcıdan düşülecek ücret (USD). 10 TL ≈ $0.43. */
 export const TRACKING_CONVERSION_FEE_USD = 0.43;
 
@@ -23,10 +43,7 @@ export interface TrackingConversion {
 }
 
 export function isTrackingProviderConfigured(): boolean {
-  return (
-    isTrackCaptainConfigured() ||
-    Boolean(process.env.SEVENTEENTRACK_API_KEY || process.env.AFTERSHIP_API_KEY)
-  );
+  return isTrackingConversionEnabled();
 }
 
 /**
@@ -41,6 +58,7 @@ export async function convertTracking(
   aliTrackingNo: string,
   destination?: TrackCaptainDestination
 ): Promise<TrackingConversion> {
+  if (!isTrackingConversionEnabled()) throw new TrackingConversionDisabledError();
   if (isTrackCaptainConfigured()) {
     const claimed = await matchAndClaim(destination ?? {});
     const delivered = claimed.deliveryDate

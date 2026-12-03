@@ -7,10 +7,11 @@ import {
   groupTitleFrom,
   inferVariantsFromSpecs,
   isValidPlan,
+  type VariantMember,
 } from "@/lib/ebay/variations";
 
 describe("varyasyon planı", () => {
-  const members = [
+  const members: VariantMember[] = [
     { listingId: "a", title: "Neck Fan Black 4000mAh", specs: { Color: "Black", Brand: "X" } },
     { listingId: "b", title: "Neck Fan White 4000mAh", specs: { Colour: "White", Brand: "X" } },
     { listingId: "c", title: "Neck Fan Pink 4000mAh", specs: { color: "Pink", Brand: "X" } },

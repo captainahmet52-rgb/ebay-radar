@@ -84,7 +84,7 @@ export default function AdminFulfillmentPage() {
       <h1 className="text-xl font-bold mb-1">Sipariş Havuzu (Managed Fulfillment)</h1>
       <p className="text-sm text-slate-400 mb-5">
         Sipariş gelir → adresi al, Amazon&apos;dan o adrese sipariş ver → maliyet + Amazon takip no gir.
-        Sonra kullanıcı öder; takip ödeyince sistem TrackCaptain&apos;dan geçerli no üretip eBay&apos;e yükler.
+        Sonra kullanıcı öder; takip numarası elle ya da Chrome eklentisinden girilip eBay&apos;e yüklenir (TrackCaptain kapalı).
       </p>
 
       {isLoading ? (
