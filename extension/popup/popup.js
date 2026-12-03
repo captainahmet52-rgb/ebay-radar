@@ -78,6 +78,8 @@ const STATUS_TEXT = {
   placing: "Veriliyor…",
   placed: "Verildi — takip bekleniyor",
   failed: "Olmadı — tekrar dene",
+  no_balance: "Bot bekliyor: bakiye yetersiz",
+  no_price: "Bot veremedi: fiyat bilinmiyor",
 };
 
 function renderOrders(orders) {
@@ -97,7 +99,7 @@ function renderOrders(orders) {
     if (o.autoOrderStatus) {
       card.appendChild(el("p", `o-status ${o.autoOrderStatus}`, `${STATUS_TEXT[o.autoOrderStatus] || o.autoOrderStatus}${o.amazonOrderId ? " · " + o.amazonOrderId : ""}${o.autoOrderError ? " · " + o.autoOrderError : ""}`));
     }
-    if (!o.autoOrderStatus || o.autoOrderStatus === "failed") {
+    if (!o.autoOrderStatus || ["failed", "no_balance", "no_price"].includes(o.autoOrderStatus)) {
       const btn = el("button", "btn primary small", "Siparişi ver");
       btn.addEventListener("click", async () => {
         btn.disabled = true;

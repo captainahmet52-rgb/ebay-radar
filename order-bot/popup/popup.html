@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="popup.css" />
+  <title>Sipariş Botu</title>
+</head>
+<body>
+  <header class="hd">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="21" r="2.6" fill="currentColor"/><path d="M11 15 A6 6 0 0 1 17 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M11 10 A11 11 0 0 1 22 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.65"/></svg></div>
+      <div>
+        <p class="name">Sipariş Botu</p>
+        <p class="sub">Lean Automation · VDS</p>
+      </div>
+    </div>
+    <span id="status" class="status">—</span>
+  </header>
+
+  <main class="body">
+    <p class="info">
+      Bu Chrome'da <b>şirketin Amazon hesabı</b> açık kalmalı. Bot dakikada bir panelden sıradaki
+      siparişi alır, Amazon'da verir; 2 saatte bir takipleri okuyup eBay'e yükletir.
+    </p>
+    <label class="field">
+      <span>Bot anahtarı (admin hesabının eklenti anahtarı)</span>
+      <input id="token" type="password" placeholder="lean_ext_…" autocomplete="off" />
+    </label>
+    <label class="field">
+      <span>Panel adresi</span>
+      <input id="apiBase" type="url" placeholder="https://leanautomation.pro" />
+    </label>
+    <label class="check">
+      <input id="enabled" type="checkbox" />
+      <span>Bot çalışsın</span>
+    </label>
+    <div class="actions">
+      <button id="save" class="btn primary">Kaydet</button>
+      <button id="scan" class="btn ghost">Takipleri şimdi tara</button>
+    </div>
+    <p class="log-line" id="taskLine"></p>
+    <div class="log" id="log"></div>
+  </main>
+  <p id="msg" class="msg"></p>
+  <script src="popup.js"></script>
+</body>
+</html>

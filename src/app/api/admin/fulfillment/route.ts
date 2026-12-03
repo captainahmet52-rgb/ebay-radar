@@ -32,7 +32,7 @@ function amazonProductUrl(asin: string | null | undefined, market: string | null
  */
 export const GET = requireAdmin(async () => {
   const orders = await prisma.order.findMany({
-    where: { managedStatus: { in: ["awaiting_admin", "awaiting_order_payment", "awaiting_tracking_payment"] } },
+    where: { managedStatus: { in: ["awaiting_admin", "bot_placing", "bot_check", "awaiting_order_payment", "awaiting_tracking_payment"] } },
     orderBy: { createdAt: "desc" },
     take: 200,
     include: {
@@ -55,6 +55,8 @@ export const GET = requireAdmin(async () => {
     sourceCostUsd: o.sourceCostUsd,
     markupUsd: o.markupUsd ?? DEFAULT_MARKUP_USD,
     amazonTrackingNo: o.amazonTrackingNo,
+    amazonOrderId: o.amazonOrderId,
+    autoOrderError: o.autoOrderError,
     trackingNumber: o.trackingNumber,
     asin: o.listing?.product?.asin ?? null,
     title: o.listing?.product?.title ?? null,

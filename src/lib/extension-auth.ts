@@ -38,3 +38,14 @@ export async function authenticateExtension(req: NextRequest): Promise<string | 
     .catch(() => {});
   return row.userId;
 }
+
+/**
+ * Sipariş botu kimliği: eklenti anahtarı ADMIN kullanıcıya aitse geçerli.
+ * Bot tüm müşterilerin alıcı adreslerini gördüğü için normal kullanıcı anahtarı yetmez.
+ */
+export async function authenticateOrderBot(req: NextRequest): Promise<string | null> {
+  const userId = await authenticateExtension(req);
+  if (!userId) return null;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+  return user?.role === "admin" ? userId : null;
+}

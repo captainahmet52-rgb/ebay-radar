@@ -29,6 +29,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Recor
 
   switch (body.action) {
     case "claim": {
+      // "Siparişi bot versin" açıksa kullanıcı aynı siparişi kendi hesabından da almasın
+      const owner = await prisma.user.findUnique({ where: { id: userId }, select: { botAutoOrder: true } });
+      if (owner?.botAutoOrder) {
+        return NextResponse.json(
+          { error: "\"Siparişi bot versin\" açık — bu siparişi bot verecek. Kendin vermek istersen panelde Siparişler'den kapat." },
+          { status: 409 }
+        );
+      }
       // Atomik: yalnız admin havuzundaki / başarısız olmuş sipariş kapılır
       const res = await prisma.order.updateMany({
         where: {
@@ -36,7 +44,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Recor
           userId,
           trackingNumber: null,
           amazonOrderId: null,
-          OR: [{ autoOrderStatus: null }, { autoOrderStatus: "failed" }],
+          OR: [{ autoOrderStatus: null }, { autoOrderStatus: { in: ["failed", "no_balance", "no_price"] } }],
           AND: [{ OR: [{ managedStatus: "awaiting_admin" }, { managedStatus: null }, { managedStatus: "self_order" }] }],
         },
         data: { autoOrderStatus: "placing", autoOrderError: null, managedStatus: "self_order" },

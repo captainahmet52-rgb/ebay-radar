@@ -1,0 +1,47 @@
+// POST /api/order-bot/orders/[id] — botun sipariş sonucu bildirimi.
+//   placed   → Amazon siparişi verildi (no + ödeme sayfasında okunan toplam) → para eşitlenir
+//   failed   → certain=true: "Siparişi ver"e basılmadı → tam iade, admin havuzuna döner
+//              certain=false: basıldı ama sonuç okunamadı → kontrol bekler (çift alım yok)
+//   tracking → Amazon takip no + kargo → eBay'e yüklenir
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { authenticateOrderBot } from "@/lib/extension-auth";
+import { markBotOrderFailed, markBotOrderPlaced, recordBotTracking } from "@/lib/order-bot/service";
+
+const Body = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("placed"),
+    amazonOrderId: z.string().regex(/^\d{3}-\d{7}-\d{7}$/),
+    amazonTotalUsd: z.number().positive().max(100000).nullable(),
+  }),
+  z.object({ action: z.literal("failed"), error: z.string().max(300), certain: z.boolean() }),
+  z.object({ action: z.literal("tracking"), trackingNumber: z.string().min(8).max(60), carrier: z.string().max(40) }),
+]);
+
+export async function POST(req: NextRequest, { params }: { params: Promise<Record<string, string>> }) {
+  const botUserId = await authenticateOrderBot(req);
+  if (!botUserId) return NextResponse.json({ error: "Bot anahtarı geçersiz" }, { status: 401 });
+  const { id } = await params;
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 });
+  const body = parsed.data;
+
+  try {
+    switch (body.action) {
+      case "placed": {
+        const r = await markBotOrderPlaced(id, body.amazonOrderId, body.amazonTotalUsd);
+        if (!r.ok) return NextResponse.json({ error: "Sipariş bot tarafından verilmiyor" }, { status: 409 });
+        return NextResponse.json({ ok: true, finalChargeUsd: r.finalChargeUsd });
+      }
+      case "failed": {
+        const ok = await markBotOrderFailed(id, body.error, body.certain);
+        return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Sipariş bot tarafından verilmiyor" }, { status: 409 });
+      }
+      case "tracking":
+        await recordBotTracking(id, body.trackingNumber, body.carrier);
+        return NextResponse.json({ ok: true });
+    }
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : "İşlem yapılamadı" }, { status: 400 });
+  }
+}

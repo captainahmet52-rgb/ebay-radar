@@ -1,0 +1,72 @@
+// Sipariş botu — ayar penceresi
+const $ = (id) => document.getElementById(id);
+const SETTINGS_KEY = "bot_settings";
+
+const bg = (msg) =>
+  new Promise((resolve) => chrome.runtime.sendMessage(msg, (r) => resolve(r || { ok: false })));
+
+function setMsg(text, ok = true) {
+  $("msg").textContent = text;
+  $("msg").style.color = ok ? "" : "#f87171";
+}
+
+const timeText = (ms) =>
+  new Date(ms).toLocaleString([], { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+
+async function loadSettings() {
+  const d = await chrome.storage.local.get(SETTINGS_KEY);
+  const s = { apiBase: "https://leanautomation.pro", token: "", enabled: false, ...(d[SETTINGS_KEY] || {}) };
+  $("token").value = s.token;
+  $("apiBase").value = s.apiBase;
+  $("enabled").checked = s.enabled;
+  $("status").textContent = s.enabled && s.token ? "Çalışıyor" : "Kapalı";
+}
+
+async function loadState() {
+  const r = await bg({ action: "BOT_STATE" });
+  if (!r.ok) return;
+  const t = r.task;
+  const parts = [];
+  if (t) parts.push(`Şu an: ${(t.title || t.asin || "").slice(0, 40)} → ${t.shipTo?.name ?? ""} (${t.step})`);
+  else parts.push("Şu an sipariş yok");
+  const last = r.lastScan;
+  if (r.scanning) parts.push("Takip taraması sürüyor…");
+  else if (last?.error) parts.push(`Son tarama hata: ${last.error}`);
+  else if (last?.at) parts.push(`Son tarama ${timeText(Date.parse(last.at))}: ${last.scanned} okundu, ${last.trackingSent} takip`);
+  $("taskLine").textContent = parts.join(" · ");
+
+  const box = $("log");
+  box.replaceChildren();
+  for (const l of (r.log || []).slice(0, 12)) {
+    const p = document.createElement("p");
+    p.className = "log-line";
+    p.textContent = `${timeText(l.at)} — ${l.text}`;
+    box.appendChild(p);
+  }
+}
+
+$("save").addEventListener("click", async () => {
+  const token = $("token").value.trim();
+  const apiBase = ($("apiBase").value.trim() || "https://leanautomation.pro").replace(/\/$/, "");
+  if (token && !/^lean_ext_[A-Za-z0-9_-]{20,}$/.test(token)) return setMsg("Anahtar biçimi hatalı", false);
+  await chrome.storage.local.set({ [SETTINGS_KEY]: { token, apiBase, enabled: $("enabled").checked } });
+  setMsg("Kaydedildi");
+  await loadSettings();
+  if ($("enabled").checked && token) {
+    const r = await bg({ action: "BOT_TICK_NOW" });
+    if (!r.ok) setMsg(r.error || "Panele bağlanılamadı", false);
+  }
+  await loadState();
+});
+
+$("scan").addEventListener("click", async () => {
+  $("scan").disabled = true;
+  setMsg("Takipler taranıyor…");
+  const r = await bg({ action: "BOT_SCAN_NOW" });
+  $("scan").disabled = false;
+  if (r.ok) setMsg(`${r.scanned} sipariş okundu · ${r.trackingSent} takip yüklendi`);
+  else setMsg(r.error || "Tarama başarısız", false);
+  await loadState();
+});
+
+loadSettings().then(loadState);

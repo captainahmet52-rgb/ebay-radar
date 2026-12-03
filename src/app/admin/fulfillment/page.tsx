@@ -15,6 +15,8 @@ interface FOrder {
   sourceCostUsd: number | null;
   markupUsd: number;
   amazonTrackingNo: string | null;
+  amazonOrderId: string | null;
+  autoOrderError: string | null;
   trackingNumber: string | null;
   asin: string | null;
   title: string | null;
@@ -31,6 +33,8 @@ const fetcher = (url: string) =>
 
 const STATUS_LABEL: Record<string, string> = {
   awaiting_admin: "🔵 Admin: Amazon'dan al + bilgileri gir",
+  bot_placing: "🤖 Sipariş botu veriyor",
+  bot_check: "⚠️ Bot sonucu okuyamadı — Amazon'da kontrol et (bot taraması bulursa kendiliğinden düzelir)",
   awaiting_order_payment: "🟡 Kullanıcı sipariş ödemesi bekleniyor",
   awaiting_tracking_payment: "🟠 Kullanıcı ödedi — Amazon takip no bekleniyor",
   awaiting_ebay_push: "🟢 Takip kaydedildi — eBay'e yükleme bekliyor",
@@ -106,6 +110,21 @@ export default function AdminFulfillmentPage() {
         Kullanıcı tutarı öder (Amazon maliyeti + $1 hizmet). Amazon takip no&apos;yu girdiğin an (ödemeden önce ya da sonra) numara ücretsiz eBay&apos;e yüklenir.
       </p>
 
+      <div className="mb-5 rounded-xl border border-violet-500/30 bg-violet-500/10 p-4 text-sm text-slate-300 space-y-1">
+        <p className="font-semibold text-white">🤖 Sipariş Botu (VDS)</p>
+        <p>
+          &quot;Siparişi bot versin&quot; diyen müşterilerin siparişlerini bot verir: cüzdandan Amazon tutarı + $1 alınır,
+          takip numarası kendiliğinden eBay&apos;e yüklenir. Bot amazon.com ürünlerini verir; diğerleri burada kalır.
+        </p>
+        <p className="text-xs text-slate-400">
+          Kurulum: VDS&apos;teki Chrome&apos;da şirket Amazon hesabına gir → zip&apos;i indir, klasöre aç → chrome://extensions →
+          Geliştirici modu → &quot;Paketlenmemiş öğe yükle&quot; → botta admin hesabının eklenti anahtarını gir, &quot;Bot çalışsın&quot;ı işaretle.
+        </p>
+        <a href="/lean-order-bot.zip" download className="inline-block mt-1 text-xs px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white">
+          Bot eklentisini indir (.zip)
+        </a>
+      </div>
+
       {isLoading ? (
         <p className="text-slate-400 text-sm">Yükleniyor…</p>
       ) : orders.length === 0 ? (
@@ -121,6 +140,8 @@ export default function AdminFulfillmentPage() {
                     Satış: ${o.soldPrice?.toFixed(2) ?? "—"} · Mağaza: {o.store ?? "—"} · {o.userEmail} (bakiye ${o.userBalance.toFixed(2)})
                   </p>
                   <p className="text-[11px] text-slate-500 mt-0.5">{STATUS_LABEL[o.managedStatus] ?? o.managedStatus}</p>
+                  {o.amazonOrderId && <p className="text-[11px] text-slate-400">Amazon sipariş: <span className="font-mono">{o.amazonOrderId}</span></p>}
+                  {o.autoOrderError && <p className="text-[11px] text-amber-400">{o.autoOrderError}</p>}
                 </div>
                 {o.amazonUrl && (
                   <a href={o.amazonUrl} target="_blank" rel="noreferrer"
@@ -167,7 +188,7 @@ export default function AdminFulfillmentPage() {
                     Maliyet: ${o.sourceCostUsd?.toFixed(2)} + hizmet ${o.markupUsd.toFixed(2)} · Amazon takip: {o.amazonTrackingNo ?? "—"}
                     {o.trackingNumber && <> · ✅ eBay takip: <span className="font-mono text-emerald-400">{o.trackingNumber}</span></>}
                   </div>
-                  {!o.trackingNumber && (
+                  {!o.trackingNumber && !o.managedStatus.startsWith("bot_") && (
                     <div className="flex flex-wrap items-end gap-2">
                       <input
                         value={forms[o.id]?.tracking ?? ""}

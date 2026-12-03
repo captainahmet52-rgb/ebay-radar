@@ -51,6 +51,8 @@ model User {
   telegramChatId       String?
   // eBay alıcı sorularına otomatik cevap (iade/şikâyet her zaman insana gider)
   ebayAutoReplyEnabled Boolean  @default(true)
+  // Sipariş botu: eBay siparişini VDS'teki bot verir (Amazon tutarı + $1 cüzdandan)
+  botAutoOrder         Boolean  @default(false)
   extensionTokens      ExtensionToken[]
   ebayVariationGroups  EbayVariationGroup[]
 
@@ -351,6 +353,9 @@ model Order {
   autoOrderedAt     DateTime?
   orderChargePaidAt    DateTime?  // sipariş maliyeti + markup ödendi
   trackingChargePaidAt DateTime?  // takip ücreti ödendi → takip no reveal
+  // Sipariş botu: siparişten önce cüzdandan ayrılan tutar (gerçek tutarla sonra eşitlenir)
+  botReservedUsd       Float?
+  botClaimedAt         DateTime?
 
   createdAt         DateTime  @default(now())
 

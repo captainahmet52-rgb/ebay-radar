@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
 import { fetcher } from "@/lib/fetcher";
 import type { FulfillmentStatus } from "@/types";
+import { OrderBotToggle } from "./order-bot-toggle";
 
 function marketLabel(m?: string): string {
   if (!m) return "—";
@@ -32,6 +33,7 @@ interface Order {
   trackingNumber?: string | null;
   carrierCode?: string | null;
   managedStatus?: string | null;
+  autoOrderStatus?: string | null;
   sourceCostUsd?: number | null;
   markupUsd?: number | null;
   verifiedAt?: string;
@@ -153,6 +155,8 @@ export default function OrdersPage() {
         )}
       </div>
 
+      <OrderBotToggle />
+
       {/* Summary */}
       <div className="grid grid-cols-2 gap-4">
         <motion.div
@@ -267,6 +271,10 @@ export default function OrdersPage() {
                         </div>
                       ) : order.managedStatus === "awaiting_admin" ? (
                         <span className="text-[11px] text-slate-500">Hazırlanıyor…</span>
+                      ) : order.managedStatus === "bot_placing" || order.managedStatus === "bot_check" ? (
+                        <span className="text-[11px] text-violet-300">Bot sipariş veriyor…</span>
+                      ) : order.managedStatus === "awaiting_tracking_payment" && order.autoOrderStatus === "placed" ? (
+                        <span className="text-[11px] text-slate-400">Amazon&apos;da verildi — takip bekleniyor</span>
                       ) : order.managedStatus === "awaiting_order_payment" ? (
                         <button
                           onClick={() => payOrder(order.id)}
