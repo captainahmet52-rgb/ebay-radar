@@ -198,8 +198,9 @@ export async function publishListing(
   const offerDone =
     stage === STAGE_OFFER_CREATED || stage === STAGE_PUBLISHED;
 
-  // Mağazanın pazarı + para birimi (multi-market: US/UK/DE/AU)
-  const marketplace = resolveEbayMarketplace(listing.ebaySite);
+  // Mağazanın pazarı + para birimi (multi-market: US/UK/DE/AU). Politikalar
+  // hesabın pazarına göre kurulduğu için pazar da hesaptan gelir.
+  const marketplace = resolveEbayMarketplace(listing.ebayAccount.marketplace);
 
   if (!offerDone && !offerId) {
     try {

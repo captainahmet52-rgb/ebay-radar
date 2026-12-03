@@ -88,7 +88,7 @@ async function fetchRates(): Promise<Record<string, number>> {
 }
 
 // Amazon marketplace → para birimi
-// NOT: scraper.ts'deki AMAZON_DOMAINS ile birebir aynı olmalı (US/UK/DE/FR/IT/ES/CA/TR).
+// NOT: scraper.ts'deki AMAZON_DOMAINS ile birebir aynı olmalı (US/UK/DE/FR/IT/ES/CA/TR/AU).
 export const MARKET_CURRENCY: Record<string, SupportedCurrency> = {
   US: "USD", // amazon.com
   UK: "GBP", // amazon.co.uk
@@ -98,6 +98,7 @@ export const MARKET_CURRENCY: Record<string, SupportedCurrency> = {
   ES: "EUR", // amazon.es
   CA: "CAD", // amazon.ca
   TR: "TRY", // amazon.com.tr
+  AU: "AUD", // amazon.com.au
 };
 
 // eBay site → para birimi

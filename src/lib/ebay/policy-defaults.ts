@@ -1,0 +1,172 @@
+// Lean Automation'ın STANDART eBay politikaları — pazar (ülke) başına.
+//
+// Mağaza bağlanınca satıcının mevcut politikalarına BAKILMAZ; her pazarda bizim
+// adımızla (POLICY_NAMES) üç politika + bir depo konumu kurulur ve ilanlar
+// yalnız bunları kullanır. Değerleri değiştirmek için tek yer burası.
+//
+// Bu dosya SAF: ağ/env/DB yok — payload üretimi ve kargo servisi seçimi test edilir.
+
+/** Tüm pazarlarda ortak kurallar (Amazon → eBay dropshipping). */
+export const LEAN_POLICY_RULES = {
+  /** Kargoya verme süresi (iş günü). Amazon siparişi + teslim için güvenli pay. */
+  handlingDays: 3,
+  /** Ücretsiz kargo — kargo bedeli ilan fiyatına dahil. */
+  freeShipping: true,
+  /** İade süresi (gün). */
+  returnDays: 30,
+  /** İade kargosunu kim öder. */
+  returnShippingPayer: "BUYER" as "BUYER" | "SELLER",
+  /** Hemen ödeme zorunlu (ödenmemiş sipariş riski yok). */
+  immediatePay: true,
+} as const;
+
+export const POLICY_NAMES = {
+  fulfillment: "Lean Automation - Shipping",
+  payment: "Lean Automation - Payment",
+  return: "Lean Automation - Returns",
+} as const;
+
+const CATEGORY_TYPES = [{ name: "ALL_EXCLUDING_MOTORS_VEHICLES" }];
+
+export interface MarketPolicyProfile {
+  marketplaceId: string;
+  currency: string;
+  /** Depo konumu — ürün o ülkedeki Amazon deposundan çıkar. */
+  location: { city: string; stateOrProvince: string; country: string };
+  /** Tercih sırasıyla yurt içi standart kargo servis kodları. */
+  preferredServices: string[];
+}
+
+export const MARKET_POLICY_PROFILES: Record<string, MarketPolicyProfile> = {
+  EBAY_US: {
+    marketplaceId: "EBAY_US",
+    currency: "USD",
+    location: { city: "Hebron", stateOrProvince: "KY", country: "US" },
+    preferredServices: ["ShippingMethodStandard", "USPSGroundAdvantage", "UPSGround", "USPSPriority"],
+  },
+  EBAY_GB: {
+    marketplaceId: "EBAY_GB",
+    currency: "GBP",
+    location: { city: "Coventry", stateOrProvince: "West Midlands", country: "GB" },
+    preferredServices: ["UK_OtherCourier48", "UK_OtherCourier3Days", "UK_OtherCourier", "UK_RoyalMailSecondClassStandard"],
+  },
+  EBAY_AU: {
+    marketplaceId: "EBAY_AU",
+    currency: "AUD",
+    location: { city: "Sydney", stateOrProvince: "NSW", country: "AU" },
+    preferredServices: ["AU_StandardDelivery", "AU_Regular", "AU_RegularParcelWithTracking"],
+  },
+  EBAY_DE: {
+    marketplaceId: "EBAY_DE",
+    currency: "EUR",
+    location: { city: "Leipzig", stateOrProvince: "Sachsen", country: "DE" },
+    preferredServices: ["DE_DHLPaket", "DE_HermesPaket", "DE_DPDDelivery"],
+  },
+};
+
+export function policyProfileFor(marketplace: string): MarketPolicyProfile {
+  const profile = MARKET_POLICY_PROFILES[marketplace];
+  if (!profile) throw new Error(`Desteklenmeyen eBay pazarı: ${marketplace}`);
+  return profile;
+}
+
+/** Pazar başına sabit depo anahtarı (eBay sınırı: 36 karakter, harf/rakam/-/_). */
+export function leanLocationKey(marketplace: string): string {
+  return `LEAN-${marketplace}`;
+}
+
+// ─── Politika gövdeleri (eBay Sell Account API v1) ────────────────────────────
+
+export function buildPaymentPolicy(p: MarketPolicyProfile) {
+  return {
+    name: POLICY_NAMES.payment,
+    marketplaceId: p.marketplaceId,
+    categoryTypes: CATEGORY_TYPES,
+    immediatePay: LEAN_POLICY_RULES.immediatePay,
+  };
+}
+
+export function buildReturnPolicy(p: MarketPolicyProfile) {
+  return {
+    name: POLICY_NAMES.return,
+    marketplaceId: p.marketplaceId,
+    categoryTypes: CATEGORY_TYPES,
+    returnsAccepted: true,
+    returnPeriod: { value: LEAN_POLICY_RULES.returnDays, unit: "DAY" },
+    returnShippingCostPayer: LEAN_POLICY_RULES.returnShippingPayer,
+    // refundMethod yalnız ABD pazarında geçerli
+    ...(p.marketplaceId === "EBAY_US" ? { refundMethod: "MONEY_BACK" } : {}),
+  };
+}
+
+export function buildFulfillmentPolicy(p: MarketPolicyProfile, shippingServiceCode: string) {
+  return {
+    name: POLICY_NAMES.fulfillment,
+    marketplaceId: p.marketplaceId,
+    categoryTypes: CATEGORY_TYPES,
+    handlingTime: { value: LEAN_POLICY_RULES.handlingDays, unit: "DAY" },
+    shippingOptions: [
+      {
+        optionType: "DOMESTIC",
+        costType: "FLAT_RATE",
+        shippingServices: [
+          {
+            sortOrder: 1,
+            shippingServiceCode,
+            freeShipping: LEAN_POLICY_RULES.freeShipping,
+            shippingCost: { value: "0.00", currency: p.currency },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export function buildLocation(p: MarketPolicyProfile) {
+  return {
+    location: { address: { ...p.location } },
+    locationTypes: ["WAREHOUSE"],
+    name: "Lean Automation Warehouse",
+    merchantLocationStatus: "ENABLED",
+  };
+}
+
+// ─── Kargo servisi seçimi ─────────────────────────────────────────────────────
+
+/** GeteBayDetails > ShippingServiceDetails satırının kullandığımız alanları. */
+export interface ShippingServiceInfo {
+  code: string;
+  international: boolean;
+  validForSelling: boolean;
+  serviceTypes: string[];
+  category: string | null;
+}
+
+const CATEGORY_RANK = ["STANDARD", "ECONOMY", "EXPEDITED"];
+const EXCLUDED = /freight|pickup|collect|letter|envelope|brief|local|outside/i;
+
+/**
+ * Pazarın geçerli servis listesinden yurt içi, sabit ücretli bir servis seçer (saf).
+ * Önce tercih listesi, sonra STANDARD > ECONOMY > EXPEDITED kategorisi.
+ * Liste boşsa (GeteBayDetails başarısız) tercih listesinin ilki.
+ */
+export function pickShippingService(p: MarketPolicyProfile, services: ShippingServiceInfo[]): string {
+  const usable = services.filter(
+    (s) =>
+      s.validForSelling &&
+      !s.international &&
+      (s.serviceTypes.length === 0 || s.serviceTypes.includes("Flat")) &&
+      !EXCLUDED.test(s.code)
+  );
+  if (usable.length === 0) return p.preferredServices[0];
+
+  const codes = new Set(usable.map((s) => s.code));
+  const preferred = p.preferredServices.find((c) => codes.has(c));
+  if (preferred) return preferred;
+
+  for (const cat of CATEGORY_RANK) {
+    const hit = usable.find((s) => s.category === cat);
+    if (hit) return hit.code;
+  }
+  return usable[0].code;
+}

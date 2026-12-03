@@ -6,6 +6,7 @@
  *   US → eBay ücretine KDV yok, düzenleme ücreti yok
  *   UK → eBay ücretlerine %20 KDV (Ağu 2024'ten beri) + %0.35 Düzenleme Ücreti (Regulatory Operating Fee)
  *   DE → eBay ücretlerine %19 KDV + düzenleme ücreti, sipariş ücreti EUR
+ *   AU → oranlar GST dahil yayımlanır, sipariş ücreti AUD
  *
  * Etkin ücret = (FVF + düzenleme ücreti) × (1 + ücretKDV)
  * Sipariş başına sabit ücret de yerel parada ve ücretKDV'ye tabidir.
@@ -45,6 +46,12 @@ export const EBAY_MARKETPLACES: Record<string, EbayMarketplace> = {
     key: "EBAY_DE", name: "eBay Almanya", currency: "EUR", symbol: "€",
     defaultFvfRate: 0.11, perOrderFeeHigh: 0.45, perOrderFeeLow: 0.35, perOrderThreshold: 10,
     feeVatRate: 0.19, regulatoryFeeRate: 0.004,
+  },
+  // AU: eBay'in yayımladığı oranlar GST DAHİL (%13.4 + sipariş başı A$0.30) → feeVatRate 0
+  EBAY_AU: {
+    key: "EBAY_AU", name: "eBay Avustralya", currency: "AUD", symbol: "A$",
+    defaultFvfRate: 0.134, perOrderFeeHigh: 0.30, perOrderFeeLow: 0.30, perOrderThreshold: 10,
+    feeVatRate: 0, regulatoryFeeRate: 0,
   },
 };
 

@@ -32,6 +32,7 @@ const AMAZON_MARKET_COUNTRY: Record<string, string> = {
   UK: "GB",
   DE: "DE",
   CA: "CA",
+  AU: "AU",
 };
 
 // eBay satış pazarı → ülke kodu
@@ -39,6 +40,7 @@ const EBAY_SITE_COUNTRY: Record<string, string> = {
   EBAY_US: "US",
   EBAY_GB: "GB",
   EBAY_DE: "DE",
+  EBAY_AU: "AU",
 };
 
 // eBay pazarının para birimi USD'den farklı mı? (payout USD varsayımı ile
@@ -47,6 +49,7 @@ const EBAY_SITE_NON_USD: Record<string, boolean> = {
   EBAY_US: false,
   EBAY_GB: true,
   EBAY_DE: true,
+  EBAY_AU: true,
 };
 
 /** Ürünün Amazon kaynağı ile eBay satış pazarı farklı ülkede mi? */

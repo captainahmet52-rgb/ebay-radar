@@ -13,8 +13,10 @@
 
 import {
   parseGetMyeBaySellingResponse,
+  parseShippingServiceDetails,
   parseTradingAck,
   type ParsedListingsPage,
+  type ParsedShippingService,
 } from "@/lib/ebay/trading-parser";
 
 const COMPATIBILITY_LEVEL = "1193";
@@ -173,4 +175,20 @@ export async function reviseInventoryStatus(
   const { ack, errors } = parseTradingAck(xml);
   const ok = ack === "Success" || ack === "Warning";
   return { ok, ack, errors };
+}
+
+/**
+ * Pazarın (SiteID) geçerli kargo servis kodlarını çeker — GeteBayDetails.
+ * Kodlar ülkeye göre değişir; politika kurarken doğru kodu seçmek için kullanılır.
+ */
+export async function fetchShippingServices(
+  marketplace: string,
+  accessToken: string
+): Promise<ParsedShippingService[]> {
+  const body = `<?xml version="1.0" encoding="utf-8"?>
+<GeteBayDetailsRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <DetailName>ShippingServiceDetails</DetailName>
+</GeteBayDetailsRequest>`;
+  const xml = await tradingCall("GeteBayDetails", marketplace, accessToken, body);
+  return parseShippingServiceDetails(xml);
 }

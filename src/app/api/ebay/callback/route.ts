@@ -10,6 +10,7 @@ import { normalizeEbayMarketplaceId } from "@/lib/ebay-markets";
 import { addDays, STORE_TRIAL_DAYS } from "@/lib/store-access";
 import { REFERRAL_MAX_BONUS_PER_STORE } from "@/lib/referral";
 import { listingImportQueue } from "@/lib/queues";
+import { ensureSellerSetup } from "@/lib/ebay/policy-setup";
 
 // Commerce Identity API'si diğer eBay REST API'lerinden farklı olarak "apiz"
 // gateway'inde yaşıyor — "api.ebay.com/commerce/identity/..." hep 404 döner.
@@ -196,6 +197,18 @@ export async function GET(req: NextRequest) {
         // P2002 (eşzamanlı bağlanma araya girdi) → kayıt zaten var, sorun değil.
         console.error("[ebay/callback] trial history kaydı atlandı (zaten var olabilir):", err);
       }
+    }
+
+    // Pazarın (ABD/UK/AU/DE) standart Lean Automation politikaları + depo konumu
+    // OTOMATİK kurulur — kullanıcı eBay'de hiçbir ayar yapmaz. Başarısız olursa
+    // bağlamayı BOZMA: ilk ilan yayınlanırken kurulum kendiliğinden tekrar dener.
+    try {
+      await ensureSellerSetup(account.id);
+    } catch (err) {
+      console.error(
+        "[ebay/callback] politika kurulumu ertelendi (ilk ilanda tekrar denenecek):",
+        err instanceof Error ? err.message : err
+      );
     }
 
     // Mağaza bağlanır bağlanmaz mevcut eBay ilanlarını OTOMATİK çek (KEŞİF fazı).

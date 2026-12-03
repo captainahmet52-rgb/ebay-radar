@@ -141,6 +141,7 @@ const AMAZON_DOMAINS: Record<string, { url: string; country: string }> = {
   ES: { url: "https://www.amazon.es",      country: "es" },
   CA: { url: "https://www.amazon.ca",      country: "ca" },
   TR: { url: "https://www.amazon.com.tr",  country: "tr" },
+  AU: { url: "https://www.amazon.com.au",  country: "au" },
 };
 
 interface ExtractedProductFields {

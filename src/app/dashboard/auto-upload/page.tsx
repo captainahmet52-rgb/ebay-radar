@@ -216,8 +216,8 @@ export default function AutoUploadPage() {
   const showHourPicker = !hourlySchedules.includes(settings.uploadSchedule);
 
   // Amazon pazarı ile eBay pazarının ülkesi farklı mı? (US/UK/DE karşılaştırması)
-  const EBAY_SITE_COUNTRY: Record<string, string> = { EBAY_US: "US", EBAY_GB: "UK", EBAY_DE: "DE" };
-  const SOURCE_CURRENCY_SYMBOL: Record<string, string> = { US: "$", UK: "£", DE: "€" };
+  const EBAY_SITE_COUNTRY: Record<string, string> = { EBAY_US: "US", EBAY_GB: "UK", EBAY_DE: "DE", EBAY_AU: "AU" };
+  const SOURCE_CURRENCY_SYMBOL: Record<string, string> = { US: "$", UK: "£", DE: "€", AU: "A$" };
   const isCrossMarket = settings.uploadSourceMarket !== (EBAY_SITE_COUNTRY[settings.uploadEbaySite] ?? "US");
   const sourceCurrencySymbol = SOURCE_CURRENCY_SYMBOL[settings.uploadSourceMarket] ?? "$";
 
@@ -471,6 +471,7 @@ export default function AutoUploadPage() {
                   <option value="US">🇺🇸 Amazon US</option>
                   <option value="UK">🇬🇧 Amazon UK</option>
                   <option value="DE">🇩🇪 Amazon Almanya</option>
+                  <option value="AU">🇦🇺 Amazon Avustralya</option>
                 </select>
               </div>
               <div>
@@ -480,6 +481,7 @@ export default function AutoUploadPage() {
                   <option value="EBAY_US">🇺🇸 eBay US</option>
                   <option value="EBAY_GB">🇬🇧 eBay UK</option>
                   <option value="EBAY_DE">🇩🇪 eBay Almanya</option>
+                  <option value="EBAY_AU">🇦🇺 eBay Avustralya</option>
                 </select>
               </div>
             </div>

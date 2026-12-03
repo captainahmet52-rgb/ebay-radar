@@ -195,3 +195,36 @@ export function parseTradingAck(xml: string): TradingAck {
   const ack = textOf(root.Ack) ?? "Unknown";
   return { ack, errors: extractErrors(root) };
 }
+
+// ─── GeteBayDetails > ShippingServiceDetails ────────────────────────────────────
+
+export interface ParsedShippingService {
+  code: string;
+  international: boolean;
+  validForSelling: boolean;
+  serviceTypes: string[];
+  category: string | null;
+}
+
+/** Pazarın kargo servis listesini ayrıştırır (saf). Ack Failure → boş liste. */
+export function parseShippingServiceDetails(xml: string): ParsedShippingService[] {
+  const doc = parser.parse(xml) as Record<string, unknown>;
+  const root = (doc.GeteBayDetailsResponse ?? {}) as Record<string, unknown>;
+  if (textOf(root.Ack) === "Failure") return [];
+  const out: ParsedShippingService[] = [];
+  for (const raw of toArray(root.ShippingServiceDetails as unknown)) {
+    const row = raw as Record<string, unknown>;
+    const code = textOf(row.ShippingService);
+    if (!code) continue;
+    out.push({
+      code,
+      international: textOf(row.InternationalService) === "true",
+      validForSelling: textOf(row.ValidForSellingFlow) === "true",
+      serviceTypes: toArray(row.ServiceType as unknown)
+        .map((t) => textOf(t))
+        .filter((t): t is string => Boolean(t)),
+      category: textOf(row.ShippingCategory),
+    });
+  }
+  return out;
+}
