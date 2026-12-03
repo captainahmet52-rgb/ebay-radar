@@ -262,3 +262,50 @@ export function xmlEscape(text: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;");
 }
+
+// ─── GetMemberMessages (AskSellerQuestion) ─────────────────────────────────────
+
+export interface ParsedMemberMessage {
+  messageId: string;
+  itemId: string | null;
+  itemTitle: string | null;
+  senderId: string | null;
+  subject: string | null;
+  body: string;
+  questionType: string | null;
+  status: string | null;
+  createdAt: string | null;
+}
+
+/** Alıcı sorularını ayrıştırır; Ack=Failure → boş liste (saf). */
+export function parseMemberMessages(xml: string): { messages: ParsedMemberMessage[]; hasMore: boolean } {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parser.parse(xml) as Record<string, unknown>;
+  } catch {
+    return { messages: [], hasMore: false };
+  }
+  const root = (parsed.GetMemberMessagesResponse ?? {}) as Record<string, unknown>;
+  if (textOf(root.Ack as XmlNode) === "Failure") return { messages: [], hasMore: false };
+  const container = (root.MemberMessage ?? {}) as Record<string, unknown>;
+  const out: ParsedMemberMessage[] = [];
+  for (const ex of toArray(container.MemberMessageExchange as Record<string, unknown> | Record<string, unknown>[])) {
+    const q = (ex.Question ?? {}) as Record<string, unknown>;
+    const item = (ex.Item ?? {}) as Record<string, unknown>;
+    const messageId = textOf(q.MessageID as XmlNode);
+    const body = textOf(q.Body as XmlNode);
+    if (!messageId || !body) continue;
+    out.push({
+      messageId,
+      itemId: textOf(item.ItemID as XmlNode),
+      itemTitle: textOf(item.Title as XmlNode),
+      senderId: textOf(q.SenderID as XmlNode),
+      subject: textOf(q.Subject as XmlNode),
+      body,
+      questionType: textOf(q.QuestionType as XmlNode),
+      status: textOf(ex.MessageStatus as XmlNode),
+      createdAt: textOf(ex.CreationDate as XmlNode),
+    });
+  }
+  return { messages: out, hasMore: textOf(root.HasMoreItems as XmlNode) === "true" };
+}

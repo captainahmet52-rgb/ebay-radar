@@ -7,6 +7,7 @@ import { Plus, Trash2, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { NotificationsCard } from "./notifications-card";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -128,6 +129,11 @@ export default function SettingsPage() {
             )}
           </div>
         </Card>
+      </motion.section>
+
+      {/* Section 2: Telegram + eBay alıcı mesajları */}
+      <motion.section variants={fadeUp} initial="initial" animate="animate" transition={{ delay: 0.2 }}>
+        <NotificationsCard />
       </motion.section>
     </motion.div>
   );

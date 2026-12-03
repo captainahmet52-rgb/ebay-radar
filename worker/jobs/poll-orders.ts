@@ -16,6 +16,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getNewOrders, type EbayOrder } from "@/lib/ebay/fulfillment";
 import { verifyOrderQueue } from "@/lib/queues";
+import { notifyUserTelegram } from "@/lib/telegram";
 import type { PollOrdersJobData } from "@/lib/queues";
 
 /**
@@ -166,6 +167,13 @@ async function processPollOrders(job: Job<PollOrdersJobData>): Promise<void> {
 
       // e. verify-order kuyruğuna ekle.
       await verifyOrderQueue.add("verify-order", { orderId: order.id });
+
+      // f. Telegram: yeni satış bildirimi (bağlıysa; hata akışı durdurmaz, adres/PII yok)
+      const priceText = typeof soldPrice === "number" && Number.isFinite(soldPrice) ?` — $${soldPrice.toFixed(2)}` : "";
+      await notifyUserTelegram(
+        listing.userId,
+        `🛒 Yeni eBay satışı${priceText}\nSipariş: ${ebayOrder.orderId}\nPanelden Amazon siparişini ver (eklenti → Oto Sipariş).`
+      ).catch(() => false);
 
       createdCount++;
     } catch (err) {

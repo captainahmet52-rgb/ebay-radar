@@ -15,10 +15,13 @@ import {
   parseGetMyeBaySellingResponse,
   parseShippingServiceDetails,
   parseTradingAck,
+  parseMemberMessages,
   parseUploadPictureResponse,
   xmlEscape,
   type ParsedListingsPage,
   type UploadedPicture,
+  type ParsedMemberMessage,
+  type TradingAck,
   type ParsedShippingService,
 } from "@/lib/ebay/trading-parser";
 
@@ -212,4 +215,50 @@ export async function uploadSiteHostedPicture(
 </UploadSiteHostedPicturesRequest>`;
   const xml = await tradingCall("UploadSiteHostedPictures", marketplace, accessToken, body);
   return parseUploadPictureResponse(xml);
+}
+
+/** Cevaplanmamış alıcı sorularını çeker (son `since`'ten bu yana). */
+export async function getUnansweredQuestions(
+  marketplace: string,
+  accessToken: string,
+  since: Date,
+  until: Date = new Date()
+): Promise<ParsedMemberMessage[]> {
+  const all: ParsedMemberMessage[] = [];
+  for (let page = 1; page <= 5; page++) {
+    const body = `<?xml version="1.0" encoding="utf-8"?>
+<GetMemberMessagesRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <MailMessageType>AskSellerQuestion</MailMessageType>
+  <MessageStatus>Unanswered</MessageStatus>
+  <StartCreationTime>${since.toISOString()}</StartCreationTime>
+  <EndCreationTime>${until.toISOString()}</EndCreationTime>
+  <Pagination><EntriesPerPage>50</EntriesPerPage><PageNumber>${page}</PageNumber></Pagination>
+</GetMemberMessagesRequest>`;
+    const xml = await tradingCall("GetMemberMessages", marketplace, accessToken, body);
+    const { messages, hasMore } = parseMemberMessages(xml);
+    all.push(...messages);
+    if (!hasMore) break;
+  }
+  return all;
+}
+
+/** Alıcı sorusuna eBay mesajıyla cevap verir (AddMemberMessageRTQ). */
+export async function replyToQuestion(
+  marketplace: string,
+  accessToken: string,
+  args: { itemId: string; parentMessageId: string; recipientId: string; body: string }
+): Promise<TradingAck> {
+  const body = `<?xml version="1.0" encoding="utf-8"?>
+<AddMemberMessageRTQRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ItemID>${xmlEscape(args.itemId)}</ItemID>
+  <MemberMessage>
+    <Body>${xmlEscape(args.body)}</Body>
+    <DisplayToPublic>false</DisplayToPublic>
+    <EmailCopyToSender>false</EmailCopyToSender>
+    <ParentMessageID>${xmlEscape(args.parentMessageId)}</ParentMessageID>
+    <RecipientID>${xmlEscape(args.recipientId)}</RecipientID>
+  </MemberMessage>
+</AddMemberMessageRTQRequest>`;
+  const xml = await tradingCall("AddMemberMessageRTQ", marketplace, accessToken, body);
+  return parseTradingAck(xml);
 }

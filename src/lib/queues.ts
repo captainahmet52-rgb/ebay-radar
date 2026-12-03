@@ -625,3 +625,17 @@ export const verifyImportMatchQueue = createQueue<VerifyImportMatchJobData, void
     },
   }
 );
+
+// ── ebay-messages: alıcı sorularına otomatik cevap + Telegram (her 15 dk) ─────
+export interface EbayMessagesJobData {
+  _trigger?: string;
+}
+
+export const ebayMessagesQueue = createQueue<EbayMessagesJobData, void, string>("ebay-messages", {
+  connection,
+  defaultJobOptions: {
+    attempts: 1,
+    removeOnComplete: { count: 20 },
+    removeOnFail: { count: 50 },
+  },
+});

@@ -31,9 +31,15 @@ import {
   shopifyAutoUploadQueue,
   cjSuppliersQueue,
   metaPollCampaignsQueue,
+  ebayMessagesQueue,
 } from "@/lib/queues";
 
 export async function setupScheduler(): Promise<void> {
+  // ── ebay-messages: her 15 dakika (alıcı soruları → otomatik cevap / Telegram) ──
+  await clearRepeatableJobs(ebayMessagesQueue, "ebay-messages");
+  await ebayMessagesQueue.add("ebay-messages", {}, { repeat: { every: 15 * 60 * 1000 } });
+  console.log("[scheduler] ebay-messages kuruldu: her 15 dakika");
+
   // ── dispatch-polls: her 5 dakika ────────────────────────────────────────────
   await clearRepeatableJobs(dispatchPollsQueue, "dispatch-polls");
   await dispatchPollsQueue.add(

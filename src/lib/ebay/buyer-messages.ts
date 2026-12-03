@@ -1,0 +1,235 @@
+// eBay ALICI MESAJLARI — otomatik cevap + Telegram.
+//
+// Her 15 dk: mağazanın cevaplanmamış alıcı soruları çekilir. Model her soruyu sınıflar:
+//   question / shipping → kısa, nazik, DOĞRU cevap yazılır ve eBay'den gönderilir
+//   return / complaint / other (iptal, hasar, gelmedi, iade, kötü yorum tehdidi…) →
+//     cevap YAZILMAZ, kullanıcıya Telegram'dan haber verilir (insan karar verir)
+// Güvenlik: cevapta link/e-posta/telefon (eBay dışı iletişim yasak), Amazon/dropshipping
+// adı, indirim/kesin teslim tarihi vaadi varsa cevap GÖNDERİLMEZ → insana gider.
+// Aynı mesaj iki kez işlenmez (EbayBuyerMessage @@unique(ebayAccountId, messageId)).
+
+import Anthropic from "@anthropic-ai/sdk";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { getValidToken } from "@/lib/ebay/oauth";
+import { getUnansweredQuestions, replyToQuestion } from "@/lib/ebay/trading";
+import type { ParsedMemberMessage } from "@/lib/ebay/trading-parser";
+import { extractJson } from "@/lib/shopify/product-copy";
+import { LEAN_POLICY_RULES } from "@/lib/ebay/policy-defaults";
+import { notifyUserTelegram } from "@/lib/telegram";
+
+const MODEL = "claude-haiku-4-5";
+const FIRST_SYNC_LOOKBACK_MS = 3 * 24 * 60 * 60 * 1000;
+const OVERLAP_MS = 10 * 60 * 1000;
+const REPLY_MAX = 1000;
+
+export const CATEGORIES = ["question", "shipping", "return", "complaint", "other"] as const;
+export type MessageCategory = (typeof CATEGORIES)[number];
+const AUTO_REPLY_CATEGORIES: MessageCategory[] = ["question", "shipping"];
+
+const RawSchema = z.object({
+  category: z.enum(CATEGORIES),
+  reply: z.string().nullable().optional(),
+});
+
+export interface Decision {
+  category: MessageCategory;
+  reply: string | null;
+}
+
+// eBay dışı iletişim / yasak vaat / tedarikçi ifşası
+const FORBIDDEN_IN_REPLY =
+  /(https?:\/\/|www\.|@[a-z0-9-]+\.[a-z]|\+?\d[\d\s().-]{8,}\d|\bamazon\b|\bdrop ?ship|\baliexpress\b|\bdiscount\b|\bcoupon\b|\bguarantee|\bwarrant)/i;
+
+export function buildMessagePrompt(msg: ParsedMemberMessage, language: "en" | "de"): string {
+  return [
+    `You are a polite customer-service assistant for an eBay store. Reply language: ${language === "de" ? "German" : "English"}.`,
+    "",
+    "STORE FACTS (only these may be stated):",
+    `- Handling time: ships within ${LEAN_POLICY_RULES.handlingDays} business days after payment.`,
+    "- Free standard shipping, tracking number is uploaded to eBay when shipped.",
+    `- Returns accepted within ${LEAN_POLICY_RULES.returnDays} days through eBay's return process.`,
+    "",
+    `ITEM: ${msg.itemTitle ?? "unknown"}`,
+    `BUYER SUBJECT: ${msg.subject ?? ""}`,
+    `BUYER MESSAGE: ${msg.body.slice(0, 2000)}`,
+    "",
+    "Classify the message:",
+    "- question: about the product (size, color, compatibility, how it works) or availability",
+    "- shipping: when it ships / where the package is / combined shipping",
+    "- return: return, refund, exchange, cancel request",
+    "- complaint: damaged, wrong item, not received, angry, threatens negative feedback",
+    "- other: anything else (offers, off-topic, spam)",
+    "",
+    "If category is question or shipping, write a short friendly reply (2-4 sentences, max 600 chars).",
+    "If the item details needed to answer are NOT in the item title, say you will check and get back",
+    "shortly — never guess specs. Never promise exact delivery dates, discounts or anything outside",
+    "STORE FACTS. Never include links, emails, phone numbers or other marketplace names.",
+    "For return/complaint/other set reply to null.",
+    "",
+    'Return ONLY JSON: {"category":"question","reply":"..."}',
+  ].join("\n");
+}
+
+/** Model yanıtını güvenlik kurallarıyla doğrular (saf). Riskli cevap → insana. */
+export function parseDecision(text: string): Decision {
+  const raw = RawSchema.parse(JSON.parse(extractJson(text)));
+  let reply = raw.reply?.trim() || null;
+  if (!AUTO_REPLY_CATEGORIES.includes(raw.category)) reply = null;
+  if (reply && (reply.length > REPLY_MAX || FORBIDDEN_IN_REPLY.test(reply))) {
+    return { category: raw.category === "shipping" ? "shipping" : "other", reply: null };
+  }
+  return { category: raw.category, reply };
+}
+
+/** Kural tabanlı ön eleme: açık iade/şikâyet kelimeleri AI'ya gitmeden insana (saf). */
+export function quickCategory(body: string): MessageCategory | null {
+  const t = body.toLowerCase();
+  if (/\b(refund|return|cancel|exchange|rückgabe|erstattung|stornier)/.test(t)) return "return";
+  if (/\b(damaged|broken|wrong item|never (arrived|received)|not received|scam|negative feedback|beschädigt|nicht angekommen)/.test(t)) return "complaint";
+  return null;
+}
+
+async function decide(msg: ParsedMemberMessage, language: "en" | "de"): Promise<Decision> {
+  const quick = quickCategory(`${msg.subject ?? ""} ${msg.body}`);
+  if (quick) return { category: quick, reply: null };
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return { category: "other", reply: null };
+  const client = new Anthropic({ apiKey, timeout: 45_000, maxRetries: 1 });
+  const res = await client.messages.create({
+    model: MODEL,
+    max_tokens: 600,
+    messages: [{ role: "user", content: buildMessagePrompt(msg, language) }],
+  });
+  const text = res.content
+    .filter((b): b is Anthropic.TextBlock => b.type === "text")
+    .map((b) => b.text)
+    .join("");
+  return parseDecision(text);
+}
+
+const CATEGORY_TR: Record<MessageCategory, string> = {
+  question: "Ürün sorusu",
+  shipping: "Kargo sorusu",
+  return: "İADE / İPTAL",
+  complaint: "ŞİKÂYET",
+  other: "Diğer",
+};
+
+export function telegramText(
+  store: string,
+  msg: ParsedMemberMessage,
+  decision: Decision,
+  replied: boolean
+): string {
+  const head = replied
+    ? `✅ eBay (${store}) — otomatik cevaplandı (${CATEGORY_TR[decision.category]})`
+    : `⚠️ eBay (${store}) — SENİN cevabın gerekiyor: ${CATEGORY_TR[decision.category]}`;
+  return [
+    head,
+    `Alıcı: ${msg.senderId ?? "?"}`,
+    `Ürün: ${msg.itemTitle ?? msg.itemId ?? "?"}`,
+    `Mesaj: ${msg.body.slice(0, 1200)}`,
+    ...(replied && decision.reply ? [`Cevap: ${decision.reply}`] : []),
+  ].join("\n");
+}
+
+export interface SyncSummary {
+  fetched: number;
+  replied: number;
+  escalated: number;
+  failed: number;
+}
+
+/** Bir mağazanın yeni alıcı sorularını işler. */
+export async function syncAccountMessages(ebayAccountId: string): Promise<SyncSummary> {
+  const account = await prisma.ebayAccount.findUnique({
+    where: { id: ebayAccountId },
+    select: {
+      id: true,
+      userId: true,
+      ebayUserId: true,
+      marketplace: true,
+      messagesSyncedAt: true,
+      user: { select: { ebayAutoReplyEnabled: true } },
+    },
+  });
+  const summary: SyncSummary = { fetched: 0, replied: 0, escalated: 0, failed: 0 };
+  if (!account) return summary;
+
+  const now = new Date();
+  const since = account.messagesSyncedAt
+    ? new Date(account.messagesSyncedAt.getTime() - OVERLAP_MS)
+    : new Date(now.getTime() - FIRST_SYNC_LOOKBACK_MS);
+  const token = await getValidToken(ebayAccountId);
+  const messages = await getUnansweredQuestions(account.marketplace, token, since, now);
+  summary.fetched = messages.length;
+  const language = account.marketplace === "EBAY_DE" ? "de" : "en";
+
+  for (const msg of messages) {
+    // İlk kayıt "kapar" — aynı mesaj ikinci kez işlenmez
+    const created = await prisma.ebayBuyerMessage
+      .create({
+        data: {
+          ebayAccountId,
+          messageId: msg.messageId,
+          itemId: msg.itemId,
+          sender: msg.senderId,
+          subject: msg.subject,
+          body: msg.body,
+          receivedAt: msg.createdAt ? new Date(msg.createdAt) : null,
+        },
+        select: { id: true },
+      })
+      .catch(() => null);
+    if (!created) continue;
+
+    try {
+      const decision = await decide(msg, language);
+      const canReply =
+        account.user.ebayAutoReplyEnabled && decision.reply && msg.itemId && msg.senderId;
+      if (canReply) {
+        const ack = await replyToQuestion(account.marketplace, token, {
+          itemId: msg.itemId as string,
+          parentMessageId: msg.messageId,
+          recipientId: msg.senderId as string,
+          body: decision.reply as string,
+        });
+        const ok = ack.ack === "Success" || ack.ack === "Warning";
+        await prisma.ebayBuyerMessage.update({
+          where: { id: created.id },
+          data: {
+            category: decision.category,
+            reply: decision.reply,
+            status: ok ? "replied" : "failed",
+            error: ok ? null : ack.errors.join("; ").slice(0, 500),
+            handledAt: new Date(),
+          },
+        });
+        if (ok) summary.replied++;
+        else summary.failed++;
+        await notifyUserTelegram(account.userId, telegramText(account.ebayUserId, msg, decision, ok));
+      } else {
+        await prisma.ebayBuyerMessage.update({
+          where: { id: created.id },
+          data: { category: decision.category, status: "escalated", handledAt: new Date() },
+        });
+        summary.escalated++;
+        await notifyUserTelegram(account.userId, telegramText(account.ebayUserId, msg, decision, false));
+      }
+    } catch (err) {
+      summary.failed++;
+      await prisma.ebayBuyerMessage.update({
+        where: { id: created.id },
+        data: { status: "failed", error: (err instanceof Error ? err.message : String(err)).slice(0, 500) },
+      });
+      await notifyUserTelegram(
+        account.userId,
+        telegramText(account.ebayUserId, msg, { category: "other", reply: null }, false)
+      );
+    }
+  }
+
+  await prisma.ebayAccount.update({ where: { id: ebayAccountId }, data: { messagesSyncedAt: now } });
+  return summary;
+}
