@@ -15,7 +15,10 @@ import {
   parseGetMyeBaySellingResponse,
   parseShippingServiceDetails,
   parseTradingAck,
+  parseUploadPictureResponse,
+  xmlEscape,
   type ParsedListingsPage,
+  type UploadedPicture,
   type ParsedShippingService,
 } from "@/lib/ebay/trading-parser";
 
@@ -191,4 +194,22 @@ export async function fetchShippingServices(
 </GeteBayDetailsRequest>`;
   const xml = await tradingCall("GeteBayDetails", marketplace, accessToken, body);
   return parseShippingServiceDetails(xml);
+}
+
+/**
+ * Dış URL'deki görseli eBay Picture Services'e (EPS) kopyalar ve eBay'de barınan
+ * URL'yi döner. SharkAPI/Amazon bağlantısı sonradan silinse bile ilan bozulmaz.
+ */
+export async function uploadSiteHostedPicture(
+  marketplace: string,
+  accessToken: string,
+  externalUrl: string
+): Promise<UploadedPicture> {
+  const body = `<?xml version="1.0" encoding="utf-8"?>
+<UploadSiteHostedPicturesRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ExternalPictureURL>${xmlEscape(externalUrl)}</ExternalPictureURL>
+  <PictureSet>Supersize</PictureSet>
+</UploadSiteHostedPicturesRequest>`;
+  const xml = await tradingCall("UploadSiteHostedPictures", marketplace, accessToken, body);
+  return parseUploadPictureResponse(xml);
 }

@@ -132,7 +132,7 @@ export async function getScraperUsage(): Promise<ScraperUsage> {
   return { used, max, pct };
 }
 
-const AMAZON_DOMAINS: Record<string, { url: string; country: string }> = {
+export const AMAZON_DOMAINS: Record<string, { url: string; country: string }> = {
   US: { url: "https://www.amazon.com",     country: "us" },
   UK: { url: "https://www.amazon.co.uk",   country: "gb" },
   DE: { url: "https://www.amazon.de",      country: "de" },

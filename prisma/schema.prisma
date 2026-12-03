@@ -47,6 +47,13 @@ model User {
   // Ön ödemeli kredi cüzdanı (takip kodu çevirme vb. mikro-ücretler buradan düşer)
   creditBalanceUsd     Float    @default(0)
 
+  // Telegram bildirimi (alıcı mesajı / şikâyet) — kullanıcının kendi sohbet ID'si
+  telegramChatId       String?
+  // eBay alıcı sorularına otomatik cevap (iade/şikâyet her zaman insana gider)
+  ebayAutoReplyEnabled Boolean  @default(true)
+  extensionTokens      ExtensionToken[]
+  ebayVariationGroups  EbayVariationGroup[]
+
   // AmazonBot oto-yükleme + müşteri kuralları (eBay auto-upload'ın Amazon karşılığı)
   amazonAutoUploadEnabled  Boolean @default(false)
   // Eskiden sabit 03:00 UTC cron TÜM kullanıcılar için çalışırdı — artık eBay
@@ -162,6 +169,10 @@ model EbayAccount {
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   listings Listing[]
+  // Alıcı mesajları en son ne zaman çekildi (otomatik cevap döngüsü)
+  messagesSyncedAt DateTime?
+  buyerMessages    EbayBuyerMessage[]
+  variationGroups  EbayVariationGroup[]
 
   // Bu mağazadan içe aktarılan mevcut ilanlar + import çalışmaları
   listingImports   ListingImport[]
@@ -215,7 +226,20 @@ model Product {
   lastScrapeError     String?
   createdAt           DateTime  @default(now())
 
+  // Amazon ayrıntıları (marka, madde madde özellikler, teknik tablo, yüksek
+  // çözünürlüklü görseller) — eBay içeriği için ürün başına BİR KEZ çekilir
+  amazonDetails       Json?
+  amazonDetailsAt     DateTime?
+  // eBay'e özel AI görselleri (SharkAPI) — ürün başına BİR KEZ üretilir
+  ebayImageUrls       String[]  @default([])
+  // processing | ready | failed
+  ebayImageStatus     String?
+  ebayImageJobs       Json?
+  ebayImageError      String?
+  ebayImageStartedAt  DateTime?
+
   listings       Listing[]
+  ebayContents   EbayListingContent[]
   stockSnapshots StockSnapshot[]
   // Bu ASIN'e (SKU üzerinden) eşleşmiş, içe aktarılmış eBay ilanları
   importedListings ImportedListing[]
@@ -267,11 +291,15 @@ model Listing {
   lastEbayError String?
   // active | paused | ended | draft
   status        String   @default("active")
+  // Varyasyonlu ilan (renk/beden) grubu + bu üyenin değerleri ({"Color":"Black"})
+  variationGroupId String?
+  variantAspects   Json?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variationGroup EbayVariationGroup? @relation(fields: [variationGroupId], references: [id], onDelete: SetNull)
   ebayAccount EbayAccount @relation(fields: [ebayAccountId], references: [id], onDelete: Cascade)
   orders      Order[]
   distribution ProductDistribution?
@@ -315,6 +343,12 @@ model Order {
   markupUsd         Float?
   amazonTrackingNo  String?
   // Kullanıcı ödemeleri (cüzdandan)
+  // Eklentiyle otomatik sipariş (kullanıcının KENDİ Amazon hesabı)
+  // queued | placing | placed | failed
+  autoOrderStatus   String?
+  autoOrderError    String?
+  amazonOrderId     String?
+  autoOrderedAt     DateTime?
   orderChargePaidAt    DateTime?  // sipariş maliyeti + markup ödendi
   trackingChargePaidAt DateTime?  // takip ücreti ödendi → takip no reveal
 
@@ -1136,4 +1170,92 @@ model SupplierSourcingRequest {
   @@unique([depotProductId, provider])
   @@index([status])
   @@index([submittedAt])
+}
+
+// ─── eBay ilan içeriği (AI başlık + açıklama + item specifics) ───────────────
+// Ürün × pazar × kategori başına BİR KEZ üretilir; aynı ürünü aynı pazarda
+// yükleyen herkes hazır metni kullanır (maliyet kullanıcı sayısıyla çarpılmaz).
+model EbayListingContent {
+  id          String   @id @default(cuid())
+  productId   String
+  marketplace String
+  categoryId  String
+  title       String
+  description String   @db.Text
+  aspects     Json
+  createdAt   DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, marketplace, categoryId])
+}
+
+// ─── VeRO / yasaklı marka listesi (admin ekler; kod içi temel liste ayrıca var) ─
+model BlockedBrand {
+  id        String   @id @default(cuid())
+  name      String   @unique // küçük harf, normalize
+  reason    String?
+  createdAt DateTime @default(now())
+}
+
+// ─── Varyasyonlu eBay ilanı (renk/beden) — Inventory Item Group ─────────────
+model EbayVariationGroup {
+  id            String   @id @default(cuid())
+  userId        String
+  ebayAccountId String
+  groupKey      String   @unique // eBay inventoryItemGroupKey
+  title         String
+  variesBy      String[] // ör. ["Color"], ["Color","Size"]
+  // draft | publishing | published | failed
+  status        String   @default("draft")
+  ebayListingId String?
+  lastError     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ebayAccount EbayAccount @relation(fields: [ebayAccountId], references: [id], onDelete: Cascade)
+  listings    Listing[]
+
+  @@index([ebayAccountId])
+}
+
+// ─── Chrome eklentisi erişim anahtarı (yalnız SHA-256 özeti saklanır) ────────
+model ExtensionToken {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  name       String?
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ─── eBay alıcı mesajları (otomatik cevap + Telegram) ───────────────────────
+model EbayBuyerMessage {
+  id            String    @id @default(cuid())
+  ebayAccountId String
+  messageId     String
+  itemId        String?
+  sender        String?
+  subject       String?
+  body          String    @db.Text
+  // question | shipping | return | complaint | other
+  category      String?
+  // new | replied | escalated | skipped | failed
+  status        String    @default("new")
+  reply         String?   @db.Text
+  error         String?
+  receivedAt    DateTime?
+  handledAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  ebayAccount EbayAccount @relation(fields: [ebayAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([ebayAccountId, messageId])
+  @@index([ebayAccountId, status])
 }

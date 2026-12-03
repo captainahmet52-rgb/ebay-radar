@@ -63,6 +63,10 @@ export interface CategoryAspect {
   aspectConstraint: {
     aspectRequired: boolean;
     itemToAspectCardinality: string;
+    // FREE_TEXT | SELECTION_ONLY (SELECTION_ONLY → yalnız listedeki değerler)
+    aspectMode?: string;
+    // REQUIRED | RECOMMENDED | OPTIONAL
+    aspectUsage?: string;
   };
   aspectValues?: Array<{ localizedValue: string }>;
 }
@@ -93,6 +97,8 @@ interface AspectsForCategoryResponse {
     aspectConstraint: {
       aspectRequired: boolean;
       itemToAspectCardinality: string;
+      aspectMode?: string;
+      aspectUsage?: string;
     };
     aspectValues?: Array<{ localizedValue: string }>;
   }>;
@@ -196,7 +202,7 @@ export async function getAspectsForCategory(
   marketplaceId = "EBAY_US"
 ): Promise<CategoryAspect[]> {
   // Kategori numaraları pazara özgü (US 9355 ≠ UK 9355) → cache anahtarında pazar var
-  const cacheKey = `ebay:taxonomy:aspects:${marketplaceId}:${categoryId}`;
+  const cacheKey = `ebay:taxonomy:aspects:v2:${marketplaceId}:${categoryId}`;
   const redis = getRedis();
 
   const cached = await redis.get(cacheKey);
@@ -216,6 +222,8 @@ export async function getAspectsForCategory(
     aspectConstraint: {
       aspectRequired: a.aspectConstraint.aspectRequired,
       itemToAspectCardinality: a.aspectConstraint.itemToAspectCardinality,
+      aspectMode: a.aspectConstraint.aspectMode,
+      aspectUsage: a.aspectConstraint.aspectUsage,
     },
     aspectValues: a.aspectValues?.map((v) => ({ localizedValue: v.localizedValue })),
   }));

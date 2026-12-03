@@ -228,3 +228,37 @@ export function parseShippingServiceDetails(xml: string): ParsedShippingService[
   }
   return out;
 }
+
+// ─── UploadSiteHostedPictures ───────────────────────────────────────────────────
+
+export interface UploadedPicture {
+  ok: boolean;
+  fullUrl: string | null;
+  errors: string[];
+}
+
+/** UploadSiteHostedPictures yanıtından eBay'de barınan (EPS) görsel URL'sini çıkarır. */
+export function parseUploadPictureResponse(xml: string): UploadedPicture {
+  const { ack, errors } = parseTradingAck(xml);
+  let fullUrl: string | null = null;
+  try {
+    const parsed = parser.parse(xml) as Record<string, unknown>;
+    const root = (parsed.UploadSiteHostedPicturesResponse ?? {}) as Record<string, unknown>;
+    const details = (root.SiteHostedPictureDetails ?? {}) as Record<string, unknown>;
+    fullUrl = textOf(details.FullURL as XmlNode);
+  } catch {
+    fullUrl = null;
+  }
+  const ok = (ack === "Success" || ack === "Warning") && Boolean(fullUrl);
+  return { ok, fullUrl, errors };
+}
+
+/** XML metin düğümü için kaçış (kullanıcı/AI metni XML'e girerken). */
+export function xmlEscape(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}

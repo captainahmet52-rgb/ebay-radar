@@ -23,6 +23,14 @@ import { getValidToken } from "@/lib/ebay/oauth";
 import { checkPoliciesValid, getPolicyIds } from "@/lib/ebay/account";
 import { getRequiredAspects, suggestCategoryId } from "@/lib/ebay/taxonomy";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
+import {
+  MediaPendingError,
+  VeroBlockedError,
+  prepareListingContent,
+} from "@/lib/ebay/listing-content";
+
+/** VeRO engeli mesaj öneki — poll-product bu ilanı yeniden yayına göndermez. */
+export const VERO_ERROR_PREFIX = "VeRO engeli:";
 
 // ─── publishStage sabitleri ────────────────────────────────────────────────────
 // Sıralı aşamalar: <null> → inventory_done → offer_created → published
@@ -62,7 +70,7 @@ async function buildClient(ebayAccountId: string): Promise<EbayClient> {
 /** Zorunlu aspect adlarını eBay'in beklediği {name: [value]} şekline çevirir. */
 function buildAspects(
   requiredAspectNames: string[],
-  product: { title: string | null; asin: string }
+  _product: { title: string | null; asin: string }
 ): Record<string, string[]> {
   const aspects: Record<string, string[]> = {};
   // Zorunlu aspect'ler için doldurulmuş değerimiz yok; "Unbranded"/"Does Not Apply"
@@ -185,8 +193,36 @@ export async function publishListing(
     stage === STAGE_PUBLISHED;
 
   if (!inventoryDone) {
+    // İçerik: AI başlık/açıklama/item specifics + 3 AI görsel (+ VeRO kontrolü).
+    // Görseller üretilirken MediaPendingError → worker işi birkaç dk sonra tekrarlar.
+    let content;
     try {
-      const aspects = buildAspects(requiredAspectNames, product);
+      content = await prepareListingContent({
+        productId: product.id,
+        marketplace: marketplace.key,
+        categoryId,
+        accessToken: await getValidToken(ebayAccountId),
+      });
+    } catch (err) {
+      if (err instanceof MediaPendingError) {
+        await recordError(listingId, err.message);
+        throw err;
+      }
+      if (err instanceof VeroBlockedError) {
+        await prisma.listing.update({
+          where: { id: listingId },
+          data: { status: "paused", currentQty: 0, lastEbayError: `${VERO_ERROR_PREFIX} ${err.message}` },
+        });
+        throw err;
+      }
+      const msg = err instanceof Error ? err.message : String(err);
+      await recordError(listingId, `içerik hazırlama: ${msg}`);
+      throw err;
+    }
+
+    try {
+      // AI özellikleri + zorunlu olup AI'ın dolduramadığı alanlar için güvenli varsayılan
+      const aspects = { ...buildAspects(requiredAspectNames, product), ...content.aspects };
       await client.put(
         `/sell/inventory/v1/inventory_item/${encodeURIComponent(sku)}`,
         {
@@ -195,9 +231,9 @@ export async function publishListing(
           },
           condition: "NEW",
           product: {
-            title: product.title ?? `Amazon ASIN: ${product.asin}`,
-            description: product.title ?? `Amazon ASIN: ${product.asin}`,
-            imageUrls: product.imageUrl ? [product.imageUrl] : [],
+            title: content.title,
+            description: content.description,
+            imageUrls: content.imageUrls,
             ...(Object.keys(aspects).length > 0 ? { aspects } : {}),
           },
         }
