@@ -5,14 +5,14 @@
 // Kurallar: Amazon/marketplace adı YOK, veride olmayan özellik UYDURMA YOK, sağlık
 // iddiası / kargo süresi / garanti vaadi YOK (product-copy.ts RISKY_CLAIMS ortak).
 // SELECTION_ONLY özelliklerde yalnız eBay'in izin verdiği değerler kabul edilir.
-// ANTHROPIC_API_KEY yoksa / üretim patlarsa kural tabanlı metne düşülür — ilan durmaz.
+// ANTHROPIC_API_KEY yoksa / üretim patlarsa ilan YÜKLENMEZ, beklemeye alınır
+// (Amazon metni eBay'e asla kopyalanmaz — bkz. listing-content.ts ContentHoldError).
 // EBAY_DE için metin Almanca yazılır.
 
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import {
   RISKY_CLAIMS,
-  cleanSupplierTitle,
   escapeHtml,
   extractJson,
   truncateAtWord,
@@ -190,22 +190,6 @@ export function parseEbayCopy(text: string, input: EbayCopyInput): EbayCopy {
     title,
     description: renderEbayDescription(title, intro, bullets, details),
     aspects: finalizeAspects(raw.aspects ?? {}, input.aspects, input.details?.brand ?? null),
-  };
-}
-
-/** AI yokken / patlayınca: temizlenmiş başlık + Amazon maddeleri (saf). */
-export function fallbackEbayCopy(input: EbayCopyInput): EbayCopy {
-  const title = truncateAtWord(stripMarketplaces(cleanSupplierTitle(input.amazonTitle)), EBAY_TITLE_MAX);
-  const bullets = (input.details?.bullets ?? []).map(stripMarketplaces).slice(0, MAX_BULLETS);
-  const intro = stripMarketplaces(input.amazonTitle);
-  return {
-    title: title || input.amazonTitle.slice(0, EBAY_TITLE_MAX),
-    description: renderEbayDescription(title, intro, bullets, ""),
-    aspects: finalizeAspects(
-      input.details?.brand ? { Brand: input.details.brand } : {},
-      input.aspects,
-      input.details?.brand ?? null
-    ),
   };
 }
 

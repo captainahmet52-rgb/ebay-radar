@@ -505,6 +505,8 @@ export const ebayAutoUploadQueue = createQueue<EbayAutoUploadJobData, void, stri
 export interface PublishListingJobData {
   listingId: string;
   ebayAccountId: string;
+  /** AI içerik beklemeleri (tür → kaç kez beklendi); bkz. listing-content planHold */
+  holds?: Partial<Record<"missing_keys" | "images_failed" | "copy_failed", number>>;
 }
 
 export const publishListingQueue = createQueue<PublishListingJobData, void, string>(

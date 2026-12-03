@@ -24,7 +24,7 @@ import { checkPoliciesValid, getPolicyIds } from "@/lib/ebay/account";
 import { getRequiredAspects, suggestCategoryId } from "@/lib/ebay/taxonomy";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
 import {
-  MediaPendingError,
+  RetryLaterError,
   VeroBlockedError,
   prepareListingContent,
 } from "@/lib/ebay/listing-content";
@@ -194,7 +194,7 @@ export async function publishListing(
 
   if (!inventoryDone) {
     // İçerik: AI başlık/açıklama/item specifics + 3 AI görsel (+ VeRO kontrolü).
-    // Görseller üretilirken MediaPendingError → worker işi birkaç dk sonra tekrarlar.
+    // Görseller üretilirken / AI içerik hazır değilken RetryLaterError → worker sonra tekrarlar.
     let content;
     try {
       content = await prepareListingContent({
@@ -204,7 +204,7 @@ export async function publishListing(
         accessToken: await getValidToken(ebayAccountId),
       });
     } catch (err) {
-      if (err instanceof MediaPendingError) {
+      if (err instanceof RetryLaterError) {
         await recordError(listingId, err.message);
         throw err;
       }

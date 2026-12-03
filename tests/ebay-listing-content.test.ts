@@ -16,7 +16,6 @@ import {
 import {
   EBAY_TITLE_MAX,
   buildEbayCopyPrompt,
-  fallbackEbayCopy,
   finalizeAspects,
   languageFor,
   parseEbayCopy,
@@ -24,7 +23,7 @@ import {
 } from "@/lib/ebay/listing-copy";
 import { BUILTIN_VERO_BRANDS, checkVeroRisk } from "@/lib/ebay/vero";
 import { parseUploadPictureResponse, xmlEscape } from "@/lib/ebay/trading-parser";
-import { fallbackImages } from "@/lib/ebay/listing-content";
+import { HOLD_POLICY, missingAiKeys, planHold } from "@/lib/ebay/listing-content";
 import type { CategoryAspect } from "@/lib/ebay/taxonomy";
 
 function aspect(name: string, over: Partial<CategoryAspect["aspectConstraint"]> = {}, values: string[] = []): CategoryAspect {
@@ -181,11 +180,6 @@ describe("eBay metni", () => {
     expect(parseEbayCopy(text, input).description).not.toContain("<script>");
   });
 
-  it("AI yokken basit metin + marka", () => {
-    const copy = fallbackEbayCopy(input);
-    expect(copy.title).not.toMatch(/amazon/i);
-    expect(copy.aspects.Brand).toEqual(["JISULIFE"]);
-  });
 });
 
 describe("VeRO kontrolü", () => {
@@ -213,7 +207,7 @@ describe("VeRO kontrolü", () => {
   });
 });
 
-describe("EPS yükleme + yedek görsel", () => {
+describe("EPS yükleme", () => {
   it("FullURL'i okur", () => {
     const xml = `<UploadSiteHostedPicturesResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>Success</Ack>
       <SiteHostedPictureDetails><FullURL>https://i.ebayimg.com/00/s/abc/$_10.JPG</FullURL></SiteHostedPictureDetails>
@@ -225,10 +219,40 @@ describe("EPS yükleme + yedek görsel", () => {
   it("XML kaçışı", () => {
     expect(xmlEscape(`a&b<c>"'`)).toBe("a&amp;b&lt;c&gt;&quot;&apos;");
   });
+});
 
-  it("AI görsel yoksa Amazon görsellerinden en fazla 3", () => {
-    expect(fallbackImages({ brand: null, bullets: [], specs: {}, images: ["1", "2", "3", "4"] }, "x")).toEqual(["1", "2", "3"]);
-    expect(fallbackImages(null, "x")).toEqual(["x"]);
-    expect(fallbackImages(null, null)).toEqual([]);
+describe("AI içerik yoksa ilan bekler (Amazon içeriğine düşülmez)", () => {
+  it("eksik anahtarları sayar", () => {
+    const keep = { a: process.env.ANTHROPIC_API_KEY, s: process.env.SHARKAPI_KEY };
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.SHARKAPI_KEY;
+    try {
+      expect(missingAiKeys()).toEqual(["ANTHROPIC_API_KEY", "SHARKAPI_KEY"]);
+    } finally {
+      if (keep.a !== undefined) process.env.ANTHROPIC_API_KEY = keep.a;
+      if (keep.s !== undefined) process.env.SHARKAPI_KEY = keep.s;
+    }
+  });
+
+  it("ilk beklemede gecikme verir ve sayacı artırır", () => {
+    expect(planHold("missing_keys", undefined)).toEqual({
+      giveUp: false,
+      delayMs: HOLD_POLICY.missing_keys.delayMs,
+      holds: { missing_keys: 1 },
+    });
+  });
+
+  it("türler ayrı sayılır", () => {
+    const r = planHold("images_failed", { missing_keys: 40 });
+    expect(r).toMatchObject({ giveUp: false, holds: { missing_keys: 40, images_failed: 1 } });
+  });
+
+  it("hak dolunca vazgeçer", () => {
+    expect(planHold("images_failed", { images_failed: HOLD_POLICY.images_failed.max })).toEqual({ giveUp: true });
+    expect(planHold("copy_failed", { copy_failed: HOLD_POLICY.copy_failed.max })).toEqual({ giveUp: true });
+  });
+
+  it("görsel yeniden üretimi para harcadığı için az tekrarlanır", () => {
+    expect(HOLD_POLICY.images_failed.max).toBeLessThanOrEqual(2);
   });
 });

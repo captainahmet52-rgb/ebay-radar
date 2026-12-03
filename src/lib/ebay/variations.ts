@@ -257,6 +257,11 @@ async function runGroupPublish(groupId: string): Promise<string> {
   }
 
   const variant = (m: (typeof members)[number]) => (m.variantAspects ?? {}) as Record<string, string>;
+  // Başlık AI metninden (Amazon başlığı eBay'e gitmez); ilk üyenin varyant değerleri çıkarılır
+  const first = members[0];
+  const title =
+    groupTitleFrom(contents[0].title, { variesBy: group.variesBy, values: { [first.id]: variant(first) } }, first.id) ||
+    contents[0].title;
 
   // Tek ilan olarak yayındaki üyeleri geri çek (varyasyonlu ilana taşınacak)
   for (const m of members) {
@@ -276,13 +281,13 @@ async function runGroupPublish(groupId: string): Promise<string> {
     await client.put(`/sell/inventory/v1/inventory_item/${encodeURIComponent(skuOf(m))}`, {
       availability: { shipToLocationAvailability: { quantity: m.currentQty } },
       condition: "NEW",
-      product: { title: group.title, description: c.description, imageUrls: c.imageUrls, aspects },
+      product: { title, description: c.description, imageUrls: c.imageUrls, aspects },
     });
   }
 
   // 2) Grup
   await client.put(`/sell/inventory/v1/inventory_item_group/${encodeURIComponent(group.groupKey)}`, buildGroupPayload({
-    title: group.title,
+    title,
     description: contents[0].description,
     imageUrls: contents.flatMap((c) => c.imageUrls),
     commonAspects: contents[0].aspects,

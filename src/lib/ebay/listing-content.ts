@@ -6,15 +6,16 @@
 //   4) AI başlık + HTML açıklama + item specifics — ürün×pazar×kategori başına bir kez
 //   5) Görseller eBay Picture Services'e kopyalanır (kalıcı, eBay'de barınır)
 //
-// Hiçbir yardımcı servis (SharkAPI, Anthropic, ScrapingBee) ilanı DURDURMAZ:
-// biri yoksa / patlarsa daha basit içeriğe düşülür. Durduran tek şey VeRO riskidir.
+// Amazon'un başlığı, açıklaması ve görselleri eBay'e ASLA olduğu gibi gitmez:
+// AI metin (Anthropic) ya da AI görsel (SharkAPI) yoksa / üretilemezse ilan
+// YÜKLENMEZ — ContentHoldError ile beklemeye alınır, worker sonra tekrar dener
+// (bkz. planHold). VeRO riski ise ilanı kalıcı durdurur.
 
 import { prisma } from "@/lib/prisma";
-import { ensureAmazonDetails, type AmazonDetails } from "@/lib/amazon-details";
+import { ensureAmazonDetails } from "@/lib/amazon-details";
 import { getAspectsForCategory, type CategoryAspect } from "@/lib/ebay/taxonomy";
 import { advanceEbayImages } from "@/lib/ebay/listing-media";
 import {
-  fallbackEbayCopy,
   generateEbayCopy,
   isEbayCopyConfigured,
   languageFor,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/ebay/listing-copy";
 import { checkVero } from "@/lib/ebay/vero";
 import { uploadSiteHostedPicture } from "@/lib/ebay/trading";
+import { isSharkApiConfigured } from "@/lib/sharkapi";
 
 /** Hata değil, "birazdan tekrar dene" — worker işi gecikmeli yeniden kuyruğa koyar. */
 export class RetryLaterError extends Error {
@@ -40,6 +42,64 @@ export class MediaPendingError extends RetryLaterError {
   }
 }
 
+export type HoldKind = "missing_keys" | "images_failed" | "copy_failed";
+
+/**
+ * AI içerik hazır değil — ilan Amazon içeriğiyle yüklenmek yerine BEKLER.
+ * Worker planHold'a göre gecikmeli tekrar dener; hak dolunca vazgeçer.
+ */
+export class ContentHoldError extends RetryLaterError {
+  constructor(
+    readonly kind: HoldKind,
+    message: string,
+    readonly productId: string | null = null
+  ) {
+    super(message);
+    this.name = "ContentHoldError";
+  }
+}
+
+export type HoldCounts = Partial<Record<HoldKind, number>>;
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Bekleme türüne göre tekrar aralığı ve en fazla bekleme sayısı. */
+export const HOLD_POLICY: Record<HoldKind, { delayMs: number; max: number }> = {
+  // Anahtarlar girilene kadar saatte bir bak (3 gün)
+  missing_keys: { delayMs: HOUR_MS, max: 72 },
+  // Görseller üretilemedi → 6 saat sonra baştan üret (en fazla 2 kez, para harcar)
+  images_failed: { delayMs: 6 * HOUR_MS, max: 2 },
+  // AI metin hatası (geçici API hatası / kurala uymayan çıktı) → yarım saatte bir, 6 kez
+  copy_failed: { delayMs: HOUR_MS / 2, max: 6 },
+};
+
+/** Sonraki bekleme (saf): hak varsa gecikme + yeni sayaçlar, yoksa vazgeç. */
+export function planHold(
+  kind: HoldKind,
+  holds: HoldCounts | undefined
+): { giveUp: true } | { giveUp: false; delayMs: number; holds: HoldCounts } {
+  const used = holds?.[kind] ?? 0;
+  const policy = HOLD_POLICY[kind];
+  if (used >= policy.max) return { giveUp: true };
+  return { giveUp: false, delayMs: policy.delayMs, holds: { ...holds, [kind]: used + 1 } };
+}
+
+/** İlan için gereken ama tanımlı olmayan AI anahtarları. */
+export function missingAiKeys(): string[] {
+  const missing: string[] = [];
+  if (!isEbayCopyConfigured()) missing.push("ANTHROPIC_API_KEY");
+  if (!isSharkApiConfigured()) missing.push("SHARKAPI_KEY");
+  return missing;
+}
+
+export function missingKeysHold(missing: string[], productId: string | null = null): ContentHoldError {
+  return new ContentHoldError(
+    "missing_keys",
+    `AI anahtarı eksik (${missing.join(", ")}) — Amazon içeriği kopyalanmasın diye ilan bekliyor; anahtar girilince otomatik yüklenecek`,
+    productId
+  );
+}
+
 /** VeRO riskli marka — ilan çıkmaz, tekrar denenmez. */
 export class VeroBlockedError extends Error {
   constructor(reason: string) {
@@ -54,15 +114,6 @@ export interface PreparedContent {
   aspects: Record<string, string[]>;
   imageUrls: string[];
   brand: string | null;
-}
-
-/** eBay ilan başına en fazla 24 görsel; biz 3 AI görsel kullanıyoruz. */
-const LISTING_IMAGE_COUNT = 3;
-
-/** AI görsel yoksa: Amazon görselleri (yüksek çözünürlük) → tek görsel (saf). */
-export function fallbackImages(details: AmazonDetails | null, imageUrl: string | null): string[] {
-  const list = details?.images.length ? details.images : imageUrl ? [imageUrl] : [];
-  return list.slice(0, LISTING_IMAGE_COUNT);
 }
 
 async function ensureCopy(
@@ -82,7 +133,7 @@ async function ensureCopy(
       aspects: (cached.aspects ?? {}) as Record<string, string[]>,
     };
   }
-  if (!isEbayCopyConfigured()) return fallbackEbayCopy(input);
+  if (!isEbayCopyConfigured()) throw missingKeysHold(["ANTHROPIC_API_KEY"], productId);
   try {
     const copy = await generateEbayCopy(input);
     await prisma.ebayListingContent
@@ -94,12 +145,17 @@ async function ensureCopy(
       .catch((err: unknown) => log(`eBay metni kaydedilemedi: ${err instanceof Error ? err.message : String(err)}`));
     return copy;
   } catch (err) {
-    log(`AI eBay metni üretilemedi, basit metinle devam: ${err instanceof Error ? err.message : String(err)}`);
-    return fallbackEbayCopy(input);
+    const msg = err instanceof Error ? err.message : String(err);
+    log(`AI eBay metni üretilemedi: ${msg}`);
+    throw new ContentHoldError(
+      "copy_failed",
+      `AI başlık/açıklama yazılamadı (${msg.slice(0, 150)}) — ilan bekliyor, tekrar denenecek`,
+      productId
+    );
   }
 }
 
-/** Görselleri EPS'e kopyalar; kopyalanamayan görsel orijinal URL ile kalır. */
+/** AI görselleri EPS'e kopyalar; kopyalanamayan AI görseli kendi adresiyle kalır. */
 async function hostOnEbay(
   urls: string[],
   marketplace: string,
@@ -133,13 +189,16 @@ export interface PrepareOptions {
 
 /**
  * İlan içeriğini hazırlar.
- * @throws VeroBlockedError riskli markada; MediaPendingError görseller üretilirken
+ * @throws VeroBlockedError riskli markada; MediaPendingError görseller üretilirken;
+ *         ContentHoldError AI anahtarı yoksa / AI içerik üretilemediyse (Amazon içeriğine düşülmez)
  */
 export async function prepareListingContent(opts: PrepareOptions): Promise<PreparedContent> {
   const log = opts.log ?? ((m: string) => console.warn(`[ebay/content] ${m}`));
+  const missing = missingAiKeys();
+  if (missing.length) throw missingKeysHold(missing, opts.productId);
   const product = await prisma.product.findUnique({
     where: { id: opts.productId },
-    select: { title: true, imageUrl: true, asin: true },
+    select: { title: true, asin: true },
   });
   if (!product) throw new Error(`Ürün bulunamadı: ${opts.productId}`);
   const amazonTitle = product.title ?? `Item ${product.asin}`;
@@ -152,7 +211,11 @@ export async function prepareListingContent(opts: PrepareOptions): Promise<Prepa
   const media = await advanceEbayImages(opts.productId);
   if (media.state === "pending") throw new MediaPendingError();
   if (media.state === "failed" || media.state === "unavailable") {
-    log(`AI görsel yok (${media.reason}) — Amazon görselleriyle devam`);
+    throw new ContentHoldError(
+      "images_failed",
+      `AI görseller üretilemedi (${media.reason}) — Amazon görseli kullanılmaz, ilan bekliyor`,
+      opts.productId
+    );
   }
 
   let aspects: CategoryAspect[] = [];
@@ -170,8 +233,7 @@ export async function prepareListingContent(opts: PrepareOptions): Promise<Prepa
     log
   );
 
-  const sourceImages = media.state === "ready" ? media.urls : fallbackImages(details, product.imageUrl);
-  const imageUrls = await hostOnEbay(sourceImages, opts.marketplace, opts.accessToken, log);
+  const imageUrls = await hostOnEbay(media.urls, opts.marketplace, opts.accessToken, log);
 
   return { ...copy, imageUrls, brand: details?.brand ?? null };
 }
