@@ -7,14 +7,17 @@
 //     Bulamazsa recordPhotoMiss.
 //  3. Alıcı "paket gelmedi" yazınca (buyer-messages.ts) tryDeliveryPhotoReply:
 //     fotoğraf bir kez eBay Picture Services'e yüklenir, alıcıya mesajla gönderilir.
+//  4. Alıcı doğrudan "ürün gelmedi" vakası (INR) açarsa (inquiries.ts) answerInquiryWithPhoto:
+//     fotoğraf eBay mesajıyla, açıklama vakanın içine yazılır.
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { SITE } from "@/lib/site";
-import { replyToQuestion, uploadSiteHostedPicture } from "@/lib/ebay/trading";
+import { replyToQuestion, sendMessageToPartner, uploadSiteHostedPicture } from "@/lib/ebay/trading";
 import type { ParsedMemberMessage } from "@/lib/ebay/trading-parser";
 import {
   MAX_PHOTO_TRIES,
   PHOTO_MAX_AGE_DAYS,
+  buildInquiryReply,
   buildPhotoReply,
   decodeJpegDataUrl,
   pickOrderForSender,
@@ -90,6 +93,54 @@ export function photoPublicUrl(token: string): string {
   return `${SITE.url}/api/delivery-photo/${token}`;
 }
 
+interface PhotoRow {
+  id: string;
+  token: string;
+  epsUrl: string | null;
+  deliveredLine: string | null;
+  location: string | null;
+}
+
+/** Bu mağazada, bu ilanda, bu alıcıya ait ve teslim fotoğrafı olan sipariş. */
+async function findPhotoOrder(
+  ebayAccountId: string,
+  itemId: string,
+  buyer: string | null
+): Promise<{ orderId: string; photo: PhotoRow } | null> {
+  const candidates = await prisma.order.findMany({
+    where: {
+      listing: { ebayAccountId, ebayListingId: itemId },
+      deliveryPhoto: { isNot: null },
+      createdAt: { gte: new Date(Date.now() - PHOTO_MAX_AGE_DAYS * DAY_MS) },
+    },
+    select: {
+      id: true,
+      buyerUsername: true,
+      deliveryPhoto: { select: { id: true, token: true, epsUrl: true, deliveredLine: true, location: true } },
+    },
+    take: 20,
+  });
+  const order = pickOrderForSender(candidates, buyer);
+  return order?.deliveryPhoto ? { orderId: order.id, photo: order.deliveryPhoto } : null;
+}
+
+/** Fotoğrafı bir kez eBay Picture Services'e yükler; sonraki gönderimlerde aynı adres. */
+async function ensureEpsUrl(photo: PhotoRow, marketplace: string, accessToken: string): Promise<string> {
+  if (photo.epsUrl) return photo.epsUrl;
+  const up = await uploadSiteHostedPicture(marketplace, accessToken, photoPublicUrl(photo.token));
+  if (!up.ok || !up.fullUrl) throw new Error(`Fotoğraf eBay'e yüklenemedi: ${up.errors.join("; ")}`);
+  await prisma.deliveryPhoto.update({ where: { id: photo.id }, data: { epsUrl: up.fullUrl } });
+  return up.fullUrl;
+}
+
+function langOf(marketplace: string): "en" | "de" {
+  return marketplace === "EBAY_DE" ? "de" : "en";
+}
+
+function errText(err: unknown): string {
+  return (err instanceof Error ? err.message : String(err)).slice(0, 300);
+}
+
 export type PhotoReplyResult =
   | { sent: true; reply: string; orderId: string }
   | { sent: false; reason: "no_photo" | "failed"; error?: string };
@@ -103,40 +154,12 @@ export async function tryDeliveryPhotoReply(args: {
 }): Promise<PhotoReplyResult> {
   const { msg } = args;
   if (!msg.itemId || !msg.senderId) return { sent: false, reason: "no_photo" };
-
-  const candidates = await prisma.order.findMany({
-    where: {
-      listing: { ebayAccountId: args.ebayAccountId, ebayListingId: msg.itemId },
-      deliveryPhoto: { isNot: null },
-      createdAt: { gte: new Date(Date.now() - PHOTO_MAX_AGE_DAYS * DAY_MS) },
-    },
-    select: {
-      id: true,
-      buyerUsername: true,
-      deliveryPhoto: { select: { id: true, token: true, epsUrl: true, deliveredLine: true, location: true } },
-    },
-    take: 20,
-  });
-  const order = pickOrderForSender(candidates, msg.senderId);
-  const photo = order?.deliveryPhoto;
-  if (!order || !photo) return { sent: false, reason: "no_photo" };
+  const found = await findPhotoOrder(args.ebayAccountId, msg.itemId, msg.senderId);
+  if (!found) return { sent: false, reason: "no_photo" };
 
   try {
-    let epsUrl = photo.epsUrl;
-    if (!epsUrl) {
-      const up = await uploadSiteHostedPicture(args.marketplace, args.accessToken, photoPublicUrl(photo.token));
-      if (!up.ok || !up.fullUrl) {
-        return { sent: false, reason: "failed", error: `Fotoğraf eBay'e yüklenemedi: ${up.errors.join("; ")}`.slice(0, 300) };
-      }
-      epsUrl = up.fullUrl;
-      await prisma.deliveryPhoto.update({ where: { id: photo.id }, data: { epsUrl } });
-    }
-
-    const reply = buildPhotoReply(
-      args.marketplace === "EBAY_DE" ? "de" : "en",
-      photo.deliveredLine,
-      photo.location
-    );
+    const epsUrl = await ensureEpsUrl(found.photo, args.marketplace, args.accessToken);
+    const reply = buildPhotoReply(langOf(args.marketplace), found.photo.deliveredLine, found.photo.location);
     const ack = await replyToQuestion(args.marketplace, args.accessToken, {
       itemId: msg.itemId,
       parentMessageId: msg.messageId,
@@ -147,9 +170,60 @@ export async function tryDeliveryPhotoReply(args: {
     if (ack.ack !== "Success" && ack.ack !== "Warning") {
       return { sent: false, reason: "failed", error: ack.errors.join("; ").slice(0, 300) };
     }
-    await prisma.deliveryPhoto.update({ where: { id: photo.id }, data: { sentAt: new Date() } });
-    return { sent: true, reply, orderId: order.id };
+    await prisma.deliveryPhoto.update({ where: { id: found.photo.id }, data: { sentAt: new Date() } });
+    return { sent: true, reply, orderId: found.orderId };
   } catch (err) {
-    return { sent: false, reason: "failed", error: (err instanceof Error ? err.message : String(err)).slice(0, 300) };
+    return { sent: false, reason: "failed", error: errText(err) };
   }
+}
+
+export type InquiryAnswer =
+  | { answered: true; photoSent: boolean; reply: string; orderId: string }
+  | { answered: false; reason: "no_photo" | "failed"; error?: string };
+
+/**
+ * INR vakası: fotoğrafı eBay mesajıyla (vakaya görsel eklenemiyor) yollar, sonra vakanın
+ * içine açıklamayı yazar. Fotoğraf mesajı başarısız olsa da vaka cevaplanır.
+ */
+export async function answerInquiryWithPhoto(args: {
+  ebayAccountId: string;
+  marketplace: string;
+  accessToken: string;
+  inquiryId: string;
+  itemId: string | null;
+  buyer: string | null;
+  sendToInquiry: (content: string) => Promise<void>;
+}): Promise<InquiryAnswer> {
+  if (!args.itemId) return { answered: false, reason: "no_photo" };
+  const found = await findPhotoOrder(args.ebayAccountId, args.itemId, args.buyer);
+  if (!found) return { answered: false, reason: "no_photo" };
+  const lang = langOf(args.marketplace);
+
+  let photoSent = false;
+  if (args.buyer) {
+    try {
+      const epsUrl = await ensureEpsUrl(found.photo, args.marketplace, args.accessToken);
+      const ack = await sendMessageToPartner(args.marketplace, args.accessToken, {
+        itemId: args.itemId,
+        recipientId: args.buyer,
+        subject: lang === "de" ? "Zustellfoto Ihres Pakets" : "Delivery photo of your package",
+        body: buildPhotoReply(lang, found.photo.deliveredLine, found.photo.location),
+        media: { name: "Delivery photo", url: epsUrl },
+      });
+      photoSent = ack.ack === "Success" || ack.ack === "Warning";
+    } catch {
+      photoSent = false; // vaka yine de cevaplanır
+    }
+  }
+
+  const reply = buildInquiryReply(lang, found.photo.deliveredLine, found.photo.location, photoSent);
+  try {
+    await args.sendToInquiry(reply);
+  } catch (err) {
+    return { answered: false, reason: "failed", error: errText(err) };
+  }
+  if (photoSent) {
+    await prisma.deliveryPhoto.update({ where: { id: found.photo.id }, data: { sentAt: new Date() } });
+  }
+  return { answered: true, photoSent, reply, orderId: found.orderId };
 }

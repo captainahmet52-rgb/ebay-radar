@@ -62,6 +62,36 @@ export function buildPhotoReply(
   ].join(" ");
 }
 
+/**
+ * INR vakasına yazılacak metin. Vaka mesajına görsel eklenemiyor; fotoğraf ayrıca
+ * eBay mesajı olarak gider (photoSent) — gitmediyse metin fotoğraftan bahsetmez.
+ */
+export function buildInquiryReply(
+  language: "en" | "de",
+  deliveredLine: string | null | undefined,
+  location: string | null | undefined,
+  photoSent: boolean
+): string {
+  const when = safeLine(deliveredLine, 60);
+  const where = safeLine(location);
+  if (language === "de") {
+    return [
+      "Hallo, es tut uns leid, dass Sie Ihr Paket nicht finden können.",
+      `Laut Versanddienstleister wurde es zugestellt${when ? ` (${when})` : ""}.`,
+      ...(where ? [`Zustellhinweis: ${where}`] : []),
+      ...(photoSent ? ["Das Zustellfoto des Fahrers haben wir Ihnen in Ihre eBay-Nachrichten geschickt."] : []),
+      "Bitte schauen Sie rund um den Ablageort, bei Nachbarn oder in der Poststelle Ihres Gebäudes nach und antworten Sie uns hier – wir helfen Ihnen sofort weiter.",
+    ].join(" ");
+  }
+  return [
+    "Hello, we're sorry you can't find your package.",
+    `The carrier's records show it was delivered${when ? ` (${when})` : ""}.`,
+    ...(where ? [`Delivery note: ${where}`] : []),
+    ...(photoSent ? ["We've sent the driver's delivery photo to your eBay messages."] : []),
+    "Please check around the delivery spot, with neighbors or your building's mail room, and reply here — we'll help you right away.",
+  ].join(" ");
+}
+
 /** "data:image/jpeg;base64,..." → JPEG baytları. Geçersizse null. */
 export function decodeJpegDataUrl(dataUrl: string): Buffer | null {
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);

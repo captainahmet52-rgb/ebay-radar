@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_PHOTO_TASKS_PER_SCAN,
+  buildInquiryReply,
   buildPhotoReply,
   decodeJpegDataUrl,
   isNotReceivedMessage,
@@ -118,5 +119,16 @@ describe("pickOrderForSender", () => {
   it("refuses to guess between several orders", () => {
     expect(pickOrderForSender([{ id: "a", buyerUsername: null }, { id: "b", buyerUsername: null }], "x")).toBeNull();
     expect(pickOrderForSender([{ id: "a", buyerUsername: "other" }], "x")).toBeNull();
+  });
+});
+
+describe("buildInquiryReply", () => {
+  it("mentions the photo only when it was actually sent", () => {
+    expect(buildInquiryReply("en", "Delivered Nov 28", null, true)).toContain("delivery photo");
+    expect(buildInquiryReply("en", "Delivered Nov 28", null, false)).not.toContain("photo");
+  });
+
+  it("keeps the supplier name out", () => {
+    expect(buildInquiryReply("en", "Delivered by Amazon", "amazon hub locker", true)).not.toMatch(/amazon/i);
   });
 });

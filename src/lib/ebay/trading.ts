@@ -276,3 +276,33 @@ export async function replyToQuestion(
   const xml = await tradingCall("AddMemberMessageRTQ", marketplace, accessToken, body);
   return parseTradingAck(xml);
 }
+
+/**
+ * Sipariş ortağına (alıcıya) yeni eBay mesajı gönderir (AddMemberMessageAAQToPartner).
+ * Önceki bir mesaja bağlı değildir — örn. INR vakasında teslim fotoğrafını yollamak için.
+ */
+export async function sendMessageToPartner(
+  marketplace: string,
+  accessToken: string,
+  args: { itemId: string; recipientId: string; subject: string; body: string; media?: { name: string; url: string } }
+): Promise<TradingAck> {
+  const media = args.media
+    ? `
+    <MessageMedia>
+      <MediaName>${xmlEscape(args.media.name)}</MediaName>
+      <MediaURL>${xmlEscape(args.media.url)}</MediaURL>
+    </MessageMedia>`
+    : "";
+  const body = `<?xml version="1.0" encoding="utf-8"?>
+<AddMemberMessageAAQToPartnerRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ItemID>${xmlEscape(args.itemId)}</ItemID>
+  <MemberMessage>
+    <Subject>${xmlEscape(args.subject)}</Subject>
+    <Body>${xmlEscape(args.body)}</Body>
+    <QuestionType>Shipping</QuestionType>
+    <RecipientID>${xmlEscape(args.recipientId)}</RecipientID>${media}
+  </MemberMessage>
+</AddMemberMessageAAQToPartnerRequest>`;
+  const xml = await tradingCall("AddMemberMessageAAQToPartner", marketplace, accessToken, body);
+  return parseTradingAck(xml);
+}
