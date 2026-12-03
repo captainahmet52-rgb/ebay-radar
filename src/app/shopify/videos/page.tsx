@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Clapperboard, Loader2, Copy, Check, Package, Sparkles, Upload, Download, Film } from "lucide-react";
 import { PageHeader, SHOPIFY_ACCENT } from "@/components/shopify/shared";
+import { AdVideoGenerator } from "@/components/shopify/ad-video-generator";
 import type { UgcScript } from "@/lib/ugc-script";
 
 interface ListingRow {
@@ -69,8 +70,8 @@ function VideosContent() {
   return (
     <>
       <PageHeader
-        title="UGC Video"
-        subtitle="Ürününü seç, AI çekime hazır UGC senaryosu yazsın — hook'lar, sahne sahne çekim planı ve reklam metni. Video render motoru da yolda."
+        title="Videolar"
+        subtitle="Ürününü seç — AI çekime hazır UGC senaryosu yazsın, oyunculu UGC video ya da oyuncusuz reklam videosu üretsin."
       />
 
       <div className="space-y-6 max-w-4xl">
@@ -142,6 +143,9 @@ function VideosContent() {
 
         {/* Otomatik video üretimi — Lumina motoru (Kling Avatar v2 + ElevenLabs) */}
         <VideoGenerator listingId={selectedId} />
+
+        {/* Oyuncusuz çok sahneli reklam videosu (Kling sahneler + ffmpeg birleştirme) */}
+        <AdVideoGenerator listingId={selectedId} />
       </div>
     </>
   );

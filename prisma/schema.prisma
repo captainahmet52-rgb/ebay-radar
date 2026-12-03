@@ -39,6 +39,8 @@ model User {
   shopifyListings      ShopifyListing[]
   shopifyOrders        ShopifyOrder[]
   ugcVideoJobs         UgcVideoJob[]
+  adVideoJobs          AdVideoJob[]
+  competitorAdScans    CompetitorAdScan[]
   metaAccounts         MetaAccount[]
   metaCampaigns        MetaCampaign[]
 
@@ -766,6 +768,8 @@ model ShopifyListing {
   shopifyAccount ShopifyAccount     @relation(fields: [shopifyAccountId], references: [id], onDelete: Cascade)
   product        AmazonDepotProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
   ugcVideos      UgcVideoJob[]
+  adVideos       AdVideoJob[]
+  competitorScans CompetitorAdScan[]
   metaCampaigns  MetaCampaign[]
 
   @@unique([shopifyAccountId, productId])
@@ -802,6 +806,63 @@ model UgcVideoJob {
   listing ShopifyListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+// Çok sahneli reklam videosu — ürün görselinden 4 sahne (Kling image-to-video, fal
+// kuyruğu) + İngilizce seslendirme (ElevenLabs) → fal ffmpeg compose ile tek video.
+// Ücret kredi cüzdanından; patlarsa iade (UgcVideoJob ile aynı desen).
+model AdVideoJob {
+  id               String    @id @default(cuid())
+  userId           String
+  listingId        String
+  // processing | completed | failed
+  status           String    @default("processing")
+  step             String?
+  // [{role, prompt, requestId?, videoUrl?}] — sahne başına fal işi
+  scenes           Json      @default("[]")
+  voiceText        String?   @db.Text
+  audioUrl         String?   @db.Text
+  // Birleştirme işi (fal ffmpeg compose); "claimed" = gönderim sürüyor
+  composeRequestId String?
+  videoUrl         String?   @db.Text
+  error            String?
+  priceUsd         Float
+  refunded         Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  completedAt      DateTime?
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing ShopifyListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// Rakip reklam analizi — ABD Meta Reklam Kütüphanesi'nde ürünün anahtar kelimesiyle
+// yayındaki reklamlar (Apify) → en uzun yayında kalanlar + AI özet (hook/açı/teklif).
+// Ücret kredi cüzdanından; tarama teknik olarak patlarsa iade.
+model CompetitorAdScan {
+  id           String    @id @default(cuid())
+  userId       String
+  listingId    String
+  keyword      String
+  // scanning | analyzing | completed | failed
+  status       String    @default("scanning")
+  apifyRunId   String?
+  // Sıralı reklam listesi (en uzun yayında olan önce)
+  ads          Json?
+  // AI özet (Türkçe) — AI yoksa null, reklam listesi yine gösterilir
+  analysis     Json?
+  error        String?
+  priceUsd     Float
+  refunded     Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  completedAt  DateTime?
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing ShopifyListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([keyword, status, completedAt])
 }
 
 // Shopify mağazasına düşen siparişler. Müşteri PII'ı (isim/adres/e-posta) BURADA

@@ -117,7 +117,7 @@ export function cleanSupplierTitle(raw: string): string {
 
 // Pazaryeri/reklam politikasına takılan ya da tutulamayacak vaatler
 const DURATION = String.raw`\d+(\s*-\s*\d+)?\s*(business\s+)?(days?|hours?|hrs?|weeks?)`;
-const RISKY_CLAIMS = new RegExp(
+export const RISKY_CLAIMS = new RegExp(
   [
     String.raw`\b(cures?|cured|FDA|clinically (proven|tested)|doctor[- ]recommended|medical[- ]grade)\b`,
     String.raw`\b(free|fast|express|same[- ]day|next[- ]day) (shipping|delivery)\b`,
@@ -219,7 +219,7 @@ export function buildProductCopyPrompt(input: ProductCopyInput): string {
 }
 
 /** Model yanıtından JSON gövdesini çıkarır (kod bloğu sarmalına dayanıklı). */
-function extractJson(text: string): string {
+export function extractJson(text: string): string {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start === -1 || end === -1 || end <= start) throw new Error("Yanıtta JSON bulunamadı");

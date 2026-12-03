@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { faststart } from "@/lib/ugc-video/faststart";
+import { videoDownloadResponse } from "@/lib/video-download";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -20,23 +20,5 @@ export const GET = requireAuth(async (_req, { userId, params }) => {
   if (!job?.videoUrl || job.status !== "completed") {
     return NextResponse.json({ error: "Video hazır değil" }, { status: 404 });
   }
-
-  try {
-    const res = await fetch(job.videoUrl, { signal: AbortSignal.timeout(60_000) });
-    if (!res.ok) throw new Error(`Kaynak ${res.status} döndü`);
-
-    const raw = Buffer.from(await res.arrayBuffer());
-    const optimized = faststart(raw);
-
-    return new NextResponse(new Uint8Array(optimized), {
-      headers: {
-        "Content-Type": "video/mp4",
-        "Content-Disposition": `attachment; filename="ugc-video-${id}.mp4"`,
-        "Cache-Control": "private, max-age=3600",
-      },
-    });
-  } catch (err) {
-    console.error("[ugc-video/download]", err instanceof Error ? err.message : err);
-    return NextResponse.json({ error: "Video indirilemedi — tekrar dene" }, { status: 502 });
-  }
+  return videoDownloadResponse(job.videoUrl, `ugc-video-${id}.mp4`, "ugc-video/download");
 });

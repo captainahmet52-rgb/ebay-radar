@@ -21,6 +21,9 @@ function ensureConfig() {
   }
 }
 
+/** Diğer fal hatları (reklam videosu) için aynı yapılandırma. */
+export const ensureFalConfig = ensureConfig;
+
 /** Ses (mp3) → fal storage → public URL. */
 export async function uploadAudio(audio: Buffer): Promise<string> {
   ensureConfig();
