@@ -124,8 +124,8 @@ vi.mock("@/lib/cj/orders", () => ({
 
 import { CjApiError } from "@/lib/cj/client";
 import { createCjOrder, deleteCjOrder, getCjOrderDetail, payCjOrder } from "@/lib/cj/orders";
-import { fetchOrderForFulfillment } from "@/lib/shopify/fulfillment";
-import { placeAutoFulfillOrder, reconcileAutoFulfillOrder } from "@/lib/cj/auto-fulfill";
+import { fetchOrderForFulfillment, fulfillOrderWithTracking } from "@/lib/shopify/fulfillment";
+import { placeAutoFulfillOrder, reconcileAutoFulfillOrder, syncAutoFulfillTracking } from "@/lib/cj/auto-fulfill";
 
 const log = () => {};
 const create = vi.mocked(createCjOrder);
@@ -133,6 +133,7 @@ const pay = vi.mocked(payCjOrder);
 const detail = vi.mocked(getCjOrderDetail);
 const del = vi.mocked(deleteCjOrder);
 const live = vi.mocked(fetchOrderForFulfillment);
+const fulfill = vi.mocked(fulfillOrderWithTracking);
 
 function liveOrder(over: Record<string, unknown> = {}) {
   return {
@@ -333,5 +334,70 @@ describe("reconcileAutoFulfillOrder", () => {
     await reconcileAutoFulfillOrder("o1", log);
     expect(balance()).toBe(100);
     expect(h.db.ledger.filter((l) => l.type === "refund")).toHaveLength(1);
+  });
+});
+
+describe("syncAutoFulfillTracking", () => {
+  const placed = () =>
+    Object.assign(h.db.orders.get("o1")!, { autoFulfillStatus: "placed", cjOrderId: "cj1", fulfillChargedUsd: 10 });
+  const shippedDetail = () => ({ ...cjDetail("SHIPPED"), trackNumber: " 9400TRACK ", logisticName: "USPS", trackingUrl: "https://t/1" });
+
+  beforeEach(() => {
+    h.db.users.set("u1", { id: "u1", creditBalanceUsd: 90 });
+    fulfill.mockResolvedValue(true);
+  });
+
+  it("skips orders that were never placed at CJ", async () => {
+    expect(await syncAutoFulfillTracking("o1", log)).toBe("skipped");
+    expect(detail).not.toHaveBeenCalled();
+  });
+
+  it("waits while CJ has no tracking number yet", async () => {
+    placed();
+    detail.mockResolvedValueOnce(cjDetail("PAID"));
+    expect(await syncAutoFulfillTracking("o1", log)).toBe("placed");
+    expect(fulfill).not.toHaveBeenCalled();
+  });
+
+  it("marks the Shopify order shipped with the tracking number", async () => {
+    placed();
+    detail.mockResolvedValueOnce(shippedDetail());
+    expect(await syncAutoFulfillTracking("o1", log)).toBe("shipped");
+    expect(fulfill).toHaveBeenCalledWith("s.myshopify.com", "token", "gid://o/1", {
+      number: "9400TRACK",
+      company: "USPS",
+      url: "https://t/1",
+    });
+    expect(order()).toMatchObject({ autoFulfillStatus: "shipped", trackingNumber: "9400TRACK", trackingCompany: "USPS" });
+    expect(balance()).toBe(90); // kargo parası iade edilmez
+  });
+
+  it("keeps the order and retries later when Shopify rejects the write", async () => {
+    placed();
+    detail.mockResolvedValueOnce(shippedDetail());
+    fulfill.mockRejectedValueOnce(new Error("403 forbidden"));
+    expect(await syncAutoFulfillTracking("o1", log)).toBe("placed");
+    expect(order().autoFulfillStatus).toBe("placed");
+    expect(order().autoFulfillError).toMatch(/403/);
+    expect(order().trackingNumber).toBe("9400TRACK");
+  });
+
+  it("hands over to the seller when Shopify has no open fulfillment", async () => {
+    placed();
+    detail.mockResolvedValueOnce(shippedDetail());
+    fulfill.mockResolvedValueOnce(false);
+    expect(await syncAutoFulfillTracking("o1", log)).toBe("manual");
+    expect(order().autoFulfillStatus).toBe("manual");
+    expect(balance()).toBe(90);
+  });
+
+  it("refunds the seller exactly once when CJ cancels the order", async () => {
+    placed();
+    detail.mockResolvedValue(cjDetail("CANCELLED"));
+    expect(await syncAutoFulfillTracking("o1", log)).toBe("failed");
+    await syncAutoFulfillTracking("o1", log);
+    expect(balance()).toBe(100);
+    expect(h.db.ledger.filter((l) => l.type === "refund")).toHaveLength(1);
+    expect(order().autoFulfillStatus).toBe("failed");
   });
 });
