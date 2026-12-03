@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { deliverManagedTracking } from "@/lib/ebay/fulfill-order";
 
-/** Varsayılan markup (USD) — admin sipariş başına değiştirebilir. */
-const DEFAULT_MARKUP_USD = 5;
+/** "Siparişi biz verelim" hizmet bedeli (USD, sipariş başına) — admin tek tek değiştirebilir. */
+const DEFAULT_MARKUP_USD = 1;
 
 // Ürünün kaynak pazarına göre doğru Amazon sitesi — scraper.ts AMAZON_DOMAINS ile uyumlu.
 const AMAZON_DOMAIN: Record<string, string> = {
@@ -74,15 +75,16 @@ export const GET = requireAdmin(async () => {
 
 const patchSchema = z.object({
   orderId: z.string().min(1),
-  sourceCostUsd: z.number().min(0).max(100000),
+  sourceCostUsd: z.number().min(0).max(100000).optional(),
   markupUsd: z.number().min(0).max(100000).optional(),
-  amazonTrackingNo: z.string().max(100).optional(),
+  amazonTrackingNo: z.string().trim().max(100).optional(),
 });
 
 /**
  * PATCH /api/admin/fulfillment
- * Admin: Amazon maliyeti + markup + Amazon takip no girer.
- * → managedStatus = awaiting_order_payment (kullanıcının önüne sipariş ödemesi düşer).
+ * - awaiting_admin: Amazon maliyeti + hizmet bedeli (+ varsa takip no) → awaiting_order_payment.
+ * - Fiyat girilmiş siparişe (ödenmiş/ödenmemiş) sonradan yalnız Amazon takip no eklenir;
+ *   durum ve tutar DEĞİŞMEZ (kullanıcı iki kez ödemesin). Ödenmişse numara eBay'e yüklenir.
  */
 export const PATCH = requireAdmin(async (req) => {
   const body = await req.json().catch(() => null);
@@ -92,19 +94,43 @@ export const PATCH = requireAdmin(async (req) => {
   }
 
   const { orderId, sourceCostUsd, markupUsd, amazonTrackingNo } = parsed.data;
-  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true } });
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true, managedStatus: true } });
   if (!order) return NextResponse.json({ error: "Sipariş bulunamadı" }, { status: 404 });
 
-  const updated = await prisma.order.update({
-    where: { id: orderId },
-    data: {
-      sourceCostUsd,
-      markupUsd: markupUsd ?? DEFAULT_MARKUP_USD,
-      amazonTrackingNo: amazonTrackingNo ?? null,
-      managedStatus: "awaiting_order_payment",
-    },
-    select: { id: true, managedStatus: true },
-  });
+  if (order.managedStatus === "awaiting_admin") {
+    if (sourceCostUsd === undefined) {
+      return NextResponse.json({ error: "Amazon maliyetini gir" }, { status: 400 });
+    }
+    const updated = await prisma.order.updateMany({
+      where: { id: orderId, managedStatus: "awaiting_admin" },
+      data: {
+        sourceCostUsd,
+        markupUsd: markupUsd ?? DEFAULT_MARKUP_USD,
+        amazonTrackingNo: amazonTrackingNo || null,
+        managedStatus: "awaiting_order_payment",
+      },
+    });
+    if (updated.count === 0) return NextResponse.json({ error: "Sipariş durumu değişti, sayfayı yenile" }, { status: 409 });
+    return NextResponse.json({ ok: true, managedStatus: "awaiting_order_payment" });
+  }
 
-  return NextResponse.json({ ok: true, ...updated });
+  if (order.managedStatus === "awaiting_order_payment" || order.managedStatus === "awaiting_tracking_payment") {
+    if (!amazonTrackingNo) return NextResponse.json({ error: "Amazon takip numarasını gir" }, { status: 400 });
+    const updated = await prisma.order.updateMany({
+      where: { id: orderId, managedStatus: order.managedStatus, trackingNumber: null },
+      data: { amazonTrackingNo },
+    });
+    if (updated.count === 0) return NextResponse.json({ error: "Takip zaten yüklenmiş" }, { status: 409 });
+    try {
+      const tracking = await deliverManagedTracking(orderId);
+      return NextResponse.json({ ok: true, tracking });
+    } catch (err) {
+      return NextResponse.json(
+        { error: `Takip kaydedildi ama eBay'e yüklenemedi: ${err instanceof Error ? err.message : "bilinmeyen hata"}` },
+        { status: 502 }
+      );
+    }
+  }
+
+  return NextResponse.json({ error: "Bu sipariş artık düzenlenemez" }, { status: 409 });
 });

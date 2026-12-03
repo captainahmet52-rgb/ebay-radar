@@ -43,6 +43,20 @@ export function findCarrier(input: string | null | undefined): Carrier | null {
   return null;
 }
 
+/**
+ * Takip numarasının biçiminden kargo firmasını tahmin eder (saf). Emin değilse null —
+ * yanlış firmayla eBay'e yüklemek alıcıyı yanıltır, o yüzden tahmin zorlanmaz.
+ */
+export function guessCarrierFromNumber(value: string): Carrier | null {
+  const v = value.replace(/[\s-]+/g, "").toUpperCase();
+  const byKey = (k: string) => CARRIERS.find((c) => c.key === k) ?? null;
+  if (/^TBA\d{9,}$/.test(v)) return byKey("amazon");
+  if (/^1Z[0-9A-Z]{16}$/.test(v)) return byKey("ups");
+  if (/^(9[1-5]\d{18,24}|\d{20}|\d{22}|[A-Z]{2}\d{9}US)$/.test(v)) return byKey("usps");
+  if (/^(\d{12}|\d{15})$/.test(v)) return byKey("fedex");
+  return null;
+}
+
 /** Takip numarası makul mu? (harf/rakam, 8–40 karakter) — saf. */
 export function isPlausibleTrackingNumber(value: string): boolean {
   const v = value.replace(/\s+/g, "");

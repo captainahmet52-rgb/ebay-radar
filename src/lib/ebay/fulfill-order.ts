@@ -20,7 +20,7 @@ import {
   TRACKING_CONVERSION_FEE_USD,
   TrackingConversionDisabledError,
 } from "@/lib/tracking";
-import { findCarrier, isPlausibleTrackingNumber } from "@/lib/carriers";
+import { findCarrier, guessCarrierFromNumber, isPlausibleTrackingNumber } from "@/lib/carriers";
 import { createShippingFulfillment } from "@/lib/ebay/fulfillment";
 import { TrackCaptainOutOfCreditsError } from "@/lib/trackcaptain";
 import { notifyInsufficientBalance, notifyTrackCaptainOutOfCredits } from "@/lib/admin-notify";
@@ -201,6 +201,39 @@ export async function pushTrackingToEbay(orderId: string): Promise<FulfillResult
   });
 
   return { trackingNumber: order.trackingNumber, carrierCode: order.carrierCode ?? "usps" };
+}
+
+export type ManagedTrackingResult = "pushed" | "not_ready" | "unknown_carrier";
+
+/**
+ * "Siparişi biz verelim" ($1 hizmet) akışı: kullanıcı ödemiş + admin Amazon takip
+ * numarasını girmişse numarayı ÜCRETSİZ kaydedip eBay'e yükler. Takip çevirme
+ * (TrackCaptain) açıksa dokunmaz — o akışta kullanıcı ücretli takip adımını kullanır.
+ * Hangi sırayla gelirse gelsin (önce ödeme ya da önce takip) iki uçtan da çağrılır.
+ * @throws Error eBay yükleme hatası
+ */
+export async function deliverManagedTracking(orderId: string): Promise<ManagedTrackingResult> {
+  if (isTrackingConversionEnabled()) return "not_ready";
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: { id: true, managedStatus: true, amazonTrackingNo: true, trackingNumber: true },
+  });
+  if (!order || order.managedStatus !== "awaiting_tracking_payment") return "not_ready";
+  if (order.trackingNumber || !order.amazonTrackingNo) return "not_ready";
+
+  const number = order.amazonTrackingNo.replace(/\s+/g, "");
+  const carrier = guessCarrierFromNumber(number);
+  if (!carrier || !isPlausibleTrackingNumber(number)) return "unknown_carrier";
+
+  // Koşullu geçiş: iki uç aynı anda çağırırsa yalnız biri kaydeder
+  const gate = await prisma.order.updateMany({
+    where: { id: order.id, managedStatus: "awaiting_tracking_payment", trackingNumber: null },
+    data: { trackingNumber: number, carrierCode: carrier.key, managedStatus: "awaiting_ebay_push" },
+  });
+  if (gate.count === 0) return "not_ready";
+
+  await pushTrackingToEbay(order.id);
+  return "pushed";
 }
 
 /**

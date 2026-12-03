@@ -32,8 +32,8 @@ const fetcher = (url: string) =>
 const STATUS_LABEL: Record<string, string> = {
   awaiting_admin: "🔵 Admin: Amazon'dan al + bilgileri gir",
   awaiting_order_payment: "🟡 Kullanıcı sipariş ödemesi bekleniyor",
-  awaiting_tracking_payment: "🟠 Kullanıcı takip ödemesi bekleniyor",
-  awaiting_ebay_push: "🟢 Takip üretildi — kullanıcı eBay'e gönderecek",
+  awaiting_tracking_payment: "🟠 Kullanıcı ödedi — Amazon takip no bekleniyor",
+  awaiting_ebay_push: "🟢 Takip kaydedildi — eBay'e yükleme bekliyor",
   completed: "✅ Tamamlandı — eBay'e yüklendi",
 };
 
@@ -50,7 +50,7 @@ export default function AdminFulfillmentPage() {
 
   function setF(id: string, k: "cost" | "markup" | "tracking", v: string) {
     setForms((p) => {
-      const cur = p[id] ?? { cost: "", markup: String(data?.defaultMarkup ?? 5), tracking: "" };
+      const cur = p[id] ?? { cost: "", markup: String(data?.defaultMarkup ?? 1), tracking: "" };
       return { ...p, [id]: { ...cur, [k]: v } };
     });
   }
@@ -77,6 +77,25 @@ export default function AdminFulfillmentPage() {
     }
   }
 
+  async function saveTracking(o: FOrder) {
+    const tracking = forms[o.id]?.tracking?.trim();
+    if (!tracking) { alert("Amazon takip numarasını gir"); return; }
+    setBusy(o.id);
+    try {
+      const res = await fetch("/api/admin/fulfillment", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: o.id, amazonTrackingNo: tracking }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) alert(j.error ?? "Hata");
+      else if (j.tracking === "unknown_carrier") alert("Kaydedildi ama kargo firması numaradan anlaşılamadı — kullanıcı panelden elle girmeli");
+      mutate();
+    } finally {
+      setBusy(null);
+    }
+  }
+
   function copy(t: string) { navigator.clipboard.writeText(t); }
 
   return (
@@ -84,7 +103,7 @@ export default function AdminFulfillmentPage() {
       <h1 className="text-xl font-bold mb-1">Sipariş Havuzu (Managed Fulfillment)</h1>
       <p className="text-sm text-slate-400 mb-5">
         Sipariş gelir → adresi al, Amazon&apos;dan o adrese sipariş ver → maliyet + Amazon takip no gir.
-        Sonra kullanıcı öder; takip numarası elle ya da Chrome eklentisinden girilip eBay&apos;e yüklenir (TrackCaptain kapalı).
+        Kullanıcı tutarı öder (Amazon maliyeti + $1 hizmet). Amazon takip no&apos;yu girdiğin an (ödemeden önce ya da sonra) numara ücretsiz eBay&apos;e yüklenir.
       </p>
 
       {isLoading ? (
@@ -128,7 +147,7 @@ export default function AdminFulfillmentPage() {
                       className="w-28 bg-slate-800 border border-slate-700/50 rounded px-2 py-1.5 text-sm" />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400 mb-1">Markup ($)</label>
+                    <label className="block text-[10px] text-slate-400 mb-1">Hizmet bedeli ($)</label>
                     <input type="number" value={forms[o.id]?.markup ?? String(o.markupUsd)} onChange={(e) => setF(o.id, "markup", e.target.value)}
                       className="w-20 bg-slate-800 border border-slate-700/50 rounded px-2 py-1.5 text-sm" />
                   </div>
@@ -143,9 +162,26 @@ export default function AdminFulfillmentPage() {
                   </button>
                 </div>
               ) : (
-                <div className="text-xs text-slate-400">
-                  Maliyet: ${o.sourceCostUsd?.toFixed(2)} + markup ${o.markupUsd.toFixed(2)} · Amazon takip: {o.amazonTrackingNo ?? "—"}
-                  {o.trackingNumber && <> · ✅ eBay takip: <span className="font-mono text-emerald-400">{o.trackingNumber}</span></>}
+                <div className="space-y-2">
+                  <div className="text-xs text-slate-400">
+                    Maliyet: ${o.sourceCostUsd?.toFixed(2)} + hizmet ${o.markupUsd.toFixed(2)} · Amazon takip: {o.amazonTrackingNo ?? "—"}
+                    {o.trackingNumber && <> · ✅ eBay takip: <span className="font-mono text-emerald-400">{o.trackingNumber}</span></>}
+                  </div>
+                  {!o.trackingNumber && (
+                    <div className="flex flex-wrap items-end gap-2">
+                      <input
+                        value={forms[o.id]?.tracking ?? ""}
+                        onChange={(e) => setF(o.id, "tracking", e.target.value)}
+                        placeholder={o.amazonTrackingNo ? "Takip no'yu düzelt" : "Amazon takip no (kargoya verilince)"}
+                        aria-label="Amazon takip numarası"
+                        className="w-56 bg-slate-800 border border-slate-700/50 rounded px-2 py-1.5 text-sm font-mono"
+                      />
+                      <button onClick={() => saveTracking(o)} disabled={busy === o.id}
+                        className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs disabled:opacity-50">
+                        {busy === o.id ? "…" : "Takibi kaydet"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

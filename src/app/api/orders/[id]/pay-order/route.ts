@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { notifyInsufficientBalance } from "@/lib/admin-notify";
+import { deliverManagedTracking } from "@/lib/ebay/fulfill-order";
 
 /**
  * POST /api/orders/[id]/pay-order
- * Kullanıcı, managed siparişin maliyetini (Amazon maliyeti + markup) cüzdandan öder.
- * → managedStatus = awaiting_tracking_payment (sonra takip ödemesi yapılır).
+ * Kullanıcı, "siparişi biz verelim" siparişini (Amazon maliyeti + $1 hizmet) cüzdandan öder.
+ * → managedStatus = awaiting_tracking_payment. Admin Amazon takip no'yu girdiyse
+ * numara hemen ücretsiz eBay'e yüklenir (deliverManagedTracking).
  */
 export const POST = requireAuth(async (_req, { userId, params }) => {
   try {
@@ -49,7 +51,7 @@ export const POST = requireAuth(async (_req, { userId, params }) => {
         }
 
         await tx.creditTransaction.create({
-          data: { userId, amountUsd: -total, type: "order_purchase", refId: id, note: "Managed sipariş (maliyet + markup)" },
+          data: { userId, amountUsd: -total, type: "order_purchase", refId: id, note: "Siparişi biz verelim (Amazon maliyeti + hizmet bedeli)" },
         });
         return "ok" as const;
       });
@@ -69,7 +71,13 @@ export const POST = requireAuth(async (_req, { userId, params }) => {
       return NextResponse.json({ error: "Yetersiz bakiye — cüzdana yükle", needTopUp: true, amount: total }, { status: 402 });
     }
 
-    return NextResponse.json({ ok: true, chargedUsd: total });
+    // Takip hazırsa hemen eBay'e yükle; olmazsa admin girince yüklenir (ödeme yine geçerli)
+    const tracking = await deliverManagedTracking(id).catch((err) => {
+      console.error("[orders/[id]/pay-order] takip yüklenemedi", err instanceof Error ? err.message : err);
+      return "failed" as const;
+    });
+
+    return NextResponse.json({ ok: true, chargedUsd: total, tracking });
   } catch (err) {
     console.error("[orders/[id]/pay-order POST]", err);
     return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });

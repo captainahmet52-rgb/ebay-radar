@@ -92,7 +92,7 @@ export default function OrdersPage() {
       setBusyId(null);
     }
   }
-  const payOrder = (id: string) => post(id, "pay-order", "Sipariş ödemesi alındı.");
+  const payOrder = (id: string) => post(id, "pay-order", "Ödeme alındı — takip numarası gelince eBay'e kendiliğinden yüklenir.");
   const pushTracking = (id: string) => post(id, "push-tracking", "Takip kodu eBay'e gönderildi ✓");
 
   // TrackCaptain kapalı: takip numarası elle girilir (Amazon kargo no ya da Aquiline no)
@@ -271,6 +271,7 @@ export default function OrdersPage() {
                         <button
                           onClick={() => payOrder(order.id)}
                           disabled={busyId === order.id}
+                          title={`Amazon maliyeti $${(order.sourceCostUsd ?? 0).toFixed(2)} + hizmet bedeli $${(order.markupUsd ?? 0).toFixed(2)} — takip numarası kendiliğinden eBay'e yüklenir`}
                           className="text-xs font-medium px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white disabled:opacity-50 whitespace-nowrap"
                         >
                           {busyId === order.id ? "…" : `Sipariş Öde $${((order.sourceCostUsd ?? 0) + (order.markupUsd ?? 0)).toFixed(2)}`}
