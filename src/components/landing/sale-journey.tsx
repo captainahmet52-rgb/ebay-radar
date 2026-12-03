@@ -165,9 +165,11 @@ export function SaleJourney() {
                           </span>
                         ))}
                       </div>
-                      {/* Otomatik ilerleme çubuğu */}
-                      {isActive && auto && !reduce && (
-                        <div className="mt-4 ml-8 h-[2px] rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
+                      {/* Otomatik ilerleme çubuğu. reduced-motion'da CSS ile gizlenir —
+                          JS'teki reduce değeri sunucuda bilinmediği için render'a
+                          koşul yapılırsa hydration uyuşmazlığı çıkar. */}
+                      {isActive && auto && (
+                        <div className="journey-track mt-4 ml-8 h-[2px] rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
                           <div key={step} className="h-full journey-progress" style={{ background: "#a78bfa", animationDuration: `${STEP_MS}ms` }} />
                         </div>
                       )}
