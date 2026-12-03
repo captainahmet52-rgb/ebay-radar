@@ -1,9 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Lean Automation — Amazon ASIN Grabber",
-  "version": "0.4.0",
-  "description": "Amazon'da kârlı ürünleri filtrele ve ASIN'leri topla. Tek tık kopyala, Lean Automation paneline toplu yapıştır. Sadece ASIN toplama — başka hiçbir şey yapmaz.",
-  "permissions": ["storage"],
+  "name": "Lean Automation — ASIN Grabber + Oto Sipariş",
+  "version": "0.5.0",
+  "description": "Amazon'da kârlı ürünleri filtrele, ASIN topla. eBay siparişlerini kendi Amazon hesabınla tek tıkla ver, takip numarasını eBay'e yükle.",
+  "permissions": [
+    "storage"
+  ],
   "host_permissions": [
     "https://www.amazon.com/*",
     "https://www.amazon.co.uk/*",
@@ -13,11 +15,12 @@
     "https://www.amazon.it/*",
     "https://www.amazon.es/*",
     "https://www.amazon.com.au/*",
-    "https://www.amazon.com.tr/*"
+    "https://www.amazon.com.tr/*",
+    "https://leanautomation.pro/*"
   ],
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "Lean Automation — ASIN Grabber"
+    "default_title": "Lean Automation"
   },
   "background": {
     "service_worker": "background.js"
@@ -35,9 +38,31 @@
         "https://www.amazon.com.au/*",
         "https://www.amazon.com.tr/*"
       ],
-      "js": ["content/amazon.js"],
-      "css": ["content/amazon.css"],
+      "js": [
+        "content/amazon.js"
+      ],
+      "css": [
+        "content/amazon.css"
+      ],
       "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://www.amazon.com/*",
+        "https://www.amazon.co.uk/*",
+        "https://www.amazon.de/*",
+        "https://www.amazon.ca/*",
+        "https://www.amazon.fr/*",
+        "https://www.amazon.it/*",
+        "https://www.amazon.es/*",
+        "https://www.amazon.com.au/*",
+        "https://www.amazon.com.tr/*"
+      ],
+      "js": [
+        "content/autoorder.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
     }
   ]
 }

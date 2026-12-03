@@ -1,0 +1,70 @@
+// POST /api/extension/orders/[id] — eklentiden sipariş durumu bildirimi.
+//   claim    → "siparişi ver"e basıldı: admin havuzundan çıkar (çift satın alma yok)
+//   placed   → Amazon siparişi verildi (amazonOrderId)
+//   failed   → olmadı: tekrar denenebilir, sipariş admin havuzuna geri döner
+//   tracking → Amazon'daki takip no + kargo → eBay'e yüklenir
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { authenticateExtension } from "@/lib/extension-auth";
+import { pushTrackingToEbay, setOrderTracking } from "@/lib/ebay/fulfill-order";
+
+const Body = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("claim") }),
+  z.object({ action: z.literal("placed"), amazonOrderId: z.string().regex(/^\d{3}-\d{7}-\d{7}$/) }),
+  z.object({ action: z.literal("failed"), error: z.string().max(300) }),
+  z.object({ action: z.literal("tracking"), trackingNumber: z.string().min(8).max(60), carrier: z.string().min(2).max(40) }),
+]);
+
+export async function POST(req: NextRequest, { params }: { params: Promise<Record<string, string>> }) {
+  const userId = await authenticateExtension(req);
+  if (!userId) return NextResponse.json({ error: "Eklenti anahtarı geçersiz" }, { status: 401 });
+  const { id } = await params;
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 });
+  const body = parsed.data;
+
+  const order = await prisma.order.findFirst({ where: { id, userId }, select: { id: true } });
+  if (!order) return NextResponse.json({ error: "Sipariş bulunamadı" }, { status: 404 });
+
+  switch (body.action) {
+    case "claim": {
+      // Atomik: yalnız admin havuzundaki / başarısız olmuş sipariş kapılır
+      const res = await prisma.order.updateMany({
+        where: {
+          id,
+          userId,
+          trackingNumber: null,
+          amazonOrderId: null,
+          OR: [{ autoOrderStatus: null }, { autoOrderStatus: "failed" }],
+          AND: [{ OR: [{ managedStatus: "awaiting_admin" }, { managedStatus: null }, { managedStatus: "self_order" }] }],
+        },
+        data: { autoOrderStatus: "placing", autoOrderError: null, managedStatus: "self_order" },
+      });
+      if (res.count === 0) {
+        return NextResponse.json({ error: "Bu sipariş zaten veriliyor / verilmiş ya da admin tarafından alınıyor" }, { status: 409 });
+      }
+      return NextResponse.json({ ok: true });
+    }
+    case "placed":
+      await prisma.order.update({
+        where: { id },
+        data: { autoOrderStatus: "placed", amazonOrderId: body.amazonOrderId, autoOrderedAt: new Date(), autoOrderError: null },
+      });
+      return NextResponse.json({ ok: true });
+    case "failed":
+      await prisma.order.updateMany({
+        where: { id, userId, autoOrderStatus: "placing" },
+        data: { autoOrderStatus: "failed", autoOrderError: body.error, managedStatus: "awaiting_admin" },
+      });
+      return NextResponse.json({ ok: true });
+    case "tracking":
+      try {
+        await setOrderTracking(id, userId, body.trackingNumber, body.carrier);
+        const pushed = await pushTrackingToEbay(id);
+        return NextResponse.json({ ok: true, ...pushed });
+      } catch (err) {
+        return NextResponse.json({ error: err instanceof Error ? err.message : "Takip yüklenemedi" }, { status: 400 });
+      }
+  }
+}

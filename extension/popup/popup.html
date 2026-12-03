@@ -12,13 +12,19 @@
       <div class="logo"><svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="21" r="2.6" fill="currentColor"/><path d="M11 15 A6 6 0 0 1 17 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M11 10 A11 11 0 0 1 22 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.65"/><path d="M11 5 A16 16 0 0 1 27 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.4"/></svg></div>
       <div>
         <p class="name">Lean Automation</p>
-        <p class="sub">Amazon ASIN Grabber</p>
+        <p class="sub">ASIN Grabber + Oto Sipariş</p>
       </div>
     </div>
     <span id="status" class="status">Hazır</span>
   </header>
 
-  <main class="body">
+  <nav class="tabs">
+    <button class="tab active" data-tab="asin">ASIN</button>
+    <button class="tab" data-tab="orders">Oto Sipariş</button>
+    <button class="tab" data-tab="settings">Ayarlar</button>
+  </nav>
+
+  <main class="body" id="tab-asin">
     <p class="info">
       Amazon arama sayfasını aç — sağda beliren <b>panel</b>le ürünleri filtrele,
       ASIN topla. Buradan da kopyalayabilirsin.
@@ -37,9 +43,43 @@
       <button id="copy" class="btn primary">Kopyala</button>
       <button id="clear" class="btn ghost">Listeyi temizle</button>
     </div>
-
-    <p id="msg" class="msg"></p>
   </main>
+
+  <main class="body hidden" id="tab-orders">
+    <p class="info">
+      eBay siparişlerin burada. <b>Siparişi ver</b> → kendi Amazon hesabında alıcının adresine
+      sipariş hazırlanır. Kargoya verilince <b>Takipleri çek</b> → numara eBay'e yüklenir.
+    </p>
+    <div class="actions">
+      <button id="refresh" class="btn ghost">Yenile</button>
+      <button id="track" class="btn primary">Takipleri çek</button>
+    </div>
+    <div class="list orders" id="orders">
+      <p class="empty">Yükleniyor…</p>
+    </div>
+    <div class="log" id="log"></div>
+  </main>
+
+  <main class="body hidden" id="tab-settings">
+    <label class="field">
+      <span>Eklenti anahtarı</span>
+      <input id="token" type="password" placeholder="lean_ext_…" autocomplete="off" />
+      <small>Panel → Eklenti sayfasından "Anahtar oluştur".</small>
+    </label>
+    <label class="field">
+      <span>Panel adresi</span>
+      <input id="apiBase" type="url" placeholder="https://leanautomation.pro" />
+    </label>
+    <label class="check">
+      <input id="autoPlace" type="checkbox" />
+      <span>Son onayı otomatik ver (adres alıcıyla eşleşirse "Siparişi ver"e kendisi basar)</span>
+    </label>
+    <div class="actions">
+      <button id="save" class="btn primary">Kaydet</button>
+    </div>
+  </main>
+
+  <p id="msg" class="msg"></p>
 
   <script src="popup.js"></script>
 </body>

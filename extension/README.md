@@ -32,3 +32,16 @@ listeye eklersin (tekrar tıklayınca "Listeden Çıkar" olur).
 ## Notlar
 - Manifest V3, izin: **storage** (sadece seçili ASIN'leri saklamak için). eBay izni/host'u yoktur.
 - Tüm kod açık ve okunur (minified değil): `content/amazon.js`, `content/amazon.css`, `popup/`, `background.js`.
+
+## Oto Sipariş (0.5.0)
+
+1. Panel → Eklenti → **Anahtar oluştur** → eklentide **Ayarlar** sekmesine yapıştır, Kaydet.
+2. **Oto Sipariş** sekmesi eBay siparişlerini listeler. **Siparişi ver** → Amazon'da
+   (kendi hesabın) alıcı adresi eklenir ve varsayılan yapılır → ürün "Şimdi Al" →
+   ödeme sayfasında alıcı adı + posta kodu doğrulanır.
+   - "Son onayı otomatik ver" kapalıysa son tıklamayı sen yaparsın (önerilen).
+3. Sipariş numarası panele yazılır; sipariş admin havuzundan çıkar (çift alım olmaz).
+4. Kargoya verilince **Takipleri çek** → takip numarası okunur ve eBay'e yüklenir.
+
+Anahtar yalnız `chrome.storage.local`'da durur; panel çağrıları yalnız arka plan
+service worker'ından yapılır.

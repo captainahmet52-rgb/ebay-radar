@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { Chrome, Download, MousePointerClick, FolderOpen, ToggleRight, CheckCircle2 } from "lucide-react";
+import { ExtensionTokenCard } from "./extension-token";
 
 const EXTENSION_ZIP = "/lean-automation-extension.zip";
 
@@ -29,7 +30,7 @@ const steps = [
   {
     icon: CheckCircle2,
     title: "5. Hazır!",
-    desc: "Eklenti çubuğa eklenir (LA simgesi). Amazon'da arama yap → kârlı ürünleri işaretle → ASIN'leri panele aktar.",
+    desc: "Eklenti çubuğa eklenir (LA simgesi). Oto Sipariş için aşağıdan anahtar oluştur → eklenti Ayarlar sekmesine yapıştır.",
   },
 ];
 
@@ -40,7 +41,9 @@ const features = [
   "Filtreler: Min/Max Fiyat, Min Yorum, Min Puan, Teslimat (gün), Sadece Prime",
   "Filtreyle \"Tümünü Seç\" — sadece kritere uyan ürünleri işaretler",
   "Seçili ASIN'leri kopyala → panele \"Toplu ASIN\" ile yapıştır",
-  "Sadece ASIN toplar — eBay/otomasyon yok, güvenli ve sade",
+  "OTO SİPARİŞ: eBay siparişlerin eklentide listelenir → \"Siparişi ver\" → kendi Amazon hesabında alıcının adresiyle sipariş hazırlanır (ücretsiz)",
+  "Adres güvenliği: ödeme sayfasında alıcı adı + posta kodu doğrulanır; istersen son onayı da eklenti verir",
+  "TAKİP: \"Takipleri çek\" → Amazon siparişindeki takip numarası okunur ve eBay'e yüklenir",
 ];
 
 export default function ExtensionPage() {
@@ -69,8 +72,8 @@ export default function ExtensionPage() {
       {/* Download card */}
       <div className="bg-gradient-to-br from-violet-600/15 to-blue-600/10 border border-violet-500/20 rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div>
-          <p className="text-white font-semibold">Lean Automation — Amazon ASIN Grabber</p>
-          <p className="text-sm text-slate-400 mt-1">Sürüm 0.4.0 · Chrome / Edge · ~14 KB</p>
+          <p className="text-white font-semibold">Lean Automation — ASIN Grabber + Oto Sipariş</p>
+          <p className="text-sm text-slate-400 mt-1">Sürüm 0.5.0 · Chrome / Edge · ~25 KB</p>
         </div>
         <a
           href={EXTENSION_ZIP}
@@ -81,6 +84,8 @@ export default function ExtensionPage() {
           Eklentiyi İndir (.zip)
         </a>
       </div>
+
+      <ExtensionTokenCard />
 
       {/* Install steps */}
       <div>

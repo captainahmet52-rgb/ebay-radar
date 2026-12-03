@@ -1,36 +1,51 @@
-// Lean Automation — popup (sayfa-üstü panelin küçük yedeği)
-// Sadece seçili ASIN'leri gösterir + kopyala/temizle. Asıl iş Amazon'daki yüzen panelde.
+// Lean Automation — popup
+//  ASIN sekmesi: seçili ASIN'leri gösterir + kopyala/temizle
+//  Oto Sipariş: eBay siparişleri → "Siparişi ver" (kendi Amazon hesabın) + takip çekme
+//  Ayarlar: eklenti anahtarı, panel adresi, son onayı otomatik ver
+// Güvenli render: panelden/depodan gelen her metin textContent ile basılır (innerHTML yok).
 const STORAGE_KEY = "la_selected_asins";
+const SETTINGS_KEY = "la_settings";
 const $ = (id) => document.getElementById(id);
 
 function setMsg(t, ok = true) {
   const el = $("msg");
   el.textContent = t;
   el.style.color = ok ? "#10b981" : "#f87171";
-  if (t) setTimeout(() => (el.textContent = ""), 2500);
+  if (t) setTimeout(() => (el.textContent = ""), 3500);
 }
 
+const bg = (msg) =>
+  new Promise((resolve) => chrome.runtime.sendMessage(msg, (r) => resolve(r || { ok: false, error: "Yanıt yok" })));
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// ── Sekmeler ──────────────────────────────────────────────────────────────────
+document.querySelectorAll(".tab").forEach((btn) =>
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
+    for (const name of ["asin", "orders", "settings"]) {
+      $(`tab-${name}`).classList.toggle("hidden", btn.dataset.tab !== name);
+    }
+    if (btn.dataset.tab === "orders") loadOrders();
+  })
+);
+
+// ── ASIN ──────────────────────────────────────────────────────────────────────
 function render(list) {
   $("count").textContent = String(list.length);
   const box = $("list");
-
-  // Güvenli render: ASIN'ler depodan gelir → innerHTML yerine textContent ile düğüm kur
-  // (depo zehirlenmesinde DOM-injection riskini kapatır).
   box.textContent = "";
   if (list.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "empty";
-    empty.textContent = "Amazon'da ürün seçin…";
-    box.appendChild(empty);
+    box.appendChild(el("p", "empty", "Amazon'da ürün seçin…"));
     return;
   }
   const frag = document.createDocumentFragment();
-  for (const a of list) {
-    const item = document.createElement("div");
-    item.className = "item";
-    item.textContent = a;
-    frag.appendChild(item);
-  }
+  for (const a of list) frag.appendChild(el("div", "item", a));
   box.appendChild(frag);
 }
 
@@ -55,6 +70,98 @@ $("clear").addEventListener("click", async () => {
 
 chrome.storage.onChanged.addListener((c, area) => {
   if (area === "local" && c[STORAGE_KEY]) render(c[STORAGE_KEY].newValue || []);
+  if (area === "local" && c.la_log) renderLog(c.la_log.newValue || []);
+});
+
+// ── Oto Sipariş ───────────────────────────────────────────────────────────────
+const STATUS_TEXT = {
+  placing: "Veriliyor…",
+  placed: "Verildi — takip bekleniyor",
+  failed: "Olmadı — tekrar dene",
+};
+
+function renderOrders(orders) {
+  const box = $("orders");
+  box.textContent = "";
+  if (!orders.length) {
+    box.appendChild(el("p", "empty", "Bekleyen sipariş yok 🎉"));
+    return;
+  }
+  for (const o of orders) {
+    const card = el("div", "order");
+    card.appendChild(el("p", "o-title", o.product?.title || o.product?.asin || "Ürün"));
+    const variant = o.variant ? Object.values(o.variant).join(" / ") : "";
+    card.appendChild(el("p", "o-meta", `${o.product?.asin || ""}${variant ? " · " + variant : ""} · Adet ${o.quantity} · eBay $${(o.soldPrice ?? 0).toFixed(2)}`));
+    const s = o.shipTo || {};
+    card.appendChild(el("p", "o-addr", `${s.name || "?"} — ${s.city || ""} ${s.state || ""} ${s.zip || ""} ${s.country || ""}`));
+    if (o.autoOrderStatus) {
+      card.appendChild(el("p", `o-status ${o.autoOrderStatus}`, `${STATUS_TEXT[o.autoOrderStatus] || o.autoOrderStatus}${o.amazonOrderId ? " · " + o.amazonOrderId : ""}${o.autoOrderError ? " · " + o.autoOrderError : ""}`));
+    }
+    if (!o.autoOrderStatus || o.autoOrderStatus === "failed") {
+      const btn = el("button", "btn primary small", "Siparişi ver");
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        const r = await bg({ action: "LA_START_ORDER", order: o });
+        if (r.ok) {
+          setMsg("Amazon sekmesi açıldı — işlemi izle");
+          window.close();
+        } else {
+          setMsg(r.error || "Başlatılamadı", false);
+          btn.disabled = false;
+        }
+      });
+      card.appendChild(btn);
+    }
+    box.appendChild(card);
+  }
+}
+
+function renderLog(log) {
+  const box = $("log");
+  box.textContent = "";
+  for (const l of (log || []).slice(0, 5)) {
+    box.appendChild(el("p", "log-line", `${new Date(l.at).toLocaleTimeString()} — ${l.text}`));
+  }
+}
+
+async function loadOrders() {
+  $("orders").textContent = "";
+  $("orders").appendChild(el("p", "empty", "Yükleniyor…"));
+  const r = await bg({ action: "LA_LIST_ORDERS" });
+  if (!r.ok) {
+    $("orders").textContent = "";
+    $("orders").appendChild(el("p", "empty", r.error || "Siparişler alınamadı"));
+    return;
+  }
+  renderOrders(r.data || []);
+  const d = await chrome.storage.local.get("la_log");
+  renderLog(d.la_log || []);
+}
+
+$("refresh").addEventListener("click", loadOrders);
+$("track").addEventListener("click", async () => {
+  const r = await bg({ action: "LA_TRACK_SWEEP" });
+  if (r.ok) setMsg(r.count ? `${r.count} sipariş için takip aranıyor (arka planda)` : "Takip bekleyen sipariş yok");
+  else setMsg(r.error || "Başlatılamadı", false);
+});
+
+// ── Ayarlar ───────────────────────────────────────────────────────────────────
+async function loadSettings() {
+  const d = await chrome.storage.local.get(SETTINGS_KEY);
+  const s = d[SETTINGS_KEY] || {};
+  $("token").value = s.token || "";
+  $("apiBase").value = s.apiBase || "https://leanautomation.pro";
+  $("autoPlace").checked = Boolean(s.autoPlace);
+}
+
+$("save").addEventListener("click", async () => {
+  const token = $("token").value.trim();
+  const apiBase = $("apiBase").value.trim() || "https://leanautomation.pro";
+  if (token && !/^lean_ext_[A-Za-z0-9_-]{20,}$/.test(token)) { setMsg("Anahtar biçimi hatalı", false); return; }
+  if (!/^https:\/\//.test(apiBase) && !/^http:\/\/localhost/.test(apiBase)) { setMsg("Panel adresi https olmalı", false); return; }
+  await chrome.storage.local.set({ [SETTINGS_KEY]: { token, apiBase, autoPlace: $("autoPlace").checked } });
+  setMsg("Kaydedildi");
 });
 
 load();
+loadSettings();
