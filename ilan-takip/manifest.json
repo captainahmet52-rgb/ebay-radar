@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Lean Automation — İlan Takip",
+  "version": "1.0.0",
+  "description": "Yalnız admin: sitedeki herkesin eBay ilanlarına sırayla girip bakar (yayında mı, kaç izleyen/satış var). Kalkan ilanı ve ilgi görmeyenleri Telegram'dan bildirir.",
+  "permissions": ["storage", "unlimitedStorage", "alarms", "scripting", "notifications"],
+  "host_permissions": [
+    "https://www.ebay.com/*",
+    "https://www.ebay.co.uk/*",
+    "https://www.ebay.de/*",
+    "https://www.ebay.com.au/*",
+    "https://www.ebay.ca/*",
+    "https://leanautomation.pro/*",
+    "https://api.telegram.org/*"
+  ],
+  "action": { "default_title": "İlan Takip — paneli aç", "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png" } },
+  "background": { "service_worker": "background.js" },
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+}

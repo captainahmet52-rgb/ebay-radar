@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>İlan Takip — Lean Automation</title>
+  <link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>İlan Takip</h1>
+      <p class="dim">Sitedeki herkesin eBay ilanlarına sırayla girip bakar. Her ilana günde en fazla 1 kez.</p>
+    </div>
+    <span id="status" class="pill">—</span>
+  </header>
+
+  <section class="cards">
+    <div class="card"><p class="k">Toplam ilan</p><p class="v" id="total">—</p></div>
+    <div class="card"><p class="k">Bugün bakılan</p><p class="v" id="checkedToday">—</p></div>
+    <div class="card"><p class="k">Bugün kalkan</p><p class="v bad" id="goneToday">—</p></div>
+    <div class="card wide"><p class="k">Şu an bakılan</p><p class="v small" id="current">—</p></div>
+  </section>
+
+  <details class="settings" id="settingsBox">
+    <summary>Ayarlar</summary>
+    <div class="grid">
+      <label>Admin eklenti anahtarı<input id="token" type="password" autocomplete="off" placeholder="lean_ext_…" /></label>
+      <label>Panel adresi<input id="apiBase" type="url" placeholder="https://leanautomation.pro" /></label>
+      <label>Telegram bot anahtarı<input id="tgToken" type="password" autocomplete="off" placeholder="123456:ABC…" /></label>
+      <label>Telegram chat id<input id="tgChat" placeholder="123456789" /></label>
+      <label>Dakikada kaç ilan (1–4)<input id="perMinute" type="number" min="1" max="4" /></label>
+      <label>"İlgi görmüyor" sayılması için gün<input id="lowDays" type="number" min="3" max="90" /></label>
+    </div>
+    <label class="check"><input id="enabled" type="checkbox" /> Takip çalışsın</label>
+    <div class="row">
+      <button id="save" class="btn primary">Kaydet</button>
+      <button id="sync" class="btn">Listeyi şimdi çek</button>
+      <button id="tick" class="btn">Şimdi bir tur</button>
+      <button id="tg" class="btn">Telegram dene</button>
+      <button id="report" class="btn">Raporu şimdi gönder</button>
+    </div>
+    <p id="msg" class="msg"></p>
+  </details>
+
+  <section class="list">
+    <div class="row">
+      <select id="filter">
+        <option value="all">Tümü</option>
+        <option value="live">Yayında</option>
+        <option value="gone">Kalkmış / eBay kaldırmış</option>
+        <option value="oos">Stok yok</option>
+        <option value="low">İlgi görmeyen</option>
+        <option value="new">Henüz bakılmadı</option>
+        <option value="error">Açılamadı</option>
+      </select>
+      <input id="q" placeholder="Ara: başlık, mağaza, e-posta, ilan no" />
+      <span class="dim" id="count"></span>
+    </div>
+    <table>
+      <thead><tr><th>İlan</th><th>Mağaza</th><th>Durum</th><th>İzleyen</th><th>Satış</th><th>Son bakış</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="row pager">
+      <button id="prev" class="btn">‹ Önceki</button>
+      <span id="page" class="dim"></span>
+      <button id="next" class="btn">Sonraki ›</button>
+    </div>
+  </section>
+  <script src="panel.js"></script>
+</body>
+</html>
