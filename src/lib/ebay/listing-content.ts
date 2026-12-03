@@ -24,8 +24,16 @@ import {
 import { checkVero } from "@/lib/ebay/vero";
 import { uploadSiteHostedPicture } from "@/lib/ebay/trading";
 
+/** Hata değil, "birazdan tekrar dene" — worker işi gecikmeli yeniden kuyruğa koyar. */
+export class RetryLaterError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RetryLaterError";
+  }
+}
+
 /** Görseller hâlâ üretiliyor — iş birkaç dakika sonra yeniden denenmeli. */
-export class MediaPendingError extends Error {
+export class MediaPendingError extends RetryLaterError {
   constructor() {
     super("Görseller hazırlanıyor (SharkAPI) — hazır olunca ilan otomatik yayınlanacak");
     this.name = "MediaPendingError";

@@ -34,24 +34,21 @@ async function findListing(
     .map((li) => li.listingId)
     .filter((l): l is string => typeof l === "string" && l.length > 0);
 
-  const orConditions: Array<Record<string, unknown>> = [];
+  const select = { id: true, userId: true, productId: true } as const;
+
+  // ÖNCE SKU: varyasyonlu ilanda (renk/beden) birden çok Listing aynı eBay ilan
+  // ID'sini paylaşır — doğru varyant yalnız SKU ile bulunur. İlan ID'si son çare.
   if (skus.length > 0) {
-    orConditions.push({ ebaySku: { in: skus } });
+    const bySku = await prisma.listing.findFirst({
+      where: { ebayAccountId, ebaySku: { in: skus } },
+      select,
+    });
+    if (bySku) return bySku;
   }
-  if (listingIds.length > 0) {
-    orConditions.push({ ebayListingId: { in: listingIds } });
-  }
-
-  if (orConditions.length === 0) {
-    return null;
-  }
-
+  if (listingIds.length === 0) return null;
   return prisma.listing.findFirst({
-    where: {
-      ebayAccountId,
-      OR: orConditions,
-    },
-    select: { id: true, userId: true, productId: true },
+    where: { ebayAccountId, ebayListingId: { in: listingIds } },
+    select,
   });
 }
 

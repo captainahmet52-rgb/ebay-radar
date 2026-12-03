@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { motion } from "framer-motion";
 import useSWR from "swr";
-import { Pause, Play, Trash2 } from "lucide-react";
+import { Layers, Pause, Play, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { fetcher } from "@/lib/fetcher";
 import type { ListingStatus } from "@/types";
@@ -15,9 +16,12 @@ interface Listing {
   status: ListingStatus;
   publishStage?: string | null;
   lastEbayError?: string | null;
+  variationGroupId?: string | null;
+  variantAspects?: Record<string, string> | null;
   product: {
     asin: string;
     title: string;
+    ebayImageStatus?: string | null;
   };
   ebayAccount: {
     ebayUserId: string;
@@ -28,6 +32,20 @@ interface Listing {
 function PublishStatus({ listing }: { listing: Listing }) {
   if (listing.ebayListingId) {
     return <span className="text-xs px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-400">Yüklendi ✓</span>;
+  }
+  if (listing.lastEbayError?.startsWith("Görseller hazırlanıyor") || listing.product?.ebayImageStatus === "processing") {
+    return (
+      <span className="text-xs px-2 py-1 rounded-full bg-blue-500/15 text-blue-400" title="SharkAPI 3 yeni görsel üretiyor; hazır olunca ilan otomatik yayınlanır">
+        Görseller hazırlanıyor…
+      </span>
+    );
+  }
+  if (listing.lastEbayError?.startsWith("VeRO engeli:")) {
+    return (
+      <span className="text-xs px-2 py-1 rounded-full bg-red-500/15 text-red-400 cursor-help" title={listing.lastEbayError}>
+        VeRO engeli
+      </span>
+    );
   }
   if (listing.lastEbayError) {
     return (
@@ -51,7 +69,7 @@ function PublishStatus({ listing }: { listing: Listing }) {
 function SkeletonRow() {
   return (
     <tr>
-      {Array.from({ length: 8 }).map((_, i) => (
+      {Array.from({ length: 9 }).map((_, i) => (
         <td key={i} className="px-4 py-3">
           <div className="shimmer h-4 rounded w-full" />
         </td>
@@ -63,6 +81,39 @@ function SkeletonRow() {
 export default function ListingsPage() {
   const { data, isLoading, mutate } = useSWR("/api/listings", fetcher);
   const listings: Listing[] = data?.data ?? [];
+  const [selected, setSelected] = useState<string[]>([]);
+  const [grouping, setGrouping] = useState(false);
+
+  const toggle = (id: string) =>
+    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  // Seçili ilanları (aynı ürünün renk/beden seçenekleri) tek varyasyonlu eBay ilanı yap
+  const makeVariation = async () => {
+    if (selected.length < 2) return;
+    setGrouping(true);
+    try {
+      const res = await fetch("/api/ebay/variations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ listingIds: selected }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(j.error ?? "Varyasyon oluşturulamadı.");
+        return;
+      }
+      const values = Object.values((j.data?.values ?? {}) as Record<string, Record<string, string>>)
+        .map((v) => Object.values(v).join(" / "))
+        .join(", ");
+      alert(`Varyasyonlu ilan hazırlanıyor (${(j.data?.variesBy ?? []).join(" + ")}: ${values}).`);
+      setSelected([]);
+      mutate();
+    } catch {
+      alert("Varyasyon oluşturulamadı.");
+    } finally {
+      setGrouping(false);
+    }
+  };
 
   // Başarısız istekte sessiz kalma — kullanıcıya hata göster, sonra tazele.
   const runAction = async (url: string, method: string, failMsg: string) => {
@@ -93,11 +144,22 @@ export default function ListingsPage() {
       transition={{ duration: 0.4 }}
       className="space-y-6 max-w-7xl mx-auto"
     >
-      <div>
-        <h1 className="text-2xl font-bold text-white">eBay Listeler</h1>
-        <p className="text-sm text-slate-400 mt-1">
-          {listings.length} aktif liste
-        </p>
+      <div className="flex items-end justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-bold text-white">eBay Listeler</h1>
+          <p className="text-sm text-slate-400 mt-1">
+            {listings.length} aktif liste
+          </p>
+        </div>
+        <button
+          onClick={makeVariation}
+          disabled={selected.length < 2 || grouping}
+          className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium bg-violet-600 text-white disabled:opacity-40 hover:bg-violet-500 transition"
+          title="Aynı ürünün renk/beden seçeneklerini seç → eBay'de tek ilan altında seçenekli yayınlanır"
+        >
+          <Layers className="h-4 w-4" />
+          {grouping ? "Hazırlanıyor…" : `Varyasyon yap (${selected.length})`}
+        </button>
       </div>
 
       <div className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl overflow-hidden">
@@ -105,7 +167,7 @@ export default function ListingsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-700/50 bg-slate-900/60">
-                {["Ürün", "eBay Fiyatı", "Adet", "Yayın", "Durum", "eBay Mağaza", "eBay ID", "Eylemler"].map(
+                {["", "Ürün", "eBay Fiyatı", "Adet", "Yayın", "Durum", "eBay Mağaza", "eBay ID", "Eylemler"].map(
                   (col) => (
                     <th
                       key={col}
@@ -123,7 +185,7 @@ export default function ListingsPage() {
                 : listings.length === 0
                 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-16 text-center text-slate-400">
+                    <td colSpan={9} className="px-4 py-16 text-center text-slate-400">
                       Henüz liste yok. Ürünler sayfasından ürün ekleyin.
                     </td>
                   </tr>
@@ -137,7 +199,23 @@ export default function ListingsPage() {
                     className="group hover:bg-white/[0.02] transition-colors"
                   >
                     <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label="Varyasyon için seç"
+                        disabled={Boolean(listing.variationGroupId)}
+                        checked={selected.includes(listing.id)}
+                        onChange={() => toggle(listing.id)}
+                        className="h-4 w-4 accent-violet-500"
+                      />
+                    </td>
+                    <td className="px-4 py-3">
                       <p className="font-mono text-xs text-violet-400">{listing.product?.asin}</p>
+                      {listing.variationGroupId && (
+                        <p className="text-[10px] mt-0.5 inline-flex items-center gap-1 text-violet-300">
+                          <Layers className="h-3 w-3" />
+                          Varyasyon{listing.variantAspects ? `: ${Object.values(listing.variantAspects).join(" / ")}` : ""}
+                        </p>
+                      )}
                       <p className="text-[11px] text-slate-400 mt-0.5 max-w-[200px] truncate">
                         {listing.product?.title}
                       </p>
