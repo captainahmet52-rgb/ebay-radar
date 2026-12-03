@@ -85,7 +85,7 @@ export function NotificationsCard() {
         </h2>
         <p className="text-sm text-slate-400 mt-1">
           eBay alıcı soruları 15 dakikada bir kontrol edilir. Basit sorular (kargo, stok, beden…) otomatik
-          cevaplanır; iade/şikayet gibi hassas mesajlar sana Telegram'dan iletilir.
+          cevaplanır; iade/şikayet gibi hassas mesajlar sana Telegram&apos;dan iletilir.
         </p>
       </div>
 
@@ -110,7 +110,7 @@ export function NotificationsCard() {
             <p className="text-xs text-amber-400">Telegram botu henüz kurulmadı — yakında aktif.</p>
           ) : (
             <p className="text-xs text-slate-400">
-              1) Telegram'da {s?.telegramBotUsername ? <b className="text-slate-200">@{s.telegramBotUsername}</b> : "botumuzu"} aç
+              1) Telegram&apos;da {s?.telegramBotUsername ? <b className="text-slate-200">@{s.telegramBotUsername}</b> : "botumuzu"} aç
               ve <b className="text-slate-200">/start</b> yaz. 2) Bot sana bir sayı (sohbet ID) söyler, aşağıya yapıştır.
             </p>
           )}
