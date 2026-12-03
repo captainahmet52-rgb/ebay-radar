@@ -641,3 +641,23 @@ export const ebayMessagesQueue = createQueue<EbayMessagesJobData, void, string>(
     removeOnFail: { count: 50 },
   },
 });
+
+// ── etsy-photo-product: kullanıcının kendi ürünü tek fotoğraftan Etsy ilanına ─
+export interface EtsyPhotoProductJobData {
+  id: string;
+}
+
+export const etsyPhotoProductQueue = createQueue<EtsyPhotoProductJobData, void, string>("etsy-photo-product", {
+  connection,
+  defaultJobOptions: {
+    attempts: 3,
+    backoff: { type: "exponential", delay: 30_000 },
+    removeOnComplete: { count: 200 },
+    removeOnFail: { count: 200 },
+  },
+});
+
+/** Ürün başına tek zincir: her adım bir sonrakini gecikmeli ekler. */
+export async function enqueuePhotoProduct(id: string, delay = 0): Promise<void> {
+  await etsyPhotoProductQueue.add("etsy-photo-product", { id }, { delay, jobId: `etsy-photo-${id}-${Date.now()}` });
+}

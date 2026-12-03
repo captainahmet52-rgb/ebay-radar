@@ -55,6 +55,7 @@ model User {
   botAutoOrder         Boolean  @default(false)
   extensionTokens      ExtensionToken[]
   ebayVariationGroups  EbayVariationGroup[]
+  etsyPhotoProducts    EtsyPhotoProduct[]
 
   // AmazonBot oto-yükleme + müşteri kuralları (eBay auto-upload'ın Amazon karşılığı)
   amazonAutoUploadEnabled  Boolean @default(false)
@@ -1286,4 +1287,34 @@ model DeliveryPhoto {
   createdAt     DateTime  @default(now())
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+// Etsy: kullanıcının KENDİ ürünü tek fotoğraftan ilana — AI başlık/açıklama/13 etiket
+// (Anthropic) + aynı ürünün 3 farklı ortamda görseli (SharkAPI). Hazır olunca
+// EtsyFlow products tablosuna upload_status=waiting olarak yazılır, eklenti yükler.
+model EtsyPhotoProduct {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  etsyProfileId String
+  etsyStoreId   String
+  note          String?
+  price         Float
+  currency      String
+  originalUrl   String
+  status        String   @default("processing") // processing | queued | failed
+  sceneJobs     Json?
+  sceneUrls     String[] @default([])
+  title         String?
+  description   String?
+  tags          String[] @default([])
+  copyAttempts  Int      @default(0)
+  etsyProductId String?
+  error         String?
+  startedAt     DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status])
 }
