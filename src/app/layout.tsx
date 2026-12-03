@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Archivo } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { StructuredData } from "@/components/structured-data";
@@ -11,6 +11,15 @@ const inter = Inter({
   variable: "--font-inter",
   display: "swap",
   preload: true,
+});
+
+// Başlık yüzü: geniş (wdth) eksenli Archivo — "motor / makine plakası" sesi.
+// Gövde metni Inter'de kalır; Archivo yalnız font-display sınıfıyla kullanılır.
+const archivo = Archivo({
+  subsets: ["latin", "latin-ext"],
+  axes: ["wdth"],
+  variable: "--font-display",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -73,7 +82,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="tr" className="dark" suppressHydrationWarning>
-      <body className={`${inter.variable} font-sans bg-slate-950 text-white antialiased`}>
+      <body className={`${inter.variable} ${archivo.variable} font-sans bg-slate-950 text-white antialiased`}>
         <StructuredData />
         <Providers>{children}</Providers>
         <TawkWidget />

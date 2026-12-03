@@ -12,11 +12,13 @@ import { useSession, signOut } from "next-auth/react";
 import {
   RefreshCcw, ShoppingCart, Cpu, Upload, DollarSign,
   Package, TrendingUp, Shield, Lock, Headphones, ArrowRight, ChevronDown,
-  Clapperboard, Megaphone, ImageIcon, Radar, Warehouse, CheckCircle2,
+  ImageIcon, Radar, Warehouse, CheckCircle2,
 } from "lucide-react";
 import { Logo, LogoMark } from "@/components/logo";
 import { FAQ } from "@/lib/faq";
 import { FaqStructuredData } from "@/components/structured-data";
+import { AiShowcase } from "@/components/landing/ai-showcase";
+import { SaleJourney } from "@/components/landing/sale-journey";
 
 /** Demo videosu (YouTube/Vimeo embed). Boşken şık yer tutucu görünür. */
 const DEMO_VIDEO_URL = "";
@@ -229,6 +231,7 @@ export default function LandingPage() {
           {[
             { label: "Platformlar", href: "#entegrasyonlar" },
             { label: "Motor", href: "#ozellikler" },
+            { label: "Satış Akışı", href: "#yolculuk" },
             { label: "AI Stüdyo", href: "#ai" },
             { label: "SSS", href: "#kaynaklar" },
           ].map(({ label, href }) => (
@@ -266,8 +269,8 @@ export default function LandingPage() {
               initial={{ opacity: 0, y: 26 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, ease: EASE }}
-              className="font-black leading-[1.04] tracking-[-0.02em]"
-              style={{ fontSize: "clamp(2.6rem, 5.2vw, 4.6rem)", textWrap: "balance" }}
+              className="font-display display-wide font-extrabold leading-[1.02]"
+              style={{ fontSize: "clamp(2.3rem, 4.1vw, 3.7rem)", textWrap: "balance" }}
             >
               E-ticaretin motoru.
               <br />
@@ -327,16 +330,21 @@ export default function LandingPage() {
 
       {/* ══ Rakam şeridi ══ */}
       <section className="relative z-10 border-y" style={{ borderColor: "rgba(255,255,255,0.06)", background: "rgba(255,255,255,0.015)" }}>
-        <div className="max-w-6xl mx-auto px-6 py-8 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+        {/* Motor plakası: değer + etiket yan yana, ince ayraçlarla — merkezli metrik kartları değil */}
+        <div className="max-w-6xl mx-auto px-6 grid grid-cols-2 md:grid-cols-4">
           {[
             { v: 1500, s: "", label: "ürünlük ortak depo" },
             { v: 4, s: "", label: "platform, tek panel" },
-            { v: 15, s: " dk", label: "kritik üründe en hızlı tarama" },
+            { v: 15, s: " dk", label: "kritik üründe tarama aralığı" },
             { v: 24, s: "/7", label: "kesintisiz takip" },
-          ].map(({ v, s, label }) => (
-            <div key={label}>
-              <p className="text-3xl md:text-4xl font-black text-white"><Counter to={v} suffix={s} /></p>
-              <p className="text-xs text-slate-400 mt-1.5">{label}</p>
+          ].map(({ v, s, label }, i) => (
+            <div key={label}
+              className={`flex items-baseline gap-3 py-6 md:px-6 ${i % 2 === 1 ? "pl-5" : ""} ${i > 0 ? "md:border-l" : ""} ${i % 2 === 1 ? "border-l md:border-l" : ""}`}
+              style={{ borderColor: "rgba(255,255,255,0.07)" }}>
+              <p className="font-display display-wide text-2xl md:text-3xl font-extrabold text-white whitespace-nowrap">
+                <Counter to={v} suffix={s} />
+              </p>
+              <p className="text-xs text-slate-400 leading-snug">{label}</p>
             </div>
           ))}
         </div>
@@ -344,7 +352,7 @@ export default function LandingPage() {
 
       {/* ══ Platform sahnesi ══ */}
       <section id="entegrasyonlar" className="relative z-10 max-w-7xl mx-auto px-6 md:px-10 py-20 scroll-mt-24">
-        <h2 className="text-3xl md:text-[2.6rem] font-black text-center leading-tight" style={{ textWrap: "balance" }}>
+        <h2 className="font-display display-wide text-3xl md:text-[2.6rem] font-extrabold text-center leading-tight" style={{ textWrap: "balance" }}>
           Dört pazar yeri. Tek motor.
         </h2>
         <p className="text-slate-400 text-center mt-3 mb-12 max-w-xl mx-auto">
@@ -432,7 +440,7 @@ export default function LandingPage() {
 
       {/* ══ Motor: 3 gerçek adım ══ */}
       <section id="ozellikler" className="relative z-10 max-w-5xl mx-auto px-6 py-16 scroll-mt-24">
-        <h2 className="text-3xl md:text-[2.6rem] font-black text-center leading-tight" style={{ textWrap: "balance" }}>
+        <h2 className="font-display display-wide text-3xl md:text-[2.6rem] font-extrabold text-center leading-tight" style={{ textWrap: "balance" }}>
           Motor arkada nasıl çalışıyor?
         </h2>
         <p className="text-slate-400 text-center mt-3 mb-12">Pazarlama cilası değil — sistemin gerçek akışı bu.</p>
@@ -496,64 +504,27 @@ export default function LandingPage() {
         </motion.div>
       </section>
 
-      {/* ══ AI Stüdyo — asimetrik vitrin ══ */}
-      <section id="ai" className="relative z-10 max-w-6xl mx-auto px-6 py-16 scroll-mt-24">
-        <h2 className="text-3xl md:text-[2.6rem] font-black text-center leading-tight" style={{ textWrap: "balance" }}>
+      {/* ══ Satış yolculuğu — satıştan sonra da motor çalışır ══ */}
+      <section id="yolculuk" className="relative z-10 max-w-6xl mx-auto px-6 py-20 scroll-mt-24">
+        <h2 className="font-display display-wide text-3xl md:text-[2.6rem] font-extrabold leading-tight max-w-[22ch]" style={{ textWrap: "balance" }}>
+          Satış düştü. Gerisi cebinde.
+        </h2>
+        <p className="text-slate-400 mt-3 mb-12 max-w-xl">
+          Siparişten takip koduna, alıcının sorusundan iade talebine kadar her adım ya otomatik ya da
+          tek dokunuş. Haberi telefonundan alırsın.
+        </p>
+        <SaleJourney />
+      </section>
+
+      {/* ══ AI Stüdyo — önce/sonra vitrini ══ */}
+      <section id="ai" className="relative z-10 max-w-6xl mx-auto px-6 py-20 scroll-mt-24">
+        <h2 className="font-display display-wide text-3xl md:text-[2.6rem] font-extrabold leading-tight" style={{ textWrap: "balance" }}>
           İçini açınca AI var.
         </h2>
-        <p className="text-slate-400 text-center mt-3 mb-12 max-w-xl mx-auto">
+        <p className="text-slate-400 mt-3 mb-12 max-w-xl">
           Görsel, video ve reklam metni — üçü de 300.000 başarılı reklam analizinden süzülen kurallarla üretilir.
         </p>
-
-        <div className="grid md:grid-cols-[1.3fr_1fr] gap-5">
-          {/* Büyük panel: UGC video */}
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-60px" }}
-            transition={{ duration: 0.55, ease: EASE }}
-            className="rounded-3xl p-8 md:p-10 flex flex-col justify-between min-h-[300px]"
-            style={{
-              background: "linear-gradient(150deg, rgba(124,58,237,0.2), rgba(10,8,20,0.9) 60%)",
-              border: "1px solid rgba(124,58,237,0.4)",
-            }}
-          >
-            <div>
-              <Clapperboard className="h-8 w-8 text-violet-300 mb-5" />
-              <h3 className="text-2xl font-black text-white mb-3" style={{ textWrap: "balance" }}>
-                Ürününe konuşan UGC videosu — dakikalar içinde
-              </h3>
-              <p className="text-slate-300 text-sm leading-relaxed max-w-[48ch]">
-                Bir oyuncu fotoğrafı yükle: AI ürünü eline yerleştirir, doğal İngilizce
-                konuşmayı yazar, seslendirir ve reklama hazır videoyu üretir.
-                Cilalı reklam dili yok — gerçek insan anlatısı var.
-              </p>
-            </div>
-            <p className="text-violet-300 text-xs font-bold mt-6">Kredi cüzdanından, video başına ödeme · başarısız üretimde otomatik iade</p>
-          </motion.div>
-
-          {/* Dikey iki panel */}
-          <div className="flex flex-col gap-5">
-            {[
-              { icon: ImageIcon, title: "AI ürün görselleri", desc: "Yüklediğin her ürün için stüdyo, kullanım ve detay çekimi — satış kanalına optimize edilmiş 3 profesyonel fotoğraf." },
-              { icon: Megaphone, title: "AI kampanya taslağı", desc: "Ürünü önce araştırır, sonra Meta reklam başlığını, metinlerini ve hedef kitleyi yazar. Kopyala, yapıştır, yayınla." },
-            ].map(({ icon: Icon, title, desc }, i) => (
-              <motion.div
-                key={title}
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-60px" }}
-                transition={{ duration: 0.55, delay: 0.1 + i * 0.1, ease: EASE }}
-                className="rounded-3xl p-7 flex-1"
-                style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.08)" }}
-              >
-                <Icon className="h-6 w-6 text-violet-300 mb-4" />
-                <h3 className="text-white font-bold text-lg mb-2">{title}</h3>
-                <p className="text-slate-400 text-sm leading-relaxed">{desc}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
+        <AiShowcase />
       </section>
 
       {/* ══ Güven satırı ══ */}
@@ -570,7 +541,7 @@ export default function LandingPage() {
       {/* ══ SSS ══ */}
       <section id="kaynaklar" className="relative z-10 max-w-3xl mx-auto px-6 pb-16 scroll-mt-24">
         <FaqStructuredData />
-        <h2 className="text-3xl md:text-[2.6rem] font-black text-center leading-tight mb-3" style={{ textWrap: "balance" }}>
+        <h2 className="font-display display-wide text-3xl md:text-[2.6rem] font-extrabold text-center leading-tight mb-3" style={{ textWrap: "balance" }}>
           Sık Sorulan Sorular
         </h2>
         <p className="text-slate-400 text-center mb-10">Amazon, eBay, Etsy ve Shopify otomasyonu hakkında merak edilenler</p>
@@ -601,7 +572,7 @@ export default function LandingPage() {
             border: "1px solid rgba(124,58,237,0.35)",
           }}
         >
-          <h2 className="text-3xl md:text-4xl font-black leading-tight" style={{ textWrap: "balance" }}>
+          <h2 className="font-display display-wide text-3xl md:text-4xl font-extrabold leading-tight" style={{ textWrap: "balance" }}>
             Motoru çalıştır. Gerisini izle.
           </h2>
           <p className="text-slate-300 mt-4 max-w-md mx-auto">
