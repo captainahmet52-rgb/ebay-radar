@@ -21,7 +21,7 @@ import { prisma } from "@/lib/prisma";
 import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { checkPoliciesValid, getPolicyIds } from "@/lib/ebay/account";
-import { getRequiredAspects } from "@/lib/ebay/taxonomy";
+import { getRequiredAspects, suggestCategoryId } from "@/lib/ebay/taxonomy";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
 
 // ─── publishStage sabitleri ────────────────────────────────────────────────────
@@ -30,8 +30,6 @@ const STAGE_INVENTORY_DONE = "inventory_done";
 const STAGE_OFFER_CREATED = "offer_created";
 const STAGE_PUBLISHED = "published";
 
-// Varsayılan eBay kategorisi (product.category yoksa) — Other / Misc
-const DEFAULT_CATEGORY_ID = "9355";
 
 // ─── Dönüş tipi ────────────────────────────────────────────────────────────────
 
@@ -80,6 +78,15 @@ function buildAspects(
     }
   }
   return aspects;
+}
+
+/** Mağazanın pazarının para birimi (EBAY_GB → GBP, EBAY_AU → AUD). */
+async function accountCurrency(ebayAccountId: string): Promise<string> {
+  const acc = await prisma.ebayAccount.findUnique({
+    where: { id: ebayAccountId },
+    select: { marketplace: true },
+  });
+  return resolveEbayMarketplace(acc?.marketplace).currency;
 }
 
 /** Listing.lastEbayError alanına hata mesajını yazar (sessiz catch yok). */
@@ -133,10 +140,28 @@ export async function publishListing(
 
   const policies = await getPolicyIds(ebayAccountId);
 
-  const categoryId = product.category ?? DEFAULT_CATEGORY_ID;
+  // Mağazanın pazarı + para birimi (multi-market: US/UK/DE/AU). Politikalar ve
+  // kategori ağacı hesabın pazarına göre olduğu için pazar da hesaptan gelir.
+  const marketplace = resolveEbayMarketplace(listing.ebayAccount.marketplace);
 
-  // 3. Kategori için zorunlu aspect'leri çek
-  const requiredAspectNames = await getRequiredAspects(categoryId);
+  // 3. Kategori — numaralar PAZARA ÖZGÜ; başlıktan o pazarın ağacında önerilir.
+  // Bulunamazsa yanlış kategoriye (ör. telefon) koymak yerine durdur.
+  let categoryId: string | null;
+  try {
+    categoryId = await suggestCategoryId(product.title ?? "", marketplace.key);
+  } catch (err) {
+    const msg = `kategori önerisi alınamadı: ${err instanceof Error ? err.message : String(err)}`;
+    await recordError(listingId, msg);
+    throw new Error(msg);
+  }
+  if (!categoryId) {
+    const msg = `Ürün başlığından ${marketplace.name} kategorisi bulunamadı — başlığı kontrol et`;
+    await recordError(listingId, msg);
+    throw new Error(msg);
+  }
+
+  // Kategori için zorunlu aspect'leri çek (aynı pazarın ağacından)
+  const requiredAspectNames = await getRequiredAspects(categoryId, marketplace.key);
 
   // 4. Condition: her durumda "NEW" gönderiyoruz (ayrı kontrol gereksizdi — kaldırıldı).
 
@@ -197,10 +222,6 @@ export async function publishListing(
   let offerId = listing.ebayOfferId ?? null;
   const offerDone =
     stage === STAGE_OFFER_CREATED || stage === STAGE_PUBLISHED;
-
-  // Mağazanın pazarı + para birimi (multi-market: US/UK/DE/AU). Politikalar
-  // hesabın pazarına göre kurulduğu için pazar da hesaptan gelir.
-  const marketplace = resolveEbayMarketplace(listing.ebayAccount.marketplace);
 
   if (!offerDone && !offerId) {
     try {
@@ -375,9 +396,11 @@ export async function updatePriceAndQty(
   offerId: string,
   price: number,
   qty: number,
-  currency: string = "USD"
+  currency?: string
 ): Promise<void> {
   const client = await buildClient(ebayAccountId);
+  // Para birimi verilmezse mağazanın pazarından (UK'ye USD gitmesin)
+  const priceCurrency = currency ?? (await accountCurrency(ebayAccountId));
 
   await client.post(`/sell/inventory/v1/bulk_update_price_quantity`, {
     requests: [
@@ -389,7 +412,7 @@ export async function updatePriceAndQty(
             availableQuantity: qty,
             offerId,
             price: {
-              currency,
+              currency: priceCurrency,
               value: price.toFixed(2),
             },
           },

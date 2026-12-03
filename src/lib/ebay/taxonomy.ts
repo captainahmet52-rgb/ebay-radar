@@ -192,9 +192,11 @@ export async function getCategoryTree(
  * Redis cache key: "ebay:taxonomy:aspects:{categoryId}" — TTL 6 saat.
  */
 export async function getAspectsForCategory(
-  categoryId: string
+  categoryId: string,
+  marketplaceId = "EBAY_US"
 ): Promise<CategoryAspect[]> {
-  const cacheKey = `ebay:taxonomy:aspects:${categoryId}`;
+  // Kategori numaraları pazara özgü (US 9355 ≠ UK 9355) → cache anahtarında pazar var
+  const cacheKey = `ebay:taxonomy:aspects:${marketplaceId}:${categoryId}`;
   const redis = getRedis();
 
   const cached = await redis.get(cacheKey);
@@ -202,7 +204,7 @@ export async function getAspectsForCategory(
     return JSON.parse(cached) as CategoryAspect[];
   }
 
-  const treeId = await getCategoryTreeId("EBAY_US");
+  const treeId = await getCategoryTreeId(marketplaceId);
 
   const data = await ebayGet<AspectsForCategoryResponse>(
     `/commerce/taxonomy/v1/category_tree/${treeId}/get_item_aspects_for_category`,
@@ -227,8 +229,11 @@ export async function getAspectsForCategory(
  * Bir kategori için zorunlu aspect adlarını döndürür.
  * aspectConstraint.aspectRequired === true olanlar filtrelenir.
  */
-export async function getRequiredAspects(categoryId: string): Promise<string[]> {
-  const aspects = await getAspectsForCategory(categoryId);
+export async function getRequiredAspects(
+  categoryId: string,
+  marketplaceId = "EBAY_US"
+): Promise<string[]> {
+  const aspects = await getAspectsForCategory(categoryId, marketplaceId);
   return aspects
     .filter((a) => a.aspectConstraint.aspectRequired === true)
     .map((a) => a.localizedAspectName);
@@ -283,4 +288,47 @@ export async function normalizeSizeAspect(
   }
 
   return "One Size";
+}
+
+// ─── Kategori önerisi (pazar başına) ──────────────────────────────────────────
+
+const SUGGESTION_MAX_WORDS = 8;
+const SUGGESTION_TTL_S = 7 * 24 * 60 * 60;
+
+/** Başlıktan eBay kategori önerisi sorgusu üretir (saf): sade kelimeler, ilk 8. */
+export function buildSuggestionQuery(title: string): string {
+  return title
+    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 1)
+    .slice(0, SUGGESTION_MAX_WORDS)
+    .join(" ")
+    .toLowerCase();
+}
+
+interface CategorySuggestionsResponse {
+  categorySuggestions?: Array<{ category?: { categoryId?: string; categoryName?: string } }>;
+}
+
+/**
+ * Ürün başlığına göre O PAZARIN kategori ağacından en uygun (yaprak) kategoriyi
+ * önerir — eBay Taxonomy getCategorySuggestions. Bulunamazsa null.
+ * Redis: "ebay:taxonomy:suggest:{marketplace}:{query}" — 7 gün.
+ */
+export async function suggestCategoryId(title: string, marketplaceId: string): Promise<string | null> {
+  const q = buildSuggestionQuery(title);
+  if (!q) return null;
+  const cacheKey = `ebay:taxonomy:suggest:${marketplaceId}:${q}`;
+  const redis = getRedis();
+  const cached = await redis.get(cacheKey);
+  if (cached !== null) return cached || null;
+
+  const treeId = await getCategoryTreeId(marketplaceId);
+  const data = await ebayGet<CategorySuggestionsResponse>(
+    `/commerce/taxonomy/v1/category_tree/${treeId}/get_category_suggestions`,
+    { q }
+  );
+  const id = data.categorySuggestions?.find((s) => s.category?.categoryId)?.category?.categoryId ?? null;
+  await redis.set(cacheKey, id ?? "", "EX", SUGGESTION_TTL_S);
+  return id;
 }

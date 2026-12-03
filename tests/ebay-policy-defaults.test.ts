@@ -156,3 +156,12 @@ describe("isSetupComplete", () => {
     expect(isSetupComplete({ ...full, returnPolicyId: null })).toBe(false);
   });
 });
+
+describe("buildSuggestionQuery", () => {
+  it("sembolleri atar, ilk 8 kelimeyi küçük harfle alır", async () => {
+    const { buildSuggestionQuery } = await import("@/lib/ebay/taxonomy");
+    expect(buildSuggestionQuery("Portable Neck Fan, Bladeless (USB) - 4000mAh Rechargeable Mini Fan for Travel Office"))
+      .toBe("portable neck fan bladeless usb 4000mah rechargeable mini");
+    expect(buildSuggestionQuery("!!!")).toBe("");
+  });
+});
