@@ -8,6 +8,7 @@ import { z } from "zod";
 import { authenticateOrderBot } from "@/lib/extension-auth";
 import { matchScan } from "@/lib/extension/scan-match";
 import { botScanCandidates, markBotOrderPlaced } from "@/lib/order-bot/service";
+import { photoTasksForBot } from "@/lib/delivery-photo/service";
 
 const Scanned = z.object({
   amazonOrderId: z.string().regex(/^\d{3}-\d{7}-\d{7}$/),
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
       recovered,
       ambiguous: result.ambiguous,
       trackingTasks: result.trackingTasks,
+      photoTasks: await photoTasksForBot(parsed.data.orders).catch(() => []),
     });
   } catch (err) {
     console.error("[order-bot/scan]", err instanceof Error ? err.message : err);

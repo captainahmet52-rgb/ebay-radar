@@ -356,6 +356,11 @@ model Order {
   // Sipariş botu: siparişten önce cüzdandan ayrılan tutar (gerçek tutarla sonra eşitlenir)
   botReservedUsd       Float?
   botClaimedAt         DateTime?
+  // eBay alıcı kullanıcı adı — "paket gelmedi" mesajını doğru siparişe bağlamak için
+  buyerUsername        String?
+  // Teslim fotoğrafı araması kaç kez boş döndü (3'te bırakılır)
+  deliveryPhotoTries   Int       @default(0)
+  deliveryPhoto        DeliveryPhoto?
 
   createdAt         DateTime  @default(now())
 
@@ -1263,4 +1268,22 @@ model EbayBuyerMessage {
 
   @@unique([ebayAccountId, messageId])
   @@index([ebayAccountId, status])
+}
+
+// Amazon kargocusunun kapıda çektiği teslim fotoğrafı. "Paket gelmedi" diyen alıcıya
+// eBay mesajıyla gönderilir. Dosyanın kendisi saklanır (Amazon'un adresi süreli).
+model DeliveryPhoto {
+  id            String    @id @default(cuid())
+  orderId       String    @unique
+  // Tahmin edilemez erişim anahtarı — eBay (EPS) görseli bu adresten indirir
+  token         String    @unique
+  image         Bytes
+  deliveredLine String?
+  location      String?
+  // eBay Picture Services kopyası (bir kez yüklenir, mesajlarda tekrar kullanılır)
+  epsUrl        String?
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 }

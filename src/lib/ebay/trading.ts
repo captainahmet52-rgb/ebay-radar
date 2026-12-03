@@ -246,13 +246,27 @@ export async function getUnansweredQuestions(
 export async function replyToQuestion(
   marketplace: string,
   accessToken: string,
-  args: { itemId: string; parentMessageId: string; recipientId: string; body: string }
+  args: {
+    itemId: string;
+    parentMessageId: string;
+    recipientId: string;
+    body: string;
+    /** eBay'de barınan (EPS) görsel — örn. teslim fotoğrafı */
+    media?: { name: string; url: string };
+  }
 ): Promise<TradingAck> {
+  const media = args.media
+    ? `
+    <MessageMedia>
+      <MediaName>${xmlEscape(args.media.name)}</MediaName>
+      <MediaURL>${xmlEscape(args.media.url)}</MediaURL>
+    </MessageMedia>`
+    : "";
   const body = `<?xml version="1.0" encoding="utf-8"?>
 <AddMemberMessageRTQRequest xmlns="urn:ebay:apis:eBLBaseComponents">
   <ItemID>${xmlEscape(args.itemId)}</ItemID>
   <MemberMessage>
-    <Body>${xmlEscape(args.body)}</Body>
+    <Body>${xmlEscape(args.body)}</Body>${media}
     <DisplayToPublic>false</DisplayToPublic>
     <EmailCopyToSender>false</EmailCopyToSender>
     <ParentMessageID>${xmlEscape(args.parentMessageId)}</ParentMessageID>

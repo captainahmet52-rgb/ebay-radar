@@ -32,7 +32,7 @@ async function loadState() {
   const last = r.lastScan;
   if (r.scanning) parts.push("Takip taraması sürüyor…");
   else if (last?.error) parts.push(`Son tarama hata: ${last.error}`);
-  else if (last?.at) parts.push(`Son tarama ${timeText(Date.parse(last.at))}: ${last.scanned} okundu, ${last.trackingSent} takip`);
+  else if (last?.at) parts.push(`Son tarama ${timeText(Date.parse(last.at))}: ${last.scanned} okundu, ${last.trackingSent} takip${last.photosSaved ? `, ${last.photosSaved} teslim fotoğrafı` : ""}`);
   $("taskLine").textContent = parts.join(" · ");
 
   const box = $("log");

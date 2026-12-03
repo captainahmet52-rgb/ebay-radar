@@ -23,6 +23,8 @@ export const GET = requireAuth(async (req, { userId }) => {
         take: limit,
         orderBy: { createdAt: "desc" },
         include: {
+          // Teslim fotoğrafı: yalnız adres anahtarı (görselin kendisi değil)
+          deliveryPhoto: { select: { token: true, sentAt: true } },
           listing: {
             include: {
               product: {

@@ -6,7 +6,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { authenticateOrderBot } from "@/lib/extension-auth";
+import { prisma } from "@/lib/prisma";
 import { markBotOrderFailed, markBotOrderPlaced, recordBotTracking } from "@/lib/order-bot/service";
+import { recordPhotoMiss, saveDeliveryPhoto } from "@/lib/delivery-photo/service";
 
 const Body = z.discriminatedUnion("action", [
   z.object({
@@ -16,6 +18,13 @@ const Body = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("failed"), error: z.string().max(300), certain: z.boolean() }),
   z.object({ action: z.literal("tracking"), trackingNumber: z.string().min(8).max(60), carrier: z.string().max(40) }),
+  z.object({
+    action: z.literal("delivery_photo"),
+    image: z.string().max(4_500_000),
+    deliveredLine: z.string().max(200).nullish(),
+    location: z.string().max(200).nullish(),
+  }),
+  z.object({ action: z.literal("delivery_photo_miss") }),
 ]);
 
 export async function POST(req: NextRequest, { params }: { params: Promise<Record<string, string>> }) {
@@ -40,6 +49,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Recor
       case "tracking":
         await recordBotTracking(id, body.trackingNumber, body.carrier);
         return NextResponse.json({ ok: true });
+      case "delivery_photo":
+      case "delivery_photo_miss": {
+        // Yalnız botun verdiği siparişler
+        const own = await prisma.order.findFirst({ where: { id, botClaimedAt: { not: null } }, select: { id: true } });
+        if (!own) return NextResponse.json({ error: "Sipariş bot tarafından verilmedi" }, { status: 404 });
+        if (body.action === "delivery_photo_miss" || !(await saveDeliveryPhoto(id, body))) {
+          await recordPhotoMiss(id);
+          return body.action === "delivery_photo_miss"
+            ? NextResponse.json({ ok: true })
+            : NextResponse.json({ error: "Geçersiz fotoğraf" }, { status: 400 });
+        }
+        return NextResponse.json({ ok: true });
+      }
     }
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : "İşlem yapılamadı" }, { status: 400 });

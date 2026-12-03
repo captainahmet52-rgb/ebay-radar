@@ -17,6 +17,8 @@ import type { ParsedMemberMessage } from "@/lib/ebay/trading-parser";
 import { extractJson } from "@/lib/shopify/product-copy";
 import { LEAN_POLICY_RULES } from "@/lib/ebay/policy-defaults";
 import { notifyUserTelegram } from "@/lib/telegram";
+import { isNotReceivedMessage } from "@/lib/delivery-photo/core";
+import { tryDeliveryPhotoReply } from "@/lib/delivery-photo/service";
 
 const MODEL = "claude-haiku-4-5";
 const FIRST_SYNC_LOOKBACK_MS = 3 * 24 * 60 * 60 * 1000;
@@ -183,6 +185,37 @@ export async function syncAccountMessages(ebayAccountId: string): Promise<SyncSu
       })
       .catch(() => null);
     if (!created) continue;
+
+    // "Paket gelmedi" + elimizde Amazon teslim fotoğrafı varsa → fotoğraflı kalıp cevap
+    if (isNotReceivedMessage(`${msg.subject ?? ""} ${msg.body}`)) {
+      const photo = await tryDeliveryPhotoReply({
+        ebayAccountId,
+        marketplace: account.marketplace,
+        accessToken: token,
+        msg,
+      });
+      if (photo.sent) {
+        await prisma.ebayBuyerMessage.update({
+          where: { id: created.id },
+          data: { category: "complaint", reply: photo.reply, status: "replied", handledAt: new Date() },
+        });
+        summary.replied++;
+        await notifyUserTelegram(
+          account.userId,
+          [
+            `📸 eBay (${account.ebayUserId}) — "paket gelmedi" diyen alıcıya teslim fotoğrafı gönderildi`,
+            `Alıcı: ${msg.senderId ?? "?"}`,
+            `Ürün: ${msg.itemTitle ?? msg.itemId ?? "?"}`,
+            `Mesaj: ${msg.body.slice(0, 800)}`,
+            "Alıcı yine bulamadığını söylerse sen cevap ver.",
+          ].join("\n")
+        );
+        continue;
+      }
+      if (photo.reason === "failed") {
+        console.warn(`[buyer-messages] teslim fotoğrafı gönderilemedi: ${photo.error ?? ""}`);
+      }
+    }
 
     try {
       const decision = await decide(msg, language);

@@ -1,23 +1,48 @@
 {
   "manifest_version": 3,
   "name": "Lean Automation — Sipariş Botu",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "VDS'te 7/24 açık Chrome'da çalışır: 'Siparişi bot versin' diyen müşterilerin eBay siparişlerini şirket Amazon hesabıyla verir, takip numarasını eBay'e yükletir.",
-  "permissions": ["storage", "alarms", "scripting", "notifications"],
-  "host_permissions": ["https://www.amazon.com/*", "https://leanautomation.pro/*"],
+  "permissions": [
+    "storage",
+    "alarms",
+    "scripting",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://www.amazon.com/*",
+    "https://leanautomation.pro/*",
+    "https://*.media-amazon.com/*",
+    "https://*.ssl-images-amazon.com/*",
+    "https://*.amazonaws.com/*",
+    "https://*.cloudfront.net/*"
+  ],
   "action": {
     "default_popup": "popup/popup.html",
     "default_title": "Sipariş Botu",
-    "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png" }
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
   },
-  "background": { "service_worker": "background.js" },
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://www.amazon.com/*"],
-      "js": ["content/order.js"],
+      "matches": [
+        "https://www.amazon.com/*"
+      ],
+      "js": [
+        "content/order.js"
+      ],
       "run_at": "document_idle",
       "all_frames": true
     }
   ],
-  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
 }

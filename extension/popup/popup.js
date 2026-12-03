@@ -155,7 +155,7 @@ async function loadScanState() {
   const parts = [];
   const last = r.last;
   if (last?.error) parts.push(`Son tarama hata: ${last.error}`);
-  else if (last?.at) parts.push(`Son tarama ${timeText(Date.parse(last.at))}: ${last.scanned} okundu, ${last.matched} eşleşti, ${last.trackingSent} takip yüklendi`);
+  else if (last?.at) parts.push(`Son tarama ${timeText(Date.parse(last.at))}: ${last.scanned} okundu, ${last.matched} eşleşti, ${last.trackingSent} takip yüklendi${last.photosSaved ? `, ${last.photosSaved} teslim fotoğrafı` : ""}`);
   if (r.nextAt) parts.push(`Sonraki: ${timeText(r.nextAt)}`);
   box.textContent = parts.join(" · ");
 }

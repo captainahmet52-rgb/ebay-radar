@@ -8,12 +8,20 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authenticateExtension } from "@/lib/extension-auth";
 import { pushTrackingToEbay, setOrderTracking } from "@/lib/ebay/fulfill-order";
+import { recordPhotoMiss, saveDeliveryPhoto } from "@/lib/delivery-photo/service";
 
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("claim") }),
   z.object({ action: z.literal("placed"), amazonOrderId: z.string().regex(/^\d{3}-\d{7}-\d{7}$/) }),
   z.object({ action: z.literal("failed"), error: z.string().max(300) }),
   z.object({ action: z.literal("tracking"), trackingNumber: z.string().min(8).max(60), carrier: z.string().min(2).max(40) }),
+  z.object({
+    action: z.literal("delivery_photo"),
+    image: z.string().max(4_500_000),
+    deliveredLine: z.string().max(200).nullish(),
+    location: z.string().max(200).nullish(),
+  }),
+  z.object({ action: z.literal("delivery_photo_miss") }),
 ]);
 
 export async function POST(req: NextRequest, { params }: { params: Promise<Record<string, string>> }) {
@@ -74,5 +82,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Recor
       } catch (err) {
         return NextResponse.json({ error: err instanceof Error ? err.message : "Takip yüklenemedi" }, { status: 400 });
       }
+    case "delivery_photo": {
+      const ok = await saveDeliveryPhoto(id, body);
+      if (!ok) {
+        await recordPhotoMiss(id);
+        return NextResponse.json({ error: "Geçersiz fotoğraf" }, { status: 400 });
+      }
+      return NextResponse.json({ ok: true });
+    }
+    case "delivery_photo_miss":
+      await recordPhotoMiss(id);
+      return NextResponse.json({ ok: true });
   }
 }

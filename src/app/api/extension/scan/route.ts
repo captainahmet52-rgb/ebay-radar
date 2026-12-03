@@ -8,6 +8,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authenticateExtension } from "@/lib/extension-auth";
 import { matchScan } from "@/lib/extension/scan-match";
+import { photoTasksForUser } from "@/lib/delivery-photo/service";
 
 const AMAZON_ID = /^\d{3}-\d{7}-\d{7}$/;
 const MAX_ORDERS = 80;
@@ -93,5 +94,7 @@ export async function POST(req: NextRequest) {
     linked,
     ambiguous: result.ambiguous,
     trackingTasks: result.trackingTasks,
+    // Teslim edilmiş siparişlerde kapıdaki teslim fotoğrafı aranır
+    photoTasks: await photoTasksForUser(userId, orders).catch(() => []),
   });
 }

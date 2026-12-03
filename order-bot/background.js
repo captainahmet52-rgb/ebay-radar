@@ -261,6 +261,152 @@ async function readInTempTab(url, func) {
   }
 }
 
+// ── Teslim fotoğrafı ──────────────────────────────────────────────────────────
+// Amazon'da "teslim edildi" görünen siparişin takip sayfasında kargocunun kapıda
+// çektiği fotoğraf aranır ve JPEG olarak sunucuya gider. "Paket gelmedi" diyen
+// alıcıya sunucu bunu eBay mesajıyla yollar. Amazon'un görsel adresi süreli
+// olduğu için adres değil, dosyanın kendisi gönderilir.
+
+/** Takip sayfasında teslim fotoğrafını bulur — enjekte edilir (kendi içinde tam). */
+async function readDeliveryPhotoInPage() {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const text = (document.body && document.body.innerText) || "";
+  const deliveredLine = (text.match(/^[ \t]*Delivered[ \t]+\S[^\n]{0,60}/m) || [])[0] || null;
+  const place = (text.match(/^[^\n]*\b(left|handed|delivered)\b[^\n]{0,80}\b(door|porch|mailbox|mail ?room|resident|garage|front desk|reception|locker|doorstep|patio|leasing office|stoop|steps)\b[^\n]{0,40}$/im) || [])[0] || null;
+  const KEY = /photo.?on.?delivery|delivery.?photo|proof.?of.?delivery|photo of (the |your )?(package|delivery)|package photo/i;
+
+  const srcOf = (el) => {
+    if (el.tagName === "IMG") {
+      // Amazon tembel yükleyicisi: arka plan sekmesinde gerçek adres data-src'de
+      const lazy = el.getAttribute("data-src") || el.getAttribute("data-a-hires") || "";
+      const cur = el.currentSrc || el.src || "";
+      return lazy && (!cur || /pixel\.gif|transparent|data:image\/gif/i.test(cur)) ? lazy : cur || lazy;
+    }
+    const bg = getComputedStyle(el).backgroundImage || "";
+    return (bg.match(/url\(["']?([^"')]+)/) || [])[1] || "";
+  };
+  const contextOf = (el) => {
+    let s = [el.alt, el.title, el.getAttribute("aria-label"), el.id, typeof el.className === "string" ? el.className : ""].join(" ");
+    let p = el.parentElement;
+    for (let i = 0; i < 5 && p; i++, p = p.parentElement) {
+      s += " " + (p.id || "") + " " + (typeof p.className === "string" ? p.className : "") + " " + (p.getAttribute("aria-label") || "");
+    }
+    return s.replace(/\s+/g, " ");
+  };
+  const scan = () => {
+    const out = [];
+    for (const el of [...document.querySelectorAll("img"), ...document.querySelectorAll('[style*="background-image"]')]) {
+      const src = srcOf(el);
+      if (!src || !/^(https?:|data:image|blob:)/.test(src)) continue;
+      if (/\/images\/I\/|sprite|transparent|pixel\.gif|\/icons?\//i.test(src)) continue; // ürün görseli / simge
+      const ctx = contextOf(el);
+      const w = el.naturalWidth || el.clientWidth || 0;
+      const h = el.naturalHeight || el.clientHeight || 0;
+      let score = 0;
+      if (el.classList && [...el.classList].some((c) => /^photo-on-delivery-img/.test(c))) score += 6;
+      if (KEY.test(ctx) || KEY.test(src)) score += 5;
+      else if (/photo/i.test(ctx)) score += 2;
+      if (/deliver/i.test(ctx)) score += 1;
+      if (w >= 200 && h >= 150) score += 2;
+      else if (w > 0 && w < 80) score -= 3;
+      out.push({ el, src, score });
+    }
+    return out.sort((a, b) => b.score - a.score);
+  };
+
+  if (!deliveredLine) return { delivered: false };
+  let cands = scan();
+  if (!cands.length || cands[0].score < 5) {
+    // Fotoğraf bir düğmenin arkasında olabilir ("See photo"); başka sayfaya giden bağlantıya basılmaz
+    const toggle = [...document.querySelectorAll('a, button, [role="button"], span.a-button-text')]
+      .filter((el) => /photo/i.test(el.innerText || "") && (el.innerText || "").trim().length < 50)
+      .filter((el) => { const a = el.closest("a[href]"); const h = a ? a.getAttribute("href") || "" : ""; return !a || h === "#" || /^javascript:/i.test(h); })
+      .find((el, _i, all) => !all.some((o) => o !== el && el.contains(o)));
+    if (toggle) {
+      try { toggle.click(); } catch { /* geç */ }
+      await sleep(2500);
+      cands = scan();
+    }
+  }
+  const best = cands[0] && cands[0].score >= 5 ? cands[0] : null;
+  if (!best) return { delivered: true, deliveredLine, location: place, image: null, src: null };
+
+  if (best.el.tagName === "IMG" && !best.el.complete) {
+    await Promise.race([new Promise((r) => { best.el.onload = r; best.el.onerror = r; }), sleep(4000)]);
+  }
+  const draw = (source, w, h) => {
+    const scale = Math.min(1, 1600 / Math.max(w, h));
+    const c = document.createElement("canvas");
+    c.width = Math.round(w * scale);
+    c.height = Math.round(h * scale);
+    c.getContext("2d").drawImage(source, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.85);
+  };
+  let image = null;
+  try {
+    const same = new URL(best.src, location.href).origin === window.location.origin;
+    const r = await fetch(best.src, { credentials: same ? "include" : "omit" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const bmp = await createImageBitmap(await r.blob());
+    image = draw(bmp, bmp.width, bmp.height);
+  } catch {
+    try {
+      if (best.el.tagName === "IMG" && best.el.naturalWidth) image = draw(best.el, best.el.naturalWidth, best.el.naturalHeight);
+    } catch { /* tuval kirli (CORS) — arka plan indirir */ }
+  }
+  return {
+    delivered: true,
+    deliveredLine: deliveredLine.trim().slice(0, 120),
+    location: place ? place.trim().slice(0, 160) : null,
+    image,
+    src: !image && /^https:/.test(best.src) ? best.src : null,
+  };
+}
+
+/** Sayfanın okuyamadığı görseli eklenti izniyle indirir, küçültüp JPEG yapar. */
+async function fetchAsJpegDataUrl(src) {
+  const r = await fetch(src, { credentials: "include" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const blob = await r.blob();
+  if (!/^image\//.test(blob.type)) throw new Error("görsel değil");
+  const bmp = await createImageBitmap(blob);
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = new OffscreenCanvas(Math.round(bmp.width * scale), Math.round(bmp.height * scale));
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  const buf = new Uint8Array(await (await c.convertToBlob({ type: "image/jpeg", quality: 0.85 })).arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return "data:image/jpeg;base64," + btoa(bin);
+}
+
+/** Fotoğraf görevlerini işler; bir görevin hatası diğerlerini durdurmaz. */
+async function runPhotoTasks(tasks, ordersPath, log) {
+  let saved = 0;
+  for (const t of tasks || []) {
+    try {
+      const read = await readInTempTab(t.trackingUrl, readDeliveryPhotoInPage);
+      if (!read || !read.delivered) continue; // henüz teslim değil — sonraki turda
+      let image = read.image;
+      if (!image && read.src) image = await fetchAsJpegDataUrl(read.src).catch(() => null);
+      if (!image) {
+        await api(`${ordersPath}/${t.orderId}`, "POST", { action: "delivery_photo_miss" });
+        continue;
+      }
+      await api(`${ordersPath}/${t.orderId}`, "POST", {
+        action: "delivery_photo",
+        image,
+        deliveredLine: read.deliveredLine || null,
+        location: read.location || null,
+      });
+      saved++;
+      await log(`Teslim fotoğrafı kaydedildi (${t.amazonOrderId})`);
+    } catch (err) {
+      await log(`Teslim fotoğrafı alınamadı (${t.amazonOrderId}): ${err instanceof Error ? err.message : String(err)}`.slice(0, 200));
+    }
+  }
+  return saved;
+}
+
 async function readOrderHistory() {
   const tab = await chrome.tabs.create({ url: `${BASE}${ORDERS_PATH}`, active: false });
   try {
@@ -308,7 +454,8 @@ async function runScan(trigger) {
         await addLog(`Takip hatası (${t.amazonOrderId}): ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    const summary = { at: new Date().toISOString(), trigger, scanned: orders.length, recovered: result.recovered ?? 0, trackingSent: sent };
+    const photos = await runPhotoTasks(result.photoTasks, "/api/order-bot/orders", addLog);
+    const summary = { at: new Date().toISOString(), trigger, scanned: orders.length, recovered: result.recovered ?? 0, trackingSent: sent, photosSaved: photos };
     await chrome.storage.local.set({ [SCAN_KEY]: summary });
     return { ok: true, ...summary };
   } catch (err) {

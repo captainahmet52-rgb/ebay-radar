@@ -34,6 +34,7 @@ interface Order {
   carrierCode?: string | null;
   managedStatus?: string | null;
   autoOrderStatus?: string | null;
+  deliveryPhoto?: { token: string; sentAt: string | null } | null;
   sourceCostUsd?: number | null;
   markupUsd?: number | null;
   verifiedAt?: string;
@@ -268,6 +269,17 @@ export default function OrdersPage() {
                         <div>
                           <p className="font-mono text-[11px] text-emerald-400">{order.trackingNumber}</p>
                           <p className="text-[10px] text-slate-500 uppercase">{order.carrierCode}</p>
+                          {order.deliveryPhoto && (
+                            <a
+                              href={`/api/delivery-photo/${order.deliveryPhoto.token}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[10px] text-sky-400 hover:underline"
+                              title="Kargocunun kapıda çektiği fotoğraf. Alıcı 'paket gelmedi' derse eBay mesajıyla kendiliğinden gönderilir."
+                            >
+                              📸 Teslim fotoğrafı{order.deliveryPhoto.sentAt ? " · alıcıya gönderildi" : ""}
+                            </a>
+                          )}
                         </div>
                       ) : order.managedStatus === "awaiting_admin" ? (
                         <span className="text-[11px] text-slate-500">Hazırlanıyor…</span>

@@ -1,4 +1,4 @@
-# Lean Automation — ASIN Grabber + Oto Sipariş (v0.6.0)
+# Lean Automation — ASIN Grabber + Oto Sipariş (v0.7.0)
 
 Amazon'da kârlı ürünleri **filtrele** ve **ASIN'leri topla**. Tek tık kopyala → Lean Automation
 panelinde "Toplu ASIN" ile yapıştır. Ayrıca **Oto Sipariş** (eBay siparişini kendi Amazon
@@ -45,6 +45,11 @@ listeye eklersin (tekrar tıklayınca "Listeden Çıkar" olur).
 
 Anahtar yalnız `chrome.storage.local`'da durur; panel çağrıları yalnız arka plan
 service worker'ından yapılır.
+
+## 0.7.0 — Teslim fotoğrafı
+Taramada Amazon'da "teslim edildi" görünen siparişin takip sayfası açılır, kargocunun
+kapıda çektiği fotoğraf bulunup panele kaydedilir. Alıcı eBay'den "paket gelmedi"
+yazarsa sistem bu fotoğrafı alıcıya eBay mesajıyla kendiliğinden gönderir.
 
 ## 0.6.0 — Otomatik takip + yeni satış bildirimi
 

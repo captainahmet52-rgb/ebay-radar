@@ -1,4 +1,4 @@
-﻿# Lean Automation — Sipariş Botu (v1.0.0)
+﻿# Lean Automation — Sipariş Botu (v1.1.0)
 
 VDS'te 7/24 açık Chrome'da çalışan ayrı eklenti. Müşteri panelde **"Siparişi bot versin"** açtıysa:
 
@@ -10,3 +10,7 @@ VDS'te 7/24 açık Chrome'da çalışan ayrı eklenti. Müşteri panelde **"Sipa
 "Siparişi ver"e basıldıktan sonra sonuç okunamazsa sipariş **bot_check** olur: iade yok, havuza dönmez (çift alım olmasın). Bir sonraki taramada Amazon'da bulunursa kendiliğinden "verildi"ye geçer.
 
 Kurulum: chrome://extensions → Geliştirici modu → Paketlenmemiş öğe yükle → bu klasör. Anahtar: **admin** hesabının eklenti anahtarı. Şimdilik yalnız amazon.com.
+
+## 1.1.0 — Teslim fotoğrafı
+Tarama, botun verdiği ve Amazon'da "teslim edildi" görünen siparişlerin kapı
+fotoğrafını da alır. "Paket gelmedi" diyen alıcıya sistem bunu eBay mesajıyla yollar.

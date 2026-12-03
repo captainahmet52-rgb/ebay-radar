@@ -132,6 +132,7 @@ async function processPollOrders(job: Job<PollOrdersJobData>): Promise<void> {
             soldPrice: Number.isFinite(soldPrice) ? soldPrice : null,
             fulfillmentStatus: "pending",
             managedStatus: "awaiting_admin",
+            buyerUsername: ebayOrder.buyerUsername ?? null,
             // Alıcı adresi (PII — sadece admin görür)
             shipToName: ship?.name ?? null,
             shipToLine1: ship?.line1 ?? null,
