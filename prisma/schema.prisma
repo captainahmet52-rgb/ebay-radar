@@ -17,7 +17,9 @@ model User {
   passwordHash         String
   // starter | basic | growth | pro | enterprise
   plan                 String   @default("starter")
-  role                 String   @default("user") // user | admin
+  role                 String   @default("user") // user | admin | supplier
+  // Etsy tedarikçisi: hangi katalog kategorisini üretir (ör. "3D", "Crochet")
+  supplierCategory     String?
   productLimit         Int      @default(300)    // pakete göre atanır
   lemonSqueezySubscriptionId String?
   createdAt            DateTime @default(now())
@@ -56,6 +58,8 @@ model User {
   extensionTokens      ExtensionToken[]
   ebayVariationGroups  EbayVariationGroup[]
   etsyPhotoProducts    EtsyPhotoProduct[]
+  etsySupplierOrdersAsSeller   EtsySupplierOrder[] @relation("EtsySupplierSeller")
+  etsySupplierOrdersAsSupplier EtsySupplierOrder[] @relation("EtsySupplierSupplier")
 
   // AmazonBot oto-yükleme + müşteri kuralları (eBay auto-upload'ın Amazon karşılığı)
   amazonAutoUploadEnabled  Boolean @default(false)
@@ -1317,4 +1321,120 @@ model EtsyPhotoProduct {
 
   @@index([userId, createdAt])
   @@index([status])
+}
+
+// Etsy siparişi → tedarikçi. Satıcı görsel/detay + KENDİ aldığı kargo barkodunu yükler,
+// maliyet cüzdandan düşer; tedarikçi üretip barkodu yapıştırarak kargolar.
+// EtsyFlow orders.id başına tek kayıt (çift iletme / çift tahsil yok).
+model EtsySupplierOrder {
+  id                 String        @id @default(cuid())
+  shopOrderId        String        @unique
+  shopOrder          EtsyShopOrder @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
+  sellerUserId       String
+  seller             User          @relation("EtsySupplierSeller", fields: [sellerUserId], references: [id], onDelete: Cascade)
+  supplierUserId     String?
+  supplier           User?         @relation("EtsySupplierSupplier", fields: [supplierUserId], references: [id], onDelete: SetNull)
+  productTypeId      String?
+  category           String
+  typeName           String
+  productTitle       String
+  productImage       String?
+  note               String?
+  // 1. adım: kargo (ShipToMore) — önce ödenir, etiket + takip no gelir
+  shippingUsd        Float
+  shippingChargedUsd Float?
+  shipmentId         String?
+  carrier            String?
+  trackingNumber     String?
+  // 2. adım: tedarikçi (ürün) ücreti — ödenince sipariş tedarikçiye gider
+  costUsd            Float?
+  chargedUsd         Float?
+  status             String        @default("label_pending") // label_pending | label_ready | sent | in_production | shipped | cancelled
+  error              String?
+  forwardedAt        DateTime?
+  shippedAt          DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  files EtsySupplierFile[]
+
+  @@index([supplierUserId, status])
+  @@index([sellerUserId, createdAt])
+}
+
+// Satıcının yüklediği dosyalar. Barkodda alıcı adresi var → herkese açık depoya
+// KONMAZ; yalnız satıcı, atanmış tedarikçi ve admin indirebilir.
+model EtsySupplierFile {
+  id        String            @id @default(cuid())
+  orderId   String
+  order     EtsySupplierOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  kind      String // design | label
+  mime      String
+  name      String
+  data      Bytes
+  createdAt DateTime          @default(now())
+
+  @@index([orderId])
+}
+
+// Tedarikçiye gidecek ürün türleri (örn. 3D → Anahtarlık). Sistem siparişin türünü
+// ayırt edemez; satıcı siparişte türü seçer. Fiyat TL (tedarikçiye ödenen),
+// ağırlık/ölçü kargo API'si için. Değerleri admin girer.
+// Eklentinin (satıcının VDS'i) Etsy'den çektiği siparişler. Ham veri sunucuda
+// ayrıştırılır; Etsy değişince eklenti değil sunucu güncellenir.
+model EtsyShopOrder {
+  id            String    @id @default(cuid())
+  etsyProfileId String
+  etsyStoreId   String
+  storeName     String?
+  receiptId     String
+  buyerName     String?
+  total         Float?
+  currency      String?
+  productTitle  String
+  productImage  String?
+  listingId     String?
+  quantity      Int       @default(1)
+  address       Json?
+  etsyStatus    String?
+  orderedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  supplierOrder EtsySupplierOrder?
+
+  @@unique([etsyStoreId, receiptId])
+  @@index([etsyProfileId, createdAt])
+}
+
+// Eklentinin son sinyali (panelde "eklenti bağlı mı" göstergesi).
+// lastShape: son sipariş verisinin YAPISI (anahtar adları, değer yok) — ayrıştırıcıyı ayarlamak için.
+model EtsyExtensionPing {
+  clientId        String    @id
+  etsyStoreId     String
+  etsyProfileId   String
+  version         String?
+  seenAt          DateTime
+  lastOrdersAt    DateTime?
+  lastOrdersCount Int?
+  lastError       String?
+  lastShape       Json?
+
+  @@index([etsyProfileId])
+}
+
+model EtsyProductType {
+  id        String   @id @default(cuid())
+  category  String
+  name      String
+  costTry   Float?
+  weightG   Int?
+  lengthCm  Float?
+  widthCm   Float?
+  heightCm  Float?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([category, name])
 }

@@ -166,6 +166,24 @@ export function Sidebar() {
         })}
       </nav>
 
+      {/* Tedarikçi paneli (Etsy siparişlerini üreten tedarikçiler) */}
+      {session?.user?.role === "supplier" && (
+        <div className="px-3 pb-1">
+          <Link
+            href="/dashboard/tedarikci"
+            className={cn(
+              "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200",
+              pathname.startsWith("/dashboard/tedarikci")
+                ? "bg-orange-500/15 border border-orange-500/30 text-white"
+                : "text-orange-400 hover:text-orange-300 hover:bg-orange-500/10"
+            )}
+          >
+            <Package className="h-5 w-5 flex-shrink-0" />
+            {!collapsed && <span className="text-sm font-medium truncate">Tedarikçi Paneli</span>}
+          </Link>
+        </div>
+      )}
+
       {/* Admin Link */}
       {isAdmin && (
         <div className="px-3 pb-1">

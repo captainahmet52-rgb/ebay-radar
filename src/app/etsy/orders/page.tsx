@@ -1,297 +1,265 @@
 "use client";
 
-import { useState } from "react";
-import { Search, RefreshCw } from "lucide-react";
-import { EtsyReady, useEtsyData, PageHeader } from "@/components/etsy/shared";
+import { useCallback, useEffect, useState } from "react";
+import { Search, RefreshCw, Copy, FileDown, Wifi, WifiOff } from "lucide-react";
+import { EtsyReady, PageHeader, Empty, InfoCard } from "@/components/etsy/shared";
+import { SupplierFlowModal, type ProductTypeOption, type ShopOrderRow } from "@/components/etsy/supplier-flow-modal";
 import { cn } from "@/lib/utils";
-import type { EtsyOrder, EtsyStore } from "@/types/etsyflow";
 
-const STATUS_MAP: Record<string, { label: string; color: string; border: string; bg: string; icon: string }> = {
-  new: { label: "Yeni Sipariş", color: "text-orange-400", border: "border-orange-400/30", bg: "bg-orange-400/10", icon: "🆕" },
-  preparing: { label: "Hazırlanıyor", color: "text-emerald-400", border: "border-emerald-400/30", bg: "bg-emerald-400/10", icon: "⏳" },
-  shipped: { label: "Kargoda", color: "text-purple-400", border: "border-purple-400/30", bg: "bg-purple-400/10", icon: "📦" },
-  delivered: { label: "Teslim Edildi", color: "text-green-400", border: "border-green-400/30", bg: "bg-green-400/10", icon: "✅" },
-  cancelled: { label: "İptal", color: "text-red-400", border: "border-red-400/30", bg: "bg-red-400/10", icon: "❌" },
+interface SupplierInfo {
+  id: string;
+  status: string;
+  typeName: string;
+  shippingUsd: number;
+  costUsd: number | null;
+  trackingNumber: string | null;
+  carrier: string | null;
+  error: string | null;
+  labelFileId: string | null;
+}
+
+interface Order extends ShopOrderRow {
+  buyerName: string | null;
+  total: number | null;
+  currency: string | null;
+  country: string | null;
+  city: string | null;
+  addressMissing: string[];
+  orderedAt: string | null;
+  createdAt: string;
+  supplier: SupplierInfo | null;
+}
+
+interface ExtensionInfo {
+  etsyStoreId: string;
+  version: string | null;
+  seenAt: string;
+  online: boolean;
+  lastError: string | null;
+}
+
+interface Data {
+  shippingConfigured: boolean;
+  balanceUsd: number;
+  extension: ExtensionInfo[];
+  types: ProductTypeOption[];
+  orders: Order[];
+}
+
+const REFRESH_MS = 60_000;
+
+const STAGES: Record<string, { label: string; cls: string }> = {
+  none: { label: "Yeni", cls: "text-orange-400 bg-orange-400/10 border-orange-400/30" },
+  label_pending: { label: "Etiket bekleniyor", cls: "text-amber-400 bg-amber-400/10 border-amber-400/30" },
+  label_ready: { label: "Tedarikçi ödemesi bekliyor", cls: "text-sky-400 bg-sky-400/10 border-sky-400/30" },
+  sent: { label: "Tedarikçide", cls: "text-emerald-400 bg-emerald-400/10 border-emerald-400/30" },
+  in_production: { label: "Üretimde", cls: "text-emerald-400 bg-emerald-400/10 border-emerald-400/30" },
+  shipped: { label: "Kargolandı", cls: "text-purple-400 bg-purple-400/10 border-purple-400/30" },
+  cancelled: { label: "İptal", cls: "text-red-400 bg-red-400/10 border-red-400/30" },
 };
 
-function formatTotal(amount: number | null, currency: string) {
-  if (!amount) return "—";
-  const symbols: Record<string, string> = { TRY: "₺", USD: "$", EUR: "€" };
-  return `${symbols[currency] ?? ""}${amount.toLocaleString("tr-TR", { minimumFractionDigits: 2 })}`;
+const stageOf = (o: Order) => o.supplier?.status ?? "none";
+
+function ago(iso: string): string {
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 1) return "az önce";
+  if (min < 60) return `${min} dk önce`;
+  if (min < 48 * 60) return `${Math.round(min / 60)} sa önce`;
+  return `${Math.round(min / 1440)} gün önce`;
 }
 
-function formatDateShort(iso: string) {
-  return new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+function money(amount: number | null, currency: string | null) {
+  if (amount === null) return "—";
+  return `${amount.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ${currency ?? ""}`;
 }
 
-function maskBuyer(name: string | null) {
-  if (!name) return "—";
-  return name.split(" ").map((p) => p.charAt(0) + "***").join(" ");
-}
-
-/** EtsyFlow'un kendi Orders.jsx'i (KODLAR/etsyflow-project) baz alındı — tedarikçi/kargo ödeme akışı hariç (bizde yok). */
-export default function EtsyOrdersPage() {
-  const { reload } = useEtsyData();
-  const [filterStatus, setFilterStatus] = useState("all");
-  const [filterStore, setFilterStore] = useState("all");
-  const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<(EtsyOrder & { _store?: EtsyStore }) | null>(null);
-
+function ExtensionBar({ items }: { items: ExtensionInfo[] }) {
+  if (!items.length) {
+    return (
+      <InfoCard
+        title="Etsy eklentisi henüz bağlanmadı"
+        text="Siparişlerin buraya gelmesi için eklentiyi VDS'ine kur ve mağazanı seç. Eklenti açık kaldıkça siparişler kendiliğinden gelir."
+      />
+    );
+  }
   return (
-    <EtsyReady>
-      {(data) => {
-        const storeOf = (id: string) => data.stores.find((s) => s.id === id);
-
-        const stats = {
-          total: data.orders.length,
-          new: data.orders.filter((o) => o.status === "new").length,
-          preparing: data.orders.filter((o) => o.status === "preparing").length,
-          shipped: data.orders.filter((o) => o.status === "shipped").length,
-          delivered: data.orders.filter((o) => o.status === "delivered").length,
-          cancelled: data.orders.filter((o) => o.status === "cancelled").length,
-        };
-        const totalRevenue = data.orders
-          .filter((o) => o.status !== "cancelled")
-          .reduce((s, o) => s + (o.total ?? 0), 0);
-
-        const filtered = data.orders.filter((o) => {
-          const matchesStatus = filterStatus === "all" || o.status === filterStatus;
-          const matchesStore = filterStore === "all" || o.store_id === filterStore;
-          const q = search.toLowerCase();
-          const matchesSearch =
-            !q ||
-            (o.etsy_order_id ?? "").toLowerCase().includes(q) ||
-            (o.buyer_name ?? "").toLowerCase().includes(q) ||
-            (storeOf(o.store_id)?.name ?? "").toLowerCase().includes(q);
-          return matchesStatus && matchesStore && matchesSearch;
-        });
-
-        return (
-          <div>
-            <PageHeader title="Siparişlerim" />
-
-            {/* İstatistik Kartları */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-5">
-              <StatBox label="Toplam Sipariş" value={stats.total} valueCls="text-[#fafaf9]" sub="Tüm zamanlar" />
-              <StatBox label="🆕 Yeni" value={stats.new} valueCls="text-orange-400" sub="İşlem bekliyor" />
-              <StatBox label="⏳ Hazırlanıyor" value={stats.preparing} valueCls="text-emerald-400" sub="Üretimde" />
-              <StatBox label="📦 Kargoda" value={stats.shipped} valueCls="text-purple-400" sub="Yolda" />
-              <StatBox
-                label="💰 Toplam Gelir"
-                value={`$${totalRevenue.toLocaleString("en-US", { minimumFractionDigits: 0 })}`}
-                valueCls="text-green-400"
-                sub={`Teslim: ${stats.delivered}`}
-              />
-            </div>
-
-            {/* Filtreler + Arama */}
-            <div className="flex flex-col sm:flex-row gap-3 mb-4 items-center justify-between">
-              <div className="flex gap-1.5 flex-wrap flex-1">
-                {[
-                  { key: "all", label: "📋 Tümü", count: stats.total },
-                  { key: "new", label: "🆕 Yeni", count: stats.new },
-                  { key: "preparing", label: "⏳ Hazırlanıyor", count: stats.preparing },
-                  { key: "shipped", label: "📦 Kargoda", count: stats.shipped },
-                  { key: "delivered", label: "✅ Teslim", count: stats.delivered },
-                  { key: "cancelled", label: "❌ İptal", count: stats.cancelled },
-                ].map((f) => (
-                  <button
-                    key={f.key}
-                    onClick={() => setFilterStatus(f.key)}
-                    className={cn(
-                      "px-3 py-1.5 rounded-lg text-xs font-semibold transition",
-                      filterStatus === f.key
-                        ? "bg-[#f1641e]/20 text-[#f1641e] border border-[#f1641e]/30"
-                        : "bg-[#1c1917] text-[#a8a29e] border border-[#292524] hover:text-[#d6d3d1] hover:border-[#44403c]"
-                    )}
-                  >
-                    {f.label}
-                    {f.count > 0 && (
-                      <span className="ml-1.5 px-1.5 py-0.5 bg-[#292524] rounded-full text-[10px] text-[#a8a29e]">{f.count}</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex gap-2 items-center">
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Sipariş, alıcı, mağaza ara..."
-                    className="bg-[#0c0a09] border border-[#292524] rounded-lg px-3 py-1.5 text-xs text-[#d6d3d1] placeholder-[#57534e] focus:outline-none focus:border-[#f1641e]/50 w-[180px] pl-8 transition"
-                  />
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-[#57534e]" />
-                </div>
-
-                <select
-                  value={filterStore}
-                  onChange={(e) => setFilterStore(e.target.value)}
-                  className="bg-[#1c1917] border border-[#292524] rounded-lg pl-3 pr-8 py-1.5 text-xs text-[#d6d3d1] focus:outline-none focus:border-[#f1641e]/50 transition cursor-pointer"
-                >
-                  <option value="all">🏢 Tüm Mağazalar</option>
-                  {data.stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-
-                <button
-                  onClick={reload}
-                  className="px-3 py-1.5 rounded-lg text-xs text-[#a8a29e] hover:text-[#f1641e] border border-[#292524] hover:border-[#f1641e]/30 transition shrink-0"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Tablo */}
-            <div className="bg-[#1c1917] border border-[#292524] rounded-xl overflow-hidden">
-              {filtered.length === 0 ? (
-                <div className="p-12 text-center">
-                  <div className="text-4xl mb-3">🛒</div>
-                  <h3 className="text-[#d6d3d1] font-semibold mb-1">
-                    {search ? "Aramanızla eşleşen sipariş yok" : filterStatus === "all" ? "Henüz sipariş yok" : "Bu durumda sipariş yok"}
-                  </h3>
-                  <p className="text-[#78716c] text-sm">
-                    {filterStatus === "all" && !search ? "Chrome eklentisi siparişleri otomatik çekecek." : "Başka bir filtre deneyin."}
-                  </p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr>
-                        {["Sipariş No", "Mağaza", "Alıcı", "Tutar", "Durum", "Tarih"].map((h) => (
-                          <th
-                            key={h}
-                            className="text-left px-4 py-3 text-[11px] font-semibold text-[#78716c] uppercase tracking-wider border-b border-[#292524] whitespace-nowrap"
-                          >
-                            {h}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filtered.map((o) => {
-                        const st = STATUS_MAP[o.status] ?? STATUS_MAP.new;
-                        const store = storeOf(o.store_id);
-                        return (
-                          <tr
-                            key={o.id}
-                            className="hover:bg-[#292524]/30 transition border-b border-[#292524]/40 last:border-0 cursor-pointer"
-                            onClick={() => setSelected({ ...o, _store: store })}
-                          >
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="text-sm font-bold text-[#d6d3d1]">#{o.etsy_order_id || o.id.slice(0, 8).toUpperCase()}</div>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="text-sm text-[#d6d3d1] truncate max-w-[130px]">{store?.name || "—"}</div>
-                            </td>
-                            <td className="px-4 py-3 text-sm text-[#a8a29e] whitespace-nowrap">{maskBuyer(o.buyer_name)}</td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <span className="text-sm font-bold text-[#f1641e]">{formatTotal(o.total, o.currency)}</span>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <span className={cn("text-[11px] font-semibold px-2.5 py-1 rounded-full border", st.color, st.border, st.bg)}>
-                                {st.icon} {st.label}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="text-sm text-[#78716c]">{formatDateShort(o.created_at)}</div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-
-            {!!filtered.length && (
-              <div className="mt-3 text-xs text-[#57534e] text-right">
-                {filtered.length} / {data.orders.length} sipariş
-              </div>
-            )}
-
-            {/* Detay Modal */}
-            {selected && (
-              <div
-                className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-                onClick={() => setSelected(null)}
-              >
-                <div
-                  className="bg-[#0c0a09] border border-[#292524] rounded-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="flex items-center justify-between p-5 border-b border-[#292524]">
-                    <div>
-                      <h2 className="text-lg font-extrabold text-[#fafaf9]">
-                        Sipariş #{selected.etsy_order_id || selected.id.slice(0, 8).toUpperCase()}
-                      </h2>
-                      <p className="text-xs text-[#78716c] mt-0.5">
-                        {new Date(selected.created_at).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => setSelected(null)}
-                      className="w-8 h-8 rounded-lg bg-[#1c1917] border border-[#292524] text-[#a8a29e] hover:text-[#d6d3d1] transition flex items-center justify-center"
-                    >
-                      ✕
-                    </button>
-                  </div>
-
-                  <div className="p-5 space-y-4">
-                    <div className="bg-[#1c1917] rounded-xl p-4 border border-[#292524]">
-                      <div className="text-[10px] text-[#78716c] uppercase tracking-wider mb-2">Mağaza</div>
-                      <div className="text-sm font-semibold text-[#d6d3d1]">{selected._store?.name || "—"}</div>
-                      <div className="text-xs text-[#78716c]">
-                        {selected._store?.category} / {selected._store?.sub_category}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="bg-[#1c1917] rounded-xl p-4 border border-[#292524]">
-                        <div className="text-[10px] text-[#78716c] uppercase tracking-wider mb-1">Alıcı</div>
-                        <div className="text-sm text-[#d6d3d1] font-bold">{selected.buyer_name || "—"}</div>
-                      </div>
-                      <div className="bg-[#1c1917] rounded-xl p-4 border border-[#292524]">
-                        <div className="text-[10px] text-[#78716c] uppercase tracking-wider mb-1">Tutar</div>
-                        <div className="text-lg font-black text-[#f1641e]">{formatTotal(selected.total, selected.currency)}</div>
-                      </div>
-                    </div>
-
-                    <div className="bg-[#1c1917] rounded-xl p-4 border border-[#292524]">
-                      <div className="text-[10px] text-[#78716c] uppercase tracking-wider mb-2">Durum</div>
-                      {(() => {
-                        const st = STATUS_MAP[selected.status] ?? STATUS_MAP.new;
-                        return (
-                          <span className={cn("text-[11px] font-semibold px-2.5 py-1 rounded-full border inline-block", st.color, st.border, st.bg)}>
-                            {st.icon} {st.label}
-                          </span>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        );
-      }}
-    </EtsyReady>
+    <div className="flex flex-wrap gap-2 mb-5">
+      {items.map((e) => (
+        <span
+          key={e.etsyStoreId}
+          className={cn(
+            "inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border",
+            e.online ? "text-green-400 border-green-400/30 bg-green-400/10" : "text-red-400 border-red-400/30 bg-red-400/10"
+          )}
+        >
+          {e.online ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+          Eklenti {e.online ? "çalışıyor" : "kapalı"} · son sinyal {ago(e.seenAt)}
+          {e.lastError && <span className="text-stone-400">· {e.lastError}</span>}
+        </span>
+      ))}
+    </div>
   );
 }
 
-function StatBox({ label, value, valueCls, sub }: { label: string; value: string | number; valueCls: string; sub: string }) {
+function OrderCard({ o, onOpen, onLabelRetry }: { o: Order; onOpen: () => void; onLabelRetry: () => void }) {
+  const stage = STAGES[stageOf(o)] ?? STAGES.none;
+  const s = o.supplier;
+  const canStart = !s || s.status === "cancelled";
   return (
-    <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-4 hover:border-[#44403c] transition">
-      <div className="text-xs text-[#78716c] mb-1">{label}</div>
-      <div className={cn("text-2xl font-black", valueCls)}>{value}</div>
-      <div className="text-[10px] text-[#57534e] mt-1">{sub}</div>
+    <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-4 flex gap-4">
+      {o.productImage ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={o.productImage} alt="" className="w-20 h-20 rounded-lg object-cover border border-[#292524] shrink-0" />
+      ) : (
+        <div className="w-20 h-20 rounded-lg bg-[#0c0a09] border border-[#292524] shrink-0" />
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2 mb-1">
+          <span className={cn("text-[11px] font-bold px-2 py-0.5 rounded-full border", stage.cls)}>{stage.label}</span>
+          <span className="text-xs text-stone-500">#{o.receiptId} · {o.storeName ?? "Mağaza"} · {o.orderedAt ? ago(o.orderedAt) : ago(o.createdAt)}</span>
+        </div>
+        <p className="font-semibold text-sm truncate">{o.productTitle}</p>
+        <p className="text-xs text-stone-500 mt-0.5">
+          {money(o.total, o.currency)} · {[o.city, o.country].filter(Boolean).join(", ") || "adres yok"}
+          {s && ` · ${s.typeName}`}
+        </p>
+        {o.addressMissing.length > 0 && canStart && (
+          <p className="text-xs text-amber-400 mt-1">Alıcı bilgisi eksik: {o.addressMissing.join(", ")}</p>
+        )}
+        {s?.trackingNumber && (
+          <div className="mt-2 rounded-lg border border-sky-400/30 bg-sky-400/5 p-2.5">
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-stone-400 text-xs">Takip no:</span>
+              <b className="font-mono">{s.trackingNumber}</b>
+              <button onClick={() => void navigator.clipboard.writeText(s.trackingNumber ?? "")} className="text-stone-500 hover:text-white" title="Kopyala">
+                <Copy className="w-3.5 h-3.5" />
+              </button>
+              {s.carrier && <span className="text-xs text-stone-500">({s.carrier})</span>}
+            </div>
+            <p className="text-xs text-sky-300 mt-1">Tedarikçi ürünü çıkarınca bu takip numarasını Etsy&apos;ye girin.</p>
+          </div>
+        )}
+        {s?.status === "label_pending" && s.error && (
+          <p className="text-xs text-amber-400 mt-1">Etiket bekleniyor — yönetici kontrol ediyor, paran güvende.</p>
+        )}
+      </div>
+      <div className="flex flex-col items-end gap-2 shrink-0">
+        {canStart && (
+          <button onClick={onOpen} disabled={o.addressMissing.length > 0} className="text-xs font-bold px-3 py-2 rounded-lg bg-[#f1641e] hover:bg-[#d65212] text-white disabled:opacity-40">
+            Tedarikçiye gönder
+          </button>
+        )}
+        {s?.status === "label_ready" && (
+          <button onClick={onOpen} className="text-xs font-bold px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white">
+            Tedarikçi ücretini öde
+          </button>
+        )}
+        {s?.labelFileId ? (
+          <a href={`/api/etsy/supplier-files/${s.labelFileId}`} className="inline-flex items-center gap-1 text-xs text-stone-400 hover:text-white">
+            <FileDown className="w-3.5 h-3.5" /> Etiket
+          </a>
+        ) : (
+          s && ["label_ready", "sent", "in_production"].includes(s.status) && (
+            <button onClick={onLabelRetry} className="text-xs text-stone-400 hover:text-white">Etiketi getir</button>
+          )
+        )}
+      </div>
     </div>
+  );
+}
+
+export default function EtsyOrdersPage() {
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState("");
+  const [stage, setStage] = useState("all");
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState<Order | null>(null);
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/etsy/shop-orders", { cache: "no-store" }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as (Data & { error?: string }) | null;
+    if (!res?.ok || !body) return setError(body?.error ?? "Siparişler yüklenemedi");
+    setError("");
+    setData(body);
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const t = setInterval(() => void load(), REFRESH_MS);
+    return () => clearInterval(t);
+  }, [load]);
+
+  async function retryLabel(o: Order) {
+    if (!o.supplier) return;
+    await fetch(`/api/etsy/supplier-orders/${o.supplier.id}/label`, { method: "POST" }).catch(() => null);
+    await load();
+  }
+
+  const orders = data?.orders ?? [];
+  const q = search.trim().toLowerCase();
+  const filtered = orders.filter(
+    (o) =>
+      (stage === "all" || stageOf(o) === stage) &&
+      (!q || o.receiptId.includes(q) || o.productTitle.toLowerCase().includes(q) || (o.storeName ?? "").toLowerCase().includes(q))
+  );
+  const count = (s: string) => orders.filter((o) => stageOf(o) === s).length;
+
+  return (
+    <EtsyReady>
+      {() => (
+        <div>
+          <PageHeader title="Siparişlerim" subtitle="Etsy siparişlerin eklentiden kendiliğinden gelir. Ürün türünü seç, önce kargo, sonra tedarikçi ücretini öde — gerisini tedarikçi yapar." />
+          {error && <p className="text-sm text-red-400 mb-4">{error}</p>}
+          {data && !data.shippingConfigured && (
+            <InfoCard title="Kargo sistemi henüz bağlanmadı" text="Yönetici kargo bağlantısını kurunca siparişleri tedarikçiye gönderebileceksin." />
+          )}
+          {data && <ExtensionBar items={data.extension} />}
+
+          <div className="flex flex-wrap gap-2 mb-4">
+            {[["all", `Tümü (${orders.length})`], ["none", `Yeni (${count("none")})`], ["label_ready", `Ödeme bekleyen (${count("label_ready")})`], ["sent", `Tedarikçide (${count("sent") + count("in_production")})`], ["shipped", `Kargolandı (${count("shipped")})`]].map(([k, label]) => (
+              <button
+                key={k}
+                onClick={() => setStage(k)}
+                className={cn("text-xs px-3 py-1.5 rounded-full border", stage === k ? "border-[#f1641e] text-[#ff8a50] bg-[#f1641e]/10" : "border-[#292524] text-stone-400")}
+              >
+                {label}
+              </button>
+            ))}
+            <div className="relative ml-auto">
+              <Search className="w-4 h-4 absolute left-3 top-2.5 text-stone-500" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Sipariş no, ürün, mağaza…" className="pl-9 pr-3 py-2 bg-[#0c0a09] border border-[#292524] rounded-lg text-sm" />
+            </div>
+            <button onClick={() => void load()} className="p-2 rounded-lg border border-[#292524] text-stone-400 hover:text-white" title="Yenile">
+              <RefreshCw className="w-4 h-4" />
+            </button>
+          </div>
+
+          {!data ? (
+            <p className="text-sm text-stone-400">Yükleniyor…</p>
+          ) : filtered.length === 0 ? (
+            <Empty text={orders.length ? "Bu filtrede sipariş yok." : "Henüz sipariş gelmedi. Eklenti çalıştığında Etsy siparişlerin burada görünür."} />
+          ) : (
+            <div className="grid gap-3">
+              {filtered.map((o) => (
+                <OrderCard key={o.id} o={o} onOpen={() => setOpen(o)} onLabelRetry={() => void retryLabel(o)} />
+              ))}
+            </div>
+          )}
+
+          {open && data && (
+            <SupplierFlowModal
+              order={open}
+              types={data.types}
+              balanceUsd={data.balanceUsd}
+              onClose={() => setOpen(null)}
+              onDone={() => {
+                setOpen(null);
+                void load();
+              }}
+            />
+          )}
+        </div>
+      )}
+    </EtsyReady>
   );
 }
