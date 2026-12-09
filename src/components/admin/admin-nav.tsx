@@ -65,6 +65,7 @@ const SECTIONS: Section[] = [
       { href: "/admin/affiliates", label: "Ortaklar" },
       { href: "/admin/notifications", label: "Bildirimler", notif: true },
       { href: "/admin/api-setup", label: "API Kurulumu" },
+      { href: "/admin/egitim", label: "Eğitim Videoları" },
     ],
   },
 ];

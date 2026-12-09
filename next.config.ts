@@ -36,6 +36,8 @@ const nextConfig: NextConfig = {
       "img-src 'self' data: https:",
       "font-src 'self' data:",
       "connect-src 'self' https:",
+      // Eğitim videoları: yalnız çerezsiz YouTube oynatıcısı gömülebilir
+      "frame-src https://www.youtube-nocookie.com",
       "frame-ancestors 'self'",
       "base-uri 'self'",
       "form-action 'self'",

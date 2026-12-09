@@ -1447,3 +1447,18 @@ model EtsyProductType {
 
   @@unique([category, name])
 }
+
+/// Eğitim videoları (admin YouTube linki ekler; kullanıcı panelde izler).
+model TrainingVideo {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  youtubeId   String
+  platform    String   @default("genel") // genel | ebay | etsy | amazon | shopify
+  sortOrder   Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([platform, sortOrder])
+}

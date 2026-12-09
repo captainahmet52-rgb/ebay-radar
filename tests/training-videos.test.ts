@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { parseYoutubeId, trainingVideoCreate, youtubeEmbedUrl } from "@/lib/training-videos";
+
+const ID = "dQw4w9WgXcQ";
+
+describe("parseYoutubeId", () => {
+  it("bilinen link biçimlerinden kimliği çıkarır", () => {
+    for (const url of [
+      ID,
+      `https://www.youtube.com/watch?v=${ID}`,
+      `https://youtube.com/watch?v=${ID}&t=42s`,
+      `https://m.youtube.com/watch?v=${ID}`,
+      `https://youtu.be/${ID}?si=abc`,
+      `youtu.be/${ID}`,
+      `https://www.youtube.com/shorts/${ID}`,
+      `https://www.youtube.com/embed/${ID}`,
+      `https://www.youtube.com/live/${ID}`,
+    ]) {
+      expect(parseYoutubeId(url)).toBe(ID);
+    }
+  });
+
+  it("YouTube dışı ya da bozuk linki reddeder", () => {
+    expect(parseYoutubeId("https://vimeo.com/123456")).toBeNull();
+    expect(parseYoutubeId(`https://evil.com/watch?v=${ID}`)).toBeNull();
+    expect(parseYoutubeId(`https://youtube.com.evil.com/watch?v=${ID}`)).toBeNull();
+    expect(parseYoutubeId("https://www.youtube.com/watch?v=kisa")).toBeNull();
+    expect(parseYoutubeId("")).toBeNull();
+    expect(parseYoutubeId("not a url at all")).toBeNull();
+  });
+
+  it("gömme adresi çerezsiz YouTube'u kullanır", () => {
+    expect(youtubeEmbedUrl(ID)).toBe(`https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&rel=0`);
+  });
+});
+
+describe("trainingVideoCreate", () => {
+  it("varsayılan sıra ve yayın durumunu verir", () => {
+    const r = trainingVideoCreate.parse({ title: "Başlangıç", url: ID, platform: "etsy" });
+    expect(r.sortOrder).toBe(0);
+    expect(r.active).toBe(true);
+  });
+
+  it("bilinmeyen bölümü reddeder", () => {
+    expect(trainingVideoCreate.safeParse({ title: "x y", url: ID, platform: "tiktok" }).success).toBe(false);
+  });
+});

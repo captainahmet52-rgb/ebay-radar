@@ -22,6 +22,7 @@ import {
   Chrome,
   HelpCircle,
   DownloadCloud,
+  PlayCircle,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
@@ -32,6 +33,7 @@ import { LogoMark } from "@/components/logo";
 const navItems = [
   { href: "/dashboard",             label: "Panel",         icon: LayoutDashboard },
   { href: "/dashboard/help",        label: "Nasıl Çalışır?", icon: HelpCircle },
+  { href: "/dashboard/egitim",      label: "Eğitim Videoları", icon: PlayCircle },
   { href: "/dashboard/stores",      label: "Mağazalarım",   icon: Store },
   { href: "/dashboard/import",      label: "İlan İçe Aktar", icon: DownloadCloud },
   { href: "/dashboard/listings",    label: "eBay Listeler", icon: List },
