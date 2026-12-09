@@ -1423,6 +1423,15 @@ model EtsyExtensionPing {
   @@index([etsyProfileId])
 }
 
+/// Satıcı başına eklenti anahtarı (VDS eklentisi siparişleri bununla gönderir). Yalnız SHA-256 özeti saklanır.
+model EtsyExtensionKey {
+  etsyProfileId String    @id
+  keyHash       String    @unique
+  keyHint       String
+  createdAt     DateTime  @default(now())
+  lastUsedAt    DateTime?
+}
+
 model EtsyProductType {
   id        String   @id @default(cuid())
   category  String

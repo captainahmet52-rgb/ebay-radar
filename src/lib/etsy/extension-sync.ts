@@ -1,15 +1,22 @@
 // Etsy eklentisinden (satıcının VDS'i) gelen sinyal ve siparişler.
-// Eklenti kendini mağazanın client_id'siyle tanıtır (EtsyFlow stores.client_id).
+// Eklenti mağazayı client_id ile (EtsyFlow stores.client_id) seçer, kimliğini ise satıcının
+// Lean'den aldığı eklenti anahtarıyla kanıtlar: anahtar ile mağaza aynı satıcıya ait olmalı.
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { etsyflowAdmin } from "@/lib/etsyflow";
 import { parseEtsyOrders, shapeOf } from "@/lib/etsy/order-parse";
+import {
+  extensionKeyHint,
+  generateExtensionKey,
+  hashExtensionKey,
+  isWellFormedKey,
+} from "@/lib/etsy/extension-key-core";
 
 /** Panelde "bağlı" sayılmak için son sinyalin en fazla bu kadar eski olması gerekir. */
 export const EXTENSION_ONLINE_MS = 30 * 60 * 1000;
 
-interface StoreRef {
+export interface StoreRef {
   id: string;
   userId: string;
   name: string | null;
@@ -25,19 +32,49 @@ async function storeByClientId(clientId: string): Promise<StoreRef | null> {
   return { id: String(data.id), userId: String(data.user_id), name: data.name ? String(data.name) : null };
 }
 
-/** Eklenti sinyali. Bilinmeyen client_id → null (kayıt açılmaz). */
-export async function recordPing(clientId: string, version: string | null, error: string | null): Promise<StoreRef | null> {
+/** Son kullanım zamanı en fazla bu sıklıkla yazılır (her sinyalde DB yazmamak için). */
+const KEY_TOUCH_MS = 10 * 60 * 1000;
+
+/**
+ * Anahtar + client_id doğrulaması. Anahtar geçersizse ya da mağaza anahtarın sahibine
+ * ait değilse null döner (hangisi olduğu dışarı söylenmez).
+ */
+export async function authorizeExtension(key: string | null, clientId: string): Promise<StoreRef | null> {
+  if (!isWellFormedKey(key)) return null;
+  const row = await prisma.etsyExtensionKey.findUnique({ where: { keyHash: hashExtensionKey(key) } });
+  if (!row) return null;
   const store = await storeByClientId(clientId);
-  if (!store) return null;
-  const data = { etsyStoreId: store.id, etsyProfileId: store.userId, version, seenAt: new Date(), lastError: error };
-  await prisma.etsyExtensionPing.upsert({ where: { clientId }, create: { clientId, ...data }, update: data });
+  if (!store || store.userId !== row.etsyProfileId) return null;
+  if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > KEY_TOUCH_MS) {
+    await prisma.etsyExtensionKey.update({ where: { etsyProfileId: row.etsyProfileId }, data: { lastUsedAt: new Date() } });
+  }
   return store;
 }
 
+/** Yeni anahtar üretir (eskisi geçersiz olur). Düz anahtar yalnız burada döner. */
+export async function issueExtensionKey(etsyProfileId: string): Promise<string> {
+  const key = generateExtensionKey();
+  const data = { keyHash: hashExtensionKey(key), keyHint: extensionKeyHint(key), createdAt: new Date(), lastUsedAt: null };
+  await prisma.etsyExtensionKey.upsert({ where: { etsyProfileId }, create: { etsyProfileId, ...data }, update: data });
+  return key;
+}
+
+export async function extensionKeyInfo(etsyProfileId: string) {
+  return prisma.etsyExtensionKey.findUnique({
+    where: { etsyProfileId },
+    select: { keyHint: true, createdAt: true, lastUsedAt: true },
+  });
+}
+
+/** Eklenti sinyali (mağaza önceden doğrulanmış olmalı). */
+export async function recordPing(store: StoreRef, clientId: string, version: string | null, error: string | null): Promise<void> {
+  const data = { etsyStoreId: store.id, etsyProfileId: store.userId, version, seenAt: new Date(), lastError: error };
+  await prisma.etsyExtensionPing.upsert({ where: { clientId }, create: { clientId, ...data }, update: data });
+}
+
 /** Ham Etsy sipariş verisini ayrıştırıp kaydeder. Dönen: kaydedilen sipariş sayısı. */
-export async function ingestOrders(clientId: string, version: string | null, payload: unknown): Promise<number | null> {
-  const store = await recordPing(clientId, version, null);
-  if (!store) return null;
+export async function ingestOrders(store: StoreRef, clientId: string, version: string | null, payload: unknown): Promise<number> {
+  await recordPing(store, clientId, version, null);
   const orders = parseEtsyOrders(payload);
   for (const o of orders) {
     const fields = {

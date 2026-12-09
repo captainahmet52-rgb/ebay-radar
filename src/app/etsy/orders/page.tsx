@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Search, RefreshCw, Copy, FileDown, Wifi, WifiOff } from "lucide-react";
 import { EtsyReady, PageHeader, Empty, InfoCard } from "@/components/etsy/shared";
@@ -76,10 +77,13 @@ function money(amount: number | null, currency: string | null) {
 function ExtensionBar({ items }: { items: ExtensionInfo[] }) {
   if (!items.length) {
     return (
-      <InfoCard
-        title="Etsy eklentisi henüz bağlanmadı"
-        text="Siparişlerin buraya gelmesi için eklentiyi VDS'ine kur ve mağazanı seç. Eklenti açık kaldıkça siparişler kendiliğinden gelir."
-      />
+      <div className="mb-5">
+        <InfoCard
+          title="Etsy eklentisi henüz bağlanmadı"
+          text="Siparişlerin buraya gelmesi için eklentiyi VDS'ine kur, Client ID ve Lean anahtarını gir. Eklenti açık kaldıkça siparişler kendiliğinden gelir."
+        />
+        <Link href="/etsy/vds-rehberi" className="inline-block mt-2 text-sm text-[#ff8a50] hover:underline">Kurulum rehberine git →</Link>
+      </div>
     );
   }
   return (

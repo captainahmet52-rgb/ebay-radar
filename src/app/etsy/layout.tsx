@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import {
   LayoutDashboard, Grid3X3, Store, Package, ClipboardList, Home, Loader2,
-  LogOut, Menu, X, Camera,
+  LogOut, Menu, X, Camera, Server,
 } from "lucide-react";
 import { EtsyDataProvider, ETSY_ACCENT } from "@/components/etsy/shared";
 import { LogoMark } from "@/components/logo";
@@ -20,6 +20,7 @@ const NAV = [
   { href: "/etsy/fotograftan-urun", label: "Fotoğraftan Ürün", icon: Camera },
   { href: "/etsy/orders", label: "Siparişlerim", icon: ClipboardList },
   { href: "/etsy/stores", label: "Mağazalarım", icon: Store },
+  { href: "/etsy/vds-rehberi", label: "VDS Rehberi", icon: Server },
 ];
 
 export default function EtsyLayout({ children }: { children: React.ReactNode }) {

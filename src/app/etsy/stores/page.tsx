@@ -5,6 +5,7 @@ import { Trash2, Copy, Check, Loader2 } from "lucide-react";
 import { EtsyReady, useEtsyData, PageHeader, Empty } from "@/components/etsy/shared";
 import { ETSY_CATALOG, ETSY_CURRENCIES, findCatalogCategory } from "@/lib/etsy-catalog";
 import type { EtsyStore } from "@/types/etsyflow";
+import { ExtensionKeyCard } from "@/components/etsy/extension-key-card";
 
 /** EtsyFlow'un kendi Stores.jsx'i (KODLAR/etsyflow-project) baz alındı — ödeme/Pinterest/özel ürün modalları hariç. */
 export default function EtsyStoresPage() {
@@ -57,6 +58,7 @@ export default function EtsyStoresPage() {
       {(data) => (
         <div>
           <PageHeader title="Mağazalarım" />
+          <ExtensionKeyCard />
 
           {message && (
             <div

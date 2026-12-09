@@ -5,6 +5,7 @@ import useSWR from "swr";
 import { ETSY_CATALOG } from "@/lib/etsy-catalog";
 import { canForward, canShip } from "@/lib/etsy/supplier-core";
 import { OrdersSection, SuppliersSection } from "./supplier-admin-sections";
+import { ExtensionPingsSection } from "./extension-pings-section";
 
 /**
  * Etsy admin — ürün türleri. Sistem siparişin hangi ürün olduğunu (3D içinde anahtarlık
@@ -193,6 +194,7 @@ export default function AdminEtsyPage() {
       <h1 className="text-xl font-bold mb-4">Etsy Yönetimi</h1>
       <OrdersSection />
       <SuppliersSection />
+      <ExtensionPingsSection />
       <h2 className="text-lg font-bold mb-1">Ürün Türleri</h2>
       <p className="text-sm text-slate-400 mb-6">
         Satıcı siparişi tedarikçiye gönderirken ürün türünü buradan seçer. Fiyat tedarikçiye ödenen tutardır (TL),
