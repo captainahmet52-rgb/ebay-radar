@@ -218,6 +218,7 @@ export default function AutoUploadPage() {
   // Amazon pazarı ile eBay pazarının ülkesi farklı mı? (US/UK/DE karşılaştırması)
   const EBAY_SITE_COUNTRY: Record<string, string> = { EBAY_US: "US", EBAY_GB: "UK", EBAY_DE: "DE", EBAY_AU: "AU" };
   const SOURCE_CURRENCY_SYMBOL: Record<string, string> = { US: "$", UK: "£", DE: "€", AU: "A$" };
+  const SAME_COUNTRY_EBAY_SITE: Record<string, string> = { US: "EBAY_US", UK: "EBAY_GB", DE: "EBAY_DE", AU: "EBAY_AU" };
   const isCrossMarket = settings.uploadSourceMarket !== (EBAY_SITE_COUNTRY[settings.uploadEbaySite] ?? "US");
   const sourceCurrencySymbol = SOURCE_CURRENCY_SYMBOL[settings.uploadSourceMarket] ?? "$";
 
@@ -485,6 +486,22 @@ export default function AutoUploadPage() {
                 </select>
               </div>
             </div>
+            {/* Rota önerisi — aynı ülke (US→US, UK→UK, DE→DE) en sağlamı; çapraz
+                rota çalışmaya devam eder ama önerilmez. */}
+            {isCrossMarket ? (
+              <div style={{ padding: "8px 10px", borderRadius: 8, background: "rgba(255,165,0,0.08)", border: "1px solid rgba(255,165,0,0.25)", marginBottom: 12, fontSize: "0.78rem", color: C.text, lineHeight: 1.5 }}>
+                ⚠️ Çapraz rota seçtin (Amazon {settings.uploadSourceMarket} → eBay{" "}
+                {settings.uploadEbaySite.replace("EBAY_", "")}). Çalışır ama kargo daha yavaş, ek maliyet
+                marjı yer. <strong>Önerilen: aynı ülke.</strong>{" "}
+                <button type="button"
+                  onClick={() => set("uploadEbaySite", SAME_COUNTRY_EBAY_SITE[settings.uploadSourceMarket] ?? "EBAY_US")}
+                  style={{ background: "none", border: "none", padding: 0, color: C.accent2, cursor: "pointer", textDecoration: "underline", fontSize: "0.78rem" }}>
+                  Aynı ülkeye geç
+                </button>
+              </div>
+            ) : (
+              <Hint>⭐ Önerilen rota: aynı ülke (Amazon US → eBay US, UK → UK, DE → DE). En hızlı kargo, ekstra maliyet yok.</Hint>
+            )}
 
             {/* Prime */}
             <div style={{ padding: "10px 12px", borderRadius: 8, background: "rgba(255,165,0,0.08)", border: "1px solid rgba(255,165,0,0.2)" }}>
