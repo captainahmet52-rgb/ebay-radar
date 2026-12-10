@@ -16,39 +16,54 @@ function startOfToday(): Date {
   return d;
 }
 
+/** Bu mağazaya en fazla kaç yeni ürün gidebilir (paket limiti + deneme limiti). */
+async function storeRemaining(
+  userId: string,
+  account: { id: string; productLimit: number } & Parameters<typeof storeAccessState>[0]
+): Promise<number> {
+  // PAKET = MAĞAZA: ürün limiti bu mağazanın paketine özeldir (mağaza-başına).
+  const storeListings = await prisma.listing.count({ where: { userId, ebayAccountId: account.id } });
+  let remaining = Math.max(0, account.productLimit - storeListings);
+  // Deneme mağazasında mağaza başına 50 ürün
+  if (storeAccessState(account) === "trial") {
+    remaining = Math.min(remaining, Math.max(0, STORE_TRIAL_PRODUCT_LIMIT - storeListings));
+  }
+  return remaining;
+}
+
 async function processForUser(userId: string): Promise<void> {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || !user.autoUploadEnabled) return;
 
-  // Aktif (erişimi olan) eBay mağazası — yoksa atla
-  const account = await prisma.ebayAccount.findFirst({
+  // Kullanıcının TÜM aktif eBay mağazaları — eskiden sadece ilk bağlanan
+  // mağazaya yükleniyordu; sonradan bağlanan mağazalar hiç ürün almıyordu.
+  const accounts = await prisma.ebayAccount.findMany({
     where: { userId, isActive: true },
     orderBy: { createdAt: "asc" },
   });
-  if (!account) {
+  if (accounts.length === 0) {
     await prisma.autoUploadLog.create({
       data: { userId, status: "failed", errorMessage: "Aktif eBay mağazası yok" },
     });
     return;
   }
 
-  // Limitler — PAKET = MAĞAZA: ürün limiti bu mağazanın paketine özeldir (mağaza-başına).
-  const totalListings = await prisma.listing.count({ where: { userId, ebayAccountId: account.id } });
-  let remaining = Math.max(0, account.productLimit - totalListings);
-
-  // Günlük limit
+  // Günlük limit kullanıcı başına (tüm mağazalar ortak)
   const todayCount = await prisma.listing.count({
     where: { userId, createdAt: { gte: startOfToday() } },
   });
-  remaining = Math.min(remaining, Math.max(0, user.uploadDailyLimit - todayCount));
+  const dailyRemaining = Math.max(0, user.uploadDailyLimit - todayCount);
 
-  // Deneme mağazasında mağaza başına 50 ürün
-  if (storeAccessState(account) === "trial") {
-    const storeCount = await prisma.listing.count({
-      where: { userId, ebayAccountId: account.id },
-    });
-    remaining = Math.min(remaining, Math.max(0, STORE_TRIAL_PRODUCT_LIMIT - storeCount));
+  // Mağaza başına kalan kota; ürünler mağazalar arasında sırayla dağıtılır.
+  const quotas: { accountId: string; remaining: number }[] = [];
+  for (const account of accounts) {
+    const r = await storeRemaining(userId, account);
+    if (r > 0) quotas.push({ accountId: account.id, remaining: r });
   }
+  const remaining = Math.min(
+    dailyRemaining,
+    quotas.reduce((sum, q) => sum + q.remaining, 0)
+  );
 
   if (remaining <= 0) {
     await prisma.autoUploadLog.create({
@@ -89,9 +104,14 @@ async function processForUser(userId: string): Promise<void> {
   let uploaded = 0;
   let skipped = 0;
   let i = 0;
+  let turn = 0; // mağazalar arası sıra (round-robin)
   for (const depot of candidates) {
     if (uploaded >= remaining) break;
     if (takenAsins.has(depot.asin)) { skipped++; continue; }
+    // Kotası kalan sıradaki mağaza
+    const open = quotas.filter((q) => q.remaining > 0);
+    if (open.length === 0) break;
+    const quota = open[turn % open.length];
 
     // Depo ürününü Product'a yansıt (publish pipeline Product kullanır)
     const product = await prisma.product.upsert({
@@ -121,7 +141,7 @@ async function processForUser(userId: string): Promise<void> {
       data: {
         userId,
         productId: product.id,
-        ebayAccountId: account.id,
+        ebayAccountId: quota.accountId,
         ebaySite: user.uploadEbaySite,
         marginPct: user.uploadProfitMarginPct,
         currentQty: user.uploadQuantity,
@@ -139,6 +159,8 @@ async function processForUser(userId: string): Promise<void> {
 
     // Aynı çalıştırmada sonraki kullanıcılar bu ASIN'i almasın (münhasırlık)
     takenAsins.add(depot.asin);
+    quota.remaining--;
+    turn++;
     uploaded++;
     i++;
   }

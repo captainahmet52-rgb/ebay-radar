@@ -18,6 +18,21 @@ interface Integration {
 
 const INTEGRATIONS: Integration[] = [
   {
+    title: "eBay dropshipping çekirdeği (ilan yazma + görsel + stok kontrolü)",
+    desc: "Bunlardan biri eksikse eBay'e ürün yüklenmez ya da stok/fiyat takibi durur. İlk mağazayı bağlamadan önce üçü de yeşil olmalı.",
+    steps: [
+      "ANTHROPIC_API_KEY: ilan başlığı/açıklaması/varyasyonları yazan yapay zeka (console.anthropic.com, kredi yüklü olmalı).",
+      "SHARKAPI_KEY: Amazon görsellerini eBay'e uygun hale getiren servis.",
+      "SCRAPINGBEE_API_KEY: Amazon'dan stok/fiyat kontrolü (aylık kredi; %80'de admin bildirimine uyarı düşer).",
+      "Üçünü Coolify > ebay-radar > Environment Variables'a gir, sonra Redeploy.",
+    ],
+    vars: [
+      { name: "ANTHROPIC_API_KEY", required: true, note: "İlan metni" },
+      { name: "SHARKAPI_KEY", required: true, note: "İlan görselleri" },
+      { name: "SCRAPINGBEE_API_KEY", required: true, note: "Stok/fiyat kontrolü" },
+    ],
+  },
+  {
     title: "Amazon SP-API (listeleme + sipariş + kargo bildirimi)",
     desc: "AWS IAM / SigV4 GEREKMİYOR (2024'ten beri sadece LWA access token).",
     steps: [
