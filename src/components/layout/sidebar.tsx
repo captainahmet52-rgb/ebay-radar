@@ -72,6 +72,19 @@ export function Sidebar() {
   const plan = (session?.user?.plan ?? "starter") as "free" | "starter" | "basic" | "growth" | "pro" | "enterprise";
   const isAdmin = session?.user?.role === "admin";
 
+  // Kaptan linki: rol sunucudan (DB + ADMIN_EMAIL) — oturumdaki rol girişte donar
+  const [isKaptan, setIsKaptan] = useState(false);
+  const userId = session?.user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    fetch("/api/kaptan/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { kaptan?: string | null } | null) => { if (alive) setIsKaptan(Boolean(d?.kaptan)); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [userId]);
+
   return (
     <motion.aside
       animate={{ width: collapsed ? 72 : 256 }}
@@ -196,7 +209,7 @@ export function Sidebar() {
       )}
 
       {/* Kaptan Paneli (auto order operatörü + admin) */}
-      {(session?.user?.role === "operator" || isAdmin) && (
+      {(session?.user?.role === "operator" || isAdmin || isKaptan) && (
         <div className="px-3 pb-1">
           <Link
             href="/dashboard/kaptan"
