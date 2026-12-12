@@ -33,6 +33,7 @@ import {
   metaPollCampaignsQueue,
   ebayMessagesQueue,
   opsWatchQueue,
+  kaptanWatchQueue,
   ebayCasesQueue,
   ebayAdsQueue,
   listingHealthQueue,
@@ -54,6 +55,11 @@ export async function setupScheduler(): Promise<void> {
   console.log("[scheduler] ops-watch kuruldu: 10 dk nöbet + 21:00 özet + 03:00 limit yenileme");
   // İlan olayları (Stok & Fiyat günlüğü): 90 günden eskiyi her gün 04:00 TR (01:00 UTC) parça parça sil
   await opsWatchQueue.add("events-cleanup", {}, { repeat: { pattern: "0 1 * * *" } });
+
+  // ── kaptan-watch: her 10 dk Kaptan görev nöbeti + satış bakımı + 09:00/19:00 Telegram ──
+  await clearRepeatableJobs(kaptanWatchQueue, "kaptan-watch");
+  await kaptanWatchQueue.add("kaptan-watch", {}, { repeat: { every: 10 * 60 * 1000 } });
+  console.log("[scheduler] kaptan-watch kuruldu: her 10 dakika");
 
   // ── ebay-cases: her 30 dk (inquiry / iade / eBay vakası → EbayCase + Telegram) ──
   await clearRepeatableJobs(ebayCasesQueue, "ebay-cases");

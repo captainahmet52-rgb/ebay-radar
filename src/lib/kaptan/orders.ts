@@ -177,6 +177,16 @@ export async function kaptanCounts() {
   return { attention, queue, placedToday, placing };
 }
 
+/** Elle bakılacak siparişlerin yalnız yaşı (Görevler: 24 saati geçen sipariş ölçümü). Para/alıcı bilgisi yok. */
+export async function attentionOrderAges(take = 500): Promise<{ id: string; createdAt: Date }[]> {
+  return prisma.order.findMany({
+    where: { AND: [AUTO_ORDER_SCOPE, NEEDS_HAND] },
+    orderBy: { createdAt: "asc" },
+    take,
+    select: { id: true, createdAt: true },
+  });
+}
+
 export class KaptanError extends Error {
   constructor(
     message: string,

@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Kaptan → Eklentiler "Eklentiyi indir": tarama eklentisi klasörü standalone imaja girsin
+  outputFileTracingIncludes: {
+    "/api/kaptan/agents/extension": ["./scanner-extension/**/*"],
+  },
   // Hız / güvenlik
   compress: true,
   poweredByHeader: false,

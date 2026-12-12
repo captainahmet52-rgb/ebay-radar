@@ -12,17 +12,17 @@ generator client {
 
 // ─── Kullanıcılar (kiracılar) ─────────────────────────────────────────────────
 model User {
-  id                   String   @id @default(cuid())
-  email                String   @unique
-  passwordHash         String
+  id                         String   @id @default(cuid())
+  email                      String   @unique
+  passwordHash               String
   // starter | basic | growth | pro | enterprise
-  plan                 String   @default("starter")
-  role                 String   @default("user") // user | admin | supplier | operator (Kaptan: auto order + eklenti operatörü)
+  plan                       String   @default("starter")
+  role                       String   @default("user") // user | admin | supplier | operator (Kaptan: auto order + eklenti operatörü)
   // Etsy tedarikçisi: hangi katalog kategorisini üretir (ör. "3D", "Crochet")
-  supplierCategory     String?
-  productLimit         Int      @default(300)    // pakete göre atanır
+  supplierCategory           String?
+  productLimit               Int      @default(300) // pakete göre atanır
   lemonSqueezySubscriptionId String?
-  createdAt            DateTime @default(now())
+  createdAt                  DateTime @default(now())
 
   ebayAccounts         EbayAccount[]
   listings             Listing[]
@@ -37,29 +37,29 @@ model User {
   creditTransactions   CreditTransaction[]
 
   // ShopifyBot (AliExpress → müşterinin Shopify mağazası)
-  shopifyAccounts      ShopifyAccount[]
-  shopifyListings      ShopifyListing[]
-  shopifyOrders        ShopifyOrder[]
-  ugcVideoJobs         UgcVideoJob[]
-  adVideoJobs          AdVideoJob[]
-  competitorAdScans    CompetitorAdScan[]
-  metaAccounts         MetaAccount[]
-  metaCampaigns        MetaCampaign[]
+  shopifyAccounts   ShopifyAccount[]
+  shopifyListings   ShopifyListing[]
+  shopifyOrders     ShopifyOrder[]
+  ugcVideoJobs      UgcVideoJob[]
+  adVideoJobs       AdVideoJob[]
+  competitorAdScans CompetitorAdScan[]
+  metaAccounts      MetaAccount[]
+  metaCampaigns     MetaCampaign[]
 
   // Ön ödemeli kredi cüzdanı (takip kodu çevirme vb. mikro-ücretler buradan düşer)
-  creditBalanceUsd     Float    @default(0)
+  creditBalanceUsd Float @default(0)
 
   // Telegram bildirimi (alıcı mesajı / şikâyet) — kullanıcının kendi sohbet ID'si
-  telegramChatId       String?
+  telegramChatId               String?
   // eBay alıcı sorularına otomatik cevap (iade/şikâyet her zaman insana gider)
-  ebayAutoReplyEnabled Boolean  @default(true)
+  ebayAutoReplyEnabled         Boolean              @default(true)
   // Sipariş botu: eBay siparişini VDS'teki bot verir (Amazon tutarı + $1 cüzdandan)
-  botAutoOrder         Boolean  @default(false)
-  extensionTokens      ExtensionToken[]
-  ebayVariationGroups  EbayVariationGroup[]
-  etsyPhotoProducts    EtsyPhotoProduct[]
-  etsySupplierOrdersAsSeller   EtsySupplierOrder[] @relation("EtsySupplierSeller")
-  etsySupplierOrdersAsSupplier EtsySupplierOrder[] @relation("EtsySupplierSupplier")
+  botAutoOrder                 Boolean              @default(false)
+  extensionTokens              ExtensionToken[]
+  ebayVariationGroups          EbayVariationGroup[]
+  etsyPhotoProducts            EtsyPhotoProduct[]
+  etsySupplierOrdersAsSeller   EtsySupplierOrder[]  @relation("EtsySupplierSeller")
+  etsySupplierOrdersAsSupplier EtsySupplierOrder[]  @relation("EtsySupplierSupplier")
 
   // AmazonBot oto-yükleme + müşteri kuralları (eBay auto-upload'ın Amazon karşılığı)
   amazonAutoUploadEnabled  Boolean @default(false)
@@ -69,7 +69,7 @@ model User {
   amazonUploadSchedule     String  @default("daily")
   amazonUploadScheduleHour Int     @default(3)
   amazonUploadDailyLimit   Int     @default(10)
-  amazonUploadMinCostUsd   Float   @default(8)   // AliExpress kaynak maliyeti alt sınırı
+  amazonUploadMinCostUsd   Float   @default(8) // AliExpress kaynak maliyeti alt sınırı
   amazonUploadMaxCostUsd   Float   @default(100) // üst sınır
   amazonUploadQuantity     Int     @default(2)
   amazonUploadAutoPublish  Boolean @default(true)
@@ -82,56 +82,56 @@ model User {
   amazonMarginSaPct        Float?
 
   // Otomatik Yükleme Ayarları
-  autoUploadEnabled     Boolean  @default(false)
-  uploadSchedule        String   @default("daily")
-  uploadScheduleHour    Int      @default(9)
-  uploadDailyLimit      Int      @default(10)
-  uploadMinProfit       Float    @default(2)
-  uploadMinMarginPct    Float    @default(10)
-  uploadMinAmazonPrice  Float    @default(0)
-  uploadMaxAmazonPrice  Float    @default(150)
-  uploadPrimeOnly       Boolean  @default(false)
+  autoUploadEnabled     Boolean @default(false)
+  uploadSchedule        String  @default("daily")
+  uploadScheduleHour    Int     @default(9)
+  uploadDailyLimit      Int     @default(10)
+  uploadMinProfit       Float   @default(2)
+  uploadMinMarginPct    Float   @default(10)
+  uploadMinAmazonPrice  Float   @default(0)
+  uploadMaxAmazonPrice  Float   @default(150)
+  uploadPrimeOnly       Boolean @default(false)
   uploadSoldWithinDays  Int?
-  uploadSourceMarket    String   @default("US")
-  uploadEbaySite        String   @default("EBAY_US")
-  uploadProfitMarginPct Float    @default(30)
-  uploadQuantity        Int      @default(1)
-  uploadAutoPublish     Boolean  @default(true)
+  uploadSourceMarket    String  @default("US")
+  uploadEbaySite        String  @default("EBAY_US")
+  uploadProfitMarginPct Float   @default(30)
+  uploadQuantity        Int     @default(1)
+  uploadAutoPublish     Boolean @default(true)
   // eBay sipariş gelince otomatik takip al (TrackCaptain) + eBay'e yükle (cüzdandan $0.43)
-  ebayAutoFulfill       Boolean  @default(false)
+  ebayAutoFulfill       Boolean @default(false)
 
   // ─── Uluslararası / çapraz pazar maliyetleri (src/lib/cross-market.ts) ─────
   // eBay uluslararası işlem ücreti % — kayıt ülkesine göre (TR "Rest of World" %1.55)
-  ebayIntlFeePct        Float    @default(1.55)
+  ebayIntlFeePct  Float @default(1.55)
   // eBay kur çevrim ücreti % — payout USD değilse USD-dışı pazarlarda uygulanır (TR %3)
-  ebayFxFeePct          Float    @default(3.0)
+  ebayFxFeePct    Float @default(3.0)
   // Çapraz kaynak yüzde tamponu % (gümrük/import) — Amazon pazarı ≠ eBay pazarı iken
-  crossExtraPct         Float    @default(0)
+  crossExtraPct   Float @default(0)
   // Çapraz kaynak sabit tamponu (KAYNAK pazar para biriminde — uluslararası kargo)
-  crossExtraFixed       Float    @default(0)
+  crossExtraFixed Float @default(0)
 
   // Trial (eBay) — bir kez set edilir, asla sıfırlanmaz (ömür boyu 1 deneme).
-  trialEndsAt DateTime?
+  trialEndsAt       DateTime?
   // Trial (Amazon) — eBay'den BAĞIMSIZ ayrı bir "ömür boyu 1 deneme" bayrağı
   // (iki farklı ürün/hizmet, her biri kendi ücretsiz denemesini hak eder).
   amazonTrialEndsAt DateTime?
 
   // ─── Referans (davet) sistemi ──────────────────────────────────────────────
-  referralCode       String?  @unique          // bu kullanıcının paylaştığı davet kodu
-  referredById       String?                    // bu kullanıcıyı davet eden kişi
-  referralRewardDays Int      @default(0)        // biriken bonus gün (mağaza denemesine eklenir)
-  referredBy User?  @relation("UserReferrals", fields: [referredById], references: [id], onDelete: SetNull)
-  referrals  User[] @relation("UserReferrals")
-  couponRedemptions CouponRedemption[]
+  referralCode       String?            @unique // bu kullanıcının paylaştığı davet kodu
+  referredById       String? // bu kullanıcıyı davet eden kişi
+  referralRewardDays Int                @default(0) // biriken bonus gün (mağaza denemesine eklenir)
+  referredBy         User?              @relation("UserReferrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals          User[]             @relation("UserReferrals")
+  couponRedemptions  CouponRedemption[]
 
   // ─── Affiliate (ortaklık — komisyonlu tanıtım) ─────────────────────────────
-  isAffiliate         Boolean @default(false)  // admin onaylar
-  commissionRatePct   Float   @default(0)        // ör. 20 = %20 komisyon
-  commissionBalanceUsd Float  @default(0)        // biriken (ödenmemiş) komisyon
+  isAffiliate          Boolean @default(false) // admin onaylar
+  commissionRatePct    Float   @default(0) // ör. 20 = %20 komisyon
+  commissionBalanceUsd Float   @default(0) // biriken (ödenmemiş) komisyon
 
   // NextAuth
-  accounts Account[]
-  sessions Session[]
+  accounts       Account[]
+  sessions       Session[]
   autoUploadLogs AutoUploadLog[]
 
   // Mevcut eBay ilanlarını içe aktarma (mağaza bağlanınca eski ilanları çek + stok takibi)
@@ -141,100 +141,100 @@ model User {
 
 // ─── Bağlı eBay mağazaları ────────────────────────────────────────────────────
 model EbayAccount {
-  id                    String    @id @default(cuid())
-  userId                String
-  ebayUserId            String
+  id                      String    @id @default(cuid())
+  userId                  String
+  ebayUserId              String
   // Mağazanın bağlı olduğu eBay pazarı — bağlanırken Identity API'den otomatik tespit edilir.
   // EBAY_US | EBAY_GB | EBAY_DE | EBAY_AU
-  marketplace           String    @default("EBAY_US")
+  marketplace             String    @default("EBAY_US")
   // Token'lar ŞİFRELİ saklanır — Node crypto (AES-256-GCM). Düz metin ASLA.
-  oauthTokenEncrypted   String?   @db.Text
-  refreshTokenEncrypted String?   @db.Text
-  tokenExpiresAt        DateTime?
-  refreshTokenExpiresAt DateTime?
-  fulfillmentPolicyId   String?
-  paymentPolicyId       String?
-  returnPolicyId        String?
-  merchantLocationKey   String?
-  policiesCheckedAt     DateTime?
+  oauthTokenEncrypted     String?   @db.Text
+  refreshTokenEncrypted   String?   @db.Text
+  tokenExpiresAt          DateTime?
+  refreshTokenExpiresAt   DateTime?
+  fulfillmentPolicyId     String?
+  paymentPolicyId         String?
+  returnPolicyId          String?
+  merchantLocationKey     String?
+  policiesCheckedAt       DateTime?
   // Prime ürünler için hızlı (2 gün) kargo politikası; diğerleri fulfillmentPolicyId (3 gün)
   fulfillmentPolicyIdFast String?
   // ─── eBay satış limitleri + önerilen günlük yükleme planı (src/lib/ebay/selling-limits.ts) ───
   // Sell Account API /privilege: aylık adet/tutar limiti. Hepsi null = henüz okunmadı.
-  sellingLimitQty       Int?
-  sellingLimitAmount    Float?
-  sellingLimitCurrency  String?
+  sellingLimitQty         Int?
+  sellingLimitAmount      Float?
+  sellingLimitCurrency    String?
   // Trading API GetUser: geri bildirim puanı + eBay kayıt tarihi (yeni hesap tespiti)
-  feedbackScore         Int?
-  ebayRegisteredAt      DateTime?
-  limitsCheckedAt       DateTime?
+  feedbackScore           Int?
+  ebayRegisteredAt        DateTime?
+  limitsCheckedAt         DateTime?
   // recommendUploadPlan() sonucu (günlük ürün sayısı)
-  recommendedDailyUpload Int?
+  recommendedDailyUpload  Int?
   // Satıcının elle verdiği günlük limit; null = öneriyi takip et
-  dailyUploadLimit      Int?
+  dailyUploadLimit        Int?
   // "eBay limitine yaklaştın" Telegram bildirimi en son ne zaman gitti (günde 1 kez)
-  limitNoticeAt         DateTime?
+  limitNoticeAt           DateTime?
   // ─── Mağaza profili + yükleme stratejisi (2026-12-12) ───
-  uploadCategories      String[]  @default([]) // en fazla 5 depo kategorisi; boş = hepsi
-  ebayPriceMin          Float?    // alıcının göreceği eBay fiyatı alt sınırı (null = sınır yok)
-  ebayPriceMax          Float?
-  uploadPriceStrategy   String    @default("mixed") // cheap | mixed | expensive
-  uploadApprovalMode    String    @default("auto")  // auto | manual (manual → Listing.status=pending_approval)
-  priorityKeyword       String?   // tema: önce bu kelimeyle eşleşen depo ürünleri yüklenir
-  priorityUntil         DateTime?
-  autoIncreaseEnabled   Boolean   @default(false)
-  autoIncreaseEveryDays Int       @default(3)
-  autoIncreaseMode      String    @default("add") // add | multiply
-  autoIncreaseValue     Float     @default(5)
-  autoIncreaseMax       Int       @default(100)   // mutlak tavan 500
-  autoIncreaseLastAt    DateTime?
-  ebayStoreTier         String?   // NONE | STARTER | BASIC | PREMIUM | ANCHOR | ENTERPRISE
-  ebayFreeListings      Int?
-  storeTierCheckedAt    DateTime?
+  uploadCategories        String[]  @default([]) // en fazla 5 depo kategorisi; boş = hepsi
+  ebayPriceMin            Float? // alıcının göreceği eBay fiyatı alt sınırı (null = sınır yok)
+  ebayPriceMax            Float?
+  uploadPriceStrategy     String    @default("mixed") // cheap | mixed | expensive
+  uploadApprovalMode      String    @default("auto") // auto | manual (manual → Listing.status=pending_approval)
+  priorityKeyword         String? // tema: önce bu kelimeyle eşleşen depo ürünleri yüklenir
+  priorityUntil           DateTime?
+  autoIncreaseEnabled     Boolean   @default(false)
+  autoIncreaseEveryDays   Int       @default(3)
+  autoIncreaseMode        String    @default("add") // add | multiply
+  autoIncreaseValue       Float     @default(5)
+  autoIncreaseMax         Int       @default(100) // mutlak tavan 500
+  autoIncreaseLastAt      DateTime?
+  ebayStoreTier           String? // NONE | STARTER | BASIC | PREMIUM | ANCHOR | ENTERPRISE
+  ebayFreeListings        Int?
+  storeTierCheckedAt      DateTime?
   // ─── Rotasyon (ölü ilanı kapat, yeniye yer aç) ───
-  rotationPerDay        Int       @default(0) // 0 = kapalı
-  rotationMinAgeDays    Int       @default(15)
-  rotationLastRunAt     DateTime?
-  rotationLastResult    String?
+  rotationPerDay          Int       @default(0) // 0 = kapalı
+  rotationMinAgeDays      Int       @default(15)
+  rotationLastRunAt       DateTime?
+  rotationLastResult      String?
   // ─── Reklam (Promoted Listings Standard — yalnız satışta ücret) ───
-  adsEnabled            Boolean   @default(false)
-  adRatePct             Float     @default(4) // 2–15
-  adCampaignId          String?
-  adsSyncedAt           DateTime?
+  adsEnabled              Boolean   @default(false)
+  adRatePct               Float     @default(4) // 2–15
+  adCampaignId            String?
+  adsSyncedAt             DateTime?
   // ─── Hesap Kalkanı (satıcı standartları + otomatik koruma) ───
-  oauthScopeVersion     Int       @default(1) // 2 = sell.analytics.readonly + sell.marketing izni var
-  sellerLevel           String?   // TOP_RATED | ABOVE_STANDARD | BELOW_STANDARD
-  healthMetrics         Json?     // yalnız oranlar/sayılar — alıcı PII YOK
-  healthCheckedAt       DateTime?
-  shieldMode            String    @default("normal") // normal | careful (yükleme yarıya) | paused (yükleme durur)
-  shieldReason          String?
-  casesSyncedAt         DateTime?
+  oauthScopeVersion       Int       @default(1) // 2 = sell.analytics.readonly + sell.marketing izni var
+  sellerLevel             String? // TOP_RATED | ABOVE_STANDARD | BELOW_STANDARD
+  healthMetrics           Json? // yalnız oranlar/sayılar — alıcı PII YOK
+  healthCheckedAt         DateTime?
+  shieldMode              String    @default("normal") // normal | careful (yükleme yarıya) | paused (yükleme durur)
+  shieldReason            String?
+  casesSyncedAt           DateTime?
   // ─── İlan çıkış konumu (TR hesaplar TR konumlu listelenir; ara depo belgesi /
   // ABD şirketi eBay'ce onaylanınca US konumuna geçilir). Kargo politikası DEĞİŞMEZ.
-  shipFromMode          String    @default("auto") // auto | us | tr — auto: canListFromUs true ise US, değilse TR
-  canListFromUs         Boolean?  // null = test edilmedi
-  usTestAt              DateTime?
-  usTestResult          String?   // Türkçe özet / eBay hata kodu
-  merchantLocationKeyTr String?
+  shipFromMode            String    @default("auto") // auto | us | tr — auto: canListFromUs true ise US, değilse TR
+  canListFromUs           Boolean? // null = test edilmedi
+  usTestAt                DateTime?
+  usTestResult            String? // Türkçe özet / eBay hata kodu
+  merchantLocationKeyTr   String?
   // Mağaza otomasyon anahtarı. Bağlanınca 7 günlük deneme ile AKTİF gelir.
   // Süre (deneme veya paket) bitince freeze-stores worker'ı false yapar.
   // Sadece isActive mağazalara ürün yüklenir / otomasyon çalışır.
-  isActive              Boolean   @default(false)
-  activatedAt           DateTime?
+  isActive                Boolean   @default(false)
+  activatedAt             DateTime?
   // Mağaza başına 7 günlük ücretsiz deneme bitiş tarihi (bağlanınca set edilir).
-  trialEndsAt           DateTime?
+  trialEndsAt             DateTime?
   // Ücretli erişim bitiş tarihi (paket alınca +30 gün; admin comp'ta uzak gelecek).
   // now < paidUntil → ücretli aktif; yoksa deneme/dondurma durumuna bakılır.
-  paidUntil             DateTime?
+  paidUntil               DateTime?
   // PAKET = MAĞAZA: her mağaza KENDİ aboneliğine sahiptir. Bu mağazanın paketi ve
   // o pakete ait ürün limiti burada tutulur (kullanıcı-başına değil, mağaza-başına).
   // Aktivasyonda (Lemon Squeezy checkout / admin comp) set edilir.
-  plan                  String    @default("starter")
-  productLimit          Int       @default(300)
-  createdAt             DateTime  @default(now())
+  plan                    String    @default("starter")
+  productLimit            Int       @default(300)
+  createdAt               DateTime  @default(now())
 
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  listings Listing[]
+  user             User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listings         Listing[]
   // Alıcı mesajları en son ne zaman çekildi (otomatik cevap döngüsü)
   messagesSyncedAt DateTime?
   buyerMessages    EbayBuyerMessage[]
@@ -256,7 +256,7 @@ model EbayAccount {
 model EbayTrialHistory {
   id         String   @id @default(cuid())
   ebayUserId String   @unique // global tekil — bu mağaza zaten deneme kullandı mı?
-  userId     String?  // denemeyi ilk kullanan hesap (bilgi/iz amaçlı, FK değil)
+  userId     String? // denemeyi ilk kullanan hesap (bilgi/iz amaçlı, FK değil)
   usedAt     DateTime @default(now())
 
   @@index([userId])
@@ -274,8 +274,8 @@ model Product {
   amazonPrice         Float?
   // in_stock | low | out
   amazonStockStatus   String    @default("in_stock")
-  amazonStockQty      Int?      // "only N left" sinyali
-  ebayFeeRate         Float     @default(0.136)  // Kategoriye göre değişir
+  amazonStockQty      Int? // "only N left" sinyali
+  ebayFeeRate         Float     @default(0.136) // Kategoriye göre değişir
   targetMargin        Float     @default(0.20)
   floorPrice          Float?
   calculatedEbayPrice Float?
@@ -303,19 +303,19 @@ model Product {
 
   // Amazon ayrıntıları (marka, madde madde özellikler, teknik tablo, yüksek
   // çözünürlüklü görseller) — eBay içeriği için ürün başına BİR KEZ çekilir
-  amazonDetails       Json?
-  amazonDetailsAt     DateTime?
+  amazonDetails      Json?
+  amazonDetailsAt    DateTime?
   // eBay'e özel AI görselleri (SharkAPI) — ürün başına BİR KEZ üretilir
-  ebayImageUrls       String[]  @default([])
+  ebayImageUrls      String[]  @default([])
   // processing | ready | failed
-  ebayImageStatus     String?
-  ebayImageJobs       Json?
-  ebayImageError      String?
-  ebayImageStartedAt  DateTime?
+  ebayImageStatus    String?
+  ebayImageJobs      Json?
+  ebayImageError     String?
+  ebayImageStartedAt DateTime?
 
-  listings       Listing[]
-  ebayContents   EbayListingContent[]
-  stockSnapshots StockSnapshot[]
+  listings         Listing[]
+  ebayContents     EbayListingContent[]
+  stockSnapshots   StockSnapshot[]
   // Bu ASIN'e (SKU üzerinden) eşleşmiş, içe aktarılmış eBay ilanları
   importedListings ImportedListing[]
 
@@ -346,52 +346,52 @@ model StockSnapshot {
 
 // ─── Kullanıcı listelemeleri ──────────────────────────────────────────────────
 model Listing {
-  id            String   @id @default(cuid())
-  userId        String
-  productId     String
-  ebayAccountId String
-  ebayListingId String?  // eBay marketplace listing ID / legacy ItemID (publish sonrası döner)
-  ebaySku       String?  // Inventory item SKU — bulk_update_price_quantity için
-  ebayOfferId   String?  // Offer ID — fiyat güncellemesi için
+  id               String    @id @default(cuid())
+  userId           String
+  productId        String
+  ebayAccountId    String
+  ebayListingId    String? // eBay marketplace listing ID / legacy ItemID (publish sonrası döner)
+  ebaySku          String? // Inventory item SKU — bulk_update_price_quantity için
+  ebayOfferId      String? // Offer ID — fiyat güncellemesi için
   // İçe aktarılmış ESKİ (legacy) eBay ilanı mı? true → fiyat/stok Trading API
   // ReviseInventoryStatus (ItemID üzerinden) ile yazılır; Inventory API DEĞİL.
-  isLegacy      Boolean  @default(false)
+  isLegacy         Boolean   @default(false)
   // EBAY_US | EBAY_GB
-  ebaySite      String   @default("EBAY_US")
-  currentQty    Int      @default(2)
-  currentPrice  Float?
+  ebaySite         String    @default("EBAY_US")
+  currentQty       Int       @default(2)
+  currentPrice     Float?
   // Bu listeye özel kâr marjı (yüzde) — toplu yüklemede o partinin marjı. Yoksa kullanıcı/ürün marjı.
-  marginPct     Float?
-  publishStage  String?
-  lastEbayError String?
+  marginPct        Float?
+  publishStage     String?
+  lastEbayError    String?
   // active | paused | ended | draft
-  status        String   @default("active")
+  status           String    @default("active")
   // Varyasyonlu ilan (renk/beden) grubu + bu üyenin değerleri ({"Color":"Black"})
   variationGroupId String?
   variantAspects   Json?
   // ─── İlan trafiği (eBay Analytics traffic report, LISTING boyutu, son 30 gün) ───
-  impressions30d Int?
-  views30d       Int?
-  sales30d       Int?
-  ctrPct         Float?
-  trafficAt      DateTime?
-  watchCount     Int?
+  impressions30d   Int?
+  views30d         Int?
+  sales30d         Int?
+  ctrPct           Float?
+  trafficAt        DateTime?
+  watchCount       Int?
   // ─── İlan Doktoru: ölü ilanı kapatmadan önce tedavi ───
-  doctorAction   String?   // seo_title | price_nudge | none
-  doctorAt       DateTime?
-  doctorRound    Int       @default(0)
+  doctorAction     String? // seo_title | price_nudge | none
+  doctorAt         DateTime?
+  doctorRound      Int       @default(0)
   // Neden kapandı: rotation | manual | rejected | ...
-  endedReason    String?
-  endedAt        DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  endedReason      String?
+  endedAt          DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
-  variationGroup EbayVariationGroup? @relation(fields: [variationGroupId], references: [id], onDelete: SetNull)
-  ebayAccount EbayAccount @relation(fields: [ebayAccountId], references: [id], onDelete: Cascade)
-  orders      Order[]
-  distribution ProductDistribution?
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product        Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variationGroup EbayVariationGroup?  @relation(fields: [variationGroupId], references: [id], onDelete: SetNull)
+  ebayAccount    EbayAccount          @relation(fields: [ebayAccountId], references: [id], onDelete: Cascade)
+  orders         Order[]
+  distribution   ProductDistribution?
 
   @@index([ebayAccountId, status, createdAt])
 }
@@ -423,7 +423,7 @@ model ListingEvent {
 model EbayCase {
   id            String    @id @default(cuid())
   ebayAccountId String
-  kind          String    // inquiry | return | case
+  kind          String // inquiry | return | case
   externalId    String
   itemId        String?
   orderId       String?
@@ -446,57 +446,57 @@ model EbayCase {
 
 // ─── Siparişler ───────────────────────────────────────────────────────────────
 model Order {
-  id                String    @id @default(cuid())
-  userId            String
-  listingId         String
-  ebayOrderId       String?
-  soldPrice         Float?
-  amazonPriceAtSale Float?
-  netProfit         Float?
-  ebayFulfillmentId String?
+  id                 String    @id @default(cuid())
+  userId             String
+  listingId          String
+  ebayOrderId        String?
+  soldPrice          Float?
+  amazonPriceAtSale  Float?
+  netProfit          Float?
+  ebayFulfillmentId  String?
   // eBay sipariş satır kalemi (kargo bildirimi için gerekli — poll-orders'ta kaydedilir)
-  ebayLineItemId    String?
+  ebayLineItemId     String?
   // TrackCaptain'dan alınıp eBay'e yüklenen geçerli takip
-  trackingNumber    String?
-  carrierCode       String?   // usps | fedex
-  shippedAt         DateTime?
+  trackingNumber     String?
+  carrierCode        String? // usps | fedex
+  shippedAt          DateTime?
   cancellationReason String?
-  verifiedAt        DateTime?
+  verifiedAt         DateTime?
   // pending | verified | cancelled | fulfilled
-  fulfillmentStatus String    @default("pending")
+  fulfillmentStatus  String    @default("pending")
 
   // ─── Managed Fulfillment (admin kaynaklı: biz Amazon'dan alırız) ───────────
   // Akış: awaiting_admin → awaiting_order_payment → awaiting_tracking_payment → completed
-  managedStatus     String?
+  managedStatus        String?
   // eBay'den çekilen alıcı kargo adresi (PII — SADECE admin görür, Amazon'dan almak için)
-  shipToName        String?
-  shipToLine1       String?
-  shipToLine2       String?
-  shipToCity        String?
-  shipToState       String?
-  shipToZip         String?
-  shipToCountry     String?
-  shipToPhone       String?
+  shipToName           String?
+  shipToLine1          String?
+  shipToLine2          String?
+  shipToCity           String?
+  shipToState          String?
+  shipToZip            String?
+  shipToCountry        String?
+  shipToPhone          String?
   // Admin girer: Amazon ürün maliyeti + markup + Amazon'dan aldığı takip no
-  sourceCostUsd     Float?
-  markupUsd         Float?
-  amazonTrackingNo  String?
+  sourceCostUsd        Float?
+  markupUsd            Float?
+  amazonTrackingNo     String?
   // Kullanıcı ödemeleri (cüzdandan)
   // Eklentiyle otomatik sipariş (kullanıcının KENDİ Amazon hesabı)
   // queued | placing | placed | failed
-  autoOrderStatus   String?
-  autoOrderError    String?
-  amazonOrderId     String?
-  autoOrderedAt     DateTime?
-  orderChargePaidAt    DateTime?  // sipariş maliyeti + markup ödendi
-  trackingChargePaidAt DateTime?  // takip ücreti ödendi → takip no reveal
+  autoOrderStatus      String?
+  autoOrderError       String?
+  amazonOrderId        String?
+  autoOrderedAt        DateTime?
+  orderChargePaidAt    DateTime? // sipariş maliyeti + markup ödendi
+  trackingChargePaidAt DateTime? // takip ücreti ödendi → takip no reveal
   // Sipariş botu: siparişten önce cüzdandan ayrılan tutar (gerçek tutarla sonra eşitlenir)
   botReservedUsd       Float?
   botClaimedAt         DateTime?
   // Auto order (bot) v2: ödeme sayfasında görülen GERÇEK toplam (sitenin para birimi)
-  botMarket            String?   // US | UK
+  botMarket            String? // US | UK
   botTotalLocal        Float?
-  botCurrency          String?   // USD | GBP
+  botCurrency          String? // USD | GBP
   // Stok kontrol hatası (ürüne >24 sa bakılmamış) yüzünden farkı şirket ödedi (USD)
   botAbsorbedUsd       Float?
   // Sipariş verildi ama müşteriden ücret çekilemedi (bakiye yetersiz): tahsil edilecek tutar (USD).
@@ -510,17 +510,17 @@ model Order {
   // Kayıp sipariş avı: son arama zamanı + sonuç (found | missing | error)
   lostHuntAt           DateTime?
   lostHuntResult       String?
-  lostHuntTries        Int       @default(0)
+  lostHuntTries        Int            @default(0)
   // eBay alıcı kullanıcı adı — "paket gelmedi" mesajını doğru siparişe bağlamak için
   buyerUsername        String?
   // Teslim fotoğrafı araması kaç kez boş döndü (3'te bırakılır)
-  deliveryPhotoTries   Int       @default(0)
+  deliveryPhotoTries   Int            @default(0)
   deliveryPhoto        DeliveryPhoto?
 
-  createdAt         DateTime  @default(now())
+  createdAt DateTime @default(now())
 
   listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId],    references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // Çift sipariş koruması — DB seviyesinde UNIQUE (userId, ebayOrderId).
   // Webhook + poll-orders aynı siparişi yakalasa bile fiziksel olarak iki kez yazılamaz
@@ -574,7 +574,7 @@ model VerificationToken {
 model AutoUploadLog {
   id               String   @id @default(cuid())
   userId           String
-  status           String   // success | partial | failed
+  status           String // success | partial | failed
   productsUploaded Int      @default(0)
   productsSkipped  Int      @default(0)
   productsChecked  Int      @default(0)
@@ -599,19 +599,19 @@ model DepotProduct {
   ebayFeeRate         Float     @default(0.136)
   calculatedEbayPrice Float?
   // Talep + kârlılık + rekabetçilik sinyalleri
-  soldCount           Int?      // rakip eBay mağazasının sattığı adet (talep kanıtı)
+  soldCount           Int? // rakip eBay mağazasının sattığı adet (talep kanıtı)
   // Rakipte EN SON gözlenen satış anı (Radar snapshot deltasından) — oto
   // yüklemenin "son X günde satılmış" filtresi bunu kullanır (sıcak ürün).
   lastSoldAt          DateTime?
-  competitorPrice     Float?    // rakibin eBay satış fiyatı (rekabetçilik için)
-  projectedProfit     Float?    // ekleme-anı net kâr (repricer)
-  projectedMarginPct  Float?    // ekleme-anı net marj
+  competitorPrice     Float? // rakibin eBay satış fiyatı (rekabetçilik için)
+  projectedProfit     Float? // ekleme-anı net kâr (repricer)
+  projectedMarginPct  Float? // ekleme-anı net marj
   rankScore           Float     @default(0) // dağıtım sırası: kâr × talep × rekabetçilik
   lastScrapedAt       DateTime?
   status              String    @default("active")
   createdAt           DateTime  @default(now())
 
-  distributions   ProductDistribution[]
+  distributions ProductDistribution[]
 
   @@index([status, rankScore])
   @@index([status, category])
@@ -626,7 +626,7 @@ model DepotProduct {
 model AmazonAutoUploadLog {
   id               String   @id @default(cuid())
   userId           String
-  status           String   // success | partial | failed
+  status           String // success | partial | failed
   productsUploaded Int      @default(0)
   productsSkipped  Int      @default(0)
   productsChecked  Int      @default(0)
@@ -640,7 +640,7 @@ model AmazonAutoUploadLog {
 model AmazonAccount {
   id                         String    @id @default(cuid())
   userId                     String
-  sellerId                   String    // Amazon Seller ID (SP-API)
+  sellerId                   String // Amazon Seller ID (SP-API)
   // Hesabın pazarı — bağlanırken SP-API getMarketplaceParticipations ile OTOMATİK tespit
   // us | uk | ae | sa
   market                     String    @default("us")
@@ -677,7 +677,7 @@ model AmazonAccount {
 model AmazonTrialHistory {
   id       String   @id @default(cuid())
   sellerId String   @unique // global tekil — bu hesap zaten deneme kullandı mı?
-  userId   String?  // denemeyi ilk kullanan hesap (bilgi/iz amaçlı, FK değil)
+  userId   String? // denemeyi ilk kullanan hesap (bilgi/iz amaçlı, FK değil)
   usedAt   DateTime @default(now())
 
   @@index([userId])
@@ -719,7 +719,7 @@ model AmazonDepotProduct {
   // Radar'ın AliExpress'te aradığı ürün terimi (sinyalden çıkarılan)
   searchQuery        String?
   // Radar
-  radarScore         Int?      // 0-100
+  radarScore         Int? // 0-100
   // hot | normal | dead
   pollTier           String    @default("normal")
   // active | paused | rejected
@@ -736,7 +736,7 @@ model AmazonDepotProduct {
   lastScrapedAt      DateTime?
   createdAt          DateTime  @default(now())
 
-  listings AmazonListing[]
+  listings         AmazonListing[]
   suppliers        ProductSupplier[]
   sourcingRequests SupplierSourcingRequest[]
 
@@ -758,9 +758,9 @@ model AmazonListing {
   productId       String
   // us | uk | ae | sa — hesabın pazarı
   market          String   @default("us")
-  asin            String?  // yayınlandıktan sonra dönen ASIN
+  asin            String? // yayınlandıktan sonra dönen ASIN
   sku             String?
-  salePrice       Float?   // yerel para (pazarın birimi)
+  salePrice       Float? // yerel para (pazarın birimi)
   currentQty      Int      @default(2)
   publishStage    String?
   lastError       String?
@@ -773,39 +773,39 @@ model AmazonListing {
   amazonAccount AmazonAccount      @relation(fields: [amazonAccountId], references: [id], onDelete: Cascade)
   product       AmazonDepotProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
 
+  orders AmazonOrder[]
+
   @@unique([amazonAccountId, productId])
   @@index([userId])
   @@index([status])
-
-  orders AmazonOrder[]
 }
 
 // ─── Amazon siparişleri + takip kodu senkronu ─────────────────────────────────
 model AmazonOrder {
-  id              String   @id @default(cuid())
-  userId          String
-  amazonAccountId String?
-  listingId       String?
+  id               String    @id @default(cuid())
+  userId           String
+  amazonAccountId  String?
+  listingId        String?
   // Amazon sipariş kimliği (SP-API getOrders'tan)
-  amazonOrderId   String   @unique
-  market          String   @default("us")
-  soldPrice       Float?
-  qty             Int      @default(1)
+  amazonOrderId    String    @unique
+  market           String    @default("us")
+  soldPrice        Float?
+  qty              Int       @default(1)
   // AliExpress tarafı
-  aliOrderId      String?
-  aliTrackingNo   String?  // AliExpress'in verdiği ilk numara (Amazon'da GEÇERSİZ)
+  aliOrderId       String?
+  aliTrackingNo    String? // AliExpress'in verdiği ilk numara (Amazon'da GEÇERSİZ)
   // 17track/AfterShip ile çevrilen GEÇERLİ son-mil numara
   validCarrierCode String?
   validTrackingNo  String?
   // pending | converting | converted | failed
-  trackingStatus  String   @default("pending")
+  trackingStatus   String    @default("pending")
   // unshipped | shipped | delivered | cancelled | risk
-  status          String   @default("unshipped")
+  status           String    @default("unshipped")
   // Sipariş-anı doğrulama (canlı AliExpress stok/fiyat kontrolü)
-  verifyNote      String?
-  verifiedAt      DateTime?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  verifyNote       String?
+  verifiedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   listing AmazonListing? @relation(fields: [listingId], references: [id])
@@ -843,17 +843,17 @@ model ShopifyAccount {
   // OTOMATİK ÜRÜN AKIŞI: açıkken depoya düşen ürünlerden satıcının kurallarına
   // uyanlar birkaç saatte bir mağazaya kendiliğinden yüklenir (worker/jobs/
   // shopify-auto-upload.ts). Günlük adet + paket limiti asla aşılmaz. Varsayılan KAPALI.
-  autoUploadEnabled     Boolean   @default(false)
-  autoUploadDailyLimit  Int       @default(5)
-  autoUploadMinOrders   Int       @default(100) // AliExpress satış adedi (talep kanıtı)
-  autoUploadMinRating   Float     @default(4.5)
-  autoUploadMaxCostUsd  Float     @default(30)  // ürün + kargo maliyeti tavanı
-  autoUploadLastRunAt   DateTime?
-  autoUploadLastResult  String?
+  autoUploadEnabled    Boolean   @default(false)
+  autoUploadDailyLimit Int       @default(5)
+  autoUploadMinOrders  Int       @default(100) // AliExpress satış adedi (talep kanıtı)
+  autoUploadMinRating  Float     @default(4.5)
+  autoUploadMaxCostUsd Float     @default(30) // ürün + kargo maliyeti tavanı
+  autoUploadLastRunAt  DateTime?
+  autoUploadLastResult String?
   // MAĞAZA KURULUMU: satıcının girdileri + önizlenen içerik (uygulama BU içeriği
   // yazar — AI metni önizlemeyle aynı kalsın) ve son uygulama anı
-  storeSetupDraft       Json?
-  storeSetupAppliedAt   DateTime?
+  storeSetupDraft      Json?
+  storeSetupAppliedAt  DateTime?
   // Katalog feed'i için gizli erişim anahtarı (feed URL'i tahmin edilemesin)
   feedToken            String    @unique @default(cuid())
   // Sipariş çekme imleci: son başarılı sipariş senkronu (worker/jobs/shopify-poll-orders)
@@ -874,19 +874,19 @@ model ShopifyAccount {
 // Şirket kuruldu (2026-07-18) → Meta Marketing API (ads_management) artık
 // kullanılabilir. Her Shopify mağazası kendi Meta Business bağlantısına sahiptir.
 model MetaAccount {
-  id                   String    @id @default(cuid())
+  id                   String   @id @default(cuid())
   userId               String
-  shopifyAccountId     String    @unique
+  shopifyAccountId     String   @unique
   // Uzun ömürlü (60 gün) kullanıcı erişim token'ı — ŞİFRELİ, düz metin ASLA
-  accessTokenEncrypted String    @db.Text
+  accessTokenEncrypted String   @db.Text
   tokenExpiresAt       DateTime
-  adAccountId          String    // "act_XXXXXXXXX"
+  adAccountId          String // "act_XXXXXXXXX"
   businessName         String?
-  pageId               String?   // reklam kreatifi için Facebook Page ID
+  pageId               String? // reklam kreatifi için Facebook Page ID
   // Zarar koruması: siparişsiz/zararına harcayan kampanyayı otomatik durdurur
   // (yalnız durdurur — bütçe artırma hiçbir zaman otomatik değil)
-  autoStopLosers       Boolean   @default(true)
-  createdAt            DateTime  @default(now())
+  autoStopLosers       Boolean  @default(true)
+  createdAt            DateTime @default(now())
 
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   shopifyAccount ShopifyAccount @relation(fields: [shopifyAccountId], references: [id], onDelete: Cascade)
@@ -899,39 +899,39 @@ model MetaAccount {
 // Güvenlik: her zaman PAUSED oluşturulur — harcama kullanıcının bilinçli
 // "Aktif Et" tıklamasıyla başlar, asla otomatik değil.
 model MetaCampaign {
-  id             String    @id @default(cuid())
-  userId         String
-  metaAccountId  String
-  listingId      String
-  metaCampaignId String
-  metaAdSetId    String
-  metaAdId       String
-  name           String
+  id                String    @id @default(cuid())
+  userId            String
+  metaAccountId     String
+  listingId         String
+  metaCampaignId    String
+  metaAdSetId       String
+  metaAdId          String
+  name              String
   // PAUSED | ACTIVE | ARCHIVED | error
-  status         String    @default("PAUSED")
-  dailyBudgetUsd Float
-  headline       String?
-  primaryText    String?   @db.Text
-  spendUsd       Float     @default(0)
-  impressions    Int       @default(0)
-  clicks         Int       @default(0)
-  lastSyncAt     DateTime?
-  lastError      String?
+  status            String    @default("PAUSED")
+  dailyBudgetUsd    Float
+  headline          String?
+  primaryText       String?   @db.Text
+  spendUsd          Float     @default(0)
+  impressions       Int       @default(0)
+  clicks            Int       @default(0)
+  lastSyncAt        DateTime?
+  lastError         String?
   // Sistem bu kampanyayı kendisi durdurduysa sebebi (listing_paused = ürün stokta
   // yok/duraklatıldı). Ürün geri gelince YALNIZ bu işaretli olanlar yeniden açılır —
   // kullanıcının elle durdurduğu kampanyaya dokunulmaz.
-  autoPausedReason String?
+  autoPausedReason  String?
   // OPTİMİZASYON (src/lib/meta/optimizer.ts): learning | kill | losing | winning | ok
-  optVerdict       String?
-  optNote          String?
+  optVerdict        String?
+  optNote           String?
   // Kampanya açıldıktan sonra bu ürünün aldığı sipariş sayısı (ürün bazında)
-  ordersAttributed Int       @default(0)
+  ordersAttributed  Int       @default(0)
   // Zarar koruması bu kampanyayı durdurduysa anı ve o andaki harcama — satıcı yeniden
   // açarsa kararına saygı: koruma ancak bu harcamanın üstüne yeni bir eşik kadar
   // daha harcanınca tekrar devreye girer
   lossGuardPausedAt DateTime?
   lossGuardSpendUsd Float?
-  createdAt      DateTime  @default(now())
+  createdAt         DateTime  @default(now())
 
   user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   metaAccount MetaAccount    @relation(fields: [metaAccountId], references: [id], onDelete: Cascade)
@@ -945,7 +945,7 @@ model MetaCampaign {
 // Shopify kanalındaki karşılığı. AmazonListing ile aynı yaşam döngüsü:
 // active | paused | ended; stok/fiyat senkronu worker'larla yürür.
 model ShopifyListing {
-  id               String   @id @default(cuid())
+  id               String    @id @default(cuid())
   userId           String
   shopifyAccountId String
   productId        String
@@ -954,25 +954,25 @@ model ShopifyListing {
   shopifyVariantId String?
   inventoryItemId  String?
   salePrice        Float?
-  currentQty       Int      @default(2)
+  currentQty       Int       @default(2)
   lastError        String?
-  status           String   @default("active")
+  status           String    @default("active")
   // Duraklatıldığı an (stok yok / fiyat sıçraması). Uzun süre (14+ gün) dönmeyen
   // ürün shopify-stock-issues worker'ında arşivlenir. Yeniden açılınca null.
   pausedSince      DateTime?
   // manual = satıcı depodan seçti | auto = otomatik ürün akışı yükledi
   // (günlük otomatik yükleme sayacı bunu sayar)
-  source           String   @default("manual")
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  source           String    @default("manual")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  shopifyAccount ShopifyAccount     @relation(fields: [shopifyAccountId], references: [id], onDelete: Cascade)
-  product        AmazonDepotProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
-  ugcVideos      UgcVideoJob[]
-  adVideos       AdVideoJob[]
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shopifyAccount  ShopifyAccount     @relation(fields: [shopifyAccountId], references: [id], onDelete: Cascade)
+  product         AmazonDepotProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  ugcVideos       UgcVideoJob[]
+  adVideos        AdVideoJob[]
   competitorScans CompetitorAdScan[]
-  metaCampaigns  MetaCampaign[]
+  metaCampaigns   MetaCampaign[]
 
   @@unique([shopifyAccountId, productId])
   @@index([userId])
@@ -1043,22 +1043,22 @@ model AdVideoJob {
 // yayındaki reklamlar (Apify) → en uzun yayında kalanlar + AI özet (hook/açı/teklif).
 // Ücret kredi cüzdanından; tarama teknik olarak patlarsa iade.
 model CompetitorAdScan {
-  id           String    @id @default(cuid())
-  userId       String
-  listingId    String
-  keyword      String
+  id          String    @id @default(cuid())
+  userId      String
+  listingId   String
+  keyword     String
   // scanning | analyzing | completed | failed
-  status       String    @default("scanning")
-  apifyRunId   String?
+  status      String    @default("scanning")
+  apifyRunId  String?
   // Sıralı reklam listesi (en uzun yayında olan önce)
-  ads          Json?
+  ads         Json?
   // AI özet (Türkçe) — AI yoksa null, reklam listesi yine gösterilir
-  analysis     Json?
-  error        String?
-  priceUsd     Float
-  refunded     Boolean   @default(false)
-  createdAt    DateTime  @default(now())
-  completedAt  DateTime?
+  analysis    Json?
+  error       String?
+  priceUsd    Float
+  refunded    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
 
   user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   listing ShopifyListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
@@ -1072,50 +1072,50 @@ model CompetitorAdScan {
 // yalnız sipariş özetini + ortak depo eşlemesini + AliExpress kaynak durumunu tutarız.
 // Bu sayede customers/redact GDPR webhook'unda silinecek müşteri verimiz yoktur.
 model ShopifyOrder {
-  id                String   @id @default(cuid())
-  userId            String
-  shopifyAccountId  String
+  id                         String    @id @default(cuid())
+  userId                     String
+  shopifyAccountId           String
   // Shopify sipariş GID'i (gid://shopify/Order/123) — hesap içinde tekil
-  shopifyOrderId    String
-  name              String   // müşteriye görünen numara (#1001)
-  totalPrice        Float
-  currency          String   @default("USD")
-  financialStatus   String?
-  fulfillmentStatus String?
+  shopifyOrderId             String
+  name                       String // müşteriye görünen numara (#1001)
+  totalPrice                 Float
+  currency                   String    @default("USD")
+  financialStatus            String?
+  fulfillmentStatus          String?
   // [{title, quantity, shopifyProductId, listingId?, depotProductId?}]
-  lineItems         Json
+  lineItems                  Json
   // Sipariş-anı kaynak kontrolü (ortak depo verisinden): ok | ali_stock_risk | unlinked
-  sourcingStatus    String   @default("ok")
+  sourcingStatus             String    @default("ok")
   // Eşleşen kalemlerin AliExpress maliyeti (ürün+kargo, adetle çarpılı toplam)
-  aliCostUsd        Float?
+  aliCostUsd                 Float?
   // STOK SORUNU: sipariş geldiğinde tedarikçide stok yoksa açılır.
   // open | contacted | manual_required | resolved | restocked | refunding | refunded
   // | auto_refunded | refund_failed
   // Satıcı süre (stockIssueDeadline) içinde seçim yapmazsa sistem iade eder.
-  stockIssueStatus   String?
-  stockIssueDeadline DateTime?
-  stockIssueError    String?
+  stockIssueStatus           String?
+  stockIssueDeadline         DateTime?
+  stockIssueError            String?
   // OTOMATİK SİPARİŞ (CJ) — null: değerlendirilmedi
   // pending | placing | awaiting_balance | loss_review | placed | shipped | manual | failed | unknown
-  autoFulfillStatus  String?
-  autoFulfillError   String?
+  autoFulfillStatus          String?
+  autoFulfillError           String?
   // Son otomatik sipariş işleminin zamanı ("placing" kapısı / takip kontrolü) —
   // takılı kalanları ve sırayı bulmak için (updatedAt'i sipariş senkronu da yeniler)
-  autoFulfillAttemptAt DateTime?
-  cjOrderId          String?
+  autoFulfillAttemptAt       DateTime?
+  cjOrderId                  String?
   // CJ sipariş numarası denemesi (LA-<id>[-n]) — CJ siparişi silinince/iptal olunca artar
-  cjOrderAttempt     Int      @default(0)
+  cjOrderAttempt             Int       @default(0)
   // Zarar koruması: tespit edilen zarar (USD, pozitif) ve satıcının onayladığı zarar.
   // Onay TUTARA bağlıdır — gerçek zarar belirgin büyük çıkarsa satıcıya yeniden sorulur.
   autoFulfillLossUsd         Float?
   autoFulfillApprovedLossUsd Float?
   // Satıcının bakiyesinden düşülen tutar (CJ tutarı + hizmet payı); iade edilince null
-  fulfillChargedUsd  Float?
-  trackingNumber     String?
-  trackingCompany    String?
-  shopifyCreatedAt  DateTime
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  fulfillChargedUsd          Float?
+  trackingNumber             String?
+  trackingCompany            String?
+  shopifyCreatedAt           DateTime
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
 
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   shopifyAccount ShopifyAccount @relation(fields: [shopifyAccountId], references: [id], onDelete: Cascade)
@@ -1134,7 +1134,7 @@ model CreditTransaction {
   amountUsd Float
   // topup | tracking_conversion | refund
   type      String
-  refId     String?  // ör. AmazonOrder.id
+  refId     String? // ör. AmazonOrder.id
   note      String?
   createdAt DateTime @default(now())
 
@@ -1162,14 +1162,14 @@ model ProductDistribution {
 // Kupon kullanılınca kullanıcının referralRewardDays bakiyesine bonus gün ekler.
 // (Sosyal medyada "ILK50" gibi kodlar paylaşılır.)
 model Coupon {
-  id          String    @id @default(cuid())
-  code        String    @unique
-  rewardDays  Int                              // kullanıcıya eklenen bonus gün
-  maxUses     Int?                             // null = sınırsız
-  usedCount   Int       @default(0)
-  expiresAt   DateTime?
-  active      Boolean   @default(true)
-  createdAt   DateTime  @default(now())
+  id         String    @id @default(cuid())
+  code       String    @unique
+  rewardDays Int // kullanıcıya eklenen bonus gün
+  maxUses    Int? // null = sınırsız
+  usedCount  Int       @default(0)
+  expiresAt  DateTime?
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
 
   redemptions CouponRedemption[]
 }
@@ -1191,11 +1191,11 @@ model CouponRedemption {
 // biterse tracking dönüşümü yapılamaz → sipariş geçerli kargosuz kalır → eBay riski.
 model AdminNotification {
   id        String   @id @default(cuid())
-  type      String   // balance_empty | balance_low | ...
+  type      String // balance_empty | balance_low | ...
   title     String
   message   String
-  userId    String?  // ilgili kullanıcı (varsa)
-  userEmail String?  // hızlı gösterim için anlık kopya
+  userId    String? // ilgili kullanıcı (varsa)
+  userEmail String? // hızlı gösterim için anlık kopya
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
 
@@ -1213,26 +1213,26 @@ model AdminNotification {
 
 // ─── Bir import çalışması (mağaza başına; ilerleme + sayaçlar + devam imleci) ──
 model ListingImport {
-  id            String    @id @default(cuid())
-  userId        String
-  ebayAccountId String
+  id                String    @id @default(cuid())
+  userId            String
+  ebayAccountId     String
   // pending | fetching | matching | completed | failed | cancelled
-  status        String    @default("pending")
+  status            String    @default("pending")
   // Hangi eBay kaynağından çekildi: getmyebayselling | getsellerlist | feed | inventory
-  source        String    @default("getmyebayselling")
+  source            String    @default("getmyebayselling")
   // Sayaçlar
-  totalListings     Int @default(0)
-  processedListings Int @default(0)
-  confirmedCount    Int @default(0)
-  reviewCount       Int @default(0)
-  unmatchedCount    Int @default(0)
+  totalListings     Int       @default(0)
+  processedListings Int       @default(0)
+  confirmedCount    Int       @default(0)
+  reviewCount       Int       @default(0)
+  unmatchedCount    Int       @default(0)
   // Devam edebilir sayfalama imleci (çekme yarıda kesilirse buradan sürer)
-  pageCursor    Int?
-  totalPages    Int?
-  error         String?
-  startedAt     DateTime?
-  finishedAt    DateTime?
-  createdAt     DateTime  @default(now())
+  pageCursor        Int?
+  totalPages        Int?
+  error             String?
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  createdAt         DateTime  @default(now())
 
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   ebayAccount EbayAccount @relation(fields: [ebayAccountId], references: [id], onDelete: Cascade)
@@ -1243,11 +1243,11 @@ model ListingImport {
 
 // ─── İçe aktarılan tek bir eBay ilanı + eşleşme kararı + takip kontrolü ───────
 model ImportedListing {
-  id            String @id @default(cuid())
+  id            String  @id @default(cuid())
   userId        String
   ebayAccountId String
   // eBay tarafı (GetMyeBaySelling / GetSellerList'ten)
-  ebayItemId    String  // eBay ItemID (mağaza içinde benzersiz)
+  ebayItemId    String // eBay ItemID (mağaza içinde benzersiz)
   ebaySku       String? // satıcının SKU'su — ASIN buradan ayıklanır
   title         String?
   price         Float?
@@ -1257,17 +1257,17 @@ model ImportedListing {
   ebaySite      String  @default("EBAY_US")
 
   // ── Eşleştirme (SIFIR HATA motoru) ──
-  detectedAsin   String? // SKU'dan ya da Amazon başlık aramasından bulunan ASIN (yoksa null)
-  amazonMarket   String  @default("US")
+  detectedAsin    String? // SKU'dan ya da Amazon başlık aramasından bulunan ASIN (yoksa null)
+  amazonMarket    String    @default("US")
   // confirmed | review | unmatched | pending | searching
   // searching → SKU'da ASIN yok; başlıkla Amazon'da aranıyor (ScanRequest kind "keyword")
-  matchStatus    String  @default("pending")
-  matchConfidence Float  @default(0)
-  matchReason    String?
+  matchStatus     String    @default("pending")
+  matchConfidence Float     @default(0)
+  matchReason     String?
   // Başlıktan türetilen Amazon arama sorgusu (ScanRequest.value ile birebir aynı) + aramanın
   // kuyruğa alındığı an. searchedAt: aynı ilan 7 günde en fazla bir kez yeniden aranır.
-  searchQuery    String?
-  searchedAt     DateTime?
+  searchQuery     String?
+  searchedAt      DateTime?
 
   // ── Takip kontrolü ──
   // confirmed (sıfır hata) olunca takip OTOMATİK açılır (enableTracking); "review" ilanlar
@@ -1280,9 +1280,9 @@ model ImportedListing {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  ebayAccount   EbayAccount  @relation(fields: [ebayAccountId], references: [id], onDelete: Cascade)
-  linkedProduct Product?     @relation(fields: [linkedProductId], references: [id], onDelete: SetNull)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ebayAccount   EbayAccount @relation(fields: [ebayAccountId], references: [id], onDelete: Cascade)
+  linkedProduct Product?    @relation(fields: [linkedProductId], references: [id], onDelete: SetNull)
 
   // Aynı ilan iki kez içe aktarılmasın (idempotent re-import)
   @@unique([ebayAccountId, ebayItemId])
@@ -1326,19 +1326,19 @@ model ProductSupplier {
 
 // CJ'ye "bu ürünü bul" (sourcing) talepleri — ürün başına sağlayıcı başına bir talep.
 model SupplierSourcingRequest {
-  id                String   @id @default(cuid())
+  id                String    @id @default(cuid())
   depotProductId    String
-  provider          String   @default("cj")
+  provider          String    @default("cj")
   externalRequestId String?
   // queued (satıcı istedi, gönderilecek) | pending | found | failed | submit_failed
-  status            String   @default("pending")
+  status            String    @default("pending")
   failReason        String?
   // Satıcının "Request sourcing" tıklamasıyla mı açıldı (yoksa sistem otomatik)
   requestedByUserId String?
   // CJ'ye son gönderim anı — günlük gönderim limiti buna göre sayılır
   submittedAt       DateTime?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   depotProduct AmazonDepotProduct @relation(fields: [depotProductId], references: [id], onDelete: Cascade)
 
@@ -1623,7 +1623,6 @@ model TrainingVideo {
   @@index([platform, sortOrder])
 }
 
-
 /// Operasyon ayarları + durum (anahtar → JSON): ZIP listeleri, bot nabzı, uyarı tekrar-önleme, ScrapingBee yedek modu.
 model OpsSetting {
   key       String   @id
@@ -1640,6 +1639,8 @@ model ScannerAgent {
   // US | UK
   market     String    @default("US")
   vds        String?
+  // Kaptan → Sunucular (KaptanServer.id); vds eski serbest metin, geriye uyum için kalır
+  serverId   String?
   keyHash    String    @unique
   keyHint    String
   // active | captcha | resting | disabled
@@ -1678,4 +1679,143 @@ model ScanRequest {
 
   @@unique([kind, market, value])
   @@index([kind, market, status, createdAt])
+}
+
+/// Kaptan Paneli → Sunucular. Şifre/erişim bilgisi ASLA tutulmaz.
+model KaptanServer {
+  id         String   @id @default(cuid())
+  name       String
+  ip         String?
+  provider   String?
+  // Aylık ücret (USD, kuruş yok: tam dolar)
+  monthlyUsd Int?
+  note       String?
+  // active | closed
+  status     String   @default("active")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([status])
+}
+
+/// Kaptan Paneli → Harcamalar. paidBy=self ise iade bekler.
+model KaptanExpense {
+  id          String    @id @default(cuid())
+  userId      String
+  amountUsd   Decimal   @db.Decimal(10, 2)
+  description String
+  // self | company
+  paidBy      String
+  // vds | chatgpt | proxy | other
+  kind        String
+  spentOn     DateTime
+  serverId    String?
+  // pending_refund | refunded | rejected | company
+  status      String
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, spentOn])
+  @@index([userId, spentOn])
+}
+
+/// Kaptan Paneli → Görevler. Sistem izlemesinden otomatik (dedupeKey) ya da admin elle açar.
+model KaptanTask {
+  id         String    @id @default(cuid())
+  // Aynı sorun için tek açık görev: ör. "agent_down:<agentId>", "server_down:<serverId>", "capacity:stock:US"
+  dedupeKey  String
+  kind       String
+  title      String
+  // "Ne yapmalıyım?" metni
+  howTo      String
+  // normal | urgent
+  priority   String    @default("normal")
+  // open | done | auto_resolved | cancelled
+  status     String    @default("open")
+  note       String?
+  lastCheck  String?
+  openedAt   DateTime  @default(now())
+  closedAt   DateTime?
+  closedById String?
+
+  @@index([status, openedAt])
+  @@index([dedupeKey, status])
+}
+
+/// Kaptan Paneli → Bugün → Günün raporu. Gün = Europe/Istanbul "YYYY-MM-DD".
+model KaptanDailyReport {
+  id              String    @id @default(cuid())
+  userId          String
+  day             String
+  callsTalked     Int       @default(0)
+  salesCount      Int       @default(0)
+  callNotes       String?
+  // 0 | 30 | 60
+  whatsappMinutes Int       @default(0)
+  whatsappReplied Int       @default(0)
+  opsNote         String?
+  percentDone     Int       @default(0)
+  completed       Boolean   @default(false)
+  submittedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([userId, day])
+}
+
+/// Satış havuzu. Telefon havuzda maskeli gösterilir; üstlenen görür.
+model SalesLead {
+  id            String    @id @default(cuid())
+  name          String?
+  phone         String?
+  email         String?
+  // signup | manual | whatsapp | support | other
+  source        String
+  // ebay | etsy | amazon | shopify | general
+  market        String    @default("general")
+  // Müşterinin kendi yazdığı / kayıt bilgisi
+  customerNote  String?
+  // Kaynak kullanıcı (signup) — tekrar eklenmesin
+  sourceUserId  String?   @unique
+  // pool | claimed | appointment | sold | lost
+  status        String    @default("pool")
+  claimedById   String?
+  claimedAt     DateTime?
+  appointmentAt DateTime?
+  remindedAt    DateTime?
+  round         Int       @default(1)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  calls SalesCallLog[]
+
+  @@index([status, createdAt])
+  @@index([claimedById, status])
+  @@index([appointmentAt])
+}
+
+model SalesCallLog {
+  id        String    @id @default(cuid())
+  leadId    String
+  lead      SalesLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  userId    String
+  // no_answer | appointment | sold | not_interested | call_back | wrong_number
+  outcome   String
+  note      String?
+  createdAt DateTime  @default(now())
+
+  @@index([leadId, createdAt])
+  @@index([userId, createdAt])
+}
+
+/// Kaptan AI yardımcı sohbeti (yalnız teşhis, hiçbir şey değiştirmez).
+model KaptanChatMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  // user | assistant
+  role      String
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }

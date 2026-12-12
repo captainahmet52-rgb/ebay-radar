@@ -659,6 +659,20 @@ export const opsWatchQueue = createQueue<OpsWatchJobData, void, string>("ops-wat
   },
 });
 
+// ── kaptan-watch: Kaptan Paneli görev nöbeti (10 dk) + satış bakımı + Telegram takvimi ──
+export interface KaptanWatchJobData {
+  _trigger?: string;
+}
+
+export const kaptanWatchQueue = createQueue<KaptanWatchJobData, void, string>("kaptan-watch", {
+  connection,
+  defaultJobOptions: {
+    attempts: 1,
+    removeOnComplete: { count: 20 },
+    removeOnFail: { count: 50 },
+  },
+});
+
 // ── import-asin-search: SKU'da ASIN olmayan ilanların Amazon başlık araması sonucu ─
 // (10 dk) biten aramaları ilanlara dağıtır; eski "unmatched" ilanları kademeli aramaya alır.
 export interface ImportAsinSearchJobData {

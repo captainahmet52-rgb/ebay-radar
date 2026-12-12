@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, ExternalLink, Hand, Loader2, RotateCcw, Undo2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { hoursSince } from "@/lib/kaptan/day";
+import { ORDER_OVERDUE_HOURS } from "@/lib/kaptan/tasks-measure";
 
 export interface KaptanOrder {
   id: string;
@@ -253,6 +255,10 @@ function OrderCard({ o, onChanged }: { o: KaptanOrder; onChanged: (msg: string) 
   const sym = SYMBOL[o.currency] ?? "";
   const canClaim = ["failed", "escalated", "no_price"].includes(o.status.key);
   const showAddress = o.shipTo && (o.lockedByMe || o.status.key === "check");
+  // Henüz Amazon'da verilmemiş sipariş ne kadardır bekliyor?
+  const waiting = !o.amazonOrderId && !o.trackingNumber && o.status.key !== "cancelled";
+  const waitedHours = waiting ? hoursSince(new Date(o.createdAt), new Date()) : 0;
+  const lateHours = waitedHours - ORDER_OVERDUE_HOURS;
 
   async function act(action: "retry" | "claim" | "release", doneMsg: string) {
     setBusy(true);
@@ -278,6 +284,14 @@ function OrderCard({ o, onChanged }: { o: KaptanOrder; onChanged: (msg: string) 
         <div className="flex flex-wrap items-center gap-2 mb-1">
           <span className={cn("text-[11px] font-bold px-2 py-0.5 rounded-full border", TONE[o.status.tone])}>{o.status.label}</span>
           <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">{o.market}</span>
+          {waiting && lateHours >= 0 && (
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border border-rose-500/50 bg-rose-500/15 text-rose-200">
+              24 saat geçti ({lateHours} sa gecikme)
+            </span>
+          )}
+          {waiting && lateHours < 0 && (
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">{waitedHours} sa bekliyor</span>
+          )}
           <span className="text-xs text-slate-500">
             #{o.ebayOrderId ?? o.id.slice(-6)} · {new Date(o.createdAt).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" })}
           </span>
