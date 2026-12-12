@@ -32,6 +32,7 @@ import {
   cjSuppliersQueue,
   metaPollCampaignsQueue,
   ebayMessagesQueue,
+  opsWatchQueue,
 } from "@/lib/queues";
 
 export async function setupScheduler(): Promise<void> {
@@ -39,6 +40,12 @@ export async function setupScheduler(): Promise<void> {
   await clearRepeatableJobs(ebayMessagesQueue, "ebay-messages");
   await ebayMessagesQueue.add("ebay-messages", {}, { repeat: { every: 15 * 60 * 1000 } });
   console.log("[scheduler] ebay-messages kuruldu: her 15 dakika");
+
+  // ── ops-watch: her 10 dk nöbet (bot/eklenti/bilgi) + her akşam 21:00 TR özet ──
+  await clearRepeatableJobs(opsWatchQueue, "ops-watch");
+  await opsWatchQueue.add("watch", {}, { repeat: { every: 10 * 60 * 1000 } });
+  await opsWatchQueue.add("summary", {}, { repeat: { pattern: "0 18 * * *" } }); // 18:00 UTC = 21:00 TR
+  console.log("[scheduler] ops-watch kuruldu: 10 dk nöbet + 21:00 özet");
 
   // ── dispatch-polls: her 5 dakika ────────────────────────────────────────────
   await clearRepeatableJobs(dispatchPollsQueue, "dispatch-polls");

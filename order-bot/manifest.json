@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Lean Automation — Sipariş Botu",
-  "version": "1.1.0",
-  "description": "VDS'te 7/24 açık Chrome'da çalışır: 'Siparişi bot versin' diyen müşterilerin eBay siparişlerini şirket Amazon hesabıyla verir, takip numarasını eBay'e yükletir.",
+  "version": "1.2.0",
+  "description": "VDS'te 7/24 açık Chrome'da çalışır: auto order açık müşterilerin eBay siparişlerini şirket Amazon hesabıyla (US + UK) verir, takip numarasını eBay'e yükletir, kayıp siparişleri arar.",
   "permissions": [
     "storage",
     "alarms",
@@ -11,6 +11,7 @@
   ],
   "host_permissions": [
     "https://www.amazon.com/*",
+    "https://www.amazon.co.uk/*",
     "https://leanautomation.pro/*",
     "https://*.media-amazon.com/*",
     "https://*.ssl-images-amazon.com/*",
@@ -31,7 +32,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.amazon.com/*"
+        "https://www.amazon.com/*",
+        "https://www.amazon.co.uk/*"
       ],
       "js": [
         "content/order.js"

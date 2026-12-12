@@ -38,6 +38,7 @@ import { createScraperUsageCheckWorker } from "./jobs/scraper-usage-check";
 import { createListingImportWorker } from "./jobs/listing-import";
 import { createVerifyImportMatchWorker } from "./jobs/verify-import-match";
 import { createEbayMessagesWorker } from "./jobs/ebay-messages";
+import { createOpsWatchWorker } from "./jobs/ops-watch";
 import { createEtsyPhotoProductWorker } from "./jobs/etsy-photo-product";
 import { setupScheduler } from "./scheduler";
 
@@ -77,6 +78,7 @@ const workers: Worker[] = [
   createListingImportWorker(connection),
   createVerifyImportMatchWorker(connection),
   createEbayMessagesWorker(connection),
+  createOpsWatchWorker(connection),
   createEtsyPhotoProductWorker(connection),
 ];
 

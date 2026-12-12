@@ -33,6 +33,8 @@ async function loadState() {
   if (r.scanning) parts.push("Takip taraması sürüyor…");
   else if (last?.error) parts.push(`Son tarama hata: ${last.error}`);
   else if (last?.at) parts.push(`Son tarama ${timeText(Date.parse(last.at))}: ${last.scanned} okundu, ${last.trackingSent} takip${last.photosSaved ? `, ${last.photosSaved} teslim fotoğrafı` : ""}`);
+  const h = r.lastHunt;
+  if (h?.at) parts.push(`Kayıp avı ${timeText(Date.parse(h.at))}: ${h.searched} arandı, ${h.found} bulundu${h.missing ? `, ${h.missing} yok` : ""}${h.error ? ` (durdu: ${h.error})` : ""}`);
   $("taskLine").textContent = parts.join(" · ");
 
   const box = $("log");
@@ -66,6 +68,16 @@ $("scan").addEventListener("click", async () => {
   $("scan").disabled = false;
   if (r.ok) setMsg(`${r.scanned} sipariş okundu · ${r.trackingSent} takip yüklendi`);
   else setMsg(r.error || "Tarama başarısız", false);
+  await loadState();
+});
+
+$("hunt").addEventListener("click", async () => {
+  $("hunt").disabled = true;
+  setMsg("Kayıp siparişler aranıyor…");
+  const r = await bg({ action: "BOT_HUNT_NOW" });
+  $("hunt").disabled = false;
+  if (r.ok) setMsg(`${r.searched} sipariş arandı · ${r.found} takip bulundu${r.error ? ` · durdu: ${r.error}` : ""}`);
+  else setMsg(r.error || "Arama başarısız", false);
   await loadState();
 });
 

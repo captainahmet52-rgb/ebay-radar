@@ -17,7 +17,7 @@ model User {
   passwordHash         String
   // starter | basic | growth | pro | enterprise
   plan                 String   @default("starter")
-  role                 String   @default("user") // user | admin | supplier
+  role                 String   @default("user") // user | admin | supplier | operator (Kaptan: auto order + eklenti operatörü)
   // Etsy tedarikçisi: hangi katalog kategorisini üretir (ör. "3D", "Crochet")
   supplierCategory     String?
   productLimit         Int      @default(300)    // pakete göre atanır
@@ -231,6 +231,11 @@ model Product {
   // Üst üste başarısız tarama sayısı + son tarama hatası (bayat-veri koruması + gözlem)
   scrapeFailCount     Int       @default(0)
   lastScrapeError     String?
+  // Eklenti stok kontrolü: aynı ürünü iki eklenti almasın diye kısa süreli kira
+  scanLeaseUntil      DateTime?
+  scanLeasedBy        String?
+  // Son taramayı kim yaptı: extension | scrapingbee
+  lastScrapeSource    String?
   createdAt           DateTime  @default(now())
 
   // Amazon ayrıntıları (marka, madde madde özellikler, teknik tablo, yüksek
@@ -361,6 +366,24 @@ model Order {
   // Sipariş botu: siparişten önce cüzdandan ayrılan tutar (gerçek tutarla sonra eşitlenir)
   botReservedUsd       Float?
   botClaimedAt         DateTime?
+  // Auto order (bot) v2: ödeme sayfasında görülen GERÇEK toplam (sitenin para birimi)
+  botMarket            String?   // US | UK
+  botTotalLocal        Float?
+  botCurrency          String?   // USD | GBP
+  // Stok kontrol hatası (ürüne >24 sa bakılmamış) yüzünden farkı şirket ödedi (USD)
+  botAbsorbedUsd       Float?
+  // Sipariş verildi ama müşteriden ücret çekilemedi (bakiye yetersiz): tahsil edilecek tutar (USD).
+  // Ops nöbetçisi bakiye yüklenince çeker; çekilince null olur.
+  botChargeDueUsd      Float?
+  // Botun stok bulduğu teslimat posta kodu (listeden)
+  botZipUsed           String?
+  // Bot/elle: siparişi kim verdi — bot | operator
+  placedBy             String?
+  placedByUserId       String?
+  // Kayıp sipariş avı: son arama zamanı + sonuç (found | missing | error)
+  lostHuntAt           DateTime?
+  lostHuntResult       String?
+  lostHuntTries        Int       @default(0)
   // eBay alıcı kullanıcı adı — "paket gelmedi" mesajını doğru siparişe bağlamak için
   buyerUsername        String?
   // Teslim fotoğrafı araması kaç kez boş döndü (3'te bırakılır)
@@ -379,6 +402,8 @@ model Order {
   // mevcut duplike'leri temizler (en eski kayıt tutulur), sonra index'i kurar.
   @@unique([userId, ebayOrderId])
   @@index([managedStatus])
+  @@index([botClaimedAt])
+  @@index([botChargeDueUsd])
 }
 
 // ─── NextAuth zorunlu tablolar ────────────────────────────────────────────────
@@ -1461,4 +1486,61 @@ model TrainingVideo {
   updatedAt   DateTime @updatedAt
 
   @@index([platform, sortOrder])
+}
+
+
+/// Operasyon ayarları + durum (anahtar → JSON): ZIP listeleri, bot nabzı, uyarı tekrar-önleme, ScrapingBee yedek modu.
+model OpsSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+/// VDS'teki tarama eklentileri (Kaptan Paneli → Eklentiler). Anahtarın yalnız SHA-256 özeti saklanır.
+model ScannerAgent {
+  id         String    @id @default(cuid())
+  name       String
+  // stock | product | asin
+  role       String
+  // US | UK
+  market     String    @default("US")
+  vds        String?
+  keyHash    String    @unique
+  keyHint    String
+  // active | captcha | resting | disabled
+  status     String    @default("active")
+  version    String?
+  lastSeenAt DateTime?
+  lastError  String?
+  captchaAt  DateTime?
+  restUntil  DateTime?
+  // Bugünkü iş sayısı (countDay = UTC gün "YYYY-MM-DD")
+  todayCount Int       @default(0)
+  countDay   String?
+  totalCount Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  @@index([role, market])
+}
+
+/// Ürün verisi (ASIN sayfası) ve ASIN toplayıcı (anahtar kelime araması) iş kuyruğu — Radar doldurur, eklentiler işler.
+model ScanRequest {
+  id          String    @id @default(cuid())
+  // product | keyword
+  kind        String
+  market      String    @default("US")
+  value       String
+  source      String    @default("radar")
+  // pending | leased | done | failed
+  status      String    @default("pending")
+  leasedBy    String?
+  leasedUntil DateTime?
+  attempts    Int       @default(0)
+  result      Json?
+  error       String?
+  createdAt   DateTime  @default(now())
+  doneAt      DateTime?
+
+  @@unique([kind, market, value])
+  @@index([kind, market, status, createdAt])
 }

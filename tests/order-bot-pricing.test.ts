@@ -31,3 +31,57 @@ describe("order bot pricing", () => {
     expect(settle(25.5, 26)).toEqual({ finalChargeUsd: 27, refundUsd: -1.5 });
   });
 });
+
+import { decideCharge, limitForPrice } from "@/lib/order-bot/pricing";
+
+describe("auto order v2 charge decision", () => {
+  const now = new Date("2026-12-12T12:00:00Z");
+  const hoursAgo = (h: number) => new Date(now.getTime() - h * 3600_000);
+
+  it("limit is price + 15% + 1.50", () => {
+    expect(limitForPrice(20)).toBe(24.5);
+  });
+
+  it("charges the real total + fee when within the limit", () => {
+    const d = decideCharge({ totalLocal: 22.1, knownPriceLocal: 20, lastCheckedAt: hoursAgo(1), usdPerLocal: 1, now });
+    expect(d).toMatchObject({ action: "charge", chargeUsd: 23.1, absorbedUsd: 0, rule: "within_limit" });
+  });
+
+  it("escalates to Kaptan when the total is more than 30% over the limit", () => {
+    const d = decideCharge({ totalLocal: 32, knownPriceLocal: 20, lastCheckedAt: hoursAgo(1), usdPerLocal: 1, now });
+    expect(d.action).toBe("escalate");
+  });
+
+  it("we pay the difference when the product was not checked for over 24h", () => {
+    const d = decideCharge({ totalLocal: 27, knownPriceLocal: 20, lastCheckedAt: hoursAgo(30), usdPerLocal: 1, now });
+    expect(d).toMatchObject({ action: "charge", chargeUsd: 25.5, absorbedUsd: 2.5, rule: "stale_check_we_pay" });
+  });
+
+  it("treats a never-checked product as stale", () => {
+    const d = decideCharge({ totalLocal: 27, knownPriceLocal: 20, lastCheckedAt: null, usdPerLocal: 1, now });
+    expect(d).toMatchObject({ rule: "stale_check_we_pay" });
+  });
+
+  it("customer pays the new price when the product was checked recently", () => {
+    const d = decideCharge({ totalLocal: 27, knownPriceLocal: 20, lastCheckedAt: hoursAgo(5), usdPerLocal: 1, now });
+    expect(d).toMatchObject({ action: "charge", chargeUsd: 28, absorbedUsd: 0, rule: "fresh_price_rise" });
+  });
+
+  it("converts UK totals to USD", () => {
+    const d = decideCharge({ totalLocal: 20, knownPriceLocal: 20, lastCheckedAt: hoursAgo(1), usdPerLocal: 1.25, now });
+    expect(d).toMatchObject({ action: "charge", totalUsd: 25, chargeUsd: 26 });
+  });
+});
+
+describe("Kaptan manual placement over the 30% cap", () => {
+  const now = new Date("2026-12-12T12:00:00Z");
+  it("does not escalate and applies the 24h rule", () => {
+    const stale = decideCharge({ totalLocal: 40, knownPriceLocal: 20, lastCheckedAt: null, usdPerLocal: 1, now }, { allowOverCap: true });
+    expect(stale).toMatchObject({ action: "charge", chargeUsd: 25.5, absorbedUsd: 15.5 });
+    const fresh = decideCharge(
+      { totalLocal: 40, knownPriceLocal: 20, lastCheckedAt: new Date(now.getTime() - 3600_000), usdPerLocal: 1, now },
+      { allowOverCap: true }
+    );
+    expect(fresh).toMatchObject({ action: "charge", chargeUsd: 41, absorbedUsd: 0 });
+  });
+});

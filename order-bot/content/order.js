@@ -1,11 +1,12 @@
-// Lean Automation SİPARİŞ BOTU — içerik betiği (amazon.com sayfalarında çalışır).
+// Lean Automation SİPARİŞ BOTU — içerik betiği (amazon.com + amazon.co.uk sayfalarında çalışır).
 // Yalnız background'un bu SEKMEYE verdiği görev varsa bir şey yapar. Adımlar:
 //   address  → /a/addresses/add: alıcı adresini doldur, varsayılan yap, kaydet
-//   buy      → /dp/ASIN: adet 1, "Şimdi Al"
-//   checkout → ödeme sayfası: adres alıcı mı (ad + posta kodu)? toplam sınırın altında mı?
-//              ikisi de tamamsa "Siparişi ver" (bot her zaman kendisi onaylar)
+//   buy      → /dp/ASIN: ürün bu bölgede stokta değilse listedeki SIRADAKİ POSTA KODUNU
+//              "Deliver to"ya girip tekrar bakar; bulunca adet 1, "Şimdi Al"
+//   checkout → ödeme sayfası: adres alıcı mı (ad + posta kodu)? GERÇEK toplamı panele bildir
+//              → panel kurala göre parayı çeker ve izin verirse "Siparişi ver"
 //   thankyou → sipariş numarasını oku → panele bildir
-// Müşteri eklentisindeki autoorder.js'ten türetildi; fark: fiyat sınırı + kesin/belirsiz hata.
+// CAPTCHA'ya DOKUNULMAZ: CAPTCHA sayfası görülürse görev kesin hata ile biter.
 (() => {
   if (window.__laOrderBot) return;
   window.__laOrderBot = true;
@@ -88,6 +89,15 @@
   }
 
   const fail = (error, certain) => send({ action: "BOT_FINISH_TASK", result: { ok: false, error, certain } });
+  /** Sunucu siparişi zaten Kaptan'a döndürdü (fiyat/bakiye) — yalnız görevi kapat. */
+  const handled = (error) => send({ action: "BOT_FINISH_TASK", result: { ok: false, error, handled: true } });
+
+  function isCaptcha() {
+    return Boolean(
+      document.querySelector('form[action*="validateCaptcha"], #captchacharacters') ||
+        /enter the characters you see below|type the characters you see in this image/i.test(pageText().slice(0, 2000))
+    );
+  }
   const update = (patch) => send({ action: "BOT_UPDATE_TASK", patch });
 
   // ── 1) Adres ─────────────────────────────────────────────────────────────────
@@ -98,8 +108,9 @@
     if (!name) return fail("Amazon adres formu açılmadı (giriş yapılmış mı?)");
 
     const country = document.getElementById("address-ui-widgets-countryCode-dropdown-nativeId");
-    if (country && s.country) {
-      selectOption(country, s.country);
+    const countryCode = s.country === "UK" ? "GB" : s.country;
+    if (country && countryCode) {
+      selectOption(country, countryCode);
       await sleep(1200); // ülke değişince form yeniden çizilir
     }
     setValue(document.getElementById("address-ui-widgets-enterAddressFullName"), s.name || "");
@@ -141,15 +152,63 @@
     }
   }
 
-  // ── 2) Ürün sayfası: Şimdi Al ───────────────────────────────────────────────
+  // ── 2) Ürün sayfası: stok yoksa posta kodu değiştir, sonra Şimdi Al ─────────
+  const UNAVAILABLE_RE =
+    /currently unavailable|temporarily out of stock|out of stock|cannot be (?:shipped|dispatched|delivered) to your (?:selected )?(?:delivery )?location|(?:doesn't|does not|can't|cannot) (?:ship|deliver|be delivered) to|not available for (?:delivery|shipping|dispatch) to|isn't available (?:at|in|for)|this item is not available/i;
+
+  function productUnavailable() {
+    if (document.getElementById("outOfStock") || document.getElementById("exports_desktop_undeliverable_buybox")) return true;
+    const box = document.getElementById("desktop_buybox") || document.getElementById("buybox") || document.getElementById("availability");
+    const text = box ? box.innerText : pageText().slice(0, 6000);
+    return UNAVAILABLE_RE.test(text);
+  }
+
+  /** "Deliver to" kutusuna posta kodu girer (Amazon'un kendi konum seçicisi). */
+  async function setDeliveryZip(zip) {
+    const opener = document.getElementById("nav-global-location-popover-link") || document.getElementById("glow-ingress-block");
+    if (!opener) return false;
+    opener.click();
+    const input = await waitFor(() => document.getElementById("GLUXZipUpdateInput"), 8000);
+    if (!input) return false;
+    setValue(input, zip);
+    const apply =
+      document.querySelector("#GLUXZipUpdate input") ||
+      document.querySelector('#GLUXZipUpdate [type="submit"]') ||
+      document.getElementById("GLUXZipUpdate");
+    if (!apply) return false;
+    apply.click();
+    await sleep(2500);
+    const done = document.querySelector(
+      '#GLUXConfirmClose, input[name="glowDoneButton"], .a-popover-footer #GLUXConfirmClose-announce, button[name="glowDoneButton"]'
+    );
+    if (done) done.click();
+    await sleep(1500);
+    return true;
+  }
+
   async function doBuy(task) {
-    banner("Ürün sayfası — 'Şimdi Al' tıklanıyor");
+    await waitFor(() => document.getElementById("buy-now-button") || document.getElementById("availability") || document.getElementById("outOfStock"), 12000);
+    const buyBtn = document.getElementById("buy-now-button");
+    if (!buyBtn || productUnavailable()) {
+      const zips = Array.isArray(task.zips) ? task.zips : [];
+      const i = task.zipIndex || 0;
+      if (i < zips.length) {
+        const zip = zips[i];
+        banner(`Bu bölgede stokta yok — posta kodu ${zip} deneniyor (${i + 1}/${zips.length})`, "warn");
+        await update({ zipIndex: i + 1, zipUsed: zip });
+        const ok = await setDeliveryZip(zip);
+        if (!ok) return fail(`Posta kodu kutusu açılamadı (${zip}) — sipariş verilmedi`, true);
+        location.reload();
+        return;
+      }
+      const tried = zips.length ? ` (denenen posta kodları: ${zips.join(", ")})` : " (posta kodu listesi boş)";
+      return fail(`Ürün stokta değil / bu adrese gönderilemiyor${tried}`, true);
+    }
+    banner(task.zipUsed ? `Posta kodu ${task.zipUsed}'de stokta ✓ — 'Şimdi Al'` : "Ürün sayfası — 'Şimdi Al' tıklanıyor");
     const qty = document.getElementById("quantity");
     if (qty) selectOption(qty, "1");
-    const buy = await waitFor(() => document.getElementById("buy-now-button"));
-    if (!buy) return fail("'Şimdi Al' butonu yok — ürün stokta değil ya da satıcı seçimi gerekiyor");
     await update({ step: "checkout" });
-    buy.click();
+    buyBtn.click();
   }
 
   // ── 3) Ödeme sayfası: adres + toplam kontrolü, sonra sipariş ────────────────
@@ -160,10 +219,10 @@
     return Boolean(name && zip && text.includes(name) && text.includes(zip));
   }
 
-  /** Ödeme sayfasındaki sipariş toplamı (USD). Okunamazsa null — o zaman sipariş VERİLMEZ. */
+  /** Ödeme sayfasındaki sipariş toplamı (sitenin para birimi: $ ya da £). Okunamazsa null — o zaman sipariş VERİLMEZ. */
   function readOrderTotal() {
     const money = (t) => {
-      const m = String(t || "").match(/\$\s?([\d,]+\.\d{2})/);
+      const m = String(t || "").match(/[$£]\s?([\d,]+\.\d{2})/);
       return m ? Number(m[1].replace(/,/g, "")) : null;
     };
     const el = document.querySelector(
@@ -171,32 +230,39 @@
     );
     const fromEl = el ? money(el.textContent) : null;
     if (fromEl) return fromEl;
-    const m = pageText().match(/order total[:\s]*\$\s?([\d,]+\.\d{2})/i);
+    const m = pageText().match(/order total[:\s]*[$£]\s?([\d,]+\.\d{2})/i);
     return m ? Number(m[1].replace(/,/g, "")) : null;
   }
 
   async function doCheckout(task) {
-    await waitFor(() => /place your order/i.test(pageText()), 20000);
+    await waitFor(() => /place your order|buy now|place order/i.test(pageText()), 20000);
     if (!addressLooksRight(task)) {
       return fail(`Teslimat adresi alıcı değil (${task.shipTo.name}, ${task.shipTo.zip}) — sipariş verilmedi`, true);
     }
+    if (/cannot be (?:shipped|dispatched|delivered) to|(?:doesn't|does not) (?:ship|deliver) to/i.test(pageText())) {
+      return fail("Ödeme sayfası: ürün alıcının adresine gönderilemiyor — sipariş verilmedi", true);
+    }
     const total = await waitFor(readOrderTotal, 10000);
     if (!total) return fail("Ödeme sayfasında toplam okunamadı — sipariş verilmedi", true);
-    if (total > task.maxAmazonTotalUsd) {
-      return fail(
-        `Amazon toplamı $${total.toFixed(2)} > sınır $${task.maxAmazonTotalUsd.toFixed(2)} (fiyat yükselmiş) — sipariş verilmedi`,
-        true
-      );
-    }
     const btn = await waitFor(() =>
       document.querySelector(
         '#submitOrderButtonId input, input[name="placeYourOrder1"], #placeYourOrder input, #bottomSubmitOrderButtonId input, #turbo-checkout-pyo-button'
       )
     );
     if (!btn) return fail("'Siparişi ver' butonu bulunamadı", true);
-    banner(`Adres ✓ Toplam $${total.toFixed(2)} ✓ — sipariş veriliyor…`);
+
+    // Önce gör, sonra çek: panel kurala göre parayı çeker; izin yoksa BASMA
+    banner(`Toplam ${task.currency === "GBP" ? "£" : "$"}${total.toFixed(2)} — panelden onay bekleniyor…`);
+    const charge = await send({ action: "BOT_CHARGE", totalLocal: total, zipUsed: task.zipUsed || null });
+    if (!charge || !charge.ok) return fail(`Panel ücreti çekemedi: ${(charge && charge.error) || "bağlantı hatası"} — sipariş verilmedi`, true);
+    if (!charge.allow) {
+      banner(`Bot vermedi: ${charge.reason} → Kaptan'a düştü`, "warn");
+      return handled(`Kaptan'a düştü: ${charge.reason}`);
+    }
+
+    banner(`Adres ✓ Ücret çekildi ✓ — sipariş veriliyor…`);
     // Önce kaydet, sonra tıkla: tıklamadan sonra bir şey olursa sonuç "belirsiz" sayılır
-    await update({ step: "placing", totalUsd: total });
+    await update({ step: "placing", totalLocal: total });
     btn.click();
     // Turbo (açılır pencere) ödemede sayfa değişmeyebilir: numara aynı sayfada çıkarsa oku
     await sleep(25000);
@@ -219,12 +285,16 @@
     const res = await send({ action: "BOT_GET_TASK" });
     const task = res && res.task;
     if (!task) return;
+    if (isCaptcha()) {
+      banner("Amazon CAPTCHA gösterdi — bot dokunmaz, insan bakmalı", "error");
+      return fail("Amazon CAPTCHA gösterdi (bot çözmez) — VDS'e bağlanıp elle çözün", task.step !== "placing");
+    }
     const isThankYou = /thankyou|thank-you/i.test(path);
     if (isThankYou && task.step === "placing") return doThankYou();
     if (task.step === "address" && path.includes("/a/addresses/add")) return doAddress(task);
     if (task.step === "address_submitted" && !path.includes("/a/addresses/add")) {
       await update({ step: "buy" });
-      location.href = `https://www.amazon.com/dp/${encodeURIComponent(task.asin)}?th=1&psc=1`;
+      location.href = `${location.origin}/dp/${encodeURIComponent(task.asin)}?th=1&psc=1`;
       return;
     }
     if (task.step === "buy" && /\/dp\/|\/gp\/product\//.test(path)) return doBuy(task);

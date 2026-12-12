@@ -1,14 +1,17 @@
 // Lean Automation — SİPARİŞ BOTU (arka plan)
 //
-// VDS'te 7/24 açık Chrome'da, ŞİRKETİN Amazon hesabı açıkken çalışır. Müşteri
-// panelde "Siparişi bot versin" demişse:
-//   1) Her dakika panelden sıradaki siparişi ister (sunucu müşterinin cüzdanından
-//      Amazon tutarı + $1 provizyon ayırır).
-//   2) Amazon'da alıcı adresini ekler (varsayılan yapar) → ürün "Şimdi Al" →
-//      ödeme sayfasında adresi ve TOPLAMI kontrol eder → sınırın altındaysa
-//      siparişi verir → sipariş no + toplamı panele bildirir.
-//   3) 2 saatte bir "Siparişlerim"i okur, takip numaralarını panele yollar →
-//      panel eBay'e yükler.
+// VDS'te 7/24 açık Chrome'da, ŞİRKETİN Amazon hesapları (amazon.com + amazon.co.uk)
+// açıkken çalışır. Müşteri panelde auto order'ı açmışsa:
+//   1) Her dakika panele nabız gönderir ve boştaysa sıradaki siparişi ister
+//      (para bu aşamada ÇEKİLMEZ).
+//   2) Amazon'da alıcı adresini ekler (varsayılan yapar) → ürün stokta değilse
+//      listedeki posta kodlarını sırayla dener → "Şimdi Al" → ödeme sayfasında
+//      GERÇEK toplamı panele bildirir → panel kurala göre parayı çeker → izin
+//      verirse siparişi verir → sipariş no'yu panele bildirir.
+//   3) 2 saatte bir "Siparişlerim"i (US + UK) okur, takip numaralarını panele
+//      yollar → panel eBay'e yükler.
+//   4) Günde bir kayıp sipariş avı: takibi 3 günü geçen siparişlerin detay
+//      sayfasını tek tek açar.
 //
 // Siparişler SIRAYLA verilir (alıcı adresi varsayılan yapıldığı için paralel alım
 // adresleri karıştırır). Bot anahtarı = admin hesabının eklenti anahtarı.
@@ -19,10 +22,14 @@ const LOG_KEY = "bot_log";
 const SCAN_KEY = "bot_last_scan";
 
 const DEFAULT_SETTINGS = { apiBase: "https://leanautomation.pro", token: "", enabled: false };
-const BASE = "https://www.amazon.com";
+const DOMAINS = { US: "https://www.amazon.com", UK: "https://www.amazon.co.uk" };
+const VERSION = chrome.runtime.getManifest().version;
+const HUNT_KEY = "bot_last_hunt";
 
 const TICK_ALARM = "bot_tick";
 const SCAN_ALARM = "bot_scan";
+const HUNT_ALARM = "bot_hunt";
+const HUNT_MIN = 24 * 60;
 const TICK_MIN = 1;
 const SCAN_MIN = 120;
 const TASK_TIMEOUT_MS = 12 * 60_000; // bir sipariş en fazla 12 dk sürebilir
@@ -38,7 +45,7 @@ async function api(path, method = "GET", body) {
   if (!s.token) throw new Error("Bot anahtarı girilmemiş");
   const res = await fetch(`${s.apiBase.replace(/\/$/, "")}${path}`, {
     method,
-    headers: { Authorization: `Bearer ${s.token}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${s.token}`, "Content-Type": "application/json", "x-bot-version": VERSION },
     body: body ? JSON.stringify(body) : undefined,
   });
   const json = await res.json().catch(() => ({}));
@@ -90,9 +97,13 @@ async function finishTask(result) {
       const r = await api(`/api/order-bot/orders/${task.orderId}`, "POST", {
         action: "placed",
         amazonOrderId: result.amazonOrderId,
-        amazonTotalUsd: typeof task.totalUsd === "number" ? task.totalUsd : null,
+        amazonTotalUsd: null,
       });
       await addLog(`✓ Sipariş verildi ${result.amazonOrderId} · müşteriden $${(r.finalChargeUsd ?? 0).toFixed(2)}`);
+    } else if (result.handled) {
+      // Panel siparişi zaten Kaptan'a döndürdü (fiyat %30+ / bakiye) — ayrıca "failed" bildirilmez
+      await addLog(`→ ${result.error}`);
+      toast(`bot-kaptan-${task.orderId}`, "Sipariş Kaptan'a düştü", result.error || "");
     } else {
       const certain = result.certain ?? !clickedPlace(task);
       await api(`/api/order-bot/orders/${task.orderId}`, "POST", {
@@ -111,25 +122,32 @@ async function finishTask(result) {
 }
 
 async function startTask(t) {
-  const tab = await chrome.tabs.create({ url: `${BASE}/a/addresses/add?ref=la_bot`, active: true });
+  const domain = t.domain || DOMAINS[t.market] || DOMAINS.US;
+  const tab = await chrome.tabs.create({ url: `${domain}/a/addresses/add?ref=la_bot`, active: true });
   await setTask({
     orderId: t.orderId,
     asin: t.asin,
     title: t.title,
     shipTo: t.shipTo,
-    maxAmazonTotalUsd: t.maxAmazonTotalUsd,
+    market: t.market,
+    currency: t.currency,
+    limitLocal: t.limitLocal,
+    zips: Array.isArray(t.zips) ? t.zips : [],
+    zipIndex: 0,
+    zipUsed: null,
     tabId: tab.id,
     step: "address",
     startedAt: Date.now(),
   });
-  await addLog(`→ Sipariş başladı: ${(t.title || t.asin).slice(0, 60)} → ${t.shipTo.name}, ${t.shipTo.zip}`);
+  await addLog(`→ Sipariş başladı (${t.market}): ${(t.title || t.asin).slice(0, 60)} → ${t.shipTo.name}, ${t.shipTo.zip}`);
 }
 
-/** Dakikada bir: askıda görev varsa kapat, yoksa sıradaki siparişi iste. */
+/** Dakikada bir: nabız; askıda görev varsa kapat, yoksa sıradaki siparişi iste. */
 async function tick() {
   const s = await getSettings();
   if (!s.enabled || !s.token) return;
   const task = await getTask();
+  await api("/api/order-bot/heartbeat", "POST", { version: VERSION, busy: Boolean(task) }).catch(() => {});
   if (task) {
     if (Date.now() - task.startedAt > TASK_TIMEOUT_MS) await finishTask({ ok: false, error: "Zaman aşımı (12 dk)" });
     return;
@@ -407,15 +425,15 @@ async function runPhotoTasks(tasks, ordersPath, log) {
   return saved;
 }
 
-async function readOrderHistory() {
-  const tab = await chrome.tabs.create({ url: `${BASE}${ORDERS_PATH}`, active: false });
+async function readOrderHistory(base) {
+  const tab = await chrome.tabs.create({ url: `${base}${ORDERS_PATH}`, active: false });
   try {
     await waitForTabLoad(tab.id);
     const seen = new Set();
     const orders = [];
     for (let page = 0; page < SCAN_MAX_PAGES; page++) {
       if (page > 0) {
-        await chrome.tabs.update(tab.id, { url: `${BASE}${ORDERS_PATH}&startIndex=${page * SCAN_PAGE_SIZE}` });
+        await chrome.tabs.update(tab.id, { url: `${base}${ORDERS_PATH}&startIndex=${page * SCAN_PAGE_SIZE}` });
         await waitForTabLoad(tab.id);
       }
       const list = (await execInTab(tab.id, parseOrdersInPage))?.orders ?? [];
@@ -430,48 +448,133 @@ async function readOrderHistory() {
   }
 }
 
+/** Bir sitenin (US/UK) "Siparişlerim" taraması → takip + teslim fotoğrafı görevleri. */
+async function scanMarket(market) {
+  const orders = await readOrderHistory(DOMAINS[market]);
+  const result = await api("/api/order-bot/scan", "POST", { orders: orders.slice(0, 80), market });
+  let sent = 0;
+  for (const t of result.trackingTasks || []) {
+    try {
+      const tr = await readInTempTab(t.trackingUrl, readTrackingInPage);
+      if (!tr?.found) continue; // henüz kargoya verilmemiş
+      await api(`/api/order-bot/orders/${t.orderId}`, "POST", {
+        action: "tracking",
+        trackingNumber: tr.trackingNumber,
+        carrier: tr.carrier || "",
+      });
+      sent++;
+      await addLog(`Takip eBay'e yüklendi (${market}): ${tr.trackingNumber}`);
+    } catch (err) {
+      await addLog(`Takip hatası (${t.amazonOrderId}): ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  const photos = await runPhotoTasks(result.photoTasks, "/api/order-bot/orders", addLog);
+  return { scanned: orders.length, recovered: result.recovered ?? 0, trackingSent: sent, photosSaved: photos };
+}
+
 async function runScan(trigger) {
   if (scanning) return { ok: false, error: "Tarama zaten sürüyor" };
   const s = await getSettings();
   if (!s.token) return { ok: false, error: "Bot anahtarı girilmemiş" };
   scanning = true;
   try {
-    const orders = await readOrderHistory();
-    const result = await api("/api/order-bot/scan", "POST", { orders: orders.slice(0, 80) });
-    let sent = 0;
-    for (const t of result.trackingTasks || []) {
+    const total = { scanned: 0, recovered: 0, trackingSent: 0, photosSaved: 0 };
+    const errors = [];
+    for (const market of Object.keys(DOMAINS)) {
       try {
-        const tr = await readInTempTab(t.trackingUrl, readTrackingInPage);
-        if (!tr?.found) continue; // henüz kargoya verilmemiş
-        await api(`/api/order-bot/orders/${t.orderId}`, "POST", {
-          action: "tracking",
-          trackingNumber: tr.trackingNumber,
-          carrier: tr.carrier || "",
-        });
-        sent++;
-        await addLog(`Takip eBay'e yüklendi: ${tr.trackingNumber}`);
+        const r = await scanMarket(market);
+        for (const k of Object.keys(total)) total[k] += r[k] || 0;
       } catch (err) {
-        await addLog(`Takip hatası (${t.amazonOrderId}): ${err instanceof Error ? err.message : String(err)}`);
+        errors.push(`${market}: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    const photos = await runPhotoTasks(result.photoTasks, "/api/order-bot/orders", addLog);
-    const summary = { at: new Date().toISOString(), trigger, scanned: orders.length, recovered: result.recovered ?? 0, trackingSent: sent, photosSaved: photos };
+    const summary = { at: new Date().toISOString(), trigger, ...total, ...(errors.length ? { error: errors.join(" · ") } : {}) };
     await chrome.storage.local.set({ [SCAN_KEY]: summary });
-    return { ok: true, ...summary };
-  } catch (err) {
-    const error = err instanceof Error ? err.message : String(err);
-    await chrome.storage.local.set({ [SCAN_KEY]: { at: new Date().toISOString(), trigger, error } });
-    await addLog(`Tarama hatası: ${error}`);
-    return { ok: false, error };
+    if (errors.length) await addLog(`Tarama hatası: ${errors.join(" · ")}`);
+    return { ok: errors.length === 0, ...summary };
   } finally {
     scanning = false;
   }
+}
+
+// ── Kayıp sipariş avı ─────────────────────────────────────────────────────────
+// "Siparişlerim" yalnız son siparişleri gösterir; takibi 3 günü geçen siparişler
+// tek tek SİPARİŞ DETAY sayfasından aranır. CAPTCHA'ya dokunulmaz (görülürse tur durur).
+
+/** Sipariş detay sayfası okuyucusu — enjekte edilir (kendi içinde tam). */
+async function readOrderDetailInPage(orderId) {
+  for (let i = 0; i < 8 && !(document.body?.innerText || "").includes(orderId); i++) {
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  const text = document.body?.innerText || "";
+  if (document.querySelector('form[action*="validateCaptcha"], #captchacharacters')) return { captcha: true };
+  if (/\/ap\/signin/.test(location.pathname)) return { signedOut: true };
+  const found = text.includes(orderId);
+  const trackingUrls = [
+    ...new Set(
+      [...document.querySelectorAll('a[href*="/gp/your-account/ship-track"], a[href*="/progress-tracker/package"]')]
+        .map((a) => a.getAttribute("href"))
+        .filter(Boolean)
+        .map((h) => new URL(h, location.origin).href)
+    ),
+  ];
+  const cancelled = /\b(?:this order (?:has been|was) cancell?ed|order cancell?ed|cancell?ed)\b/i.test(text.slice(0, 3000));
+  return { found, trackingUrls: trackingUrls.slice(0, 5), cancelled };
+}
+
+async function readDetail(url, orderId) {
+  const tab = await chrome.tabs.create({ url, active: false });
+  try {
+    await waitForTabLoad(tab.id);
+    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readOrderDetailInPage, args: [orderId] });
+    return res?.result || null;
+  } finally {
+    chrome.tabs.remove(tab.id).catch(() => {});
+  }
+}
+
+async function runHunt(trigger) {
+  const s = await getSettings();
+  if (!s.token) return { ok: false, error: "Bot anahtarı girilmemiş" };
+  const out = { at: new Date().toISOString(), trigger, searched: 0, found: 0, missing: 0 };
+  for (const market of Object.keys(DOMAINS)) {
+    const { tasks } = await api(`/api/order-bot/hunt?market=${market}`);
+    for (const t of tasks || []) {
+      out.searched++;
+      const report = (outcome, detail) =>
+        api(`/api/order-bot/orders/${t.orderId}`, "POST", { action: "hunt", outcome, detail: detail || null }).catch(() => {});
+      try {
+        const d = await readDetail(`${DOMAINS[market]}/gp/your-account/order-details?orderID=${encodeURIComponent(t.amazonOrderId)}`, t.amazonOrderId);
+        if (!d) { await report("error", "sayfa okunamadı"); continue; }
+        if (d.captcha) { await addLog("Kayıp avı durdu: Amazon CAPTCHA gösterdi (elle çözülmeli)"); out.error = "captcha"; return out; }
+        if (d.signedOut) { await addLog(`Kayıp avı: ${market} Amazon hesabında oturum kapalı`); out.error = "signed_out"; break; }
+        if (!d.found) { out.missing++; await report("missing"); continue; }
+        if (d.cancelled) { await report("cancelled"); continue; }
+        let tracked = false;
+        for (const url of d.trackingUrls) {
+          const tr = await readInTempTab(url, readTrackingInPage).catch(() => null);
+          if (!tr?.found) continue;
+          await api(`/api/order-bot/orders/${t.orderId}`, "POST", { action: "tracking", trackingNumber: tr.trackingNumber, carrier: tr.carrier || "" });
+          tracked = true;
+          break;
+        }
+        if (tracked) { out.found++; await report("found"); await addLog(`Kayıp sipariş bulundu, takip yüklendi: ${t.amazonOrderId}`); }
+        else await report("no_tracking_yet");
+      } catch (err) {
+        await report("error", err instanceof Error ? err.message : String(err));
+      }
+      await new Promise((r) => setTimeout(r, 1500)); // Amazon'u yormamak için
+    }
+  }
+  await chrome.storage.local.set({ [HUNT_KEY]: out });
+  return { ok: true, ...out };
 }
 
 // ── Zamanlayıcılar ─────────────────────────────────────────────────────────────
 function ensureAlarms() {
   chrome.alarms.create(TICK_ALARM, { periodInMinutes: TICK_MIN, delayInMinutes: 1 });
   chrome.alarms.create(SCAN_ALARM, { periodInMinutes: SCAN_MIN, delayInMinutes: 3 });
+  chrome.alarms.create(HUNT_ALARM, { periodInMinutes: HUNT_MIN, delayInMinutes: 30 });
 }
 chrome.runtime.onInstalled.addListener(ensureAlarms);
 chrome.runtime.onStartup.addListener(ensureAlarms);
@@ -479,6 +582,7 @@ chrome.runtime.onStartup.addListener(ensureAlarms);
 chrome.alarms.onAlarm.addListener((alarm) => {
   const run = alarm.name === TICK_ALARM ? tick
     : alarm.name === SCAN_ALARM ? async () => { if ((await getSettings()).enabled) await runScan("alarm"); }
+    : alarm.name === HUNT_ALARM ? async () => { if ((await getSettings()).enabled && !(await getTask())) await runHunt("alarm"); }
     : null;
   if (!run) return;
   run().catch((err) => addLog(`Hata: ${err instanceof Error ? err.message : String(err)}`));
@@ -505,16 +609,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (t) await setTask({ ...t, ...msg.patch });
         return { ok: true };
       }
+      case "BOT_CHARGE": {
+        const t = await mine();
+        if (!t) return { ok: false, error: "görev yok" };
+        const r = await api(`/api/order-bot/orders/${t.orderId}`, "POST", {
+          action: "charge",
+          totalLocal: msg.totalLocal,
+          zipUsed: msg.zipUsed || null,
+        });
+        return { ok: true, allow: Boolean(r.allow), reason: r.reason || null, chargeUsd: r.chargeUsd ?? null };
+      }
       case "BOT_FINISH_TASK": {
         if (await mine()) await finishTask(msg.result);
         return { ok: true };
       }
       case "BOT_STATE": {
-        const d = await chrome.storage.local.get([LOG_KEY, SCAN_KEY]);
-        return { ok: true, task: await getTask(), log: d[LOG_KEY] || [], lastScan: d[SCAN_KEY] || null, scanning };
+        const d = await chrome.storage.local.get([LOG_KEY, SCAN_KEY, HUNT_KEY]);
+        return { ok: true, task: await getTask(), log: d[LOG_KEY] || [], lastScan: d[SCAN_KEY] || null, lastHunt: d[HUNT_KEY] || null, scanning };
       }
       case "BOT_SCAN_NOW":
         return await runScan("manual");
+      case "BOT_HUNT_NOW":
+        return await runHunt("manual");
       case "BOT_TICK_NOW":
         await tick();
         return { ok: true };

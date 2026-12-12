@@ -20,7 +20,7 @@ const Scanned = z.object({
   cancelled: z.boolean().optional(),
   asins: z.array(z.string().regex(/^[A-Z0-9]{10}$/)).max(30).optional(),
 });
-const Body = z.object({ orders: z.array(Scanned).max(80) });
+const Body = z.object({ orders: z.array(Scanned).max(80), market: z.enum(["US", "UK"]).default("US") });
 
 export async function POST(req: NextRequest) {
   const botUserId = await authenticateOrderBot(req);
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Geçersiz tarama verisi" }, { status: 400 });
 
   try {
-    const candidates = await botScanCandidates();
+    const candidates = await botScanCandidates(parsed.data.market);
     const result = matchScan(parsed.data.orders, candidates);
     const checkIds = new Set(candidates.filter((c) => c.managedStatus === "bot_check").map((c) => c.id));
 

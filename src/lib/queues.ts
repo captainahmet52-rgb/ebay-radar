@@ -55,6 +55,9 @@ export interface PollProductJobData {
   productId: string;
   // true → duraklatılmış ürünü yeniden değerlendir (auto-recovery)
   recovery?: boolean;
+  // Tarama eklentisinin okuduğu hazır veri (varsa ScrapingBee çağrılmaz)
+  prefetched?: import("@/types").ScraperResult;
+  source?: "extension" | "scrapingbee";
 }
 
 export interface VerifyOrderJobData {
@@ -634,6 +637,20 @@ export interface EbayMessagesJobData {
 }
 
 export const ebayMessagesQueue = createQueue<EbayMessagesJobData, void, string>("ebay-messages", {
+  connection,
+  defaultJobOptions: {
+    attempts: 1,
+    removeOnComplete: { count: 20 },
+    removeOnFail: { count: 50 },
+  },
+});
+
+// ── ops-watch: operasyon nöbetçisi (10 dk) + akşam özeti (Telegram) ────────────
+export interface OpsWatchJobData {
+  _trigger?: string;
+}
+
+export const opsWatchQueue = createQueue<OpsWatchJobData, void, string>("ops-watch", {
   connection,
   defaultJobOptions: {
     attempts: 1,

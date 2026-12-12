@@ -1,5 +1,8 @@
 // POST /api/order-bot/orders/[id] — botun sipariş sonucu bildirimi.
-//   placed   → Amazon siparişi verildi (no + ödeme sayfasında okunan toplam) → para eşitlenir
+//   charge   → ödeme sayfasındaki GERÇEK toplam → kural → para cüzdandan çekilir → {allow}
+//              allow=false ise sipariş Kaptan'a döndü; bot "Siparişi ver"e BASMAZ
+//   placed   → Amazon siparişi verildi (no) → durum ilerler
+//   hunt     → kayıp sipariş avının sonucu
 //   failed   → certain=true: "Siparişi ver"e basılmadı → tam iade, admin havuzuna döner
 //              certain=false: basıldı ama sonuç okunamadı → kontrol bekler (çift alım yok)
 //   tracking → Amazon takip no + kargo → eBay'e yüklenir
@@ -7,10 +10,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { authenticateOrderBot } from "@/lib/extension-auth";
 import { prisma } from "@/lib/prisma";
-import { markBotOrderFailed, markBotOrderPlaced, recordBotTracking } from "@/lib/order-bot/service";
+import { chargeBotOrder, markBotOrderFailed, markBotOrderPlaced, recordBotTracking } from "@/lib/order-bot/service";
+import { recordHuntResult } from "@/lib/order-bot/lost-hunt";
 import { recordPhotoMiss, saveDeliveryPhoto } from "@/lib/delivery-photo/service";
 
 const Body = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("charge"),
+    totalLocal: z.number().positive().max(100000),
+    zipUsed: z.string().trim().max(12).nullish(),
+  }),
+  z.object({
+    action: z.literal("hunt"),
+    outcome: z.enum(["found", "no_tracking_yet", "missing", "cancelled", "error"]),
+    detail: z.string().max(200).nullish(),
+  }),
   z.object({
     action: z.literal("placed"),
     amazonOrderId: z.string().regex(/^\d{3}-\d{7}-\d{7}$/),
@@ -37,6 +51,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Recor
 
   try {
     switch (body.action) {
+      case "charge": {
+        const r = await chargeBotOrder(id, body.totalLocal, body.zipUsed ?? null);
+        return NextResponse.json({ ok: true, ...r });
+      }
+      case "hunt":
+        await recordHuntResult(id, body.outcome, {}, body.detail ?? undefined);
+        return NextResponse.json({ ok: true });
       case "placed": {
         const r = await markBotOrderPlaced(id, body.amazonOrderId, body.amazonTotalUsd);
         if (!r.ok) return NextResponse.json({ error: "Sipariş bot tarafından verilmiyor" }, { status: 409 });
