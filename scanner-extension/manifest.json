@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Amazon Otomatik Arama",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "description": "Lean tarama eklentisi: ASIN Toplayıcı (kelimeyle arayıp ASIN gönderir), Veri Gönderici (ürün sayfasını okuyup gönderir) ve Stok Kontrol.",
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "scripting",
+    "tabs",
+    "alarms",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "*://*.amazon.com/*",
+    "*://*.amazon.co.uk/*",
+    "https://leanautomation.pro/*",
+    "http://localhost:3000/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Amazon Otomatik Arama"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.amazon.com/*",
+        "*://*.amazon.co.uk/*"
+      ],
+      "js": [
+        "lean-shared.js",
+        "product-map.js",
+        "content.js",
+        "product.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

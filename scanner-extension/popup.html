@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<style>
+  body { width: 400px; margin: 0; padding: 14px; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 13px; color: #1a1a1a; background: #fff; }
+  h1 { font-size: 15px; margin: 0 0 6px; }
+  h2 { font-size: 13px; margin: 14px 0 6px; padding-top: 12px; border-top: 1px solid #e3e6e6; }
+  label { display: block; font-weight: 600; margin: 8px 0 3px; font-size: 12px; }
+  input[type=text], input[type=password] { width: 100%; box-sizing: border-box; padding: 6px; border: 1px solid #bbb; border-radius: 4px; font-size: 12px; }
+  textarea { width: 100%; box-sizing: border-box; font-size: 12px; padding: 6px; border: 1px solid #bbb; border-radius: 4px; resize: vertical; }
+  #ideas { height: 90px; }
+  #asins { height: 90px; font-family: Consolas, monospace; background: #fafafa; }
+  table.ranges { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.ranges td { padding: 3px 0; }
+  table.ranges td:nth-child(2) { white-space: nowrap; text-align: right; }
+  table.ranges td:nth-child(3) { width: 18px; padding-left: 4px; color: #666; }
+  table.ranges input { width: 46px; padding: 3px; border: 1px solid #bbb; border-radius: 4px; }
+  .buttons { display: flex; gap: 8px; margin-top: 10px; }
+  button { flex: 1; padding: 8px; border: none; border-radius: 4px; font-weight: 600; cursor: pointer; font-size: 12px; }
+  #start { background: #ffd814; color: #111; }
+  #stop, .secondary { background: #e3e6e6; color: #111; }
+  .link { background: none; color: #007185; flex: none; padding: 8px 4px; }
+  .box { margin-top: 10px; padding: 8px; background: #f3f5f5; border-radius: 4px; font-size: 12px; }
+  .hint { color: #666; font-size: 11px; margin-top: 3px; }
+  #serverMsg.ok { color: #067d62; } #serverMsg.err { color: #b12704; }
+  #mode { font-size: 12px; color: #333; margin-bottom: 4px; }
+  .modes { display: flex; gap: 0; margin: 4px 0 2px; border: 1px solid #bbb; border-radius: 6px; overflow: hidden; }
+  .modes button { border-radius: 0; background: #fff; color: #333; padding: 9px 6px; font-size: 13px; }
+  .modes button.active { background: #232f3e; color: #fff; }
+  body.m-collector .product-only, body.m-product .collector-only { display: none; }
+  #pLast { font-family: Consolas, monospace; font-size: 11px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+  <h1>Amazon Otomatik Arama <span id="ver" style="font-weight:400;color:#666;font-size:12px"></span></h1>
+  <div id="svcName" style="display:none;margin:0 0 8px;padding:7px 10px;border-radius:8px;background:#dcfce7;border:1px solid #86efac;color:#14532d;font-weight:700;font-size:14px"></div>
+  <div class="modes">
+    <button id="modeCollector" data-mode="collector">ASIN Toplayıcı</button>
+    <button id="modeProduct" data-mode="product">Veri Gönderici</button>
+    <button id="modeStock" data-mode="stock">Stok Kontrol</button>
+  </div>
+  <div id="mode" class="hint"></div>
+
+  <h2>Sunucu</h2>
+  <label for="serverUrl">API adresi</label>
+  <input type="text" id="serverUrl" placeholder="https://leanautomation.pro">
+  <label for="apiKey">API anahtarı</label>
+  <input type="password" id="apiKey" placeholder="lean_scan_… (Kaptan Paneli › Eklentiler)">
+  <div class="buttons">
+    <button id="saveServer" class="secondary">Kaydet ve bağlantıyı test et</button>
+  </div>
+  <div id="serverMsg" class="hint">Bağlantı tek; anahtarın modu sunucuda belirlenir. Toplayıcı modunda adres boşsa yerel liste kullanılır.</div>
+
+  <div class="collector-only">
+  <h2>Yerel liste</h2>
+  <textarea id="ideas" placeholder="Sunucu kullanmıyorsan her satıra bir kelime yaz."></textarea>
+  <div class="hint">Sadece sunucu adresi boşken kullanılır. Taranan kelimeler listeden silinir.</div>
+
+  <h2>Filtre</h2>
+  <label style="font-weight:400;display:flex;gap:6px;align-items:center"><input type="checkbox" id="primeOnly"> Sadece Prime (Amazon'dan gönderilen) ürünleri topla</label>
+  <div class="hint">Aramadan sonra sol menüdeki Prime filtresini açar, ayrıca her üründe Prime rozetini kontrol eder.</div>
+
+  <h2>Rastgele süreler (en az – en çok)</h2>
+  <table class="ranges">
+    <tr><td>Tur başına kelime sayısı</td><td><input type="number" id="roundMin" min="1" step="1"> – <input type="number" id="roundMax" min="1" step="1"></td><td></td></tr>
+    <tr><td>Yazdıktan sonra Go'ya basma</td><td><input type="number" id="goMin" min="0" step="0.5"> – <input type="number" id="goMax" min="0" step="0.5"></td><td>sn</td></tr>
+    <tr><td>Sayfayı aşağı kaydırma süresi</td><td><input type="number" id="scrollMin" min="0" step="0.5"> – <input type="number" id="scrollMax" min="0" step="0.5"></td><td>sn</td></tr>
+    <tr><td>Sonraki sayfaya geçmeden önce</td><td><input type="number" id="nextMin" min="0" step="0.5"> – <input type="number" id="nextMax" min="0" step="0.5"></td><td>sn</td></tr>
+    <tr><td>Aynı turdaki kelimeler arası</td><td><input type="number" id="betweenMin" min="0" step="1"> – <input type="number" id="betweenMax" min="0" step="1"></td><td>sn</td></tr>
+    <tr><td>Turlar arası mola</td><td><input type="number" id="restMin" min="0" step="0.5"> – <input type="number" id="restMax" min="0" step="0.5"></td><td>dk</td></tr>
+    <tr><td>Sunucuda kelime yoksa tekrar sor</td><td><input type="number" id="emptyMin" min="0.5" step="0.5"> – <input type="number" id="emptyMax" min="0.5" step="0.5"></td><td>dk</td></tr>
+    <tr><td>Kelime başına sayfa sayısı</td><td><input type="number" id="maxPages" min="1" max="50" step="1"></td><td></td></tr>
+  </table>
+
+  </div>
+
+  <div class="product-only">
+  <h2><span id="pTitle">Veri Gönderici</span> süreleri (en az – en çok)</h2>
+  <table class="ranges">
+    <tr><td>Ürünler arası bekleme</td><td><input type="number" id="pOpenMin" min="0" step="1"> – <input type="number" id="pOpenMax" min="0" step="1"></td><td>sn</td></tr>
+    <tr><td>Ürün sayfasında gezinme</td><td><input type="number" id="pReadMin" min="0" step="0.5"> – <input type="number" id="pReadMax" min="0" step="0.5"></td><td>sn</td></tr>
+    <tr><td>Kaç üründe bir ek mola</td><td><input type="number" id="pBreakEvery" min="1" step="1"></td><td></td></tr>
+    <tr><td>Ek mola süresi</td><td><input type="number" id="pBreakMin" min="0" step="1"> – <input type="number" id="pBreakMax" min="0" step="1"></td><td>sn</td></tr>
+    <tr><td>Parti bitince mola</td><td><input type="number" id="pBatchRestMin" min="0" step="1"> – <input type="number" id="pBatchRestMax" min="0" step="1"></td><td>sn</td></tr>
+    <tr><td>Parti büyüklüğü (ASIN)</td><td><input type="number" id="pBatchSize" min="1" max="500" step="1"></td><td></td></tr>
+    <tr><td>Kaç ürün birikince gönder</td><td><input type="number" id="pSendSize" min="1" max="100" step="1"></td><td></td></tr>
+  </table>
+  </div>
+
+  <h2>Donma koruması</h2>
+  <label style="font-weight:400;display:flex;gap:6px;align-items:center"><input type="checkbox" id="wdEnabled"> Sayfa donarsa / takılırsa otomatik yenile</label>
+  <table class="ranges">
+    <tr><td>Kaç dakika yanıt yoksa yenilensin</td><td><input type="number" id="wdMinutes" min="1" max="30" step="0.5"></td><td>dk</td></tr>
+  </table>
+  <div id="wdInfo" class="hint"></div>
+
+  <div class="buttons">
+    <button id="start">Başlat</button>
+    <button id="stop">Durdur</button>
+    <button id="reset" class="link">Turu sıfırla</button>
+  </div>
+
+  <div id="status" class="box">Hazır.</div>
+  <div id="round" class="hint"></div>
+  <div id="log" class="hint"></div>
+
+  <div class="collector-only">
+  <h2>Sonuçlar</h2>
+  <div id="stats" class="hint"></div>
+  <div class="buttons">
+    <button id="flush" class="secondary">Bekleyenleri şimdi gönder</button>
+  </div>
+  <label>Yerelde duran ASIN'ler (<span id="localCount">0</span>)</label>
+  <textarea id="asins" readonly placeholder="Yerel modda toplanan veya sunucuya gönderilemeyen ASIN'ler burada görünür."></textarea>
+  <div class="buttons">
+    <button id="csv" class="secondary">CSV indir</button>
+    <button id="copyAsins" class="secondary">ASIN'leri kopyala</button>
+    <button id="copyLinks" class="secondary">Linkleri kopyala</button>
+  </div>
+  <div class="buttons">
+    <button id="clear" class="link">Yerel sonuçları temizle</button>
+  </div>
+
+  </div>
+
+  <div class="product-only">
+  <h2><span id="pTitle2">Veri Gönderici</span> sonuçları</h2>
+  <div id="pStats" class="hint"></div>
+  <div class="buttons">
+    <button id="pFlush" class="secondary">Bekleyenleri şimdi gönder</button>
+  </div>
+  <label>Son okunan ürün</label>
+  <div id="pLast" class="box">Henüz ürün okunmadı.</div>
+  </div>
+
+  <script src="defaults.js"></script>
+  <script src="popup.js"></script>
+  <script src="popup-product.js"></script>
+</body>
+</html>

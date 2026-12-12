@@ -94,9 +94,11 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
   const now = new Date();
 
   // 2. Amazon verisini çek — hata yönetimi (kota → admin bildirimi, sayaç artır, retry)
+  // Tarama eklentisi veriyi hazır getirdiyse ScrapingBee çağrılmaz
+  const fromExtension = Boolean(job.data.prefetched);
   let scraped;
   try {
-    scraped = await fetchAmazonProduct(product.asin, product.amazonMarket ?? "US");
+    scraped = job.data.prefetched ?? (await fetchAmazonProduct(product.asin, product.amazonMarket ?? "US"));
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     await prisma.product.update({
@@ -111,7 +113,10 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
 
   // 2b. Spike DOĞRULAMA — tek bozuk taramadan boş yere duraklatma. Fiyat zıpladıysa
   //     bir kez daha çek; ikinci tarama gerçek veridir. (Tükendi'de doğrulama yok, hız önemli.)
+  //     (Eklenti verisinde ikinci tarama yapılmaz: spike → güvenli taraf duraklatır, sonraki
+  //     eklenti turu/recovery gerçek fiyatla yeniden açar.)
   if (
+    !fromExtension &&
     scraped.price !== null &&
     product.amazonPrice &&
     isPriceSpike(product.amazonPrice, scraped.price)
@@ -187,6 +192,7 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
       calculatedEbayPrice: newEbayPrice,
       pollTier: newPollTier,
       lastScrapedAt: now,
+      lastScrapeSource: fromExtension ? "extension" : "scrapingbee",
       scrapeFailCount: 0,
       lastScrapeError: null,
       status: shouldPause ? "paused" : "active",

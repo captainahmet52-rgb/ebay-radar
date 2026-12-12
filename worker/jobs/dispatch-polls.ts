@@ -18,6 +18,13 @@ import { pollProductQueue, updateListingQueue } from "@/lib/queues";
 import { notifyScraperFailing } from "@/lib/admin-notify";
 import { chunk, QUEUE_CHUNK } from "@/lib/batch";
 import type { DispatchPollsJobData, PollProductJobData } from "@/lib/queues";
+import { isScannerPrimary } from "@/lib/ops/settings";
+
+// EKLENTİLER ANA KAYNAK modu (Kaptan Paneli › Ayarlar, admin açar): stok kontrolünü VDS
+// eklentileri yapar; ScrapingBee yalnız YEDEK — eklentilerin 20 saattir bakamadığı ürünlere
+// bakar (24 saat kuralı bozulmasın). Bayat-veri koruması da 30 saate gevşer.
+const BACKUP_THRESHOLD_MS = 20 * 60 * 60 * 1000;
+const BACKUP_STALE_MS = 30 * 60 * 60 * 1000;
 
 // "Takibe değer" listing — stok kontrol SADECE yüklenmiş/yayın hattındaki
 // ürünler için çalışır. Hiç böyle listing'i olmayan ürün (yayına hiç çıkmamış,
@@ -53,8 +60,8 @@ const RECOVERY_BUDGET = 150;
 const RECOVERABLE_REASONS = ["out_of_stock", "low_stock", "price_spike", "floor", "stale"];
 
 // ── 1) Bayat-veri koruması ──────────────────────────────────────────────────
-async function guardStaleProducts(now: Date): Promise<number> {
-  const cutoff = new Date(now.getTime() - STALE_MS);
+async function guardStaleProducts(now: Date, scannerPrimary: boolean): Promise<number> {
+  const cutoff = new Date(now.getTime() - (scannerPrimary ? BACKUP_STALE_MS : STALE_MS));
   const stale = await prisma.product.findMany({
     // listings-şartı olmadan boşta duran (artık taranmayan) ürünler burada
     // yanlış "tarama bozuk" alarmı üretirdi — onlar da kapsam dışı.
@@ -108,10 +115,12 @@ async function guardStaleProducts(now: Date): Promise<number> {
 }
 
 // ── 2) Normal tarama (tier'a göre) ──────────────────────────────────────────
-async function dispatchActive(now: Date): Promise<number> {
+async function dispatchActive(now: Date, scannerPrimary: boolean): Promise<number> {
   const jobs: { name: "poll-product"; data: PollProductJobData; opts: { jobId: string } }[] = [];
-  for (const [tier, thresholdMs] of Object.entries(TIER_THRESHOLDS_MS)) {
+  for (const [tier, tierMs] of Object.entries(TIER_THRESHOLDS_MS)) {
     const budget = TIER_BUDGET[tier as keyof typeof TIER_BUDGET];
+    // Yedek modda sıcak (hot) ürünler normal eşikte kalır: hızlı fiyat/stok değişen ürün 20 saat beklemesin
+    const thresholdMs = scannerPrimary && tier !== "hot" ? Math.max(tierMs, BACKUP_THRESHOLD_MS) : tierMs;
     const cutoff = new Date(now.getTime() - thresholdMs);
 
     const products = await prisma.product.findMany({
@@ -139,8 +148,8 @@ async function dispatchActive(now: Date): Promise<number> {
 }
 
 // ── 3) Auto-recovery (duraklatılmış stok/fiyat ürünleri) ────────────────────
-async function dispatchRecovery(now: Date): Promise<number> {
-  const cutoff = new Date(now.getTime() - RECOVERY_MS);
+async function dispatchRecovery(now: Date, scannerPrimary: boolean): Promise<number> {
+  const cutoff = new Date(now.getTime() - (scannerPrimary ? BACKUP_THRESHOLD_MS : RECOVERY_MS));
   const products = await prisma.product.findMany({
     where: {
       status: "paused",
@@ -167,11 +176,12 @@ async function dispatchRecovery(now: Date): Promise<number> {
 async function processDispatchPolls(job: Job<DispatchPollsJobData>): Promise<void> {
   const now = new Date();
 
-  const staled = await guardStaleProducts(now);
-  const active = await dispatchActive(now);
-  const recovered = await dispatchRecovery(now);
+  const scannerPrimary = await isScannerPrimary().catch(() => false);
+  const staled = await guardStaleProducts(now, scannerPrimary);
+  const active = await dispatchActive(now, scannerPrimary);
+  const recovered = await dispatchRecovery(now, scannerPrimary);
 
-  await job.log(`bayat-duraklatma=${staled} | normal-tarama=${active} | recovery=${recovered}`);
+  await job.log(`mod=${scannerPrimary ? "eklenti-ana/scrapingbee-yedek" : "scrapingbee"} | bayat-duraklatma=${staled} | normal-tarama=${active} | recovery=${recovered}`);
   console.log(`[dispatch-polls] bayat=${staled} | tarama=${active} | recovery=${recovered}`);
 }
 

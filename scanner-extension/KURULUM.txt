@@ -1,0 +1,23 @@
+KURULUM (Chrome / Edge / Brave)
+1. Zip dosyasını bir klasöre çıkar (scanner-extension klasörü).
+2. Adres çubuğuna chrome://extensions yaz.
+3. Sağ üstten "Geliştirici modu"nu aç.
+4. "Paketlenmemiş öğe yükle" butonuna bas ve çıkardığın klasörü seç.
+   (Eski sürüm kuruluysa kartındaki yenile simgesine basman yeterli.)
+5. Anahtarı leanautomation.pro → Kaptan Paneli → Eklentiler → "Anahtar oluştur" ile al (lean_scan_... ile başlar).
+   API adresi hazır gelir: https://leanautomation.pro (yerel deneme için http://localhost:3000).
+   Anahtarı girip "Kaydet ve bağlantıyı test et" deyince pencerenin üstünde "Bu eklenti: Stok kontrol 7" gibi adı yazar;
+   araç çubuğundaki simgenin üstünde de numarası (7) görünür. Kaptan Paneli'ndeki kart bu adla eşleşir.
+   Modu (ASIN Toplayıcı / Veri Gönderici / Stok Kontrol) ve Amazon sitesini (US: amazon.com, UK: amazon.co.uk)
+   anahtarı oluştururken seçtiğin rol belirler; eklenti kendisi ayarlanır.
+6. Amazon'u aç (sayfayı bir kez yenile), eklenti simgesine tıkla, "Başlat"a bas.
+   ÖNEMLİ: "Kaydet ve bağlantıyı test et" eklentiyi ÇALIŞTIRMAZ. Başlat'a basılmazsa panelde 10 dk sonra düşmüş görünür.
+   (1.0.0: Amazon sekmesindeyken test başarılı olunca kendisi başlar.)
+
+AMAZON DOĞRULAMA SAYFASI: Amazon CAPTCHA ya da "alışverişe devam et" sayfası gösterirse eklenti o sayfaya
+HİÇ dokunmaz, çalışmayı durdurur, sunucuya haber verir, sekmeyi öne getirip bip çalar. Sen uzak masaüstüyle (RDP)
+VDS'e bağlanıp doğrulamayı kendin geçersin; geçince eklenti kendisi anlar ve kaldığı yerden yeni işle devam eder.
+(RDP penceresini X ile kapatma; RDP-Kapat-Calismaya-Devam.bat'ı çalıştır.)
+
+GÜNCELLEME: yeni zip'teki dosyaları eski klasörün üzerine kopyala, chrome://extensions'ta kartın yenile simgesine bas.
+Anahtar ve ayarlar silinmez.
