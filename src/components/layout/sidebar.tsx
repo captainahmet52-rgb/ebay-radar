@@ -23,6 +23,7 @@ import {
   HelpCircle,
   DownloadCloud,
   PlayCircle,
+  Anchor,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
@@ -182,6 +183,24 @@ export function Sidebar() {
           >
             <Package className="h-5 w-5 flex-shrink-0" />
             {!collapsed && <span className="text-sm font-medium truncate">Tedarikçi Paneli</span>}
+          </Link>
+        </div>
+      )}
+
+      {/* Kaptan Paneli (auto order operatörü + admin) */}
+      {(session?.user?.role === "operator" || isAdmin) && (
+        <div className="px-3 pb-1">
+          <Link
+            href="/dashboard/kaptan"
+            className={cn(
+              "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200",
+              pathname.startsWith("/dashboard/kaptan")
+                ? "bg-gradient-to-r from-cyan-600/20 to-violet-600/10 border border-cyan-500/30 text-white shadow-lg shadow-cyan-500/10"
+                : "text-cyan-400 hover:text-cyan-300 hover:bg-cyan-500/10"
+            )}
+          >
+            <Anchor className="h-5 w-5 flex-shrink-0" />
+            {!collapsed && <span className="text-sm font-medium truncate">Kaptan Paneli</span>}
           </Link>
         </div>
       )}
