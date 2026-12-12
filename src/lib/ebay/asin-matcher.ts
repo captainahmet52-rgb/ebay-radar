@@ -76,6 +76,10 @@ export interface MatchInput {
   sku: string | null;
   ebayTitle: string;
   ebayPrice: number | null;
+  // SKU'da ASIN yokken Amazon başlık aramasında bulunan aday ASIN (asin-search.ts).
+  // SKU'daki ASIN her zaman önceliklidir. Aday da AYNI sıkı kapılardan (başlık/fiyat/
+  // model/paket) geçer — arama sadece ASIN'i önerir, teyit yine decideMatch'tedir.
+  detectedAsin?: string | null;
 }
 
 export interface AmazonCandidate {
@@ -107,9 +111,9 @@ export const MIN_SHARED_TOKENS = 2;
  * fiyat/stoğa ASLA dokunmaz.
  */
 export function decideMatch(input: MatchInput, amazon: AmazonCandidate | null): MatchResult {
-  const asin = extractAsinFromSku(input.sku);
+  const asin = extractAsinFromSku(input.sku) ?? input.detectedAsin ?? null;
 
-  // 1) SKU'da ASIN yok → tahmin etmeyiz.
+  // 1) SKU'da da aramada da ASIN yok → tahmin etmeyiz.
   if (!asin) {
     return { status: "unmatched", asin: null, confidence: 0, reason: "SKU'da ASIN bulunamadı" };
   }

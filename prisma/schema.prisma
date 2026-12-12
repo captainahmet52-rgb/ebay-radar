@@ -157,6 +157,23 @@ model EbayAccount {
   returnPolicyId        String?
   merchantLocationKey   String?
   policiesCheckedAt     DateTime?
+  // Prime ürünler için hızlı (2 gün) kargo politikası; diğerleri fulfillmentPolicyId (3 gün)
+  fulfillmentPolicyIdFast String?
+  // ─── eBay satış limitleri + önerilen günlük yükleme planı (src/lib/ebay/selling-limits.ts) ───
+  // Sell Account API /privilege: aylık adet/tutar limiti. Hepsi null = henüz okunmadı.
+  sellingLimitQty       Int?
+  sellingLimitAmount    Float?
+  sellingLimitCurrency  String?
+  // Trading API GetUser: geri bildirim puanı + eBay kayıt tarihi (yeni hesap tespiti)
+  feedbackScore         Int?
+  ebayRegisteredAt      DateTime?
+  limitsCheckedAt       DateTime?
+  // recommendUploadPlan() sonucu (günlük ürün sayısı)
+  recommendedDailyUpload Int?
+  // Satıcının elle verdiği günlük limit; null = öneriyi takip et
+  dailyUploadLimit      Int?
+  // "eBay limitine yaklaştın" Telegram bildirimi en son ne zaman gitti (günde 1 kez)
+  limitNoticeAt         DateTime?
   // Mağaza otomasyon anahtarı. Bağlanınca 7 günlük deneme ile AKTİF gelir.
   // Süre (deneme veya paket) bitince freeze-stores worker'ı false yapar.
   // Sadece isActive mağazalara ürün yüklenir / otomasyon çalışır.
@@ -236,6 +253,8 @@ model Product {
   scanLeasedBy        String?
   // Son taramayı kim yaptı: extension | scrapingbee
   lastScrapeSource    String?
+  // Amazon'da Prime mi? Prime → eBay'de hızlı (2 gün) kargo politikası. null = bilinmiyor
+  isPrime             Boolean?
   createdAt           DateTime  @default(now())
 
   // Amazon ayrıntıları (marka, madde madde özellikler, teknik tablo, yüksek
@@ -1129,15 +1148,21 @@ model ImportedListing {
   ebaySite      String  @default("EBAY_US")
 
   // ── Eşleştirme (SIFIR HATA motoru) ──
-  detectedAsin   String? // SKU'dan ayıklanan ASIN (yoksa null)
+  detectedAsin   String? // SKU'dan ya da Amazon başlık aramasından bulunan ASIN (yoksa null)
   amazonMarket   String  @default("US")
-  // confirmed | review | unmatched | pending
+  // confirmed | review | unmatched | pending | searching
+  // searching → SKU'da ASIN yok; başlıkla Amazon'da aranıyor (ScanRequest kind "keyword")
   matchStatus    String  @default("pending")
   matchConfidence Float  @default(0)
   matchReason    String?
+  // Başlıktan türetilen Amazon arama sorgusu (ScanRequest.value ile birebir aynı) + aramanın
+  // kuyruğa alındığı an. searchedAt: aynı ilan 7 günde en fazla bir kez yeniden aranır.
+  searchQuery    String?
+  searchedAt     DateTime?
 
-  // ── Takip kontrolü (GÖLGE modu) ──
-  // false → hiçbir otomatik fiyat/stok işlemi yapılmaz. Satıcı açıkça açana kadar bekler.
+  // ── Takip kontrolü ──
+  // confirmed (sıfır hata) olunca takip OTOMATİK açılır (enableTracking); "review" ilanlar
+  // satıcı "Onayla ve takibe al" diyene kadar false kalır. Satıcı istediği an kapatabilir.
   trackingEnabled Boolean @default(false)
   // Onaylanıp takip açılınca oluşturulan/eşlenen kayıtlar
   linkedProductId String?
@@ -1155,6 +1180,7 @@ model ImportedListing {
   @@index([userId, matchStatus])
   @@index([ebayAccountId, matchStatus])
   @@index([matchStatus, trackingEnabled])
+  @@index([matchStatus, searchedAt])
 }
 
 // ─── Tedarikçi seçenekleri (CJ Dropshipping) ─────────────────────────────────

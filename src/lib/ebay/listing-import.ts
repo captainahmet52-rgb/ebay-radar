@@ -3,19 +3,25 @@
 // İKİ FAZLI (maliyet kontrolü için kritik):
 //   1) KEŞİF (runDiscovery): Trading API ile satıcının TÜM aktif ilanlarını çek.
 //      Sadece eBay çağrısı — scraper maliyeti YOK. SKU'dan ASIN ayıkla:
-//        ASIN yok  → matchStatus "unmatched" (Amazon'a hiç bakma)
+//        ASIN yok  → matchStatus "searching" (başlıkla Amazon'da aranır: VDS eklentisi,
+//                    ScanRequest kind "keyword"; sonuç import-asin-search job'ında
+//                    eşleştirilir → ASIN bulunursa "pending")
 //        ASIN var  → matchStatus "pending"   (doğrulama bekliyor)
 //   2) DOĞRULAMA (verifyMatch): SADECE ASIN'li ilanlar için Amazon'dan veri çek
 //      ve SIFIR HATA motoruyla (decideMatch) karar ver. Scraper maliyeti burada,
 //      sayıca sınırlı (ASIN'li alt küme) ve kademeli yapılır.
 //
-// GÖLGE MODU: Hiçbir ilan otomatik fiyatlanmaz/dokunulmaz. trackingEnabled=false
-// kalır; satıcı panelden "takibi aç" diyene kadar her şey salt-okunur.
+// OTOMATİK TAKİP: Sıfır-hata doğrulamadan "confirmed" çıkan ilan (SKU yolu da, başlık
+// araması yolu da) OTOMATİK takibe alınır (enableTracking). "review" (şüpheli) ilanlar
+// ASLA otomatik alınmaz; satıcı panelden "Onayla ve takibe al" (approveAndTrack) der.
+// Satıcı istediği an takibi kapatabilir.
 
 import { prisma } from "@/lib/prisma";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { fetchActiveListingsPage } from "@/lib/ebay/trading";
 import { extractAsinFromSku, decideMatch } from "@/lib/ebay/asin-matcher";
+import { buildSearchQuery, REASON_SEARCHING, REASON_TITLE_TOO_SHORT } from "@/lib/ebay/asin-search";
+import { enqueueRequests, cleanValue } from "@/lib/scanner/requests";
 import { fetchAmazonProduct } from "@/lib/scraper";
 import { pollProductQueue, verifyImportMatchQueue } from "@/lib/queues";
 import { hasStoreAccess } from "@/lib/store-access";
@@ -37,7 +43,7 @@ function amazonMarketFor(marketplace: string): string {
 export interface DiscoveredClassification {
   detectedAsin: string | null;
   // pending → ASIN var, Amazon doğrulaması bekliyor
-  // unmatched → SKU'da ASIN yok, asla otomatik eşleşmez
+  // unmatched → SKU'da ASIN yok (SADECE SKU bakışı; başlık araması için planDiscovered'a bak)
   matchStatus: "pending" | "unmatched";
   matchReason: string;
 }
@@ -60,6 +66,49 @@ export function classifyDiscovered(listing: ParsedEbayListing): DiscoveredClassi
     matchStatus: "pending",
     matchReason: "ASIN bulundu — Amazon doğrulaması bekliyor",
   };
+}
+
+export interface DiscoveredPlan {
+  detectedAsin: string | null;
+  // searching → SKU'da ASIN yok ama başlık aranabilir; searchQuery dolu
+  matchStatus: "pending" | "searching" | "unmatched";
+  matchReason: string;
+  searchQuery: string | null;
+}
+
+/**
+ * Keşif planı (SAF): SKU'da ASIN → "pending"; yoksa başlıktan arama sorgusu üretilebiliyorsa
+ * "searching" (+ searchQuery); başlık aramaya yetmiyorsa "unmatched".
+ * searchQuery, ScanRequest.value ile BİREBİR aynı olsun diye cleanValue'dan geçirilir.
+ */
+export function planDiscovered(listing: ParsedEbayListing): DiscoveredPlan {
+  const cls = classifyDiscovered(listing);
+  if (cls.detectedAsin) return { ...cls, searchQuery: null };
+
+  const query = buildSearchQuery(listing.title);
+  const clean = query ? cleanValue("keyword", query) : null;
+  if (!clean) {
+    return { ...cls, matchReason: REASON_TITLE_TOO_SHORT, searchQuery: null };
+  }
+  return { detectedAsin: null, matchStatus: "searching", matchReason: REASON_SEARCHING, searchQuery: clean };
+}
+
+/**
+ * Arama sorgularını Amazon pazarına göre gruplayıp ScanRequest kuyruğuna alır (kind
+ * "keyword", source "import"). Aynı sorgu birçok ilanda ortak olabilir: benzersizlik
+ * (kind, market, value) ve enqueueRequests dedupe'u bunu çözer. 200'lük parçalama
+ * enqueueRequests içinde yapılır → girdi büyük olsa da sorgu sayısı sınırlı kalır.
+ */
+export async function enqueueSearchQueries(items: ReadonlyArray<{ market: string; query: string }>): Promise<void> {
+  const byMarket = new Map<string, Set<string>>();
+  for (const it of items) {
+    const set = byMarket.get(it.market) ?? new Set<string>();
+    set.add(it.query);
+    byMarket.set(it.market, set);
+  }
+  for (const [market, queries] of byMarket) {
+    await enqueueRequests("keyword", market, [...queries], "import");
+  }
 }
 
 // ─── 1) KEŞİF ───────────────────────────────────────────────────────────────────
@@ -127,8 +176,8 @@ export async function runDiscovery(importId: string): Promise<void> {
       // Sayfa içi upsert'ler SINIRLI eş zamanlı (sıralı 200 round-trip yerine) —
       // her ilan farklı ebayItemId (çakışmaz). 100K ilanda süreyi ~onlarca kat kısaltır;
       // resume güvenliği korunur (imleç yalnız TÜM sayfa yazıldıktan sonra ilerler).
-      await runBatched(result.listings, DB_CONCURRENCY, (listing) => {
-        const cls = classifyDiscovered(listing);
+      const upserted = await runBatched(result.listings, DB_CONCURRENCY, (listing) => {
+        const cls = planDiscovered(listing);
         return prisma.importedListing.upsert({
           where: {
             ebayAccountId_ebayItemId: {
@@ -151,6 +200,8 @@ export async function runDiscovery(importId: string): Promise<void> {
             amazonMarket,
             matchStatus: cls.matchStatus,
             matchReason: cls.matchReason,
+            searchQuery: cls.searchQuery,
+            searchedAt: cls.matchStatus === "searching" ? new Date() : null,
           },
           update: {
             // Re-import: eBay tarafı tazelensin; eşleşme durumu pending/unmatched'e RESET
@@ -165,6 +216,20 @@ export async function runDiscovery(importId: string): Promise<void> {
         });
       });
       processed += result.listings.length;
+
+      // Başlıkla aranacak ("searching") ilanların sorgularını TEK toplu çağrıyla kuyruğa al
+      // (ilan başına ayrı sorgu yok). Re-import'ta zaten çözülmüş ilanlar "searching" değildir
+      // → yeniden aranmaz. Kuyruk hatası keşfi düşürmesin: ilan "searching" kalır, job'un
+      // eski-ilan toparlaması (requeue) sorguyu sonra yeniden kuyruğa alır.
+      try {
+        await enqueueSearchQueries(
+          upserted
+            .filter((r) => r.matchStatus === "searching" && r.searchQuery)
+            .map((r) => ({ market: r.amazonMarket, query: r.searchQuery as string }))
+        );
+      } catch (err) {
+        console.error(`[listing-import] arama sorguları kuyruğa alınamadı (${importId}, sayfa ${page}):`, err);
+      }
 
       // İlerleme + imleç kaydet (yarıda kesilirse buradan devam)
       page += 1;
@@ -232,8 +297,9 @@ export async function verifyMatch(importedListingId: string): Promise<void> {
   const scraped = await fetchAmazonProduct(il.detectedAsin, il.amazonMarket);
   const amazon = { asin: il.detectedAsin, title: scraped.title, price: scraped.price };
 
+  // detectedAsin: SKU'da ASIN yoksa başlık aramasından gelen aday (SKU'daki ASIN öncelikli).
   const decision = decideMatch(
-    { sku: il.ebaySku, ebayTitle: il.title ?? "", ebayPrice: il.price },
+    { sku: il.ebaySku, ebayTitle: il.title ?? "", ebayPrice: il.price, detectedAsin: il.detectedAsin },
     amazon
   );
 
@@ -247,8 +313,10 @@ export async function verifyMatch(importedListingId: string): Promise<void> {
   });
 
   // SIFIR HATA confirm → OTOMATİK stok/fiyat takibine al (Product + legacy Listing + ilk poll).
-  // "review" (şüpheli) ve "unmatched" (ASIN yok) ASLA otomatik takibe alınmaz: yanlış ürünü
-  // takip etmek gerçek eBay ilanını bozar (oversell/yanlış fiyat). Bunlar panelde bekler.
+  // ASIN SKU'dan da, başlık aramasından da gelmiş olabilir — iki yol aynı kapıdan geçer.
+  // "review" (şüpheli) ve "unmatched" ASLA otomatik takibe alınmaz: yanlış ürünü takip
+  // etmek gerçek eBay ilanını bozar (oversell/yanlış fiyat). Bunlar panelde bekler;
+  // "review" için satıcı "Onayla ve takibe al" (approveAndTrack) der.
   if (decision.status === "confirmed") {
     try {
       await enableTracking(importedListingId);
@@ -273,24 +341,7 @@ export async function enqueueVerificationForAccount(
   ebayAccountId: string,
   opts?: { limit?: number }
 ): Promise<number> {
-  const account = await prisma.ebayAccount.findUnique({
-    where: { id: ebayAccountId },
-    select: { trialEndsAt: true, paidUntil: true, productLimit: true },
-  });
-  if (!account) return 0;
-  // Frozen mağazada (deneme yok + paket yok) doğrulama SCRAPER masrafı yapar → atla.
-  // Mağaza paket alınca aktive olur; verify o zaman /verify ile yeniden tetiklenir.
-  if (!hasStoreAccess({ trialEndsAt: account.trialEndsAt, paidUntil: account.paidUntil })) {
-    return 0;
-  }
-
-  // PAKET = MAĞAZA: takip kotası bu mağazanın paketine özeldir (kullanıcı planı değil).
-  const productLimit = account.productLimit;
-
-  const confirmedCount = await prisma.importedListing.count({
-    where: { ebayAccountId, matchStatus: "confirmed" },
-  });
-  const remainingQuota = Math.max(0, productLimit - confirmedCount);
+  const remainingQuota = await remainingVerifyQuota(ebayAccountId);
   const cap = Math.min(opts?.limit ?? remainingQuota, remainingQuota);
   if (cap <= 0) return 0;
 
@@ -313,6 +364,88 @@ export async function enqueueVerificationForAccount(
     await verifyImportMatchQueue.addBulk(part);
   }
   return pending.length;
+}
+
+/**
+ * Mağazanın doğrulama/takip için kalan kotası (scraper maliyet tavanı). Mağaza yoksa veya
+ * dondurulmuşsa (deneme yok + paket yok) 0 → SCRAPER masrafı yapılmaz. PAKET = MAĞAZA:
+ * kota bu mağazanın paketine özeldir; zaten "confirmed" olanlar düşülür.
+ */
+export async function remainingVerifyQuota(ebayAccountId: string): Promise<number> {
+  const account = await prisma.ebayAccount.findUnique({
+    where: { id: ebayAccountId },
+    select: { trialEndsAt: true, paidUntil: true, productLimit: true },
+  });
+  if (!account) return 0;
+  if (!hasStoreAccess({ trialEndsAt: account.trialEndsAt, paidUntil: account.paidUntil })) return 0;
+
+  const confirmedCount = await prisma.importedListing.count({
+    where: { ebayAccountId, matchStatus: "confirmed" },
+  });
+  return Math.max(0, account.productLimit - confirmedCount);
+}
+
+/**
+ * Belirli ilanları (örn. başlık aramasında ASIN'i bulunanlar) doğrulama kuyruğuna alır.
+ * Kota/dondurma kuralı enqueueVerificationForAccount ile aynı; kota yetmeyenler "pending"
+ * kalır (panelde "Amazon'da Doğrula" ile sonra alınır). jobId'ye zaman damgası eklenir:
+ * aynı ilan için eski, tamamlanmış bir job id'si yeni doğrulamayı sessizce yutmasın.
+ * @returns kuyruğa eklenen ilan sayısı.
+ */
+export async function enqueueVerificationForIds(ebayAccountId: string, ids: readonly string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const cap = await remainingVerifyQuota(ebayAccountId);
+  if (cap <= 0) return 0;
+
+  const picked = ids.slice(0, cap);
+  const stamp = Date.now();
+  const jobs = picked.map((id) => ({
+    name: "verify-import-match" as const,
+    data: { importedListingId: id },
+    opts: { jobId: `verify-import-match-${id}-${stamp}` },
+  }));
+  for (const part of chunk(jobs, QUEUE_CHUNK)) {
+    await verifyImportMatchQueue.addBulk(part);
+  }
+  return picked.length;
+}
+
+/** "review" ilanı satıcı onayıyla takibe alma sonucu. */
+export type ApproveResult = { ok: true; productId: string } | { ok: false; status: number; error: string };
+
+/**
+ * Satıcı bir "review" (şüpheli) ilanı elle ONAYLAR ve takibe alır ("Onayla ve takibe al").
+ * Sadece review + ASIN'li ilanlar; kota dolu/dondurulmuş mağazada reddedilir (otomatik yolla
+ * aynı maliyet tavanı). Karar satıcıya aittir → matchReason'a kaydedilir, confidence değişmez.
+ */
+export async function approveAndTrack(importedListingId: string): Promise<ApproveResult> {
+  const il = await prisma.importedListing.findUnique({ where: { id: importedListingId } });
+  if (!il) return { ok: false, status: 404, error: "İlan bulunamadı" };
+  if (il.matchStatus !== "review" || !il.detectedAsin) {
+    return { ok: false, status: 409, error: "Sadece İNCELENECEK (review) ve ASIN'li ilanlar onaylanabilir" };
+  }
+  if ((await remainingVerifyQuota(il.ebayAccountId)) <= 0) {
+    return { ok: false, status: 409, error: "Takip kotası dolu ya da mağaza dondurulmuş" };
+  }
+
+  // Koşullu güncelleme: arada başka işlem durumu değiştirdiyse ezme.
+  const claimed = await prisma.importedListing.updateMany({
+    where: { id: il.id, matchStatus: "review" },
+    data: { matchStatus: "confirmed", matchReason: "Satıcı elle onayladı" },
+  });
+  if (claimed.count === 0) return { ok: false, status: 409, error: "İlan durumu değişti, sayfayı yenile" };
+
+  const productId = await enableTracking(il.id);
+  if (!productId) {
+    // Geri al: takip açılamadıysa ilan "confirmed" görünüp takipsiz kalmasın.
+    await prisma.importedListing.updateMany({
+      where: { id: il.id, matchStatus: "confirmed", trackingEnabled: false },
+      data: { matchStatus: "review", matchReason: il.matchReason },
+    });
+    return { ok: false, status: 409, error: "Takip açılamadı" };
+  }
+  await refreshImportCounters(il.ebayAccountId);
+  return { ok: true, productId };
 }
 
 /**

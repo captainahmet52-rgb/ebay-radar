@@ -39,6 +39,7 @@ import { createListingImportWorker } from "./jobs/listing-import";
 import { createVerifyImportMatchWorker } from "./jobs/verify-import-match";
 import { createEbayMessagesWorker } from "./jobs/ebay-messages";
 import { createOpsWatchWorker } from "./jobs/ops-watch";
+import { createImportAsinSearchWorker } from "./jobs/import-asin-search";
 import { createEtsyPhotoProductWorker } from "./jobs/etsy-photo-product";
 import { setupScheduler } from "./scheduler";
 
@@ -79,6 +80,7 @@ const workers: Worker[] = [
   createVerifyImportMatchWorker(connection),
   createEbayMessagesWorker(connection),
   createOpsWatchWorker(connection),
+  createImportAsinSearchWorker(connection),
   createEtsyPhotoProductWorker(connection),
 ];
 
@@ -103,6 +105,7 @@ console.log("  → refresh-tokens         (concurrency: 2)");
 console.log("  → dispatch-polls         (concurrency: 1)");
 console.log("  → dispatch-poll-orders   (concurrency: 1)");
 console.log("  → ebay-messages          (concurrency: 1)");
+console.log("  → import-asin-search     (concurrency: 1)");
 console.log("  → etsy-photo-product     (concurrency: 3)");
 console.log("[worker] Hazır. Kuyruk dinleniyor...");
 

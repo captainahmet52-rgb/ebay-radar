@@ -659,6 +659,21 @@ export const opsWatchQueue = createQueue<OpsWatchJobData, void, string>("ops-wat
   },
 });
 
+// ── import-asin-search: SKU'da ASIN olmayan ilanların Amazon başlık araması sonucu ─
+// (10 dk) biten aramaları ilanlara dağıtır; eski "unmatched" ilanları kademeli aramaya alır.
+export interface ImportAsinSearchJobData {
+  _trigger?: string;
+}
+
+export const importAsinSearchQueue = createQueue<ImportAsinSearchJobData, void, string>("import-asin-search", {
+  connection,
+  defaultJobOptions: {
+    attempts: 1, // 10 dk'da bir zaten tekrar çalışır
+    removeOnComplete: { count: 20 },
+    removeOnFail: { count: 50 },
+  },
+});
+
 // ── etsy-photo-product: kullanıcının kendi ürünü tek fotoğraftan Etsy ilanına ─
 export interface EtsyPhotoProductJobData {
   id: string;

@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
   DownloadCloud, RefreshCw, CheckCircle2, AlertTriangle, XCircle, Clock,
-  Loader2, Package, ShieldCheck, Info, ChevronLeft, ChevronRight,
+  Loader2, Package, ShieldCheck, Info, ChevronLeft, ChevronRight, Search, ThumbsUp,
 } from "lucide-react";
 import { fetcher } from "@/lib/fetcher";
 
@@ -48,11 +48,14 @@ interface ImportedListing {
   matchConfidence: number;
   matchReason: string | null;
   trackingEnabled: boolean;
+  searchQuery: string | null;
+  searchedAt: string | null;
 }
 
 const STATUS_TABS = [
   { key: "confirmed", label: "Onaylı", icon: CheckCircle2, color: "emerald" },
   { key: "review", label: "İncelenecek", icon: AlertTriangle, color: "amber" },
+  { key: "searching", label: "Amazon'da aranıyor", icon: Search, color: "violet" },
   { key: "pending", label: "Bekliyor", icon: Clock, color: "blue" },
   { key: "unmatched", label: "Eşleşmeyen", icon: XCircle, color: "slate" },
 ] as const;
@@ -90,12 +93,24 @@ export default function ImportPage() {
   // İçe aktarılmış ilanlar (seçili sekme)
   const { data: listingsResp, mutate: mutateListings } = useSWR<{
     data: ImportedListing[];
-    meta: { total: number; totalPages: number; statusCounts: Record<string, number> };
-  }>(accountId ? `/api/ebay/imported-listings?ebayAccountId=${accountId}&status=${tab}&page=${page}` : null, fetcher);
+    meta: {
+      total: number;
+      totalPages: number;
+      statusCounts: Record<string, number>;
+      searchExtensionMaybeOffline?: boolean;
+    };
+  }>(
+    accountId ? `/api/ebay/imported-listings?ebayAccountId=${accountId}&status=${tab}&page=${page}` : null,
+    fetcher,
+    // Aramalar sürerken sonuçlar (eşleşme/takip) kendiliğinden görünsün: 30 sn'de bir tazele.
+    { refreshInterval: (data) => ((data?.meta?.statusCounts?.searching ?? 0) > 0 ? 30000 : 0) }
+  );
 
   const listings = listingsResp?.data ?? [];
   const counts = listingsResp?.meta?.statusCounts ?? {};
   const totalPages = listingsResp?.meta?.totalPages ?? 1;
+  const searchingCount = counts.searching ?? 0;
+  const extensionMaybeOffline = listingsResp?.meta?.searchExtensionMaybeOffline === true;
 
   const progressPct = useMemo(() => {
     if (!latest || !latest.totalPages || !latest.pageCursor) return running ? 5 : 0;
@@ -167,6 +182,31 @@ export default function ImportPage() {
     }
   }
 
+  // "İncelenecek" ilanı satıcı elle onaylar ve takibe alır (kota/dondurma sunucuda denetlenir).
+  async function approveAndTrack(il: ImportedListing) {
+    setTrackingBusy((prev) => new Set(prev).add(il.id));
+    try {
+      const res = await fetch(`/api/ebay/imported-listings/${il.id}/tracking`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: true, approve: true }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        alert(j.error ?? "İşlem başarısız.");
+      }
+      mutateListings();
+    } catch {
+      alert("İşlem başarısız.");
+    } finally {
+      setTrackingBusy((prev) => {
+        const next = new Set(prev);
+        next.delete(il.id);
+        return next;
+      });
+    }
+  }
+
   const asinBearing = (counts.confirmed ?? 0) + (counts.review ?? 0) + (counts.pending ?? 0);
 
   return (
@@ -178,7 +218,8 @@ export default function ImportPage() {
         </h1>
         <p className="text-sm text-slate-400 mt-1">
           Mağazandaki <span className="text-white font-medium">mevcut tüm eBay ilanlarını</span> sisteme çek —
-          SKU’sunda ASIN olanlar Amazon’a karşı otomatik stok/fiyat takibine alınır.
+          SKU’sunda ASIN olanlar Amazon’a karşı otomatik stok/fiyat takibine alınır; ASIN’i olmayanlar
+          başlıkla Amazon’da aranır.
         </p>
       </div>
 
@@ -256,6 +297,11 @@ export default function ImportPage() {
                   <span className="text-emerald-400">
                     ASIN’li (takip edilebilir): <b>{asinBearing.toLocaleString()}</b>
                   </span>
+                  {searchingCount > 0 && (
+                    <span className="text-violet-300">
+                      Amazon’da aranıyor: <b>{searchingCount.toLocaleString()}</b>
+                    </span>
+                  )}
                   <span className="text-slate-500">
                     Eşleşmeyen: <b>{(counts.unmatched ?? 0).toLocaleString()}</b>
                   </span>
@@ -269,14 +315,38 @@ export default function ImportPage() {
             </Card>
           )}
 
+          {/* Amazon'da başlıkla arama açıklaması + eklenti uyarısı */}
+          {(searchingCount > 0 || extensionMaybeOffline) && (
+            <Card className="p-3 space-y-2 text-xs text-slate-400 border-violet-500/20">
+              <div className="flex items-start gap-2">
+                <Search className="h-4 w-4 text-violet-400 flex-shrink-0 mt-0.5" />
+                <span>
+                  <b className="text-slate-300">Amazon’da aranıyor ({searchingCount.toLocaleString()}):</b>{" "}
+                  SKU’sunda ASIN olmayan ilanlar başlıklarıyla Amazon’da aranır. Güvenle eşleşenler doğrulanır ve
+                  <span className="text-emerald-400"> otomatik takibe alınır</span>; emin olunamayanlar
+                  <span className="text-amber-400"> “İncelenecek”</span>e düşer.
+                </span>
+              </div>
+              {extensionMaybeOffline && (
+                <div className="flex items-start gap-2 text-amber-400">
+                  <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                  <span>
+                    Bazı ilanlar 1 saatten uzun süredir bekliyor ve hiçbir arama ilerlemedi — arama eklentisi
+                    (VDS) çevrimdışı olabilir. Eklenti açılınca aramalar kaldığı yerden devam eder.
+                  </span>
+                </div>
+              )}
+            </Card>
+          )}
+
           {/* SIFIR HATA notu */}
           <Card className="p-3 flex items-start gap-2 text-xs text-slate-400">
             <ShieldCheck className="h-4 w-4 text-emerald-500 flex-shrink-0 mt-0.5" />
             <span>
               <b className="text-slate-300">Sıfır hata güvencesi:</b> Sistem ASLA tahmin etmez. Bir ilan otomatik
-              takibe ancak SKU’sunda gerçek ASIN varsa, Amazon başlığı eşleşiyorsa ve fiyat/model/paket çelişkisi
-              yoksa alınır. Şüpheli olanlar <span className="text-amber-400">“İncelenecek”</span>e düşer — sen
-              onaylamadan dokunulmaz.
+              takibe ancak Amazon başlığı eşleşiyorsa ve fiyat/model/paket çelişkisi yoksa alınır (ASIN SKU’dan ya
+              da Amazon aramasından gelebilir). Şüpheli olanlar <span className="text-amber-400">“İncelenecek”</span>e
+              düşer — sen <span className="text-slate-300">“Onayla ve takibe al”</span> demeden otomatik takibe girmez.
             </span>
           </Card>
 
@@ -330,12 +400,27 @@ export default function ImportPage() {
                           <span>{il.currency} {il.price?.toFixed(2) ?? "—"}</span>
                           <span>Stok: {il.quantity ?? "—"}</span>
                         </div>
+                        {il.matchStatus === "searching" && il.searchQuery && (
+                          <p className="text-[11px] text-violet-300/80 mt-0.5 flex items-center gap-1">
+                            <Search className="h-3 w-3" /> Arama: “{il.searchQuery}”
+                          </p>
+                        )}
                         {il.matchReason && tab !== "confirmed" && (
                           <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
                             <Info className="h-3 w-3" /> {il.matchReason}
                           </p>
                         )}
                       </div>
+
+                      {il.matchStatus === "review" && il.detectedAsin && (
+                        <Button
+                          size="sm"
+                          onClick={() => approveAndTrack(il)}
+                          loading={trackingBusy.has(il.id)}
+                        >
+                          <ThumbsUp className="h-3.5 w-3.5" /> Onayla ve takibe al
+                        </Button>
+                      )}
 
                       {il.matchStatus === "confirmed" && (
                         <Button

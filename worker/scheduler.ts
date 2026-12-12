@@ -33,6 +33,7 @@ import {
   metaPollCampaignsQueue,
   ebayMessagesQueue,
   opsWatchQueue,
+  importAsinSearchQueue,
 } from "@/lib/queues";
 
 export async function setupScheduler(): Promise<void> {
@@ -45,7 +46,14 @@ export async function setupScheduler(): Promise<void> {
   await clearRepeatableJobs(opsWatchQueue, "ops-watch");
   await opsWatchQueue.add("watch", {}, { repeat: { every: 10 * 60 * 1000 } });
   await opsWatchQueue.add("summary", {}, { repeat: { pattern: "0 18 * * *" } }); // 18:00 UTC = 21:00 TR
-  console.log("[scheduler] ops-watch kuruldu: 10 dk nöbet + 21:00 özet");
+  // eBay satış limiti + önerilen günlük yükleme planı: her gün 03:00 TR (00:00 UTC)
+  await opsWatchQueue.add("limits", {}, { repeat: { pattern: "0 0 * * *" } });
+  console.log("[scheduler] ops-watch kuruldu: 10 dk nöbet + 21:00 özet + 03:00 limit yenileme");
+
+  // ── import-asin-search: her 10 dk (başlık aramasında biten sonuçları ilanlara uygula) ──
+  await clearRepeatableJobs(importAsinSearchQueue, "import-asin-search");
+  await importAsinSearchQueue.add("import-asin-search", {}, { repeat: { every: 10 * 60 * 1000 } });
+  console.log("[scheduler] import-asin-search kuruldu: her 10 dakika");
 
   // ── dispatch-polls: her 5 dakika ────────────────────────────────────────────
   await clearRepeatableJobs(dispatchPollsQueue, "dispatch-polls");

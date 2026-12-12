@@ -2,13 +2,16 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { enableTracking } from "@/lib/ebay/listing-import";
+import { enableTracking, approveAndTrack } from "@/lib/ebay/listing-import";
 
-const bodySchema = z.object({ enabled: z.boolean() });
+// approve: true → "review" (şüpheli) ilanı satıcı elle onaylar ve takibe alır ("Onayla ve takibe al").
+const bodySchema = z.object({ enabled: z.boolean(), approve: z.boolean().optional() });
 
 // POST /api/ebay/imported-listings/[id]/tracking — bir onaylı ilanın takibini aç/kapat.
-// AÇ: SADECE matchStatus="confirmed" + ASIN'li ilanlar. Product + legacy Listing oluşturur,
-//     poll tetikler → sistem artık o ilanın fiyat/stoğunu Amazon'a göre yönetir.
+// AÇ: matchStatus="confirmed" + ASIN'li ilanlar normalde OTOMATİK takibe girer (verifyMatch);
+//     bu uç, otomatik açılamayan/kapatılmış confirmed ilanı yeniden açar. Product + legacy
+//     Listing oluşturur, poll tetikler → sistem o ilanın fiyat/stoğunu Amazon'a göre yönetir.
+// AÇ + approve: "review" ilanı satıcı elle onaylayıp takibe alır (kota kontrolüyle).
 // KAPAT: takibi durdurur, bağlı listing'i duraklatır (silmez).
 export const POST = requireAuth(async (req, { userId, params }) => {
   try {
@@ -17,7 +20,7 @@ export const POST = requireAuth(async (req, { userId, params }) => {
     if (!parsed.success) {
       return NextResponse.json({ error: "enabled (boolean) gerekli" }, { status: 400 });
     }
-    const { enabled } = parsed.data;
+    const { enabled, approve } = parsed.data;
 
     const il = await prisma.importedListing.findFirst({
       where: { id, userId }, // tenant izolasyonu
@@ -41,6 +44,13 @@ export const POST = requireAuth(async (req, { userId, params }) => {
         }
       });
       return NextResponse.json({ data: { trackingEnabled: false } });
+    }
+
+    // ── ONAYLA VE TAKİBE AL ── (yalnız review; satıcı kararı)
+    if (enabled && approve) {
+      const result = await approveAndTrack(il.id);
+      if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+      return NextResponse.json({ data: { trackingEnabled: true, productId: result.productId } });
     }
 
     // ── AÇ ── (SIFIR HATA: sadece confirmed + ASIN'li. enableTracking aynı koşulu
