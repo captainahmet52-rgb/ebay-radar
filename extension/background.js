@@ -1,12 +1,14 @@
 // Lean Automation — arka plan service worker
 //  1) Seçili ASIN sayısını rozet olarak gösterir (ASIN Grabber)
-//  2) OTO SİPARİŞ: eBay siparişini kullanıcının KENDİ Amazon hesabıyla verir
+//  2) KENDİN GÖNDER: eBay siparişini kullanıcının KENDİ Amazon hesabıyla verir
+//     ("Siparişi Lean göndersin" açıksa kilitli: 🔒 Lean gönderecek)
 //     adres ekle (varsayılan yap) → ürün sayfası "Şimdi Al" → ödeme sayfası (adres
 //     doğrulama, istenirse son onay) → sipariş no'yu panele bildir.
 //  3) TAKİP: verilen siparişlerin Amazon takip numarasını okuyup eBay'e yükletir.
 //  4) ZAMANLAYICI (0.6.0): chrome.alarms ile 15 dk'da bir yeni sipariş kontrolü
 //     (masaüstü bildirimi; "oto başlat" açıksa siparişi kendisi hazırlar) ve
-//     6 saatte bir takip taraması. MV3 service worker uyur; setInterval değil alarm.
+//     6 saatte bir takip taraması, günde bir kayıp sipariş avı.
+//     MV3 service worker uyur; setInterval değil alarm.
 //
 // Panel API çağrıları YALNIZ buradan yapılır (content script'ler sayfanın CORS'una
 // takılır). Anahtar chrome.storage.local'da durur, hiçbir sayfaya verilmez.
@@ -600,6 +602,114 @@ async function runScan(trigger) {
   }
 }
 
+
+// ── Kayıp sipariş avı (günde bir) ─────────────────────────────────────────────
+// "Siparişlerim" yalnız son siparişleri gösterir; takibi 3 günü geçmiş siparişler
+// tek tek Amazon SİPARİŞ DETAY sayfasından aranır. Bulunamazsa sunucu satıcıya ve
+// Lean'e acil uyarı atar. CAPTCHA'ya dokunulmaz — görülürse tur durur.
+const HUNT_ALARM = "la_hunt";
+const HUNT_PERIOD_MIN = 24 * 60;
+const HUNT_KEY = "la_last_hunt";
+const HUNT_GAP_MS = 2500; // Amazon'u yormamak için siparişler arası bekleme
+let hunting = false;
+
+/** Sipariş detay sayfası okuyucusu — enjekte edilir (kendi içinde tam). */
+async function readOrderDetailInPage(orderId) {
+  for (let i = 0; i < 8 && !((document.body && document.body.innerText) || "").includes(orderId); i++) {
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  const text = (document.body && document.body.innerText) || "";
+  if (document.querySelector('form[action*="validateCaptcha"], #captchacharacters')) return { captcha: true };
+  if (/\/ap\/signin/.test(location.pathname)) return { signedOut: true };
+  const found = text.includes(orderId);
+  const trackingUrls = [
+    ...new Set(
+      [...document.querySelectorAll('a[href*="/gp/your-account/ship-track"], a[href*="/progress-tracker/package"]')]
+        .map((a) => a.getAttribute("href"))
+        .filter(Boolean)
+        .map((h) => new URL(h, location.origin).href)
+    ),
+  ];
+  const cancelled = /\b(?:this order (?:has been|was) cancell?ed|order cancell?ed)\b/i.test(text.slice(0, 3000));
+  return { found, trackingUrls: trackingUrls.slice(0, 5), cancelled };
+}
+
+async function readDetail(url, orderId) {
+  const tab = await chrome.tabs.create({ url, active: false });
+  try {
+    await waitForTabLoad(tab.id);
+    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readOrderDetailInPage, args: [orderId] });
+    return (res && res.result) || null;
+  } finally {
+    chrome.tabs.remove(tab.id).catch(() => {});
+  }
+}
+
+/** Tek siparişi arar; "captcha" / "signed_out" dönerse tur durur. */
+async function huntOne(t) {
+  const report = (outcome, detail) =>
+    api(`/api/extension/orders/${t.orderId}`, "POST", { action: "hunt", outcome, detail: detail || null }).catch(() => {});
+  const url = `${amazonBase(t.market)}/gp/your-account/order-details?orderID=${encodeURIComponent(t.amazonOrderId)}`;
+  const d = await readDetail(url, t.amazonOrderId);
+  if (!d) { await report("error", "sayfa okunamadı"); return "error"; }
+  if (d.captcha) return "captcha";
+  if (d.signedOut) return "signed_out";
+  if (!d.found) { await report("missing"); return "missing"; }
+  if (d.cancelled) { await report("cancelled"); return "cancelled"; }
+  for (const u of d.trackingUrls) {
+    const tr = await readInTempTab(u, readTrackingInPage).catch(() => null);
+    if (!tr || !tr.found) continue;
+    await api(`/api/extension/orders/${t.orderId}`, "POST", { action: "tracking", trackingNumber: tr.trackingNumber, carrier: tr.carrier });
+    await report("found");
+    await addLog(`Kayıp sipariş bulundu, takip yüklendi: ${t.amazonOrderId}`);
+    return "found";
+  }
+  await report("no_tracking_yet");
+  return "no_tracking_yet";
+}
+
+async function runHunt(trigger) {
+  if (hunting) return { ok: false, error: "Arama zaten sürüyor" };
+  if (!(await hasToken())) return { ok: false, error: "Önce eklenti anahtarını gir (Panel → Eklenti)" };
+  hunting = true;
+  const out = { at: new Date().toISOString(), trigger, searched: 0, found: 0, missing: 0, error: null };
+  try {
+    const { tasks } = await api("/api/extension/orders/hunt");
+    for (const t of tasks || []) {
+      out.searched++;
+      let r;
+      try {
+        r = await huntOne(t);
+      } catch (err) {
+        r = "error";
+        await api(`/api/extension/orders/${t.orderId}`, "POST", {
+          action: "hunt", outcome: "error", detail: (err instanceof Error ? err.message : String(err)).slice(0, 200),
+        }).catch(() => {});
+      }
+      if (r === "captcha") {
+        out.error = "Amazon doğrulama (CAPTCHA) istedi — Amazon'u açıp kendin geç, sonra tekrar dene";
+        break;
+      }
+      if (r === "signed_out") { out.error = "Amazon hesabında oturum kapalı"; break; }
+      if (r === "found") out.found++;
+      if (r === "missing" || r === "cancelled") out.missing++;
+      await new Promise((res) => setTimeout(res, HUNT_GAP_MS));
+    }
+  } catch (err) {
+    out.error = (err instanceof Error ? err.message : String(err)).slice(0, 200);
+  } finally {
+    hunting = false;
+  }
+  await chrome.storage.local.set({ [HUNT_KEY]: out });
+  if (out.missing > 0) {
+    toast("la-hunt-miss", "Kayıp sipariş var!", `${out.missing} sipariş Amazon'da bulunamadı / iptal — panele ve Telegram'a bak.`);
+  } else if (trigger === "manual") {
+    toast("la-hunt-done", "Kayıp sipariş araması bitti",
+      out.error ? out.error : `${out.searched} sipariş arandı · ${out.found} takip bulundu`);
+  }
+  return { ok: !out.error, ...out };
+}
+
 // ── Zamanlayıcı: yeni sipariş kontrolü + periyodik takip ──────────────────────
 async function hasToken() {
   return Boolean((await getSettings()).token);
@@ -612,7 +722,9 @@ function isStartable(o) {
 /** Bekleyen ilk siparişi arka plan sekmesinde hazırlar (oto başlat açıksa). */
 async function maybeAutoStart(list) {
   if (await getLiveTask()) return false;
-  const orders = list || (await api("/api/extension/orders")).data || [];
+  const res = list ? { data: list } : await api("/api/extension/orders");
+  if (res.botAutoOrder) return false; // 🔒 Lean gönderecek
+  const orders = res.data || [];
   // Yalnız hiç denenmemiş siparişler: "failed" olanı tekrar tekrar denemek döngü olur.
   const next = orders.find(isStartable);
   if (!next) return false;
@@ -624,8 +736,9 @@ async function maybeAutoStart(list) {
 
 async function checkNewOrders() {
   if (!(await hasToken())) return;
-  const { data } = await api("/api/extension/orders");
-  const orders = data || [];
+  const res = await api("/api/extension/orders");
+  if (res.botAutoOrder) return; // 🔒 Lean gönderecek — satıcıya "sipariş ver" bildirimi yok
+  const orders = res.data || [];
   const d = await chrome.storage.local.get(SEEN_KEY);
   const seen = new Set(Array.isArray(d[SEEN_KEY]) ? d[SEEN_KEY] : []);
   const fresh = orders.filter((o) => !o.autoOrderStatus && !seen.has(o.id));
@@ -634,7 +747,7 @@ async function checkNewOrders() {
 
   const settings = await getSettings();
   if (settings.autoStart) {
-    await maybeAutoStart(orders);
+    await maybeAutoStart(orders); // kilit yukarıda kontrol edildi
     return;
   }
   for (const o of fresh.slice(0, 3)) {
@@ -666,6 +779,7 @@ function ensureAlarms() {
   // Aynı adla create var olanı değiştirir — çift alarm olmaz.
   chrome.alarms.create(ORDER_ALARM, { periodInMinutes: ORDER_PERIOD_MIN, delayInMinutes: 1 });
   chrome.alarms.create(TRACK_ALARM, { periodInMinutes: TRACK_PERIOD_MIN, delayInMinutes: 5 });
+  chrome.alarms.create(HUNT_ALARM, { periodInMinutes: HUNT_PERIOD_MIN, delayInMinutes: 45 });
 }
 chrome.runtime.onInstalled.addListener(ensureAlarms);
 chrome.runtime.onStartup.addListener(ensureAlarms);
@@ -674,6 +788,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   const run =
     alarm.name === ORDER_ALARM ? checkNewOrders :
     alarm.name === TRACK_ALARM ? async () => { if (await hasToken()) await runScan("alarm"); } :
+    alarm.name === HUNT_ALARM ? async () => { if (await hasToken()) await runHunt("alarm"); } :
     null;
   if (!run) return;
   run().catch((err) => addLog(`Otomatik kontrol hatası: ${err instanceof Error ? err.message : String(err)}`));
@@ -705,6 +820,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const alarm = await chrome.alarms.get(TRACK_ALARM);
         const d = await chrome.storage.local.get(SCAN_KEY);
         return { ok: true, running: scanning, step: scanStep, nextAt: alarm?.scheduledTime ?? null, last: d[SCAN_KEY] ?? null };
+      }
+      case "LA_HUNT_NOW":
+        return await runHunt("manual");
+      case "LA_HUNT_STATE": {
+        const alarm = await chrome.alarms.get(HUNT_ALARM);
+        const d = await chrome.storage.local.get(HUNT_KEY);
+        return { ok: true, running: hunting, nextAt: alarm?.scheduledTime ?? null, last: d[HUNT_KEY] ?? null };
       }
       case "LA_CHECK_NOW":
         await checkNewOrders();

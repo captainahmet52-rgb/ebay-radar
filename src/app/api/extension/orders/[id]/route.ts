@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { authenticateExtension } from "@/lib/extension-auth";
 import { pushTrackingToEbay, setOrderTracking } from "@/lib/ebay/fulfill-order";
 import { recordPhotoMiss, saveDeliveryPhoto } from "@/lib/delivery-photo/service";
+import { recordHuntResult } from "@/lib/order-bot/lost-hunt";
 
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("claim") }),
@@ -22,6 +23,11 @@ const Body = z.discriminatedUnion("action", [
     location: z.string().max(200).nullish(),
   }),
   z.object({ action: z.literal("delivery_photo_miss") }),
+  z.object({
+    action: z.literal("hunt"),
+    outcome: z.enum(["found", "no_tracking_yet", "missing", "cancelled", "error"]),
+    detail: z.string().max(200).nullish(),
+  }),
 ]);
 
 export async function POST(req: NextRequest, { params }: { params: Promise<Record<string, string>> }) {
@@ -65,8 +71,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Recor
     case "placed":
       await prisma.order.update({
         where: { id },
-        data: { autoOrderStatus: "placed", amazonOrderId: body.amazonOrderId, autoOrderedAt: new Date(), autoOrderError: null },
+        data: {
+          autoOrderStatus: "placed",
+          amazonOrderId: body.amazonOrderId,
+          autoOrderedAt: new Date(),
+          autoOrderError: null,
+          placedBy: "seller",
+          placedByUserId: userId,
+        },
       });
+      return NextResponse.json({ ok: true });
+    case "hunt":
+      await recordHuntResult(id, body.outcome, { userId }, body.detail ?? undefined);
       return NextResponse.json({ ok: true });
     case "failed":
       await prisma.order.updateMany({

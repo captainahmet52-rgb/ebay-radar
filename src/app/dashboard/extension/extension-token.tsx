@@ -1,6 +1,6 @@
 "use client";
 
-// Eklenti anahtarı — Oto Sipariş için eklentinin panele bağlanmasını sağlar.
+// Eklenti anahtarı — Kendin Gönder için eklentinin panele bağlanmasını sağlar.
 // Anahtar yalnız oluşturulduğu an gösterilir (DB'de özeti durur), sonra görülemez.
 import { useState } from "react";
 import useSWR from "swr";
@@ -47,7 +47,7 @@ export function ExtensionTokenCard() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <p className="text-white font-semibold flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-violet-400" /> Oto Sipariş anahtarı
+            <KeyRound className="h-4 w-4 text-violet-400" /> Eklenti anahtarı
           </p>
           <p className="text-sm text-slate-400 mt-1">
             Eklenti → Ayarlar → &quot;Eklenti anahtarı&quot; kutusuna yapıştır. eBay siparişlerin eklentide görünür.

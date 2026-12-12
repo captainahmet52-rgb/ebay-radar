@@ -1,4 +1,4 @@
-# Lean Automation — ASIN Grabber + Oto Sipariş (v0.7.0)
+# Lean Automation — ASIN Grabber + Kendin Gönder (v0.8.0)
 
 Amazon'da kârlı ürünleri **filtrele** ve **ASIN'leri topla**. Tek tık kopyala → Lean Automation
 panelinde "Toplu ASIN" ile yapıştır. Ayrıca **Oto Sipariş** (eBay siparişini kendi Amazon
@@ -58,3 +58,13 @@ yazarsa sistem bu fotoğrafı alıcıya eBay mesajıyla kendiliğinden gönderir
 - **Kilit:** son onayda unutulan sipariş sekmesi 20 dk sonra eklentiyi kilitlemez (panelde sipariş "veriliyor" kalır; çift alım olmasın diye "başarısız" yazılmaz).
 - Siparişler **sırayla** verilir: alıcı adresi Amazon'da varsayılan yapıldığı için aynı anda iki sipariş adresleri karıştırabilir.
 - Yeni izinler: alarms (zamanlayıcı), notifications (bildirim), scripting (Siparişlerim / takip sayfasını okuma).
+
+## 0.8.0 — Kendin Gönder + kilit + kayıp sipariş avı
+
+- "Oto Sipariş" sekmesinin adı artık **Kendin Gönder** (sipariş senin Amazon hesabından gider).
+- Panelde **"Siparişi Lean göndersin"** açıksa sekmede **🔒 Lean gönderecek** yazar, "Siparişi ver"
+  düğmesi çıkmaz, yeni satış bildirimi ve oto başlat çalışmaz. Kendin göndermek istersen panelden kapat.
+- **Kayıp siparişleri ara:** günde bir (ve istersen düğmeyle) takibi 3 günü geçmiş siparişlerin
+  Amazon sipariş detay sayfası tek tek açılır. Takip bulunursa eBay'e yüklenir; sipariş Amazon'da
+  yoksa / iptalse sana ve Lean'e Telegram'dan acil uyarı gider.
+- Amazon doğrulama (CAPTCHA) çıkarsa eklenti ona dokunmaz, aramayı durdurur; sen geçip tekrar denersin.

@@ -1,6 +1,6 @@
 "use client";
 
-// "Bir satışın yolculuğu" — eBay satışı → Telegram → Oto Sipariş → takip → alıcı
+// "Bir satışın yolculuğu" — eBay satışı → Telegram → Kendin Gönder → takip → alıcı
 // mesajı. Telefondaki mesaj metinleri sistemin gerçekten gönderdiği şablonlarla
 // aynı (worker/jobs/poll-orders.ts + src/lib/ebay/buyer-messages.ts telegramText).
 // Adımlar kendiliğinden ilerler; kullanıcı bir adıma tıklarsa ya da
@@ -21,7 +21,7 @@ const STEPS = [
     chips: ["Sipariş yakalandı", "Ürünle eşleşti", "Telegram bildirimi"],
   },
   {
-    title: "Oto Sipariş: kendi Amazon hesabınla",
+    title: "Kendin Gönder: kendi Amazon hesabınla",
     desc: "Chrome eklentisi alıcı adresini Amazon hesabına ekler, ürünü \"Şimdi Al\" ile açar, ödeme sayfasında ad ve posta kodunu doğrular. Son tık istersen senin.",
     chips: ["Adres eklendi", "Ad + posta kodu doğru", "Çift alım yok"],
   },
@@ -42,7 +42,7 @@ const MESSAGES = [
   {
     showAt: 0,
     time: "14:02",
-    text: "🛒 Yeni eBay satışı — $34.99\nSipariş: 08-12345-67890\nPanelden Amazon siparişini ver (eklenti → Oto Sipariş).",
+    text: "🛒 Yeni eBay satışı — $34.99\nSipariş: 08-12345-67890\nPanelden Amazon siparişini ver (eklenti → Kendin Gönder).",
   },
   {
     showAt: 3,

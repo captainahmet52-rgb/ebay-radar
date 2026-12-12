@@ -1,6 +1,7 @@
 // Lean Automation — popup
 //  ASIN sekmesi: seçili ASIN'leri gösterir + kopyala/temizle
-//  Oto Sipariş: eBay siparişleri → "Siparişi ver" (kendi Amazon hesabın) + takip çekme
+//  Kendin Gönder: eBay siparişleri → "Siparişi ver" (kendi Amazon hesabın) + takip çekme
+//  ("Siparişi Lean göndersin" açıksa düğme kilitli: 🔒 Lean gönderecek) + kayıp sipariş avı
 //  Ayarlar: eklenti anahtarı, panel adresi, son onayı otomatik ver
 // Güvenli render: panelden/depodan gelen her metin textContent ile basılır (innerHTML yok).
 const STORAGE_KEY = "la_selected_asins";
@@ -73,7 +74,7 @@ chrome.storage.onChanged.addListener((c, area) => {
   if (area === "local" && c.la_log) renderLog(c.la_log.newValue || []);
 });
 
-// ── Oto Sipariş ───────────────────────────────────────────────────────────────
+// ── Kendin Gönder ─────────────────────────────────────────────────────────────
 const STATUS_TEXT = {
   placing: "Veriliyor…",
   placed: "Verildi — takip bekleniyor",
@@ -82,7 +83,8 @@ const STATUS_TEXT = {
   no_price: "Bot veremedi: fiyat bilinmiyor",
 };
 
-function renderOrders(orders) {
+function renderOrders(orders, locked = false) {
+  $("lockNote").classList.toggle("hidden", !locked);
   const box = $("orders");
   box.textContent = "";
   if (!orders.length) {
@@ -99,7 +101,9 @@ function renderOrders(orders) {
     if (o.autoOrderStatus) {
       card.appendChild(el("p", `o-status ${o.autoOrderStatus}`, `${STATUS_TEXT[o.autoOrderStatus] || o.autoOrderStatus}${o.amazonOrderId ? " · " + o.amazonOrderId : ""}${o.autoOrderError ? " · " + o.autoOrderError : ""}`));
     }
-    if (!o.autoOrderStatus || ["failed", "no_balance", "no_price"].includes(o.autoOrderStatus)) {
+    if (locked) {
+      card.appendChild(el("p", "o-lock", "🔒 Lean gönderecek"));
+    } else if (!o.autoOrderStatus || ["failed", "no_balance", "no_price"].includes(o.autoOrderStatus)) {
       const btn = el("button", "btn primary small", "Siparişi ver");
       btn.addEventListener("click", async () => {
         btn.disabled = true;
@@ -135,10 +139,11 @@ async function loadOrders() {
     $("orders").appendChild(el("p", "empty", r.error || "Siparişler alınamadı"));
     return;
   }
-  renderOrders(r.data || []);
+  renderOrders(r.data || [], Boolean(r.botAutoOrder));
   const d = await chrome.storage.local.get("la_log");
   renderLog(d.la_log || []);
   loadScanState();
+  loadHuntState();
 }
 
 $("refresh").addEventListener("click", loadOrders);
@@ -170,6 +175,31 @@ $("track").addEventListener("click", async () => {
   else setMsg(r.error || "Tarama başlatılamadı", false);
   await loadScanState();
   await loadOrders();
+});
+
+// ── Kayıp sipariş avı ───────────────────────────────────────────────────────
+async function loadHuntState() {
+  const r = await bg({ action: "LA_HUNT_STATE" });
+  const box = $("huntState");
+  if (!r.ok) { box.textContent = ""; return; }
+  if (r.running) { box.textContent = "Kayıp sipariş aranıyor…"; return; }
+  const parts = [];
+  const last = r.last;
+  if (last?.error) parts.push(`Son arama: ${last.error}`);
+  else if (last?.at) parts.push(`Son kayıp araması ${timeText(Date.parse(last.at))}: ${last.searched} arandı, ${last.found} takip bulundu${last.missing ? `, ${last.missing} KAYIP` : ""}`);
+  if (r.nextAt) parts.push(`Sonraki: ${timeText(r.nextAt)}`);
+  box.textContent = parts.join(" · ");
+}
+
+$("hunt").addEventListener("click", async () => {
+  const btn = $("hunt");
+  btn.disabled = true;
+  $("huntState").textContent = "Kayıp sipariş aranıyor… (sekmeler kendiliğinden açılıp kapanacak)";
+  const r = await bg({ action: "LA_HUNT_NOW" });
+  btn.disabled = false;
+  if (r.ok) setMsg(`${r.searched} sipariş arandı · ${r.found} takip bulundu${r.missing ? ` · ${r.missing} kayıp!` : ""}`, !r.missing);
+  else setMsg(r.error || "Arama başlatılamadı", false);
+  await loadHuntState();
 });
 
 // ── Ayarlar ───────────────────────────────────────────────────────────────────

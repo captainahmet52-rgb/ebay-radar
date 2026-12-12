@@ -1,4 +1,4 @@
-// GET /api/extension/orders — eklentideki "Oto Sipariş" listesi (kullanıcının KENDİ
+// GET /api/extension/orders — eklentideki "Kendin Gönder" listesi (kullanıcının KENDİ
 // Amazon hesabıyla vereceği siparişler + takip bekleyenler). Kimlik: eklenti anahtarı.
 // Alıcı adresi yalnız siparişin sahibine (satıcıya) döner — eBay'de de zaten görüyor.
 import { NextRequest, NextResponse } from "next/server";
@@ -35,7 +35,11 @@ export async function GET(req: NextRequest) {
     },
   });
 
+  // "Siparişi Lean göndersin" açıksa eklenti "Siparişi ver" düğmesini kilitler (🔒 Lean gönderecek)
+  const owner = await prisma.user.findUnique({ where: { id: userId }, select: { botAutoOrder: true } });
+
   return NextResponse.json({
+    botAutoOrder: Boolean(owner?.botAutoOrder),
     data: orders.map((o) => ({
       id: o.id,
       ebayOrderId: o.ebayOrderId,

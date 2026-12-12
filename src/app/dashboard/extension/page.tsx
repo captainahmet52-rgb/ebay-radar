@@ -30,7 +30,7 @@ const steps = [
   {
     icon: CheckCircle2,
     title: "5. Hazır!",
-    desc: "Eklenti çubuğa eklenir (LA simgesi). Oto Sipariş için aşağıdan anahtar oluştur → eklenti Ayarlar sekmesine yapıştır.",
+    desc: "Eklenti çubuğa eklenir (LA simgesi). Kendin Gönder için aşağıdan anahtar oluştur → eklenti Ayarlar sekmesine yapıştır.",
   },
 ];
 
@@ -73,7 +73,7 @@ export default function ExtensionPage() {
       {/* Download card */}
       <div className="bg-gradient-to-br from-violet-600/15 to-blue-600/10 border border-violet-500/20 rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div>
-          <p className="text-white font-semibold">Lean Automation — ASIN Grabber + Oto Sipariş</p>
+          <p className="text-white font-semibold">Lean Automation — ASIN Grabber + Kendin Gönder</p>
           <p className="text-sm text-slate-400 mt-1">Sürüm 0.7.0 · Chrome / Edge · ~30 KB</p>
         </div>
         <a

@@ -115,3 +115,7 @@ body {
 .log { margin-top: 10px; display: flex; flex-direction: column; gap: 3px; }
 .log-line { font-size: 10.5px; color: var(--la-text-faint); }
 .msg { padding: 0 14px 12px; font-size: 12px; min-height: 14px; }
+
+/* ── Kilit: Lean gönderecek (0.8.0) ─────────────────────────────────────────── */
+.lock { margin: 6px 0 8px; padding: 8px 10px; border: 1px solid rgba(124, 58, 237, 0.45); border-radius: 8px; background: rgba(124, 58, 237, 0.12); font-size: 12px; line-height: 1.45; }
+.o-lock { font-size: 12px; font-weight: 600; color: #a78bfa; margin-top: 4px; }

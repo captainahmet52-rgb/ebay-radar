@@ -12,7 +12,7 @@
       <div class="logo"><svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="21" r="2.6" fill="currentColor"/><path d="M11 15 A6 6 0 0 1 17 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M11 10 A11 11 0 0 1 22 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.65"/><path d="M11 5 A16 16 0 0 1 27 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.4"/></svg></div>
       <div>
         <p class="name">Lean Automation</p>
-        <p class="sub">ASIN Grabber + Oto Sipariş</p>
+        <p class="sub">ASIN Grabber + Kendin Gönder</p>
       </div>
     </div>
     <span id="status" class="status">Hazır</span>
@@ -20,7 +20,7 @@
 
   <nav class="tabs">
     <button class="tab active" data-tab="asin">ASIN</button>
-    <button class="tab" data-tab="orders">Oto Sipariş</button>
+    <button class="tab" data-tab="orders">Kendin Gönder</button>
     <button class="tab" data-tab="settings">Ayarlar</button>
   </nav>
 
@@ -56,9 +56,14 @@
       <button id="track" class="btn primary">Şimdi tara</button>
     </div>
     <p class="log-line" id="scanState"></p>
+    <p class="lock hidden" id="lockNote">🔒 <b>Lean gönderecek</b> — "Siparişi Lean göndersin" açık. Siparişlerini Lean şirket hesabından verir, sen bir şey yapmazsın. Kendin göndermek istersen panelde Siparişler'den kapat.</p>
     <div class="list orders" id="orders">
       <p class="empty">Yükleniyor…</p>
     </div>
+    <div class="actions">
+      <button id="hunt" class="btn ghost">Kayıp siparişleri ara</button>
+    </div>
+    <p class="log-line" id="huntState"></p>
     <div class="log" id="log"></div>
   </main>
 
