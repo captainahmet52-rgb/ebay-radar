@@ -209,6 +209,13 @@ model EbayAccount {
   shieldMode            String    @default("normal") // normal | careful (yükleme yarıya) | paused (yükleme durur)
   shieldReason          String?
   casesSyncedAt         DateTime?
+  // ─── İlan çıkış konumu (TR hesaplar TR konumlu listelenir; ara depo belgesi /
+  // ABD şirketi eBay'ce onaylanınca US konumuna geçilir). Kargo politikası DEĞİŞMEZ.
+  shipFromMode          String    @default("auto") // auto | us | tr — auto: canListFromUs true ise US, değilse TR
+  canListFromUs         Boolean?  // null = test edilmedi
+  usTestAt              DateTime?
+  usTestResult          String?   // Türkçe özet / eBay hata kodu
+  merchantLocationKeyTr String?
   // Mağaza otomasyon anahtarı. Bağlanınca 7 günlük deneme ile AKTİF gelir.
   // Süre (deneme veya paket) bitince freeze-stores worker'ı false yapar.
   // Sadece isActive mağazalara ürün yüklenir / otomasyon çalışır.

@@ -160,6 +160,32 @@ export function buildLocation(p: MarketPolicyProfile) {
   };
 }
 
+/**
+ * Türkiye depo konumu — Türkiye'den açılan hesaplar ilanı TR konumlu listeler.
+ * (Ürünler yine Amazon ABD'den gönderilir; kargo politikaları konuma bağlı DEĞİL.)
+ * eBay Inventory API: WAREHOUSE için country + (postalCode VEYA city+stateOrProvince) yeterli.
+ */
+export const TR_LOCATION_KEY = "LEAN-TR";
+
+export function buildTrLocation() {
+  return {
+    location: { address: { city: "Istanbul", stateOrProvince: "Istanbul", country: "TR" } },
+    locationTypes: ["WAREHOUSE"],
+    name: "Lean Automation Warehouse TR",
+    merchantLocationStatus: "ENABLED",
+  };
+}
+
+/** Şehir+eyalet çifti reddedilirse yedek: posta kodu ile. */
+export function buildTrLocationWithPostal() {
+  return {
+    location: { address: { postalCode: "34000", country: "TR" } },
+    locationTypes: ["WAREHOUSE"],
+    name: "Lean Automation Warehouse TR",
+    merchantLocationStatus: "ENABLED",
+  };
+}
+
 // ─── Kargo servisi seçimi ─────────────────────────────────────────────────────
 
 /** GeteBayDetails > ShippingServiceDetails satırının kullandığımız alanları. */

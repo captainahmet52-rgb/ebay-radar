@@ -112,6 +112,24 @@ const AiPlanSchema = z.object({
 });
 
 /** Tablo yetmezse başlıklardan AI ile çıkarır (ağ). */
+/** Grupta daha önce açılmış bir offer varsa onun konumunu okur (okunamazsa null → güncel karar kullanılır). */
+async function existingGroupLocationKey(
+  client: EbayClient,
+  members: { ebayOfferId: string | null }[]
+): Promise<string | null> {
+  const existing = members.find((m) => m.ebayOfferId)?.ebayOfferId;
+  if (!existing) return null;
+  try {
+    const offer = await client.get<{ merchantLocationKey?: string }>(
+      `/sell/inventory/v1/offer/${encodeURIComponent(existing)}`
+    );
+    return offer.merchantLocationKey ?? null;
+  } catch (err) {
+    console.warn("[ebay/variations] mevcut offer konumu okunamadı:", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 export async function inferVariantsWithAi(members: VariantMember[]): Promise<VariantPlan | null> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return null;
@@ -297,6 +315,10 @@ async function runGroupPublish(groupId: string): Promise<string> {
     skus: members.map(skuOf),
   }));
 
+  // Konum: grup daha önce yayınlandıysa mevcut konumu KORU (ilanlar kendiliğinden taşınmaz,
+  // grup içinde TR/US karışmaz); yoksa mağazanın şu anki TR/US kararı.
+  const locationKey = await existingGroupLocationKey(client, members) ?? policies.offerLocationKey;
+
   // 3) Her SKU için offer (varsa güncelle)
   for (const m of members) {
     if (m.currentPrice === null) throw new Error(`Fiyat hesaplanmamış: ${m.product.asin}`);
@@ -312,7 +334,7 @@ async function runGroupPublish(groupId: string): Promise<string> {
         paymentPolicyId: policies.paymentPolicyId,
         returnPolicyId: policies.returnPolicyId,
       },
-      merchantLocationKey: policies.merchantLocationKey,
+      merchantLocationKey: locationKey,
       pricingSummary: { price: { value: m.currentPrice.toFixed(2), currency: marketplace.currency } },
     };
     let offerId = m.ebayOfferId;

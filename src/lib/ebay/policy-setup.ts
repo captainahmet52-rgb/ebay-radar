@@ -13,9 +13,12 @@ import { fetchShippingServices } from "@/lib/ebay/trading";
 import {
   POLICY_NAMES,
   buildFulfillmentPolicy,
+  TR_LOCATION_KEY,
   buildLocation,
   buildPaymentPolicy,
   buildReturnPolicy,
+  buildTrLocation,
+  buildTrLocationWithPostal,
   leanLocationKey,
   pickShippingService,
   policyProfileFor,
@@ -31,7 +34,10 @@ export interface SellerSetup {
   fulfillmentPolicyIdFast: string | null;
   paymentPolicyId: string;
   returnPolicyId: string;
+  /** ABD depo konumu (LEAN-EBAY_US) — yalnız ABD çıkışı açıkken offer'larda kullanılır. */
   merchantLocationKey: string;
+  /** Türkiye depo konumu (LEAN-TR) — kurulamazsa null (TR çıkışlı yayın o zaman hata verir). */
+  merchantLocationKeyTr: string | null;
 }
 
 type PolicyKind = "fulfillment" | "fulfillmentFast" | "payment" | "return";
@@ -102,24 +108,48 @@ async function shippingServiceFor(profile: MarketPolicyProfile, token: string): 
   }
 }
 
-/** Bizim depo konumumuz yoksa oluşturur. */
-async function ensureLocation(client: EbayClient, profile: MarketPolicyProfile): Promise<string> {
-  const key = leanLocationKey(profile.marketplaceId);
-  const res = await client.get<{ locations?: { merchantLocationKey?: string }[] }>(
-    "/sell/inventory/v1/location",
-    { limit: "100" }
-  );
-  if (res.locations?.some((l) => l.merchantLocationKey === key)) return key;
-  try {
-    await client.post(`/sell/inventory/v1/location/${encodeURIComponent(key)}`, buildLocation(profile));
-  } catch (err) {
-    const again = await client.get<{ locations?: { merchantLocationKey?: string }[] }>(
-      "/sell/inventory/v1/location",
-      { limit: "100" }
-    );
-    if (!again.locations?.some((l) => l.merchantLocationKey === key)) throw err;
+type LocationList = { locations?: { merchantLocationKey?: string }[] };
+
+async function locationExists(client: EbayClient, key: string): Promise<boolean> {
+  const res = await client.get<LocationList>("/sell/inventory/v1/location", { limit: "100" });
+  return Boolean(res.locations?.some((l) => l.merchantLocationKey === key));
+}
+
+/**
+ * Anahtarla depo konumu yoksa sırayla verilen gövdelerle oluşturmayı dener (idempotent:
+ * önce listeden bakar; eşzamanlı oluşturma hatasında yeniden listeler).
+ */
+async function ensureLocationByKey(client: EbayClient, key: string, bodies: unknown[]): Promise<string> {
+  if (await locationExists(client, key)) return key;
+  let lastErr: unknown;
+  for (const body of bodies) {
+    try {
+      await client.post(`/sell/inventory/v1/location/${encodeURIComponent(key)}`, body);
+      return key;
+    } catch (err) {
+      lastErr = err;
+      if (await locationExists(client, key)) return key;
+    }
   }
-  return key;
+  throw lastErr instanceof Error ? lastErr : new Error("eBay depo konumu oluşturulamadı");
+}
+
+/** Bizim ABD depo konumumuz yoksa oluşturur. */
+function ensureLocation(client: EbayClient, profile: MarketPolicyProfile): Promise<string> {
+  return ensureLocationByKey(client, leanLocationKey(profile.marketplaceId), [buildLocation(profile)]);
+}
+
+/** Türkiye depo konumu (LEAN-TR). Kurulamazsa bağlantıyı BOZMAZ: null döner + loglanır. */
+async function ensureTrLocation(client: EbayClient, marketplaceId: string): Promise<string | null> {
+  try {
+    return await ensureLocationByKey(client, TR_LOCATION_KEY, [buildTrLocation(), buildTrLocationWithPostal()]);
+  } catch (err) {
+    console.warn(
+      `[ebay/policy-setup] TR depo konumu kurulamadı (${marketplaceId}):`,
+      err instanceof Error ? err.message : err
+    );
+    return null;
+  }
 }
 
 /**
@@ -144,7 +174,7 @@ export async function ensureSellerSetup(ebayAccountId: string): Promise<SellerSe
   let serviceCode: Promise<string> | null = null;
   const sharedService = () => (serviceCode ??= shippingServiceFor(profile, token));
 
-  const [paymentPolicyId, returnPolicyId, fulfillmentPolicyId, merchantLocationKey, fulfillmentPolicyIdFast] =
+  const [paymentPolicyId, returnPolicyId, fulfillmentPolicyId, merchantLocationKey, merchantLocationKeyTr, fulfillmentPolicyIdFast] =
     await Promise.all([
       findOrCreatePolicy(client, "payment", mp, async () => buildPaymentPolicy(profile)),
       findOrCreatePolicy(client, "return", mp, async () => buildReturnPolicy(profile)),
@@ -152,6 +182,7 @@ export async function ensureSellerSetup(ebayAccountId: string): Promise<SellerSe
         buildFulfillmentPolicy(profile, await sharedService(), "standard")
       ),
       ensureLocation(client, profile),
+      ensureTrLocation(client, mp),
       // Hızlı politika kurulamazsa bağlantıyı/yayını BOZMA — ilanlar standart politikayla gider
       findOrCreatePolicy(client, "fulfillmentFast", mp, async () =>
         buildFulfillmentPolicy(profile, await sharedService(), "fast")
@@ -170,11 +201,18 @@ export async function ensureSellerSetup(ebayAccountId: string): Promise<SellerSe
     paymentPolicyId,
     returnPolicyId,
     merchantLocationKey,
+    merchantLocationKeyTr,
   };
   await prisma.ebayAccount.update({
     where: { id: ebayAccountId },
     // Hızlı politika bu seferlik kurulamadıysa eski (varsa) ID'yi null'la EZME
-    data: { ...setup, fulfillmentPolicyIdFast: fulfillmentPolicyIdFast ?? undefined, policiesCheckedAt: new Date() },
+    data: {
+      ...setup,
+      fulfillmentPolicyIdFast: fulfillmentPolicyIdFast ?? undefined,
+      // TR konum bu seferlik kurulamadıysa eski (varsa) anahtarı null'la EZME
+      merchantLocationKeyTr: merchantLocationKeyTr ?? undefined,
+      policiesCheckedAt: new Date(),
+    },
   });
   return setup;
 }

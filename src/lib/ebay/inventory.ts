@@ -69,7 +69,7 @@ async function buildClient(ebayAccountId: string): Promise<EbayClient> {
 }
 
 /** Zorunlu aspect adlarını eBay'in beklediği {name: [value]} şekline çevirir. */
-function buildAspects(
+export function buildAspects(
   requiredAspectNames: string[],
   _product: { title: string | null; asin: string }
 ): Record<string, string[]> {
@@ -276,7 +276,7 @@ export async function publishListing(
             paymentPolicyId: policies.paymentPolicyId,
             returnPolicyId: policies.returnPolicyId,
           },
-          merchantLocationKey: policies.merchantLocationKey,
+          merchantLocationKey: policies.offerLocationKey,
           pricingSummary: {
             price: {
               value: price.toFixed(2),
