@@ -2,7 +2,14 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { storeLimitForUser } from "@/lib/plans";
-import { accountAgeDays, recommendUploadPlan, type UploadPlan } from "@/lib/ebay/upload-plan";
+import { getAdStats } from "@/lib/ebay/marketing";
+import {
+  accountAgeDays,
+  recommendUploadPlan,
+  UNCOUNTED_LISTING_STATUSES,
+  type UploadPlan,
+} from "@/lib/ebay/upload-plan";
+import { resolveShipFrom } from "@/lib/ebay/ship-from";
 
 export const GET = requireAuth(async (_req, { userId }) => {
   try {
@@ -28,6 +35,25 @@ export const GET = requireAuth(async (_req, { userId }) => {
           limitsCheckedAt: true,
           recommendedDailyUpload: true,
           dailyUploadLimit: true,
+          // Mağaza kurulumu / reklam / politikalar (yalnız durum bilgisi; kimlikler gizli)
+          adsEnabled: true,
+          adRatePct: true,
+          adCampaignId: true,
+          adsSyncedAt: true,
+          oauthScopeVersion: true,
+          fulfillmentPolicyId: true,
+          fulfillmentPolicyIdFast: true,
+          paymentPolicyId: true,
+          returnPolicyId: true,
+          merchantLocationKey: true,
+          // Ürünler hangi konumdan listelensin? (TR/US)
+          shipFromMode: true,
+          canListFromUs: true,
+          usTestAt: true,
+          usTestResult: true,
+          merchantLocationKeyTr: true,
+          policiesCheckedAt: true,
+          casesSyncedAt: true,
         },
         orderBy: { createdAt: "desc" },
         // Kullanıcının mağaza sayısı küçüktür; yine de sınırsız çekme
@@ -47,12 +73,16 @@ export const GET = requireAuth(async (_req, { userId }) => {
     // Önerilen yükleme planı (Türkçe açıklama + fiyat ipucu): tek groupBy ile aktif ilan sayıları
     const activeRows = await prisma.listing.groupBy({
       by: ["ebayAccountId"],
-      where: { ebayAccountId: { in: accounts.map((a) => a.id) }, status: { not: "ended" } },
+      // Onay bekleyen (henüz eBay'e gitmemiş) ilanlar eBay limitine sayılmaz
+      where: { ebayAccountId: { in: accounts.map((a) => a.id) }, status: { notIn: [...UNCOUNTED_LISTING_STATUSES] } },
       _count: { _all: true },
+      _avg: { currentPrice: true },
     });
     const activeById = new Map(activeRows.map((r) => [r.ebayAccountId, r._count._all]));
+    const avgPriceById = new Map(activeRows.map((r) => [r.ebayAccountId, r._avg.currentPrice]));
+    const adStats = await getAdStats(accounts.map((a) => a.id));
     const now = new Date();
-    const data = accounts.map((a) => {
+    const data = accounts.map(({ adCampaignId, fulfillmentPolicyId, fulfillmentPolicyIdFast, paymentPolicyId, returnPolicyId, merchantLocationKey, shipFromMode, canListFromUs, usTestAt, usTestResult, merchantLocationKeyTr, ...a }) => {
       // Limitler henüz okunmadıysa (limitsCheckedAt yok) öneri yok — worker kullanıcı ayarına düşer
       const plan: UploadPlan | null = a.limitsCheckedAt
         ? recommendUploadPlan({
@@ -61,9 +91,37 @@ export const GET = requireAuth(async (_req, { userId }) => {
             feedbackScore: a.feedbackScore,
             accountAgeDays: accountAgeDays(a.ebayRegisteredAt, now),
             activeListings: activeById.get(a.id) ?? 0,
+            avgEbayPrice: avgPriceById.get(a.id) ?? null,
           })
         : null;
-      return { ...a, activeListings: activeById.get(a.id) ?? 0, plan };
+      const stats = adStats.get(a.id);
+      return {
+        ...a,
+        activeListings: activeById.get(a.id) ?? 0,
+        plan,
+        shipFrom: {
+          mode: shipFromMode,
+          canListFromUs,
+          current: resolveShipFrom({ shipFromMode, canListFromUs }),
+          testedAt: usTestAt?.toISOString() ?? null,
+          testResult: usTestResult,
+          trLocationReady: Boolean(merchantLocationKeyTr),
+        },
+        ads: {
+          campaignReady: Boolean(adCampaignId),
+          adCount: stats?.adCount ?? null,
+          eligible: stats?.eligible ?? 0,
+          lastDetail: stats?.lastDetail ?? null,
+          lastRunAt: stats?.lastRunAt ?? null,
+        },
+        policies: {
+          fulfillment: Boolean(fulfillmentPolicyId),
+          fulfillmentFast: Boolean(fulfillmentPolicyIdFast),
+          payment: Boolean(paymentPolicyId),
+          returns: Boolean(returnPolicyId),
+          location: Boolean(merchantLocationKey),
+        },
+      };
     });
 
     return NextResponse.json({

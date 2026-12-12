@@ -19,6 +19,13 @@ export const PUT = requireAuth(async (req, { userId, params }) => {
       );
     }
 
+    if (listing.status === "pending_approval") {
+      return NextResponse.json(
+        { error: "Bu ilan onay bekliyor — Oto-Yükleme sayfasındaki onay listesinden onayla veya reddet" },
+        { status: 400 }
+      );
+    }
+
     if (listing.status === "paused") {
       return NextResponse.json(
         { error: "Listing zaten duraklatılmış" },

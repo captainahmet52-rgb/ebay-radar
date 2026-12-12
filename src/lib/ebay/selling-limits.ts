@@ -15,7 +15,8 @@ import { prisma } from "@/lib/prisma";
 import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { fetchSellerUserInfo } from "@/lib/ebay/trading";
-import { accountAgeDays, recommendUploadPlan } from "@/lib/ebay/upload-plan";
+import { accountAgeDays, recommendUploadPlan, UNCOUNTED_LISTING_STATUSES } from "@/lib/ebay/upload-plan";
+import { fetchStoreTier } from "@/lib/ebay/store-subscription";
 import { DISABLED_MARKETPLACES } from "@/lib/ebay-markets";
 import { DB_CHUNK, runBatched } from "@/lib/batch";
 import { notifyUserTelegram } from "@/lib/telegram";
@@ -65,6 +66,15 @@ async function readPrivilege(client: EbayClient, label: string): Promise<Selling
   }
 }
 
+/** Mağazadaki eBay'e çıkmış ilanların ortalama satış fiyatı (tutar limitini adede çevirmek için). Yoksa null. */
+async function readAvgEbayPrice(ebayAccountId: string): Promise<number | null> {
+  const agg = await prisma.listing.aggregate({
+    where: { ebayAccountId, status: { notIn: [...UNCOUNTED_LISTING_STATUSES] }, currentPrice: { not: null } },
+    _avg: { currentPrice: true },
+  });
+  return agg._avg.currentPrice ?? null;
+}
+
 async function readUserInfo(marketplace: string, token: string, label: string) {
   try {
     const info = await fetchSellerUserInfo(marketplace, token);
@@ -92,15 +102,19 @@ interface AccountForRefresh {
  */
 export async function refreshAccountLimits(
   account: AccountForRefresh,
-  activeListings?: number
+  activeListings?: number,
+  avgEbayPriceHint?: number | null
 ): Promise<{ recommendedDailyUpload: number; reasonTr: string }> {
   const token = await getValidToken(account.id);
   const client = new EbayClient(token, undefined, () => getValidToken(account.id));
 
-  const [limits, userInfo, counted] = await Promise.all([
+  const [limits, userInfo, counted, storeTier, avgEbayPrice] = await Promise.all([
     readPrivilege(client, account.id),
     readUserInfo(account.marketplace, token, account.id),
-    activeListings ?? prisma.listing.count({ where: { ebayAccountId: account.id, status: { not: "ended" } } }),
+    activeListings ?? prisma.listing.count({ where: { ebayAccountId: account.id, status: { notIn: [...UNCOUNTED_LISTING_STATUSES] } } }),
+    // Mağaza paketi: yalnız bilgi. Okunamazsa null → eski değer korunur.
+    fetchStoreTier(client),
+    avgEbayPriceHint !== undefined ? avgEbayPriceHint : readAvgEbayPrice(account.id),
   ]);
 
   // Okunamayan kaynakta eski değer korunur; hiç yoksa null (öneri güvenli varsayılan)
@@ -116,6 +130,7 @@ export async function refreshAccountLimits(
     feedbackScore,
     accountAgeDays: accountAgeDays(registeredAt),
     activeListings: counted,
+    avgEbayPrice,
   });
 
   await prisma.ebayAccount.update({
@@ -128,6 +143,9 @@ export async function refreshAccountLimits(
       ebayRegisteredAt: registeredAt,
       limitsCheckedAt: new Date(),
       recommendedDailyUpload: plan.daily,
+      ...(storeTier
+        ? { ebayStoreTier: storeTier.tier, ebayFreeListings: storeTier.freeListings, storeTierCheckedAt: new Date() }
+        : {}),
     },
   });
   return { recommendedDailyUpload: plan.daily, reasonTr: plan.reasonTr };
@@ -192,14 +210,16 @@ export async function refreshAllAccountLimits(): Promise<RefreshAllResult> {
 
     const counts = await prisma.listing.groupBy({
       by: ["ebayAccountId"],
-      where: { ebayAccountId: { in: page.map((a) => a.id) }, status: { not: "ended" } },
+      where: { ebayAccountId: { in: page.map((a) => a.id) }, status: { notIn: [...UNCOUNTED_LISTING_STATUSES] } },
       _count: { _all: true },
+      _avg: { currentPrice: true },
     });
     const countById = new Map(counts.map((c) => [c.ebayAccountId, c._count._all]));
+    const avgById = new Map(counts.map((c) => [c.ebayAccountId, c._avg.currentPrice]));
 
     const outcomes = await runBatched(page, REFRESH_CONCURRENCY, async (account) => {
       try {
-        await refreshAccountLimits(account, countById.get(account.id) ?? 0);
+        await refreshAccountLimits(account, countById.get(account.id) ?? 0, avgById.get(account.id) ?? null);
         return true;
       } catch (err) {
         console.warn(`[selling-limits] ${account.id} yenilenemedi:`, err instanceof Error ? err.message : err);

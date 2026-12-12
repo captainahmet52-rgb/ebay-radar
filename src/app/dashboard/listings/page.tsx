@@ -7,6 +7,13 @@ import { Layers, Pause, Play, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { fetcher } from "@/lib/fetcher";
 import type { ListingStatus } from "@/types";
+import { FunnelCards } from "./funnel-cards";
+import { DoctorChip } from "./doctor-chip";
+
+/** Onay modunda hazırlanan ilan (henüz eBay'e gitmedi): yalnız onay listesinden yayına alınır. */
+function isPendingApproval(status: string): boolean {
+  return status === "pending_approval";
+}
 
 interface Listing {
   id: string;
@@ -18,6 +25,15 @@ interface Listing {
   lastEbayError?: string | null;
   variationGroupId?: string | null;
   variantAspects?: Record<string, string> | null;
+  // Trafik (eBay Analytics, son 30 gün) + İlan Doktoru
+  impressions30d?: number | null;
+  views30d?: number | null;
+  sales30d?: number | null;
+  ctrPct?: number | null;
+  trafficAt?: string | null;
+  doctorAction?: string | null;
+  doctorAt?: string | null;
+  createdAt?: string;
   product: {
     asin: string;
     title: string;
@@ -66,10 +82,22 @@ function PublishStatus({ listing }: { listing: Listing }) {
   return <span className="text-xs text-slate-500">—</span>;
 }
 
+/** Gösterim · görüntülenme · satış (+ tıklama oranı). Veri yoksa tire. */
+function TrafficCell({ listing }: { listing: Listing }) {
+  if (!listing.trafficAt) return <span className="text-slate-600">—</span>;
+  const ctr = listing.ctrPct != null ? ` · %${listing.ctrPct.toString().replace(".", ",")}` : "";
+  return (
+    <span className="text-slate-300" title="Gösterim / Görüntülenme / Satış · tıklama oranı">
+      {listing.impressions30d ?? 0} / {listing.views30d ?? 0} / {listing.sales30d ?? 0}
+      <span className="text-slate-500">{ctr}</span>
+    </span>
+  );
+}
+
 function SkeletonRow() {
   return (
     <tr>
-      {Array.from({ length: 9 }).map((_, i) => (
+      {Array.from({ length: 11 }).map((_, i) => (
         <td key={i} className="px-4 py-3">
           <div className="shimmer h-4 rounded w-full" />
         </td>
@@ -162,12 +190,14 @@ export default function ListingsPage() {
         </button>
       </div>
 
+      <FunnelCards />
+
       <div className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-700/50 bg-slate-900/60">
-                {["", "Ürün", "eBay Fiyatı", "Adet", "Yayın", "Durum", "eBay Mağaza", "eBay ID", "Eylemler"].map(
+                {["", "Ürün", "eBay Fiyatı", "Adet", "Yayın", "Durum", "Trafik (30g)", "Doktor", "eBay Mağaza", "eBay ID", "Eylemler"].map(
                   (col) => (
                     <th
                       key={col}
@@ -185,7 +215,7 @@ export default function ListingsPage() {
                 : listings.length === 0
                 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-16 text-center text-slate-400">
+                    <td colSpan={11} className="px-4 py-16 text-center text-slate-400">
                       Henüz liste yok. Ürünler sayfasından ürün ekleyin.
                     </td>
                   </tr>
@@ -230,7 +260,24 @@ export default function ListingsPage() {
                       <PublishStatus listing={listing} />
                     </td>
                     <td className="px-4 py-3">
-                      <Badge variant={listing.status === "active" ? "active" : listing.status === "paused" ? "paused" : "out"} />
+                      {isPendingApproval(listing.status) ? (
+                        <Badge variant="paused">Onay bekliyor</Badge>
+                      ) : (
+                        <Badge variant={listing.status === "active" ? "active" : listing.status === "paused" ? "paused" : "out"} />
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-xs whitespace-nowrap">
+                      <TrafficCell listing={listing} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <DoctorChip
+                        status={listing.status}
+                        doctorAction={listing.doctorAction}
+                        doctorAt={listing.doctorAt}
+                        trafficAt={listing.trafficAt}
+                        sales30d={listing.sales30d}
+                        createdAt={listing.createdAt}
+                      />
                     </td>
                     <td className="px-4 py-3 text-slate-300 text-xs">
                       {listing.ebayAccount?.ebayUserId}
@@ -240,7 +287,11 @@ export default function ListingsPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        {listing.status === "active" ? (
+                        {isPendingApproval(listing.status) ? (
+                          <span className="px-1.5 text-[11px] text-amber-300" title="Oto-Yükleme sayfasındaki onay listesinden onayla">
+                            Onay bekliyor
+                          </span>
+                        ) : listing.status === "active" ? (
                           <button
                             onClick={() => handlePause(listing.id)}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 transition-all"

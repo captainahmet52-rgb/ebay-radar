@@ -40,6 +40,8 @@ const SCOPES = [
   "https://api.ebay.com/oauth/api_scope/sell.fulfillment",
   "https://api.ebay.com/oauth/api_scope/sell.account",
   "https://api.ebay.com/oauth/api_scope/commerce.identity.readonly",
+  "https://api.ebay.com/oauth/api_scope/sell.analytics.readonly",
+  "https://api.ebay.com/oauth/api_scope/sell.marketing",
 ].join(" ");
 
 /** Kullanıcıyı eBay OAuth onay sayfasına yönlendirmek için URL üretir */
@@ -121,7 +123,7 @@ export async function refreshAccessToken(
   const body = new URLSearchParams({
     grant_type: "refresh_token",
     refresh_token: refreshToken,
-    scope: SCOPES,
+    // scope gönderilmez: onaylanan tüm kapsamlar korunur (fazla kapsam invalid_scope verir).
   });
 
   const response = await fetch(`${getApiBaseUrl()}/identity/v1/oauth2/token`, {

@@ -693,3 +693,51 @@ export const etsyPhotoProductQueue = createQueue<EtsyPhotoProductJobData, void, 
 export async function enqueuePhotoProduct(id: string, delay = 0): Promise<void> {
   await etsyPhotoProductQueue.add("etsy-photo-product", { id }, { delay, jobId: `etsy-photo-${id}-${Date.now()}` });
 }
+
+// ── ebay-cases: eBay talepleri (inquiry/iade/vaka) senkronu — her 30 dk ─────────
+export interface EbayCasesJobData {
+  /** Verilmezse tüm aktif mağazalar. */
+  ebayAccountId?: string;
+  _trigger?: string;
+}
+
+export const ebayCasesQueue = createQueue<EbayCasesJobData, void, string>("ebay-cases", {
+  connection,
+  defaultJobOptions: {
+    attempts: 1, // 30 dk sonra zaten tekrar çalışır
+    removeOnComplete: { count: 20 },
+    removeOnFail: { count: 50 },
+  },
+});
+
+// ── ebay-ads: Promoted Listings Standard günlük reklam ekleme ───────────────────
+export interface EbayAdsJobData {
+  /** Verilmezse reklamı açık tüm mağazalar. */
+  ebayAccountId?: string;
+  _trigger?: string;
+}
+
+export const ebayAdsQueue = createQueue<EbayAdsJobData, void, string>("ebay-ads", {
+  connection,
+  defaultJobOptions: {
+    attempts: 1,
+    removeOnComplete: { count: 20 },
+    removeOnFail: { count: 50 },
+  },
+});
+
+// ── listing-health: Hesap Kalkanı + ilan trafiği + İlan Doktoru + Rotasyon (günlük 05:00 UTC) ──
+export interface ListingHealthJobData {
+  /** Verilmezse tüm aktif mağazalar (günlük tur); verilirse yalnız o mağaza ("Şimdi çalıştır"). */
+  ebayAccountId?: string;
+  _trigger?: string;
+}
+
+export const listingHealthQueue = createQueue<ListingHealthJobData, void, string>("listing-health", {
+  connection,
+  defaultJobOptions: {
+    attempts: 1, // ertesi gün zaten tekrar çalışır; yarım turu tekrar etme
+    removeOnComplete: { count: 20 },
+    removeOnFail: { count: 50 },
+  },
+});

@@ -9,6 +9,8 @@ import { revalidateListingTitle } from "@/lib/ebay/revalidate";
 import { resolveExtraCosts } from "@/lib/cross-market";
 import { notifyScraperOutOfCredits } from "@/lib/admin-notify";
 import { updateListingQueue, publishListingQueue, type PollProductJobData } from "@/lib/queues";
+import { recordListingEventsSafe } from "@/lib/listing-events";
+import { eventsForPause, eventsForActive, type ActiveListingUpdate, type PollListing } from "@/lib/listing-events-core";
 
 // ─── Aktif listing'leri duraklat + eBay'e qty 0 GÖNDER (oversell koruması) ──────
 // Sadece DB'yi değil eBay'i de güncellemek şart; yoksa eBay'de satılabilir kalır.
@@ -53,6 +55,7 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
       listings: {
         select: {
           id: true,
+          userId: true,
           ebaySite: true,
           marginPct: true,
           ebayAccountId: true,
@@ -178,8 +181,21 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
   //    ürün satılabilir kalır = OVERSELL. Bu sırada (pauseAllListings sonrası,
   //    product.update öncesi) çökersek ürün "active" kalır ve sonraki tarama
   //    tekrar duraklatır (pauseAllListings idempotent, zararsız tekrar).
+  // Olay günlüğü (Stok & Fiyat sayfası): pauseAllListings listeleri değiştirmeden ÖNCE okunan
+  // anlık görüntüden üretilir; yazım hatası taramayı bozmaz (recordListingEventsSafe yutar).
+  const eventListings: PollListing[] = product.listings.map((l) => ({
+    id: l.id,
+    userId: l.userId,
+    ebayAccountId: l.ebayAccountId,
+    status: l.status,
+    currentPrice: l.currentPrice,
+    currentQty: l.currentQty,
+    ebayListingId: l.ebayListingId,
+  }));
+
   if (shouldPause) {
     await pauseAllListings(productId);
+    await recordListingEventsSafe(eventsForPause(productId, eventListings, pauseReason));
   }
 
   // 6. Ürünü güncelle (başarılı tarama → fail sayacı sıfırlanır)
@@ -240,6 +256,7 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
   let reactivateCount = 0;
   let skipCount = 0;
   let blockedCount = 0;
+  const priceUpdates: ActiveListingUpdate[] = [];
 
   await Promise.all(
     eligible.map(async (listing) => {
@@ -257,6 +274,11 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
 
       const wasPaused = listing.status === "paused";
       if (wasPaused) reactivateCount++;
+      priceUpdates.push({
+        listing: eventListings.find((e) => e.id === listing.id) as PollListing,
+        newPrice: ebayPrice,
+        priceSignificant: isSignificantChange(listing.currentPrice, ebayPrice),
+      });
 
       // Fiyat/stok + status'u DB'ye her zaman yaz (kayıt taze kalsın)
       await prisma.listing.update({
@@ -303,6 +325,9 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
       );
     })
   );
+
+  // Tek createMany: fiyat değişimleri + stok geldi (yalnız değişimde olay üretilir)
+  await recordListingEventsSafe(eventsForActive(productId, priceUpdates, product.pauseReason, newQty));
 
   job.log(
     `Tamamlandı${recovery ? " (RECOVERY)" : ""}: ${product.asin} | eBay: $${newEbayPrice?.toFixed(2) ?? "?"} | stok: ${stockStatus}(${stockQty ?? "∞"}) | yayınla=${publishCount} güncelle=${updateCount} reaktive=${reactivateCount} atlanan(histerezis)=${skipCount} engellenen(revalidate)=${blockedCount}`

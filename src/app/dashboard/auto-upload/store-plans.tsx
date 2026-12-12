@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { motion } from "framer-motion";
-import { Gauge, Store, AlertCircle } from "lucide-react";
+import { Gauge, Store, AlertCircle, ChevronDown } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { fetcher } from "@/lib/fetcher";
@@ -15,6 +15,7 @@ import {
   MARKETPLACE_DISABLED_MESSAGE,
 } from "@/lib/ebay-markets";
 import { formatMoneyTr, recommendationLineTr } from "@/lib/ebay/upload-plan";
+import { StrategyPanel } from "./strategy-panel";
 
 interface PlanAccount {
   id: string;
@@ -34,6 +35,7 @@ function StorePlanCard({ account, onSaved }: { account: PlanAccount; onSaved: ()
   const [value, setValue] = useState<string>(String(account.dailyUploadLimit ?? account.recommendedDailyUpload ?? ""));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [showStrategy, setShowStrategy] = useState(false);
 
   // Sunucudaki değer değişince (kaydet / önerilene dön) input'u eşitle
   useEffect(() => {
@@ -124,6 +126,19 @@ function StorePlanCard({ account, onSaved }: { account: PlanAccount; onSaved: ()
           </p>
         )}
         {msg && <p className="text-xs text-slate-300">{msg}</p>}
+        {!disabled && (
+          <>
+            <button
+              type="button"
+              onClick={() => setShowStrategy((v) => !v)}
+              className="flex items-center gap-1 text-xs text-violet-300 hover:text-violet-200"
+            >
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showStrategy ? "rotate-180" : ""}`} />
+              Yükleme stratejisi (fiyat sırası, onay, otomatik artış, mağaza paketi)
+            </button>
+            {showStrategy && <StrategyPanel accountId={account.id} />}
+          </>
+        )}
       </Card>
     </motion.div>
   );

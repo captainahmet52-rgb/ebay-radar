@@ -41,9 +41,16 @@ export interface UploadPlanInput {
   feedbackScore: number | null;
   /** eBay'e kayıt olalı kaç gün oldu (null = bilinmiyor). */
   accountAgeDays: number | null;
-  /** Bizim DB'deki aktif (bitmemiş) ilan sayısı. */
+  /** Bizim DB'deki aktif (bitmemiş, onay beklemeyen) ilan sayısı. */
   activeListings: number;
+  /** Mağazadaki ortalama eBay satış fiyatı (tutar limitini adede çevirmek için; yoksa tutar hesaba katılmaz). */
+  avgEbayPrice?: number | null;
+  /** Takvim ayı hesabı için "şimdi" (testte sabitlenir). */
+  now?: Date;
 }
+
+/** Hangi limit önce doluyor: adet mi, tutar mı (bilinmiyorsa null). */
+export type LimitBinding = "qty" | "amount" | null;
 
 export interface UploadPlan {
   /** Günlük önerilen ürün sayısı (0 = bugün yükleme önerilmez). */
@@ -53,6 +60,10 @@ export interface UploadPlan {
   reasonTr: string;
   /** Ürün başına ortalama tutar tavanı ipucu (limitAmount / limitQty). */
   maxItemPriceHint: number | null;
+  /** Hangi limit önce doluyor (tutar bağlayıcıysa arayüz uyarı gösterir). */
+  binding: LimitBinding;
+  /** Takvim ayının kalan günlerine göre günlük üst sınır (limit bilinmiyorsa null). */
+  monthlyCap: number | null;
 }
 
 function baseFor(limitQty: number | null): { daily: number; tier: UploadTier } {
@@ -66,6 +77,37 @@ export function isNewAccount(feedbackScore: number | null, accountAgeDays: numbe
   const lowFeedback = feedbackScore !== null && feedbackScore < NEW_ACCOUNT_MIN_FEEDBACK;
   const young = accountAgeDays !== null && accountAgeDays < NEW_ACCOUNT_MIN_AGE_DAYS;
   return lowFeedback || young;
+}
+
+/**
+ * eBay limitine SAYILMAYAN ilan durumları: kapanmış ve henüz eBay'e gitmemiş (onay bekleyen) ilanlar.
+ * (Münhasırlık/ASIN rezervasyonu ve günlük tavan için onay bekleyenler yine sayılır — bkz. worker.)
+ */
+export const UNCOUNTED_LISTING_STATUSES = ["ended", "pending_approval"] as const;
+
+/** İçinde bulunulan takvim ayında (UTC) bugün DAHİL kalan gün sayısı (≥1). */
+export function daysLeftInMonth(now: Date = new Date()): number {
+  const daysInMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
+  return Math.max(1, daysInMonth - now.getUTCDate() + 1);
+}
+
+/**
+ * Tutar limitini ortalama fiyatla ADEDE çevirir ve adet limitiyle karşılaştırır (saf).
+ * Hangisi daha önce doluyorsa "bağlayıcı"dır; etkin adet limiti ikisinin küçüğüdür.
+ */
+export function effectiveLimitQty(
+  limitQty: number | null,
+  limitAmount: number | null,
+  avgEbayPrice: number | null | undefined
+): { qty: number | null; binding: LimitBinding } {
+  const hasQty = limitQty !== null && Number.isFinite(limitQty) && limitQty > 0;
+  const price = avgEbayPrice ?? 0;
+  const hasAmount = limitAmount !== null && limitAmount > 0 && price > 0;
+  if (!hasQty && !hasAmount) return { qty: null, binding: null };
+  const amountQty = hasAmount ? Math.floor((limitAmount as number) / price) : null;
+  if (!hasQty) return { qty: amountQty, binding: "amount" };
+  if (amountQty !== null && amountQty < (limitQty as number)) return { qty: amountQty, binding: "amount" };
+  return { qty: limitQty, binding: "qty" };
 }
 
 /** Kalan aylık oda (adet): limit×0.9 − aktif ilan; negatif olamaz. */
@@ -90,7 +132,10 @@ function limitText(limitQty: number | null): string {
 }
 
 export function recommendUploadPlan(input: UploadPlanInput): UploadPlan {
-  const { limitQty, limitAmount, feedbackScore, accountAgeDays, activeListings } = input;
+  const { limitQty: rawLimitQty, limitAmount, feedbackScore, accountAgeDays, activeListings } = input;
+  // Tutar limiti adetten ÖNCE doluyorsa etkin adet limiti tutardan türetilir
+  const eff = effectiveLimitQty(rawLimitQty, limitAmount, input.avgEbayPrice);
+  const limitQty = eff.qty;
   const base = baseFor(limitQty);
   let daily = base.daily;
 
@@ -104,12 +149,17 @@ export function recommendUploadPlan(input: UploadPlanInput): UploadPlan {
   // Kalan aylık odaya sığmayan hız önerilmez: daily × 30 ≤ max(0, limit×0.9 − aktif).
   // İstisna: oda en az 1 ilanlıksa taban 1'dir (yoksa limit ≤33 olan yeni satıcı hiç yükleyemezdi);
   // gerçek koruma worker'da — mağaza başına kalan oda (maxUploadsByRoom) ayrıca uygulanır.
+  // Takvim ayı: eBay limitleri AYLIKTIR → kalan oda ayın kalan gününe bölünür
+  // (ceil; oda ≥1 ise taban 1). Sonuç = min(eski öneri, takvim sınırı).
   let roomCapped = false;
+  let monthlyCap: number | null = null;
   if (limitQty !== null && limitQty > 0) {
     const room = remainingMonthlyRoom(limitQty, activeListings);
     const maxByRoom = Math.max(Math.floor(room / DAYS_PER_MONTH), room >= 1 ? 1 : 0);
-    if (maxByRoom < daily) {
-      daily = maxByRoom;
+    monthlyCap = room >= 1 ? Math.max(1, Math.ceil(room / daysLeftInMonth(input.now))) : 0;
+    const roomLimit = Math.min(maxByRoom, monthlyCap);
+    if (roomLimit < daily) {
+      daily = roomLimit;
       roomCapped = true;
     }
   }
@@ -119,7 +169,14 @@ export function recommendUploadPlan(input: UploadPlanInput): UploadPlan {
       ? Math.round((limitAmount / limitQty) * 100) / 100
       : null;
 
-  return { daily, tier: base.tier, reasonTr: buildReason({ limitQty, daily, isNew, roomCapped, activeListings }), maxItemPriceHint };
+  return {
+    daily,
+    tier: base.tier,
+    reasonTr: buildReason({ limitQty, daily, isNew, roomCapped, activeListings, binding: eff.binding }),
+    maxItemPriceHint,
+    binding: eff.binding,
+    monthlyCap,
+  };
 }
 
 function buildReason(p: {
@@ -128,13 +185,15 @@ function buildReason(p: {
   isNew: boolean;
   roomCapped: boolean;
   activeListings: number;
+  binding: LimitBinding;
 }): string {
   if (p.daily === 0) {
     return `${limitText(p.limitQty)}, ${p.activeListings} ilan açık — limitin dolmak üzere, yeni ürün yüklemeyi şimdilik durduruyoruz`;
   }
   const lead = p.isNew ? `Yeni mağaza, ${limitText(p.limitQty)}` : limitText(p.limitQty);
   const tail = p.roomCapped ? " (kalan aylık limitine göre)" : "";
-  return `${lead} — günde ${p.daily} ürün öneriyoruz${tail}`;
+  const amountNote = p.binding === "amount" ? " — tutar limitin adet limitinden önce doluyor" : "";
+  return `${lead} — günde ${p.daily} ürün öneriyoruz${tail}${amountNote}`;
 }
 
 /**
@@ -142,12 +201,36 @@ function buildReason(p: {
  * elle verilen → öneri → kullanıcının genel ayarı.
  */
 export function effectiveDailyCap(
-  account: { dailyUploadLimit: number | null; recommendedDailyUpload: number | null },
+  account: {
+    dailyUploadLimit: number | null;
+    recommendedDailyUpload: number | null;
+    /** Hesap Kalkanı modu (normal | careful | paused); verilmezse normal. */
+    shieldMode?: string | null;
+  },
   userDailyLimit: number
-): { cap: number; source: "manual" | "recommended" | "user" } {
-  if (account.dailyUploadLimit !== null) return { cap: account.dailyUploadLimit, source: "manual" };
-  if (account.recommendedDailyUpload !== null) return { cap: account.recommendedDailyUpload, source: "recommended" };
-  return { cap: userDailyLimit, source: "user" };
+): { cap: number; source: "manual" | "recommended" | "user"; shielded: boolean } {
+  let base: { cap: number; source: "manual" | "recommended" | "user" };
+  if (account.dailyUploadLimit !== null) base = { cap: account.dailyUploadLimit, source: "manual" };
+  else if (account.recommendedDailyUpload !== null) base = { cap: account.recommendedDailyUpload, source: "recommended" };
+  else base = { cap: userDailyLimit, source: "user" };
+
+  const shielded = isShieldActive(account.shieldMode);
+  return { cap: applyShield(base.cap, account.shieldMode), source: base.source, shielded };
+}
+
+/** Hesap Kalkanı yükleme hızını kısıyor mu? (careful veya paused) */
+export function isShieldActive(mode: string | null | undefined): boolean {
+  return mode === "careful" || mode === "paused";
+}
+
+/**
+ * Hesap Kalkanı tavan düzeltmesi (saf): careful → yarısı (aşağı yuvarlanır), paused → 0.
+ * Bilinmeyen/boş mod "normal" sayılır.
+ */
+export function applyShield(cap: number, mode: string | null | undefined): number {
+  if (mode === "paused") return 0;
+  if (mode === "careful") return Math.floor(Math.max(0, cap) / 2);
+  return cap;
 }
 
 /**
@@ -160,9 +243,39 @@ export function accountUploadQuota(p: {
   dailyRemaining: number;
   limitQty: number | null;
   activeListings: number;
+  /** Tutar limiti + ortalama fiyat verilirse, tutar adetten önce doluyorsa oda tutara göre hesaplanır. */
+  limitAmount?: number | null;
+  avgEbayPrice?: number | null;
+  /** Hesap Kalkanı: paused → hiçbir koşulda yükleme yok (ortak havuzdan bile). */
+  shieldMode?: string | null;
 }): number {
-  const byRoom = maxUploadsByRoom(p.limitQty, p.activeListings);
+  if (p.shieldMode === "paused") return 0;
+  const eff = effectiveLimitQty(p.limitQty, p.limitAmount ?? null, p.avgEbayPrice);
+  const byRoom = maxUploadsByRoom(eff.qty, p.activeListings);
   return Math.max(0, Math.min(p.storeRemaining, p.dailyRemaining, byRoom));
+}
+
+/**
+ * `total` adedi, her birinin üst sınırı `caps[i]` olan mağazalara EŞİT paylaştırır (saf).
+ * Küçük sınırlı mağazanın artanı diğerlerine dağıtılır; toplam asla total'i aşmaz.
+ */
+export function allocateEvenly(caps: readonly number[], total: number): number[] {
+  const out = caps.map(() => 0);
+  let left = Math.max(0, Math.floor(total));
+  let open = caps.map((_, i) => i).filter((i) => caps[i] > 0);
+  while (left > 0 && open.length > 0) {
+    const share = Math.max(1, Math.floor(left / open.length));
+    const next: number[] = [];
+    for (const i of open) {
+      if (left <= 0) break;
+      const give = Math.min(share, caps[i] - out[i], left);
+      out[i] += give;
+      left -= give;
+      if (out[i] < caps[i]) next.push(i);
+    }
+    open = next;
+  }
+  return out;
 }
 
 // ─── Arayüz metni (saf) ───────────────────────────────────────────────────────

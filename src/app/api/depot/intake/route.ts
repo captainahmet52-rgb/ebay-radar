@@ -14,6 +14,8 @@ const IntakeProductSchema = z.object({
   asin: z.string().min(5).max(20),
   title: z.string().nullable().optional(),
   imageUrl: z.string().url().nullable().optional(),
+  // Mağaza profili kategori seçimi bunu kullanır (yoksa ürün "kategorisiz" kalır)
+  category: z.string().trim().min(1).max(120).nullable().optional(),
   // Radar sourceMarket: AMAZON_US → US, AMAZON_UK → UK, AMAZON_DE → DE
   amazonMarket: z.enum(["US", "UK", "DE"]).default("US"),
   amazonPrice: z.number().positive().nullable().optional(),
@@ -46,6 +48,7 @@ function buildDepotData(p: IntakeProduct) {
   return {
     title: p.title ?? undefined,
     imageUrl: p.imageUrl ?? undefined,
+    category: p.category ?? undefined,
     amazonMarket: p.amazonMarket,
     amazonPrice: p.amazonPrice ?? undefined,
     competitorPrice: p.competitorPrice ?? undefined,

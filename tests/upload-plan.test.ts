@@ -112,9 +112,9 @@ describe("yardımcılar", () => {
   });
 
   it("effectiveDailyCap: elle → öneri → kullanıcı ayarı", () => {
-    expect(effectiveDailyCap({ dailyUploadLimit: 7, recommendedDailyUpload: 3 }, 10)).toEqual({ cap: 7, source: "manual" });
-    expect(effectiveDailyCap({ dailyUploadLimit: null, recommendedDailyUpload: 3 }, 10)).toEqual({ cap: 3, source: "recommended" });
-    expect(effectiveDailyCap({ dailyUploadLimit: null, recommendedDailyUpload: null }, 10)).toEqual({ cap: 10, source: "user" });
+    expect(effectiveDailyCap({ dailyUploadLimit: 7, recommendedDailyUpload: 3 }, 10)).toEqual({ cap: 7, source: "manual", shielded: false });
+    expect(effectiveDailyCap({ dailyUploadLimit: null, recommendedDailyUpload: 3 }, 10)).toEqual({ cap: 3, source: "recommended", shielded: false });
+    expect(effectiveDailyCap({ dailyUploadLimit: null, recommendedDailyUpload: null }, 10)).toEqual({ cap: 10, source: "user", shielded: false });
   });
 
   it("effectiveDailyCap: elle 0 verilirse (null değil) öncelik alır", () => {

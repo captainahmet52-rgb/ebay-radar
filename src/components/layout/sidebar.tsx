@@ -24,6 +24,10 @@ import {
   DownloadCloud,
   PlayCircle,
   Anchor,
+  Shield,
+  LifeBuoy,
+  MessageSquare,
+  Activity,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
@@ -40,6 +44,10 @@ const navItems = [
   { href: "/dashboard/listings",    label: "eBay Listeler", icon: List },
   { href: "/dashboard/products",    label: "Ürünler",       icon: Package },
   { href: "/dashboard/orders",      label: "Siparişler",    icon: ShoppingCart },
+  { href: "/dashboard/health",      label: "Hesap Kalkanı", icon: Shield },
+  { href: "/dashboard/cases",       label: "Talepler (Cases)", icon: LifeBuoy },
+  { href: "/dashboard/messages",    label: "Mesajlar",      icon: MessageSquare },
+  { href: "/dashboard/stock-log",   label: "Stok & Fiyat",  icon: Activity },
   { href: "/dashboard/auto-upload", label: "Oto Yükleme",   icon: Upload },
   { href: "/dashboard/extension",   label: "Eklenti",       icon: Chrome },
   { href: "/dashboard/pricing",     label: "Paketler",      icon: CreditCard },

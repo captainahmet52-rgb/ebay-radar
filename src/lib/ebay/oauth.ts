@@ -48,7 +48,14 @@ const SCOPES = [
   "https://api.ebay.com/oauth/api_scope/sell.fulfillment",
   "https://api.ebay.com/oauth/api_scope/sell.account",
   "https://api.ebay.com/oauth/api_scope/commerce.identity.readonly",
+  // Hesap Kalkanı + İlan Doktoru: ilan başı trafik raporu ve satıcı standartları (oauthScopeVersion 2).
+  "https://api.ebay.com/oauth/api_scope/sell.analytics.readonly",
+  // Promoted Listings (reklam) — başka modül kullanır; aynı onay ekranında istenir (oauthScopeVersion 2).
+  "https://api.ebay.com/oauth/api_scope/sell.marketing",
 ].join(" ");
+
+/** Bu kapsam setini onaylamış (yeniden bağlanmış) hesapların EbayAccount.oauthScopeVersion değeri. */
+export const OAUTH_SCOPE_VERSION = 2;
 
 const APPLICATION_SCOPE = "https://api.ebay.com/oauth/api_scope";
 
@@ -127,7 +134,9 @@ export async function refreshAccessToken(
   const body = new URLSearchParams({
     grant_type: "refresh_token",
     refresh_token: refreshToken,
-    scope: SCOPES,
+    // scope GÖNDERİLMEZ: verilmezse eBay hesabın ONAYLADIĞI tüm kapsamları verir. Gönderilirse
+    // onaylanandan fazlası (eski bağlantılarda analytics/marketing) invalid_scope ile reddedilir
+    // ve eski mağazaların token yenilemesi tamamen kırılır (eBay doc: scope ⊆ onaylanan kapsamlar).
   });
 
   const response = await fetch(`${getApiBaseUrl()}/identity/v1/oauth2/token`, {

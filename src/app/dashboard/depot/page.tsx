@@ -4,6 +4,8 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import useSWR from "swr";
 import { Package } from "lucide-react";
+import { DepotSummary } from "./depot-summary";
+import { StoreProfile } from "./store-profile";
 
 interface DepotProduct {
   id: string;
@@ -68,6 +70,10 @@ export default function DepotPage() {
             </p>
           </div>
         </div>
+
+        {/* Depoda ne var + mağaza profili (kategori / fiyat bandı / tema) */}
+        <DepotSummary />
+        <StoreProfile />
 
         {/* Limit gostergesi */}
         {meta && (

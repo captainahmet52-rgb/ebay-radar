@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { absoluteUrl } from "@/lib/site";
-import { exchangeCodeForTokens } from "@/lib/ebay/oauth";
+import { exchangeCodeForTokens, OAUTH_SCOPE_VERSION } from "@/lib/ebay/oauth";
 import { encryptToken } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
@@ -148,6 +148,29 @@ export async function GET(req: NextRequest) {
     const refreshTokenEncrypted = encryptToken(tokens.refreshToken);
     const tokenExpiresAt = new Date(Date.now() + tokens.expiresIn * 1000);
 
+    // YENİDEN BAĞLAN ("Bağlantıyı Yenile"): aynı kullanıcı + aynı eBay mağazası zaten kayıtlıysa
+    // yeni mağaza AÇMA — yalnız token'ları tazele ve yeni kapsam sürümünü (analytics + marketing
+    // izni) işaretle. Deneme/paket/ilanlar olduğu gibi kalır.
+    const existingAccount = await prisma.ebayAccount.findFirst({
+      where: { userId: ownerUserId, ebayUserId: identity.userId },
+      select: { id: true },
+    });
+    if (existingAccount) {
+      await prisma.ebayAccount.update({
+        where: { id: existingAccount.id },
+        data: {
+          oauthTokenEncrypted,
+          refreshTokenEncrypted,
+          tokenExpiresAt,
+          ...(tokens.refreshTokenExpiresIn
+            ? { refreshTokenExpiresAt: new Date(Date.now() + tokens.refreshTokenExpiresIn * 1000) }
+            : {}),
+          oauthScopeVersion: OAUTH_SCOPE_VERSION,
+        },
+      });
+      return NextResponse.redirect(absoluteUrl("/dashboard/health?success=reconnected"));
+    }
+
     // ── Bedava deneme uygunluğu (suistimal koruması) ──────────────────────────
     // İKİ kural birden:
     //   (1) KULLANICI ömür boyu 1 deneme — user.trialEndsAt bir kez set edilir, asla
@@ -180,6 +203,7 @@ export async function GET(req: NextRequest) {
         oauthTokenEncrypted,
         refreshTokenEncrypted,
         tokenExpiresAt,
+        oauthScopeVersion: OAUTH_SCOPE_VERSION,
         isActive: trialGranted,
         activatedAt: trialGranted ? new Date() : null,
         trialEndsAt: trialEnd,

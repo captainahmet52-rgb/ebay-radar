@@ -14,8 +14,9 @@ import { storeAccessState, trialDaysLeft, STORE_TRIAL_PRODUCT_LIMIT } from "@/li
 import { fetcher } from "@/lib/fetcher";
 import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
 import { recommendationLineTr } from "@/lib/ebay/upload-plan";
+import { StoreExtras, type StoreExtrasAccount } from "./store-extras";
 
-interface EbayAccountMeta {
+interface EbayAccountMeta extends Omit<StoreExtrasAccount, "isActive"> {
   id: string;
   ebayUserId: string;
   marketplace: string;
@@ -232,6 +233,12 @@ export default function StoresPage() {
                           Ücretsiz sürüm bitti. Devam etmek için paket satın al.
                         </p>
                       )}
+
+                      <StoreExtras
+                        account={a}
+                        onChanged={() => mutate()}
+                        onReconnect={connectStore}
+                      />
 
                       <div className="flex flex-wrap gap-2 pt-1">
                         {state === "frozen" ? (

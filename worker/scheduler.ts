@@ -33,6 +33,9 @@ import {
   metaPollCampaignsQueue,
   ebayMessagesQueue,
   opsWatchQueue,
+  ebayCasesQueue,
+  ebayAdsQueue,
+  listingHealthQueue,
   importAsinSearchQueue,
 } from "@/lib/queues";
 
@@ -49,6 +52,23 @@ export async function setupScheduler(): Promise<void> {
   // eBay satış limiti + önerilen günlük yükleme planı: her gün 03:00 TR (00:00 UTC)
   await opsWatchQueue.add("limits", {}, { repeat: { pattern: "0 0 * * *" } });
   console.log("[scheduler] ops-watch kuruldu: 10 dk nöbet + 21:00 özet + 03:00 limit yenileme");
+  // İlan olayları (Stok & Fiyat günlüğü): 90 günden eskiyi her gün 04:00 TR (01:00 UTC) parça parça sil
+  await opsWatchQueue.add("events-cleanup", {}, { repeat: { pattern: "0 1 * * *" } });
+
+  // ── ebay-cases: her 30 dk (inquiry / iade / eBay vakası → EbayCase + Telegram) ──
+  await clearRepeatableJobs(ebayCasesQueue, "ebay-cases");
+  await ebayCasesQueue.add("ebay-cases", {}, { repeat: { every: 30 * 60 * 1000 } });
+  console.log("[scheduler] ebay-cases kuruldu: her 30 dakika");
+
+  // ── ebay-ads: günde 1 kez 02:30 TR (23:30 UTC) — Promoted Listings Standard reklam ekleme ──
+  await clearRepeatableJobs(ebayAdsQueue, "ebay-ads");
+  await ebayAdsQueue.add("ebay-ads", {}, { repeat: { pattern: "30 23 * * *" } });
+  console.log("[scheduler] ebay-ads kuruldu: her gün 23:30 UTC");
+
+  // ── listing-health: her gün 05:00 UTC — Hesap Kalkanı + ilan trafiği + İlan Doktoru + Rotasyon ──
+  await clearRepeatableJobs(listingHealthQueue, "listing-health");
+  await listingHealthQueue.add("listing-health", {}, { repeat: { pattern: "0 5 * * *" } });
+  console.log("[scheduler] listing-health kuruldu: her gün 05:00 UTC");
 
   // ── import-asin-search: her 10 dk (başlık aramasında biten sonuçları ilanlara uygula) ──
   await clearRepeatableJobs(importAsinSearchQueue, "import-asin-search");

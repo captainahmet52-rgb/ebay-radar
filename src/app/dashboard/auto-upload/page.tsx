@@ -22,6 +22,7 @@ import {
   Globe,
 } from "./icons";
 import { StorePlans } from "./store-plans";
+import { ApprovalList } from "./approval-list";
 import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
 
 // ─── Tipler ──────────────────────────────────────────────────────────────────
@@ -254,6 +255,9 @@ export default function AutoUploadPage() {
 
       {/* Mağaza başına önerilen günlük yükleme planı (eBay satış limitine göre) */}
       <StorePlans />
+
+      {/* Onay modundaki mağazaların bekleyen ilanları */}
+      <ApprovalList />
 
       {/* Başlık */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>

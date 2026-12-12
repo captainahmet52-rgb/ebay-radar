@@ -1,20 +1,44 @@
 // ebay-auto-upload worker — "bilmeyen adam" akışı.
-// Oto-yükleme açık kullanıcılara, depodan (DepotProduct) filtrelerine
-// uyan ürünleri seçer, Listing oluşturur ve poll-product kuyruğuna atar. poll-product
-// güncel Amazon verisini çeker ve publish-listing ile eBay'e API'den YAYINLAR.
+// Oto-yükleme açık kullanıcılara, depodan (DepotProduct) MAĞAZA PROFİLİNE uyan ürünleri seçer
+// (kategori profili + eBay satış fiyatı bandı + tema + fiyat stratejisi), Listing oluşturur ve
+// poll-product kuyruğuna atar. poll-product güncel Amazon verisini çeker ve publish-listing ile
+// eBay'e API'den YAYINLAR. Onay modu "manual" ise Listing "pending_approval" olarak hazırlanır,
+// kuyruğa ATILMAZ — satıcı onaylayınca (src/lib/ebay/upload-approval.ts) yayın hattına girer.
 // Limitler: mağaza productLimit (paket = mağaza) + günlük tavan (mağaza başına:
-// elle dailyUploadLimit → eBay limitine göre recommendedDailyUpload → kullanıcının uploadDailyLimit'i)
-// + deneme mağazasında 50. eBay satış limitinin %90'ına gelen mağaza duraklatılır (günde 1 Telegram).
+// elle dailyUploadLimit → eBay limitine göre recommendedDailyUpload → kullanıcının uploadDailyLimit'i;
+// Hesap Kalkanı careful → yarısı, paused → 0) + eBay aylık satış limiti odası (adet VE tutar).
+// Otomatik artış (autoIncreaseEnabled) günlük hedefi yalnız otomasyon çalışırken büyütür.
 // Avrupa (EBAY_DE) şimdilik kapalı: o mağazalar atlanır.
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
+import type { EbayAccount, User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { pollProductQueue, type EbayAutoUploadJobData } from "@/lib/queues";
 import { storeAccessState, STORE_TRIAL_PRODUCT_LIMIT } from "@/lib/store-access";
 import { shouldRunScheduledUpload, type AutoUploadSchedule } from "@/lib/auto-upload-schedule";
 import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
-import { accountUploadQuota, effectiveDailyCap, isNearSellingLimit } from "@/lib/ebay/upload-plan";
+import {
+  accountUploadQuota,
+  allocateEvenly,
+  effectiveDailyCap,
+  effectiveLimitQty,
+  isNearSellingLimit,
+  isShieldActive,
+  UNCOUNTED_LISTING_STATUSES,
+} from "@/lib/ebay/upload-plan";
 import { notifyLimitReachedOncePerDay } from "@/lib/ebay/selling-limits";
+import { nextDailyTarget } from "@/lib/ebay/upload-strategy";
+import { recentlyRotatedAsins } from "@/lib/listing-health/rotated-asins";
+import {
+  fetchStoreCandidates,
+  resolvePricingParams,
+  type CandidateContext,
+  type DepotCandidate,
+} from "@/lib/ebay/upload-candidates";
+
+/** Onay modunda hazırlanan ilanların durumu (eBay'e GİTMEZ; limite sayılmaz, günlük tavana sayılır). */
+const STATUS_PENDING_APPROVAL = "pending_approval";
+const STAGGER_MS = 1500;
 
 function startOfToday(): Date {
   const d = new Date();
@@ -23,10 +47,7 @@ function startOfToday(): Date {
 }
 
 /** Bu mağazaya en fazla kaç yeni ürün gidebilir (paket limiti + deneme limiti). */
-async function storeRemaining(
-  userId: string,
-  account: { id: string; productLimit: number } & Parameters<typeof storeAccessState>[0]
-): Promise<number> {
+async function storeRemaining(userId: string, account: EbayAccount): Promise<number> {
   // PAKET = MAĞAZA: ürün limiti bu mağazanın paketine özeldir (mağaza-başına).
   const storeListings = await prisma.listing.count({ where: { userId, ebayAccountId: account.id } });
   let remaining = Math.max(0, account.productLimit - storeListings);
@@ -38,15 +59,11 @@ async function storeRemaining(
 }
 
 interface AccountQuota {
-  accountId: string;
+  account: EbayAccount;
   remaining: number;
   /** true → kullanıcının ortak günlük havuzundan (uploadDailyLimit) düşer. */
   pooled: boolean;
 }
-
-type QuotaAccount = { id: string; userId: string; ebayUserId: string; productLimit: number } &
-  Parameters<typeof storeAccessState>[0] &
-  Parameters<typeof effectiveDailyCap>[0] & { sellingLimitQty: number | null };
 
 /** accountId → adet haritası (tek groupBy; mağaza başına sorgu yok). */
 function countMap(rows: { ebayAccountId: string | null; _count: { _all: number } }[]): Map<string, number> {
@@ -54,12 +71,42 @@ function countMap(rows: { ebayAccountId: string | null; _count: { _all: number }
 }
 
 /**
- * Mağaza başına kota: paket/deneme + günlük tavan + eBay limit odası. eBay limitine
- * (%90) gelen mağaza ATLANIR ve satıcıya günde 1 kez haber verilir.
+ * Otomatik günlük artış: yalnız otomasyon çalışırken, Hesap Kalkanı "normal" iken uygulanır.
+ * Değişiklik (başlangıç noktası ya da yeni hedef) DB'ye yazılır; güncel mağaza satırı döner.
+ */
+async function applyAutoIncrease(account: EbayAccount, userDailyLimit: number): Promise<EbayAccount> {
+  if (!account.autoIncreaseEnabled || isShieldActive(account.shieldMode)) return account;
+  const current = account.dailyUploadLimit ?? account.recommendedDailyUpload ?? userDailyLimit;
+  if (current < 1) return account;
+
+  const next = nextDailyTarget(
+    current,
+    {
+      enabled: true,
+      everyDays: account.autoIncreaseEveryDays,
+      mode: account.autoIncreaseMode === "multiply" ? "multiply" : "add",
+      value: account.autoIncreaseValue,
+      max: account.autoIncreaseMax,
+    },
+    account.autoIncreaseLastAt,
+    new Date()
+  );
+  if (next.lastAt === undefined) return account;
+
+  const data = { autoIncreaseLastAt: next.lastAt, ...(next.increased ? { dailyUploadLimit: next.target } : {}) };
+  await prisma.ebayAccount.update({ where: { id: account.id }, data });
+  return { ...account, ...data };
+}
+
+/**
+ * Mağaza başına kota: paket/deneme + günlük tavan (kalkan dahil) + eBay limit odası (adet/tutar).
+ * eBay limitine (%90) gelen mağaza ATLANIR ve satıcıya günde 1 kez haber verilir; Hesap Kalkanı
+ * "paused" mağaza atlanır ve sebebi `notes`a yazılır (yükleme geçmişinde görünür).
  */
 async function buildQuotas(
-  user: { id: string; uploadDailyLimit: number },
-  accounts: QuotaAccount[]
+  user: User,
+  accounts: EbayAccount[],
+  notes: string[]
 ): Promise<{ quotas: AccountQuota[]; poolToday: number }> {
   const ids = accounts.map((a) => a.id);
   const [todayRows, activeRows] = await Promise.all([
@@ -68,36 +115,148 @@ async function buildQuotas(
       where: { userId: user.id, ebayAccountId: { in: ids }, createdAt: { gte: startOfToday() } },
       _count: { _all: true },
     }),
+    // eBay limitine yalnız eBay'e gitmiş/gidecek ilanlar sayılır (onay bekleyenler sayılmaz)
     prisma.listing.groupBy({
       by: ["ebayAccountId"],
-      where: { ebayAccountId: { in: ids }, status: { not: "ended" } },
+      where: { ebayAccountId: { in: ids }, status: { notIn: [...UNCOUNTED_LISTING_STATUSES] } },
       _count: { _all: true },
+      _avg: { currentPrice: true },
     }),
   ]);
   const todayById = countMap(todayRows);
   const activeById = countMap(activeRows);
+  const avgById = new Map(activeRows.map((r) => [r.ebayAccountId, r._avg.currentPrice]));
 
   const quotas: AccountQuota[] = [];
   let poolToday = 0;
-  for (const account of accounts) {
+  for (const original of accounts) {
+    if (original.shieldMode === "paused") {
+      notes.push(`${original.ebayUserId}: Hesap Kalkanı yüklemeyi durdurdu${original.shieldReason ? ` (${original.shieldReason})` : ""}`);
+      continue;
+    }
+    const account = await applyAutoIncrease(original, user.uploadDailyLimit);
     const active = activeById.get(account.id) ?? 0;
-    if (isNearSellingLimit(account.sellingLimitQty, active)) {
+    const avgPrice = avgById.get(account.id) ?? null;
+    const effQty = effectiveLimitQty(account.sellingLimitQty, account.sellingLimitAmount, avgPrice).qty;
+    if (isNearSellingLimit(effQty, active)) {
       await notifyLimitReachedOncePerDay(account).catch(() => false);
       continue;
     }
     const today = todayById.get(account.id) ?? 0;
-    const { cap, source } = effectiveDailyCap(account, user.uploadDailyLimit);
-    const pooled = source === "user";
+    const { cap, source, shielded } = effectiveDailyCap(account, user.uploadDailyLimit);
+    // Kalkan devredeyken ortak havuz yerine mağazaya özel (kısılmış) tavan uygulanır
+    const pooled = source === "user" && !shielded;
     if (pooled) poolToday += today;
     const remaining = accountUploadQuota({
       storeRemaining: await storeRemaining(user.id, account),
       dailyRemaining: pooled ? Number.POSITIVE_INFINITY : Math.max(0, cap - today),
       limitQty: account.sellingLimitQty,
       activeListings: active,
+      limitAmount: account.sellingLimitAmount,
+      avgEbayPrice: avgPrice,
+      shieldMode: account.shieldMode,
     });
-    if (remaining > 0) quotas.push({ accountId: account.id, remaining, pooled });
+    if (shielded && remaining === 0) notes.push(`${account.ebayUserId}: Hesap Kalkanı (dikkatli mod) günlük tavanı yarıya indirdi`);
+    if (remaining > 0) quotas.push({ account, remaining, pooled });
   }
   return { quotas, poolToday };
+}
+
+/** Depo ürününü Product'a yansıt (publish pipeline Product kullanır). */
+function upsertProduct(depot: DepotCandidate) {
+  return prisma.product.upsert({
+    where: { asin: depot.asin },
+    create: {
+      asin: depot.asin,
+      title: depot.title,
+      imageUrl: depot.imageUrl,
+      category: depot.category,
+      amazonMarket: depot.amazonMarket,
+      amazonPrice: depot.amazonPrice,
+      ebayFeeRate: depot.ebayFeeRate,
+      status: "active",
+      pollTier: "normal",
+    },
+    update: {},
+  });
+}
+
+interface StoreRunResult {
+  uploaded: number;
+  skipped: number;
+  checked: number;
+  /** Aday bulunamadı/yetmedi uyarısı (yükleme geçmişi notu). */
+  shortfall: string | null;
+}
+
+/** Tek mağaza için aday seç + Listing oluştur (+ onay modunda kuyruğa atma). */
+async function uploadForStore(args: {
+  user: User;
+  account: EbayAccount;
+  take: number;
+  ctx: CandidateContext;
+  usedDepotIds: Set<string>;
+  staggerIndex: number;
+}): Promise<StoreRunResult> {
+  const { user, account, take, ctx, usedDepotIds } = args;
+  const manual = account.uploadApprovalMode === "manual";
+  // Rotasyonla yakın zamanda (90 gün) kapatılan ASIN'ler aynı mağazaya hemen geri yüklenmez
+  const excludeAsins = await recentlyRotatedAsins(account.id);
+  const { candidates } = await fetchStoreCandidates({ profile: account, ctx, need: take, exclude: usedDepotIds, excludeAsins });
+
+  let uploaded = 0;
+  let skipped = 0;
+  for (const depot of candidates) {
+    const product = await upsertProduct(depot);
+
+    // Zaten HERHANGİ BİR mağazada listesi var mı? (yarış koruması — münhasırlık)
+    const dupe = await prisma.listing.findFirst({
+      where: { productId: product.id, status: { not: "ended" } },
+      select: { id: true },
+    });
+    if (dupe) { skipped++; continue; }
+
+    await prisma.listing.create({
+      data: {
+        userId: user.id,
+        productId: product.id,
+        ebayAccountId: account.id,
+        ebaySite: user.uploadEbaySite,
+        marginPct: user.uploadProfitMarginPct,
+        currentQty: user.uploadQuantity,
+        ...(manual
+          ? { status: STATUS_PENDING_APPROVAL, publishStage: "awaiting_approval", currentPrice: depot.ebayPrice }
+          : { status: "active", publishStage: "pending_publish" }),
+      },
+    });
+
+    if (!manual) {
+      // Amazon verisi çek + eBay'e yayınla (staggered)
+      await pollProductQueue.add(
+        "poll-product",
+        { productId: product.id },
+        { delay: (args.staggerIndex + uploaded) * STAGGER_MS, jobId: `auto-poll-${user.id}-${product.id}-${Date.now()}` }
+      );
+    }
+    uploaded++;
+  }
+
+  const lowOnCategory = account.uploadCategories.length > 0 && candidates.length < take;
+  return {
+    uploaded,
+    skipped,
+    checked: candidates.length,
+    shortfall: lowOnCategory
+      ? `${account.ebayUserId}: seçili kategorilerde/fiyat bandında yalnız ${candidates.length} hazır ürün bulundu (istenen ${take})`
+      : null,
+  };
+}
+
+/** Havuz (ortak günlük limit) mağazalarına kalan hakkı eşit dağıtır; kendi tavanlı mağazalar tam alır. */
+function planTakes(quotas: AccountQuota[], poolLeft: number): number[] {
+  const pooledIdx = quotas.map((q, i) => (q.pooled ? i : -1)).filter((i) => i >= 0);
+  const alloc = allocateEvenly(pooledIdx.map((i) => quotas[i].remaining), poolLeft);
+  return quotas.map((q, i) => (q.pooled ? alloc[pooledIdx.indexOf(i)] : q.remaining));
 }
 
 async function processForUser(userId: string): Promise<void> {
@@ -127,126 +286,64 @@ async function processForUser(userId: string): Promise<void> {
   }
 
   // Mağaza başına kalan kota (paket + günlük tavan + eBay limit odası);
-  // ürünler mağazalar arasında sırayla dağıtılır.
   // Günlük tavan: mağazada elle/önerilen değer varsa MAĞAZA bazlı, yoksa kullanıcının
   // uploadDailyLimit'i tüm "ortak havuz" mağazaları için birlikte uygulanır (eski davranış).
-  const { quotas, poolToday } = await buildQuotas(user, accounts);
-  let poolLeft = Math.max(0, user.uploadDailyLimit - poolToday);
-  const ownSum = quotas.filter((q) => !q.pooled).reduce((sum, q) => sum + q.remaining, 0);
-  const pooledSum = quotas.filter((q) => q.pooled).reduce((sum, q) => sum + q.remaining, 0);
-  const remaining = ownSum + Math.min(poolLeft, pooledSum);
+  const notes: string[] = [];
+  const { quotas, poolToday } = await buildQuotas(user, accounts, notes);
+  const poolLeft = Math.max(0, user.uploadDailyLimit - poolToday);
+  const takes = planTakes(quotas, poolLeft);
 
-  if (remaining <= 0) {
+  if (takes.every((t) => t <= 0)) {
     await prisma.autoUploadLog.create({
-      data: { userId, status: "success", productsUploaded: 0, errorMessage: "Limit dolu" },
+      data: { userId, status: "success", productsUploaded: 0, errorMessage: ["Limit dolu", ...notes].join(" | ") },
     });
     return;
   }
 
-  // MÜNHASIRLIK: bir ürün YALNIZ BİR mağazaya yüklenir. Herhangi bir
-  // kullanıcıda kapatılmamış listing'i olan ASIN havuzdan düşer — müşteriler
-  // aynı ürünle eBay'de birbiriyle rekabet etmez. (Listing "ended" olursa
-  // ASIN yeniden boşa çıkar ve başka mağazaya gidebilir.)
-  const taken = await prisma.listing.findMany({
-    where: { status: { not: "ended" } },
-    select: { product: { select: { asin: true } } },
-  });
-  const takenAsins = new Set(taken.map((l) => l.product?.asin).filter(Boolean) as string[]);
-
-  // Filtrelere uyan depo ürünleri.
-  // "Son X günde satılmış" (uploadSoldWithinDays): DepotProduct.lastSoldAt
-  // Radar'ın snapshot deltasından gelir — dün gerçekten satılan ürünü bugün
-  // listelemek sipariş olasılığını en çok artıran sinyaldir (sıcak ürün).
-  const soldCutoff = user.uploadSoldWithinDays
-    ? new Date(Date.now() - user.uploadSoldWithinDays * 24 * 3600 * 1000)
-    : null;
-  const candidates = await prisma.depotProduct.findMany({
-    where: {
-      status: "active",
-      amazonMarket: user.uploadSourceMarket,
-      amazonPrice: { not: null, gte: user.uploadMinAmazonPrice, lte: user.uploadMaxAmazonPrice },
-      ...(soldCutoff ? { lastSoldAt: { gte: soldCutoff } } : {}),
-    },
-    // En iyi ürün önce: kâr × talep skoru (rankScore), eşitse en yeni eklenen.
-    orderBy: [{ rankScore: "desc" }, { createdAt: "desc" }],
-    take: remaining * 3, // owned filtrelemesi için fazladan al
-  });
-
-  let uploaded = 0;
-  let skipped = 0;
-  let i = 0;
-  let turn = 0; // mağazalar arası sıra (round-robin)
-  for (const depot of candidates) {
-    if (uploaded >= remaining) break;
-    if (takenAsins.has(depot.asin)) { skipped++; continue; }
-    // Kotası kalan sıradaki mağaza
-    const open = quotas.filter((q) => q.remaining > 0 && (!q.pooled || poolLeft > 0));
-    if (open.length === 0) break;
-    const quota = open[turn % open.length];
-
-    // Depo ürününü Product'a yansıt (publish pipeline Product kullanır)
-    const product = await prisma.product.upsert({
-      where: { asin: depot.asin },
-      create: {
-        asin: depot.asin,
-        title: depot.title,
-        imageUrl: depot.imageUrl,
-        category: depot.category,
-        amazonMarket: depot.amazonMarket,
-        amazonPrice: depot.amazonPrice,
-        ebayFeeRate: depot.ebayFeeRate,
-        status: "active",
-        pollTier: "normal",
-      },
-      update: {},
+  // MÜNHASIRLIK: bir ürün YALNIZ BİR mağazaya yüklenir. Herhangi bir kullanıcıda kapatılmamış
+  // listing'i olan ASIN havuzdan düşer (aday sayfaları parçalı kontrol edilir — tüm liste belleğe
+  // alınmaz). Aynı çalıştırmada mağazalar birbirinin ürününü almasın diye usedDepotIds paylaşılır.
+  const ctx: CandidateContext = {
+    market: user.uploadSourceMarket,
+    minAmazon: user.uploadMinAmazonPrice,
+    maxAmazon: user.uploadMaxAmazonPrice,
+    soldWithinDays: user.uploadSoldWithinDays,
+    pricing: await resolvePricingParams(user),
+  };
+  const usedDepotIds = new Set<string>();
+  const total: StoreRunResult = { uploaded: 0, skipped: 0, checked: 0, shortfall: null };
+  for (let i = 0; i < quotas.length; i++) {
+    if (takes[i] <= 0) continue;
+    const r = await uploadForStore({
+      user,
+      account: quotas[i].account,
+      take: takes[i],
+      ctx,
+      usedDepotIds,
+      staggerIndex: total.uploaded,
     });
-
-    // Zaten HERHANGİ BİR mağazada listesi var mı? (yarış koruması — münhasırlık)
-    const dupe = await prisma.listing.findFirst({
-      where: { productId: product.id, status: { not: "ended" } },
-      select: { id: true },
-    });
-    if (dupe) { skipped++; continue; }
-
-    await prisma.listing.create({
-      data: {
-        userId,
-        productId: product.id,
-        ebayAccountId: quota.accountId,
-        ebaySite: user.uploadEbaySite,
-        marginPct: user.uploadProfitMarginPct,
-        currentQty: user.uploadQuantity,
-        status: "active",
-        publishStage: "pending_publish",
-      },
-    });
-
-    // Amazon verisi çek + eBay'e yayınla (staggered)
-    await pollProductQueue.add(
-      "poll-product",
-      { productId: product.id },
-      { delay: i * 1500, jobId: `auto-poll-${userId}-${product.id}-${Date.now()}` }
-    );
-
-    // Aynı çalıştırmada sonraki kullanıcılar bu ASIN'i almasın (münhasırlık)
-    takenAsins.add(depot.asin);
-    quota.remaining--;
-    if (quota.pooled) poolLeft--;
-    turn++;
-    uploaded++;
-    i++;
+    total.uploaded += r.uploaded;
+    total.skipped += r.skipped;
+    total.checked += r.checked;
+    if (r.shortfall) notes.push(r.shortfall);
   }
 
   await prisma.autoUploadLog.create({
     data: {
       userId,
-      status: uploaded > 0 ? "success" : candidates.length === 0 ? "success" : "partial",
-      productsUploaded: uploaded,
-      productsSkipped: skipped,
-      productsChecked: candidates.length,
-      errorMessage: candidates.length === 0
-        ? `Filtrelere uyan ürün yok (pazar: ${user.uploadSourceMarket}, fiyat: $${user.uploadMinAmazonPrice}–$${user.uploadMaxAmazonPrice}${soldCutoff ? ", son " + user.uploadSoldWithinDays + " gün" : ""})`
-        : null,
+      status: total.uploaded > 0 ? "success" : total.checked === 0 ? "success" : "partial",
+      productsUploaded: total.uploaded,
+      productsSkipped: total.skipped,
+      productsChecked: total.checked,
+      errorMessage:
+        total.checked === 0
+          ? [
+              `Filtrelere uyan ürün yok (pazar: ${user.uploadSourceMarket}, fiyat: $${user.uploadMinAmazonPrice}–$${user.uploadMaxAmazonPrice}${user.uploadSoldWithinDays ? ", son " + user.uploadSoldWithinDays + " gün" : ""})`,
+              ...notes,
+            ].join(" | ")
+          : notes.length > 0
+            ? notes.join(" | ")
+            : null,
     },
   });
 }

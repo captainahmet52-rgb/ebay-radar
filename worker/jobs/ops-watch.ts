@@ -4,6 +4,7 @@ import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { runOpsWatch, sendDailySummary } from "@/lib/ops/watch";
 import { refreshAllAccountLimits } from "@/lib/ebay/selling-limits";
+import { cleanupOldListingEvents } from "@/lib/listing-events";
 import type { OpsWatchJobData } from "@/lib/queues";
 
 async function processOpsWatch(job: Job<OpsWatchJobData>): Promise<void> {
@@ -15,6 +16,12 @@ async function processOpsWatch(job: Job<OpsWatchJobData>): Promise<void> {
     // Günlük: tüm aktif mağazaların eBay satış limiti + önerilen yükleme planı
     const r = await refreshAllAccountLimits();
     await job.log(`limitler yenilendi: ${r.refreshed}/${r.total} (başarısız ${r.failed})`);
+    return;
+  }
+  if (job.name === "events-cleanup") {
+    // Günlük: 90 günden eski ilan olayları (Stok & Fiyat günlüğü) parça parça silinir
+    const deleted = await cleanupOldListingEvents();
+    await job.log(`eski ilan olayları silindi: ${deleted}`);
     return;
   }
   const errors = await runOpsWatch();

@@ -1,6 +1,7 @@
 // eBay Post-Order API — "ürün gelmedi" (INR) vakaları.
 // Kimlik: OAuth kullanıcı anahtarı "IAF " önekiyle (eBay belgesi: Post-Order / Making a Call).
 import { z } from "zod";
+import { parseInquiryMembers, parseReturnMembers, parseCaseMembers, type ParsedCase } from "@/lib/ebay/cases-core";
 
 const TIMEOUT_MS = 20_000;
 
@@ -65,4 +66,63 @@ export async function sendInquiryMessage(
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Post-Order send_message HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+}
+
+// ─── Cases sayfası: açık talepler (inquiry + iade + eBay vakası) ────────────────
+// Kaynak: eBay Post-Order API v2 belgeleri (inquiry/search, return/search, casemanagement/search).
+// limit en çok 200; offset ile sayfalanır. Alıcı adresi/telefonu bu yanıtlarda zaten yok.
+const SEARCH_PAGE_LIMIT = 200;
+const SEARCH_MAX_PAGES = 5; // mağaza başına tür başına en fazla 1000 açık talep
+
+async function getSearchPage(
+  marketplace: string,
+  accessToken: string,
+  path: string,
+  query: Record<string, string>
+): Promise<unknown | null> {
+  const qs = new URLSearchParams(query).toString();
+  const res = await fetch(`${baseUrl()}${path}?${qs}`, {
+    headers: headers(marketplace, accessToken),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (res.status === 204) return null;
+  if (!res.ok) throw new Error(`Post-Order ${path} HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  return res.json();
+}
+
+async function searchAllPages(
+  marketplace: string,
+  accessToken: string,
+  path: string,
+  query: Record<string, string>,
+  parse: (json: unknown) => ParsedCase[]
+): Promise<ParsedCase[]> {
+  const out: ParsedCase[] = [];
+  for (let page = 0; page < SEARCH_MAX_PAGES; page++) {
+    const json = await getSearchPage(marketplace, accessToken, path, {
+      ...query,
+      limit: String(SEARCH_PAGE_LIMIT),
+      offset: String(page * SEARCH_PAGE_LIMIT),
+    });
+    if (!json) break;
+    const rows = parse(json);
+    out.push(...rows);
+    if (rows.length < SEARCH_PAGE_LIMIT) break;
+  }
+  return out;
+}
+
+/** Açık "ürün gelmedi" vakaları (inquiry_status=OPEN: satıcı + alıcı sırası dahil). */
+export function searchOpenInquiries(marketplace: string, accessToken: string): Promise<ParsedCase[]> {
+  return searchAllPages(marketplace, accessToken, "/post-order/v2/inquiry/search", { inquiry_status: "OPEN" }, parseInquiryMembers);
+}
+
+/** Açık iade talepleri (return_state=ALL_OPEN). */
+export function searchOpenReturns(marketplace: string, accessToken: string): Promise<ParsedCase[]> {
+  return searchAllPages(marketplace, accessToken, "/post-order/v2/return/search", { return_state: "ALL_OPEN" }, parseReturnMembers);
+}
+
+/** eBay'e taşınmış (escalated) açık vakalar (case_status_filter=OPEN). */
+export function searchOpenCases(marketplace: string, accessToken: string): Promise<ParsedCase[]> {
+  return searchAllPages(marketplace, accessToken, "/post-order/v2/casemanagement/search", { case_status_filter: "OPEN" }, parseCaseMembers);
 }
