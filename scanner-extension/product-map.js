@@ -75,7 +75,10 @@
         availabilityText: cut(item.availability_text, 300),
         hasBuyBox,
         buyingChoicesOnly: !hasBuyBox && !!item.see_all_buying_options,
-        notFound: is404(item)
+        notFound: is404(item),
+        // product.js'in buy-box Prime sinyalleri (ikon / teslimat metni / Prime satırı).
+        // Buy-box yoksa Prime bilgisi anlamsız → gönderme (undefined JSON'a girmez)
+        isPrime: hasBuyBox ? !!item.prime : undefined
       }
     };
   };

@@ -309,3 +309,33 @@ export function parseMemberMessages(xml: string): { messages: ParsedMemberMessag
   }
   return { messages: out, hasMore: textOf(root.HasMoreItems as XmlNode) === "true" };
 }
+
+// ─── GetUser: geri bildirim puanı + kayıt tarihi ────────────────────────────────
+
+export interface ParsedUserInfo {
+  ack: string;
+  /** Satıcının geri bildirim puanı (null = okunamadı). */
+  feedbackScore: number | null;
+  /** eBay'e kayıt tarihi (null = okunamadı). */
+  registrationDate: Date | null;
+}
+
+/** GetUser yanıtından <User><FeedbackScore> ve <RegistrationDate> alır. */
+export function parseGetUserResponse(xml: string): ParsedUserInfo {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parser.parse(xml) as Record<string, unknown>;
+  } catch {
+    return { ack: "Failure", feedbackScore: null, registrationDate: null };
+  }
+  const root = (parsed.GetUserResponse ?? {}) as Record<string, unknown>;
+  const ack = textOf(root.Ack) ?? "Unknown";
+  const user = (root.User ?? {}) as Record<string, unknown>;
+  const regText = textOf(user.RegistrationDate);
+  const reg = regText ? new Date(regText) : null;
+  return {
+    ack,
+    feedbackScore: toInt(user.FeedbackScore),
+    registrationDate: reg && !Number.isNaN(reg.getTime()) ? reg : null,
+  };
+}

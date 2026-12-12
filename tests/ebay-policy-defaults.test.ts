@@ -11,12 +11,13 @@ import {
   buildPaymentPolicy,
   buildReturnPolicy,
   leanLocationKey,
+  pickFulfillmentPolicyId,
   pickShippingService,
   policyProfileFor,
   type ShippingServiceInfo,
 } from "@/lib/ebay/policy-defaults";
 import { parseShippingServiceDetails } from "@/lib/ebay/trading-parser";
-import { isSetupComplete } from "@/lib/ebay/account";
+import { isSetupComplete, needsFastPolicyBackfill } from "@/lib/ebay/account";
 import { normalizeEbayMarketplaceId, resolveEbayMarketplace } from "@/lib/ebay-markets";
 
 function svc(code: string, over: Partial<ShippingServiceInfo> = {}): ShippingServiceInfo {
@@ -163,5 +164,69 @@ describe("buildSuggestionQuery", () => {
     expect(buildSuggestionQuery("Portable Neck Fan, Bladeless (USB) - 4000mAh Rechargeable Mini Fan for Travel Office"))
       .toBe("portable neck fan bladeless usb 4000mah rechargeable mini");
     expect(buildSuggestionQuery("!!!")).toBe("");
+  });
+});
+
+describe("kargo politikası: standart 3 gün / hızlı (Prime) 2 gün", () => {
+  const us = policyProfileFor("EBAY_US");
+
+  it("standart: 3 gün, 'Lean Automation - Shipping'", () => {
+    const body = buildFulfillmentPolicy(us, "UPSGround");
+    expect(body.name).toBe("Lean Automation - Shipping");
+    expect(body.handlingTime).toEqual({ value: 3, unit: "DAY" });
+  });
+
+  it("hızlı: 2 gün, 'Lean Automation - Shipping Fast', aynı ücretsiz yurt içi servis", () => {
+    const fast = buildFulfillmentPolicy(us, "UPSGround", "fast");
+    const std = buildFulfillmentPolicy(us, "UPSGround", "standard");
+    expect(fast.name).toBe(POLICY_NAMES.fulfillmentFast);
+    expect(fast.name).toBe("Lean Automation - Shipping Fast");
+    expect(fast.handlingTime).toEqual({ value: 2, unit: "DAY" });
+    expect(fast.shippingOptions).toEqual(std.shippingOptions);
+    expect(fast.shippingOptions[0].shippingServices[0].freeShipping).toBe(true);
+  });
+
+  it("iki politikanın adı farklı (find-by-name çakışmaz)", () => {
+    expect(POLICY_NAMES.fulfillment).not.toBe(POLICY_NAMES.fulfillmentFast);
+  });
+});
+
+describe("pickFulfillmentPolicyId", () => {
+  const both = { fulfillmentPolicyId: "std", fulfillmentPolicyIdFast: "fast" };
+
+  it("Prime + hızlı politika var → hızlı", () => {
+    expect(pickFulfillmentPolicyId({ isPrime: true }, both)).toBe("fast");
+  });
+
+  it("Prime değil / bilinmiyor → standart", () => {
+    expect(pickFulfillmentPolicyId({ isPrime: false }, both)).toBe("std");
+    expect(pickFulfillmentPolicyId({ isPrime: null }, both)).toBe("std");
+    expect(pickFulfillmentPolicyId({}, both)).toBe("std");
+  });
+
+  it("Prime ama hızlı politika yok → standart", () => {
+    expect(pickFulfillmentPolicyId({ isPrime: true }, { fulfillmentPolicyId: "std", fulfillmentPolicyIdFast: null })).toBe("std");
+    expect(pickFulfillmentPolicyId({ isPrime: true }, { fulfillmentPolicyId: "std" })).toBe("std");
+  });
+});
+
+describe("needsFastPolicyBackfill", () => {
+  const now = new Date("2026-12-12T12:00:00Z");
+
+  it("hızlı politika varsa gerekmez", () => {
+    expect(needsFastPolicyBackfill({ fulfillmentPolicyIdFast: "f", policiesCheckedAt: null }, now)).toBe(false);
+  });
+
+  it("yoksa ve hiç kontrol edilmediyse veya 1 günden eskiyse gerekir", () => {
+    expect(needsFastPolicyBackfill({ fulfillmentPolicyIdFast: null, policiesCheckedAt: null }, now)).toBe(true);
+    expect(
+      needsFastPolicyBackfill({ fulfillmentPolicyIdFast: null, policiesCheckedAt: new Date("2026-12-10T00:00:00Z") }, now)
+    ).toBe(true);
+  });
+
+  it("yoksa ama az önce denendiyse tekrar denenmez (her yayında API'ye gitme)", () => {
+    expect(
+      needsFastPolicyBackfill({ fulfillmentPolicyIdFast: null, policiesCheckedAt: new Date("2026-12-12T08:00:00Z") }, now)
+    ).toBe(false);
   });
 });

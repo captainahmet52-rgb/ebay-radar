@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { createOrUpdateListing } from "@/lib/ebay-listings";
 import { calculateEbayPriceForMarket, determineQty } from "@/lib/repricer";
 import { resolveExtraCosts } from "@/lib/cross-market";
+import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
 import type { StockStatus } from "@/types";
 
 export const GET = requireAuth(async (req, { userId }) => {
@@ -66,6 +67,11 @@ export const POST = requireAuth(async (req, { userId }) => {
         { error: "eBay hesabı bulunamadı veya erişim yetkiniz yok" },
         { status: 404 }
       );
+    }
+
+    // Kapalı pazar (Avrupa/DE): şirket/Impressum/KDV hazır olana kadar yükleme yok
+    if (isMarketplaceDisabled(ebayAccount.marketplace)) {
+      return NextResponse.json({ error: MARKETPLACE_DISABLED_MESSAGE }, { status: 400 });
     }
 
     // Ürün global ASIN deposundan gelir (kullanıcıya özel değil), yine de var olmalı.

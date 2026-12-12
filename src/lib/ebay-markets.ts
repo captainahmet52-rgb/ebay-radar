@@ -71,3 +71,18 @@ export function normalizeEbayMarketplaceId(id?: string | null): string {
   if (id && EBAY_MARKETPLACES[id]) return id;
   return DEFAULT_EBAY_MARKETPLACE;
 }
+
+/**
+ * Şimdilik KAPALI pazarlar. Avrupa (Almanya): şirket/Impressum/KDV hazır olana kadar
+ * yeni mağaza bağlanmaz, otomatik yükleme atlanır, tekli/toplu yükleme reddedilir.
+ * DE kod yolları SİLİNMEDİ — yalnız bu listeden çıkarınca yeniden açılır.
+ */
+export const DISABLED_MARKETPLACES: readonly string[] = ["EBAY_DE"];
+
+/** Kapalı pazar için kullanıcıya gösterilen mesaj. */
+export const MARKETPLACE_DISABLED_MESSAGE = "Avrupa (Almanya) şimdilik kapalı";
+
+/** Pazar şimdilik kapalı mı? (saf) */
+export function isMarketplaceDisabled(marketplace?: string | null): boolean {
+  return !!marketplace && DISABLED_MARKETPLACES.includes(marketplace);
+}

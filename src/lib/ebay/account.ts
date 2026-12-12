@@ -27,6 +27,23 @@ export function isSetupComplete(account: {
   );
 }
 
+/** Hızlı politika eksikse yeniden denemeden önce beklenecek süre (ms) — her yayında API'ye gitme. */
+const FAST_BACKFILL_RETRY_MS = 24 * 3600 * 1000;
+
+/**
+ * Kurulum tam ama Prime (hızlı) politikası yok mu — ve son kontrolün üstünden yeterli
+ * süre geçti mi? (saf) Eski bağlanmış mağazalar ilk yayında bir kez tamamlanır;
+ * kurulamıyorsa günde bir denenir (her yayında değil).
+ */
+export function needsFastPolicyBackfill(
+  account: { fulfillmentPolicyIdFast: string | null; policiesCheckedAt: Date | null },
+  now: Date = new Date()
+): boolean {
+  if (account.fulfillmentPolicyIdFast) return false;
+  if (!account.policiesCheckedAt) return true;
+  return now.getTime() - account.policiesCheckedAt.getTime() > FAST_BACKFILL_RETRY_MS;
+}
+
 /** İlan için politika ID'leri + depo anahtarı; eksikse otomatik kurar. */
 export async function getPolicyIds(ebayAccountId: string): Promise<SellerSetup> {
   const account = await prisma.ebayAccount.findUnique({
@@ -34,6 +51,8 @@ export async function getPolicyIds(ebayAccountId: string): Promise<SellerSetup> 
     select: {
       marketplace: true,
       fulfillmentPolicyId: true,
+      fulfillmentPolicyIdFast: true,
+      policiesCheckedAt: true,
       paymentPolicyId: true,
       returnPolicyId: true,
       merchantLocationKey: true,
@@ -42,12 +61,24 @@ export async function getPolicyIds(ebayAccountId: string): Promise<SellerSetup> 
   if (!account) throw new Error(`EbayAccount bulunamadı: ${ebayAccountId}`);
 
   if (isSetupComplete(account)) {
-    return {
+    const current: SellerSetup = {
       fulfillmentPolicyId: account.fulfillmentPolicyId as string,
+      fulfillmentPolicyIdFast: account.fulfillmentPolicyIdFast,
       paymentPolicyId: account.paymentPolicyId as string,
       returnPolicyId: account.returnPolicyId as string,
       merchantLocationKey: account.merchantLocationKey as string,
     };
+    if (!needsFastPolicyBackfill(account)) return current;
+    // Standart kurulum tam: hızlı politika tamamlanamazsa yayını BOZMA, mevcut ID'lerle devam
+    try {
+      return await ensureSellerSetup(ebayAccountId);
+    } catch (err) {
+      console.warn(
+        "[ebay/account] hızlı politika tamamlanamadı, standartla devam:",
+        err instanceof Error ? err.message : err
+      );
+      return current;
+    }
   }
   return ensureSellerSetup(ebayAccountId);
 }

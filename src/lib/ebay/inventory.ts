@@ -21,6 +21,7 @@ import { prisma } from "@/lib/prisma";
 import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { checkPoliciesValid, getPolicyIds } from "@/lib/ebay/account";
+import { pickFulfillmentPolicyId } from "@/lib/ebay/policy-defaults";
 import { getRequiredAspects, suggestCategoryId } from "@/lib/ebay/taxonomy";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
 import {
@@ -270,7 +271,8 @@ export async function publishListing(
           availableQuantity: qty,
           categoryId,
           listingPolicies: {
-            fulfillmentPolicyId: policies.fulfillmentPolicyId,
+            // Prime ürün → hızlı (2 gün) politika; yoksa/bilinmiyorsa standart (3 gün)
+            fulfillmentPolicyId: pickFulfillmentPolicyId(product, policies),
             paymentPolicyId: policies.paymentPolicyId,
             returnPolicyId: policies.returnPolicyId,
           },

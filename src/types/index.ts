@@ -14,6 +14,8 @@ export interface ScraperResult {
   price: number | null;
   stockStatus: StockStatus;
   stockQty: number | null;
+  /** Amazon'da Prime mi? Yalnız eklenti okuyabilir; ScrapingBee yolunda tanımsız (bilinmiyor). */
+  isPrime?: boolean;
 }
 
 export interface RepricerResult {

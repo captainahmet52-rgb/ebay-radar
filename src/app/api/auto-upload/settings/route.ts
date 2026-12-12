@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
 
 const settingsSchema = z.object({
   autoUploadEnabled:     z.boolean(),
@@ -70,6 +71,11 @@ export async function PATCH(req: NextRequest) {
   const parsed = settingsSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Geçersiz veri", details: parsed.error.flatten() }, { status: 400 });
+  }
+
+  // Kapalı pazar (Avrupa/DE): hedef eBay sitesi olarak kaydedilemez
+  if (isMarketplaceDisabled(parsed.data.uploadEbaySite)) {
+    return NextResponse.json({ error: MARKETPLACE_DISABLED_MESSAGE }, { status: 400 });
   }
 
   const updated = await prisma.user.update({

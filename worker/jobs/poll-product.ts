@@ -198,6 +198,8 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
       status: shouldPause ? "paused" : "active",
       pauseReason: shouldPause ? pauseReason : null,
       ...(scraped.title ? { title: scraped.title } : {}),
+      // Prime bilgisi yalnız eklentiden gelir; gelmediyse mevcut değere dokunma
+      ...(typeof scraped.isPrime === "boolean" ? { isPrime: scraped.isPrime } : {}),
     },
   });
 

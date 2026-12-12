@@ -14,6 +14,8 @@ const Item = z.object({
   hasBuyBox: z.boolean(),
   buyingChoicesOnly: z.boolean().optional(),
   notFound: z.boolean().optional(),
+  // Buy-box Prime sinyali — Prime ürün eBay'de hızlı (2 gün) kargo politikasıyla yayınlanır
+  isPrime: z.boolean().optional(),
 });
 
 export async function POST(req: NextRequest) {

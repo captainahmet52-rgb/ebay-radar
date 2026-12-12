@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, CheckCircle, Upload, Zap, Eye, Store } from "lucide-react";
+import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
 
 interface BulkResult {
   requested: number;
@@ -61,7 +62,8 @@ export function BulkUploadModal({ open, onClose, onSuccess }: BulkUploadModalPro
   // İlk mağazayı varsayılan seç (kullanıcı değiştirmediyse)
   useEffect(() => {
     if (accounts.length > 0 && !ebayAccountId) {
-      setEbayAccountId(accounts[0].id);
+      // Kapalı pazar (Avrupa/DE) varsayılan seçilmez
+      setEbayAccountId((accounts.find((a) => !isMarketplaceDisabled(a.marketplace)) ?? accounts[0]).id);
     }
   }, [accounts, ebayAccountId]);
 
@@ -169,8 +171,14 @@ export function BulkUploadModal({ open, onClose, onSuccess }: BulkUploadModalPro
                   className={fieldCls}
                 >
                   {accounts.map((a) => (
-                    <option key={a.id} value={a.id} className="bg-slate-800">
+                    <option
+                      key={a.id}
+                      value={a.id}
+                      disabled={isMarketplaceDisabled(a.marketplace)}
+                      className="bg-slate-800"
+                    >
                       {a.ebayUserId} — {marketLabel(a.marketplace)}
+                      {isMarketplaceDisabled(a.marketplace) ? ` (${MARKETPLACE_DISABLED_MESSAGE})` : ""}
                     </option>
                   ))}
                 </select>

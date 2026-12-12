@@ -35,4 +35,11 @@ describe("extension stock normalization", () => {
   it("missing product page is out", () => {
     expect(normalizeExtensionStock({ asin: "B000TEST01", hasBuyBox: false, notFound: true }).stockStatus).toBe("out");
   });
+
+  it("passes Prime flag only when the extension reports it", () => {
+    const base = { asin: "B000TEST01", priceText: "$24.99", availabilityText: "In Stock", hasBuyBox: true };
+    expect(normalizeExtensionStock({ ...base, isPrime: true })).toMatchObject({ isPrime: true });
+    expect(normalizeExtensionStock({ ...base, isPrime: false })).toMatchObject({ isPrime: false });
+    expect(normalizeExtensionStock(base)).not.toHaveProperty("isPrime");
+  });
 });

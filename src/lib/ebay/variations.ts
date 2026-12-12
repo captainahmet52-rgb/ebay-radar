@@ -17,6 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { getPolicyIds } from "@/lib/ebay/account";
+import { pickFulfillmentPolicyId } from "@/lib/ebay/policy-defaults";
 import { suggestCategoryId } from "@/lib/ebay/taxonomy";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
 import { extractJson } from "@/lib/shopify/product-copy";
@@ -306,7 +307,8 @@ async function runGroupPublish(groupId: string): Promise<string> {
       availableQuantity: m.currentQty,
       categoryId,
       listingPolicies: {
-        fulfillmentPolicyId: policies.fulfillmentPolicyId,
+        // Üyenin Prime durumuna göre hızlı/standart kargo politikası
+        fulfillmentPolicyId: pickFulfillmentPolicyId(m.product, policies),
         paymentPolicyId: policies.paymentPolicyId,
         returnPolicyId: policies.returnPolicyId,
       },

@@ -1,13 +1,20 @@
 // ops-watch worker — "watch" (10 dk): bot/eklenti nöbeti + bilgi bildirimleri;
-// "summary" (her akşam): sahibe günün özeti. Ayrıntı: src/lib/ops/watch.ts
+// "summary" (her akşam): sahibe günün özeti; "limits" (her gün): eBay satış limiti yenileme. Ayrıntı: src/lib/ops/watch.ts
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { runOpsWatch, sendDailySummary } from "@/lib/ops/watch";
+import { refreshAllAccountLimits } from "@/lib/ebay/selling-limits";
 import type { OpsWatchJobData } from "@/lib/queues";
 
 async function processOpsWatch(job: Job<OpsWatchJobData>): Promise<void> {
   if (job.name === "summary") {
     await sendDailySummary();
+    return;
+  }
+  if (job.name === "limits") {
+    // Günlük: tüm aktif mağazaların eBay satış limiti + önerilen yükleme planı
+    const r = await refreshAllAccountLimits();
+    await job.log(`limitler yenilendi: ${r.refreshed}/${r.total} (başarısız ${r.failed})`);
     return;
   }
   const errors = await runOpsWatch();

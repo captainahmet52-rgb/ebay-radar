@@ -17,12 +17,14 @@ import {
   parseTradingAck,
   parseMemberMessages,
   parseUploadPictureResponse,
+  parseGetUserResponse,
   xmlEscape,
   type ParsedListingsPage,
   type UploadedPicture,
   type ParsedMemberMessage,
   type TradingAck,
   type ParsedShippingService,
+  type ParsedUserInfo,
 } from "@/lib/ebay/trading-parser";
 
 const COMPATIBILITY_LEVEL = "1193";
@@ -305,4 +307,18 @@ export async function sendMessageToPartner(
 </AddMemberMessageAAQToPartnerRequest>`;
   const xml = await tradingCall("AddMemberMessageAAQToPartner", marketplace, accessToken, body);
   return parseTradingAck(xml);
+}
+
+/**
+ * Satıcının geri bildirim puanı + eBay kayıt tarihi (GetUser, kimliksiz = token sahibi).
+ * Yeni hesap tespiti için kullanılır (upload-plan.ts). Başarısızsa alanlar null döner.
+ */
+export async function fetchSellerUserInfo(marketplace: string, accessToken: string): Promise<ParsedUserInfo> {
+  const body = `<?xml version="1.0" encoding="utf-8"?>
+<GetUserRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ErrorLanguage>en_US</ErrorLanguage>
+  <WarningLevel>High</WarningLevel>
+</GetUserRequest>`;
+  const xml = await tradingCall("GetUser", marketplace, accessToken, body);
+  return parseGetUserResponse(xml);
 }

@@ -21,6 +21,8 @@ import {
   Inbox,
   Globe,
 } from "./icons";
+import { StorePlans } from "./store-plans";
+import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
 
 // ─── Tipler ──────────────────────────────────────────────────────────────────
 
@@ -250,6 +252,9 @@ export default function AutoUploadPage() {
         </div>
       </div>
 
+      {/* Mağaza başına önerilen günlük yükleme planı (eBay satış limitine göre) */}
+      <StorePlans />
+
       {/* Başlık */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
         <h4 style={{ fontWeight: 700, margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
@@ -391,6 +396,7 @@ export default function AutoUploadPage() {
                 min={1} max={500}
                 onChange={(e) => set("uploadDailyLimit", parseInt(e.target.value) || 1)}
               />
+              <Hint>Mağazanın kendi günlük planı (yukarıdaki kartlar) varsa o geçerlidir; bu değer yalnız planı olmayan mağazalar için.</Hint>
             </div>
           </div>
 
@@ -481,7 +487,10 @@ export default function AutoUploadPage() {
                   onChange={(e) => set("uploadEbaySite", e.target.value)}>
                   <option value="EBAY_US">🇺🇸 eBay US</option>
                   <option value="EBAY_GB">🇬🇧 eBay UK</option>
-                  <option value="EBAY_DE">🇩🇪 eBay Almanya</option>
+                  {/* Avrupa (DE) şimdilik kapalı: şirket/Impressum/KDV hazır olana kadar seçilemez */}
+                  <option value="EBAY_DE" disabled={isMarketplaceDisabled("EBAY_DE")}>
+                    🇩🇪 eBay Almanya{isMarketplaceDisabled("EBAY_DE") ? ` — ${MARKETPLACE_DISABLED_MESSAGE}` : ""}
+                  </option>
                   <option value="EBAY_AU">🇦🇺 eBay Avustralya</option>
                 </select>
               </div>

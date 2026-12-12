@@ -5,6 +5,7 @@ import { pollProductQueue } from "@/lib/queues";
 import { storeAccessState, STORE_TRIAL_PRODUCT_LIMIT } from "@/lib/store-access";
 import { rateLimit } from "@/lib/rate-limit";
 import { chunk, DB_CHUNK, QUEUE_CHUNK } from "@/lib/batch";
+import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
 import { z } from "zod";
 
 const schema = z.object({
@@ -94,6 +95,11 @@ export const POST = requireAuth(async (req, { userId }) => {
       },
       { status: 400 }
     );
+  }
+
+  // Kapalı pazar (Avrupa/DE): şirket/Impressum/KDV hazır olana kadar toplu yükleme yok
+  if (isMarketplaceDisabled(account.marketplace)) {
+    return NextResponse.json({ error: MARKETPLACE_DISABLED_MESSAGE }, { status: 400 });
   }
 
   // PAKET = MAĞAZA: ürün limiti bu mağazanın paketine özeldir; kullanım da yalnızca bu

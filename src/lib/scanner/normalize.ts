@@ -16,6 +16,8 @@ export interface ExtensionStockRaw {
   buyingChoicesOnly?: boolean;
   /** Sayfa "bu ürün yok" (404 / köpek sayfası) */
   notFound?: boolean;
+  /** Buy-box'ta Prime işareti var mı (eklenti product.js'in prime sinyalleri) */
+  isPrime?: boolean;
 }
 
 export function normalizeExtensionStock(raw: ExtensionStockRaw): ScraperResult {
@@ -40,5 +42,7 @@ export function normalizeExtensionStock(raw: ExtensionStockRaw): ScraperResult {
     price,
     stockStatus,
     stockQty,
+    // Yalnız eklenti bildirdiyse ekle (bilinmeyen = alan yok → DB'deki değer korunur)
+    ...(typeof raw.isPrime === "boolean" ? { isPrime: raw.isPrime } : {}),
   };
 }

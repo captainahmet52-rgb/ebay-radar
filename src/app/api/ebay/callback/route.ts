@@ -6,11 +6,12 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { verifyState, OAUTH_STATE_MAX_AGE_MS } from "@/lib/oauth-state";
 import { consumeOnce } from "@/lib/rate-limit";
-import { normalizeEbayMarketplaceId } from "@/lib/ebay-markets";
+import { isMarketplaceDisabled, normalizeEbayMarketplaceId } from "@/lib/ebay-markets";
 import { addDays, STORE_TRIAL_DAYS } from "@/lib/store-access";
 import { REFERRAL_MAX_BONUS_PER_STORE } from "@/lib/referral";
 import { listingImportQueue } from "@/lib/queues";
 import { ensureSellerSetup } from "@/lib/ebay/policy-setup";
+import { refreshAccountLimitsById } from "@/lib/ebay/selling-limits";
 
 // Commerce Identity API'si diğer eBay REST API'lerinden farklı olarak "apiz"
 // gateway'inde yaşıyor — "api.ebay.com/commerce/identity/..." hep 404 döner.
@@ -136,6 +137,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(absoluteUrl("/dashboard/settings?error=identity_fetch"));
     }
 
+    // Kapalı pazar (Avrupa/DE): şirket/Impressum/KDV hazır olana kadar yeni mağaza bağlanmaz.
+    // Hesap oluşturmadan dön — token'lar DB'ye hiç yazılmaz.
+    if (isMarketplaceDisabled(identity.marketplace)) {
+      return NextResponse.redirect(absoluteUrl("/dashboard/stores?error=marketplace_disabled"));
+    }
+
     // Token'ları şifrele — düz metin DB'ye asla yazılmaz.
     const oauthTokenEncrypted = encryptToken(tokens.accessToken);
     const refreshTokenEncrypted = encryptToken(tokens.refreshToken);
@@ -207,6 +214,18 @@ export async function GET(req: NextRequest) {
     } catch (err) {
       console.error(
         "[ebay/callback] politika kurulumu ertelendi (ilk ilanda tekrar denenecek):",
+        err instanceof Error ? err.message : err
+      );
+    }
+
+    // eBay satış limitini oku + önerilen günlük yükleme planını hesapla (Sell Account
+    // /privilege + GetUser). Başarısız olursa bağlamayı BOZMA: günlük yenileme işi
+    // (ops-watch "limits") tekrar dener; o zamana kadar kullanıcının genel limiti geçerli.
+    try {
+      await refreshAccountLimitsById(account.id);
+    } catch (err) {
+      console.error(
+        "[ebay/callback] satış limiti okunamadı (günlük yenilemede tekrar denenecek):",
         err instanceof Error ? err.message : err
       );
     }

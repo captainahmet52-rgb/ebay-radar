@@ -2,13 +2,19 @@
 // Oto-yükleme açık kullanıcılara, depodan (DepotProduct) filtrelerine
 // uyan ürünleri seçer, Listing oluşturur ve poll-product kuyruğuna atar. poll-product
 // güncel Amazon verisini çeker ve publish-listing ile eBay'e API'den YAYINLAR.
-// Limitler: mağaza productLimit (paket = mağaza) + günlük uploadDailyLimit + deneme mağazasında 50.
+// Limitler: mağaza productLimit (paket = mağaza) + günlük tavan (mağaza başına:
+// elle dailyUploadLimit → eBay limitine göre recommendedDailyUpload → kullanıcının uploadDailyLimit'i)
+// + deneme mağazasında 50. eBay satış limitinin %90'ına gelen mağaza duraklatılır (günde 1 Telegram).
+// Avrupa (EBAY_DE) şimdilik kapalı: o mağazalar atlanır.
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { prisma } from "@/lib/prisma";
 import { pollProductQueue, type EbayAutoUploadJobData } from "@/lib/queues";
 import { storeAccessState, STORE_TRIAL_PRODUCT_LIMIT } from "@/lib/store-access";
 import { shouldRunScheduledUpload, type AutoUploadSchedule } from "@/lib/auto-upload-schedule";
+import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
+import { accountUploadQuota, effectiveDailyCap, isNearSellingLimit } from "@/lib/ebay/upload-plan";
+import { notifyLimitReachedOncePerDay } from "@/lib/ebay/selling-limits";
 
 function startOfToday(): Date {
   const d = new Date();
@@ -31,39 +37,104 @@ async function storeRemaining(
   return remaining;
 }
 
+interface AccountQuota {
+  accountId: string;
+  remaining: number;
+  /** true → kullanıcının ortak günlük havuzundan (uploadDailyLimit) düşer. */
+  pooled: boolean;
+}
+
+type QuotaAccount = { id: string; userId: string; ebayUserId: string; productLimit: number } &
+  Parameters<typeof storeAccessState>[0] &
+  Parameters<typeof effectiveDailyCap>[0] & { sellingLimitQty: number | null };
+
+/** accountId → adet haritası (tek groupBy; mağaza başına sorgu yok). */
+function countMap(rows: { ebayAccountId: string | null; _count: { _all: number } }[]): Map<string, number> {
+  return new Map(rows.filter((r) => r.ebayAccountId).map((r) => [r.ebayAccountId as string, r._count._all]));
+}
+
+/**
+ * Mağaza başına kota: paket/deneme + günlük tavan + eBay limit odası. eBay limitine
+ * (%90) gelen mağaza ATLANIR ve satıcıya günde 1 kez haber verilir.
+ */
+async function buildQuotas(
+  user: { id: string; uploadDailyLimit: number },
+  accounts: QuotaAccount[]
+): Promise<{ quotas: AccountQuota[]; poolToday: number }> {
+  const ids = accounts.map((a) => a.id);
+  const [todayRows, activeRows] = await Promise.all([
+    prisma.listing.groupBy({
+      by: ["ebayAccountId"],
+      where: { userId: user.id, ebayAccountId: { in: ids }, createdAt: { gte: startOfToday() } },
+      _count: { _all: true },
+    }),
+    prisma.listing.groupBy({
+      by: ["ebayAccountId"],
+      where: { ebayAccountId: { in: ids }, status: { not: "ended" } },
+      _count: { _all: true },
+    }),
+  ]);
+  const todayById = countMap(todayRows);
+  const activeById = countMap(activeRows);
+
+  const quotas: AccountQuota[] = [];
+  let poolToday = 0;
+  for (const account of accounts) {
+    const active = activeById.get(account.id) ?? 0;
+    if (isNearSellingLimit(account.sellingLimitQty, active)) {
+      await notifyLimitReachedOncePerDay(account).catch(() => false);
+      continue;
+    }
+    const today = todayById.get(account.id) ?? 0;
+    const { cap, source } = effectiveDailyCap(account, user.uploadDailyLimit);
+    const pooled = source === "user";
+    if (pooled) poolToday += today;
+    const remaining = accountUploadQuota({
+      storeRemaining: await storeRemaining(user.id, account),
+      dailyRemaining: pooled ? Number.POSITIVE_INFINITY : Math.max(0, cap - today),
+      limitQty: account.sellingLimitQty,
+      activeListings: active,
+    });
+    if (remaining > 0) quotas.push({ accountId: account.id, remaining, pooled });
+  }
+  return { quotas, poolToday };
+}
+
 async function processForUser(userId: string): Promise<void> {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || !user.autoUploadEnabled) return;
 
   // Kullanıcının TÜM aktif eBay mağazaları — eskiden sadece ilk bağlanan
   // mağazaya yükleniyordu; sonradan bağlanan mağazalar hiç ürün almıyordu.
-  const accounts = await prisma.ebayAccount.findMany({
+  const allAccounts = await prisma.ebayAccount.findMany({
     where: { userId, isActive: true },
     orderBy: { createdAt: "asc" },
   });
-  if (accounts.length === 0) {
+  // Kapalı pazar (Avrupa/DE) mağazaları atlanır — kod yolu silinmedi, yalnız listeden çıkınca açılır
+  const accounts = allAccounts.filter((a) => !isMarketplaceDisabled(a.marketplace));
+  if (accounts.length === 0 || isMarketplaceDisabled(user.uploadEbaySite)) {
     await prisma.autoUploadLog.create({
-      data: { userId, status: "failed", errorMessage: "Aktif eBay mağazası yok" },
+      data: {
+        userId,
+        status: "failed",
+        errorMessage:
+          allAccounts.length > 0 || isMarketplaceDisabled(user.uploadEbaySite)
+            ? MARKETPLACE_DISABLED_MESSAGE
+            : "Aktif eBay mağazası yok",
+      },
     });
     return;
   }
 
-  // Günlük limit kullanıcı başına (tüm mağazalar ortak)
-  const todayCount = await prisma.listing.count({
-    where: { userId, createdAt: { gte: startOfToday() } },
-  });
-  const dailyRemaining = Math.max(0, user.uploadDailyLimit - todayCount);
-
-  // Mağaza başına kalan kota; ürünler mağazalar arasında sırayla dağıtılır.
-  const quotas: { accountId: string; remaining: number }[] = [];
-  for (const account of accounts) {
-    const r = await storeRemaining(userId, account);
-    if (r > 0) quotas.push({ accountId: account.id, remaining: r });
-  }
-  const remaining = Math.min(
-    dailyRemaining,
-    quotas.reduce((sum, q) => sum + q.remaining, 0)
-  );
+  // Mağaza başına kalan kota (paket + günlük tavan + eBay limit odası);
+  // ürünler mağazalar arasında sırayla dağıtılır.
+  // Günlük tavan: mağazada elle/önerilen değer varsa MAĞAZA bazlı, yoksa kullanıcının
+  // uploadDailyLimit'i tüm "ortak havuz" mağazaları için birlikte uygulanır (eski davranış).
+  const { quotas, poolToday } = await buildQuotas(user, accounts);
+  let poolLeft = Math.max(0, user.uploadDailyLimit - poolToday);
+  const ownSum = quotas.filter((q) => !q.pooled).reduce((sum, q) => sum + q.remaining, 0);
+  const pooledSum = quotas.filter((q) => q.pooled).reduce((sum, q) => sum + q.remaining, 0);
+  const remaining = ownSum + Math.min(poolLeft, pooledSum);
 
   if (remaining <= 0) {
     await prisma.autoUploadLog.create({
@@ -109,7 +180,7 @@ async function processForUser(userId: string): Promise<void> {
     if (uploaded >= remaining) break;
     if (takenAsins.has(depot.asin)) { skipped++; continue; }
     // Kotası kalan sıradaki mağaza
-    const open = quotas.filter((q) => q.remaining > 0);
+    const open = quotas.filter((q) => q.remaining > 0 && (!q.pooled || poolLeft > 0));
     if (open.length === 0) break;
     const quota = open[turn % open.length];
 
@@ -160,6 +231,7 @@ async function processForUser(userId: string): Promise<void> {
     // Aynı çalıştırmada sonraki kullanıcılar bu ASIN'i almasın (münhasırlık)
     takenAsins.add(depot.asin);
     quota.remaining--;
+    if (quota.pooled) poolLeft--;
     turn++;
     uploaded++;
     i++;

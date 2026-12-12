@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { storeAccessState, trialDaysLeft, STORE_TRIAL_PRODUCT_LIMIT } from "@/lib/store-access";
 import { fetcher } from "@/lib/fetcher";
+import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
+import { recommendationLineTr } from "@/lib/ebay/upload-plan";
 
 interface EbayAccountMeta {
   id: string;
@@ -22,6 +24,12 @@ interface EbayAccountMeta {
   trialEndsAt: string | null;
   paidUntil: string | null;
   createdAt: string;
+  // eBay satış limiti + önerilen günlük yükleme (limitler okunmadıysa null)
+  sellingLimitQty: number | null;
+  sellingLimitAmount: number | null;
+  sellingLimitCurrency: string | null;
+  recommendedDailyUpload: number | null;
+  dailyUploadLimit: number | null;
 }
 
 function stateOf(a: EbayAccountMeta) {
@@ -48,6 +56,11 @@ export default function StoresPage() {
   const { data, mutate, isLoading } = useSWR<AccountsResponse>("/api/ebay/accounts", fetcher);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
+  // Kapalı pazar (DE) hesabıyla bağlanmaya çalışılırsa callback buraya hata ile döner
+  const [marketClosed, setMarketClosed] = useState(false);
+  useEffect(() => {
+    setMarketClosed(new URLSearchParams(window.location.search).get("error") === "marketplace_disabled");
+  }, []);
 
   const accounts = data?.data ?? [];
   const counts = accounts.reduce(
@@ -131,6 +144,13 @@ export default function StoresPage() {
         </Button>
       </div>
 
+      {marketClosed && (
+        <Card className="p-4 flex items-start gap-2 text-sm text-amber-300 border-amber-500/30">
+          <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+          <span>{MARKETPLACE_DISABLED_MESSAGE}. Bu eBay hesabı Almanya pazarına kayıtlı olduğu için bağlanamadı.</span>
+        </Card>
+      )}
+
       {/* Durum özeti */}
       <Card className="p-4 flex flex-wrap items-center gap-4 justify-between">
         <div className="flex items-center gap-4 text-sm">
@@ -190,6 +210,17 @@ export default function StoresPage() {
                           </span>
                         )}
                       </div>
+
+                      {isMarketplaceDisabled(a.marketplace) ? (
+                        <p className="text-xs text-amber-300/90">{MARKETPLACE_DISABLED_MESSAGE}.</p>
+                      ) : (
+                        recommendationLineTr(a) && (
+                          <p className="text-xs text-violet-300/90">
+                            {recommendationLineTr(a)}
+                            {a.dailyUploadLimit !== null && ` — elle ayarlandı: günde ${a.dailyUploadLimit}`}
+                          </p>
+                        )
+                      )}
 
                       {state === "trial" && (
                         <p className="text-xs text-blue-300/80">
