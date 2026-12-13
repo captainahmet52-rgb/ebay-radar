@@ -11,7 +11,7 @@
   const SETTING_KEYS = ["roundMin", "roundMax", "goMin", "goMax", "scrollMin", "scrollMax", "nextMin", "nextMax",
     "betweenMin", "betweenMax", "restMin", "restMax", "emptyMin", "emptyMax", "maxPages"];
   const DEFAULTS = { roundMin: 1, roundMax: 4, goMin: 3, goMax: 10, scrollMin: 4, scrollMax: 12, nextMin: 1, nextMax: 5,
-    betweenMin: 10, betweenMax: 30, restMin: 5, restMax: 10, emptyMin: 3, emptyMax: 6, maxPages: 20 };
+    betweenMin: 10, betweenMax: 30, restMin: 5, restMax: 10, emptyMin: 3, emptyMax: 6, maxPages: 2 };
   let busy = false;
 
   const { sleep, get, set, bg, beat } = L;

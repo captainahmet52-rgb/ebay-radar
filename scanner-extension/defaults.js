@@ -15,7 +15,7 @@ const DEFAULTS = {
   betweenMin: 10, betweenMax: 30,// aynı turdaki kelimeler arası (sn)
   restMin: 5, restMax: 10,       // turlar arası mola (dk)
   emptyMin: 3, emptyMax: 6,      // sunucuda kelime yoksa tekrar sorma (dk)
-  maxPages: 20
+  maxPages: 2
 };
 
 const P_SETTING_KEYS = ["pOpenMin", "pOpenMax", "pReadMin", "pReadMax", "pBreakEvery", "pBreakMin", "pBreakMax",
