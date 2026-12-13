@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import useSWR from "swr";
+import { PayoutRequests } from "./payout-requests";
 
 interface AffUser {
   id: string;
@@ -43,8 +44,8 @@ export default function AdminAffiliatesPage() {
     <div className="max-w-4xl">
       <h1 className="text-xl font-bold mb-1">Ortaklar (Affiliate)</h1>
       <p className="text-sm text-slate-400 mb-4">
-        Kullanıcıyı ortak yap, komisyon oranını ayarla, bakiye ekle. Komisyonlar ödeme
-        entegrasyonu gelince otomatik birikecek; şimdilik elle eklenir.
+        Kullanıcıyı ortak yap, komisyon oranını ayarla (boşsa %15). Komisyon, “Müşteri
+        Mağazaları”ndan süreli aktifleştirme yaptığında otomatik yazılır. Aşağıdan çekim taleplerini ödersin.
       </p>
 
       <input
@@ -118,6 +119,7 @@ export default function AdminAffiliatesPage() {
           </table>
         </div>
       )}
+      <PayoutRequests />
     </div>
   );
 }

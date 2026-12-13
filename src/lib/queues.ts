@@ -673,6 +673,20 @@ export const kaptanWatchQueue = createQueue<KaptanWatchJobData, void, string>("k
   },
 });
 
+// ── partner-watch: Partner Paneli hatırlatmaları (5 dk) + akşam koç raporu (20:00-21:59 TR) ──
+export interface PartnerWatchJobData {
+  _trigger?: string;
+}
+
+export const partnerWatchQueue = createQueue<PartnerWatchJobData, void, string>("partner-watch", {
+  connection,
+  defaultJobOptions: {
+    attempts: 1, // 5 dk'da bir zaten tekrar çalışır
+    removeOnComplete: { count: 20 },
+    removeOnFail: { count: 50 },
+  },
+});
+
 // ── import-asin-search: SKU'da ASIN olmayan ilanların Amazon başlık araması sonucu ─
 // (10 dk) biten aramaları ilanlara dağıtır; eski "unmatched" ilanları kademeli aramaya alır.
 export interface ImportAsinSearchJobData {

@@ -34,6 +34,7 @@ import {
   ebayMessagesQueue,
   opsWatchQueue,
   kaptanWatchQueue,
+  partnerWatchQueue,
   ebayCasesQueue,
   ebayAdsQueue,
   listingHealthQueue,
@@ -60,6 +61,11 @@ export async function setupScheduler(): Promise<void> {
   await clearRepeatableJobs(kaptanWatchQueue, "kaptan-watch");
   await kaptanWatchQueue.add("kaptan-watch", {}, { repeat: { every: 10 * 60 * 1000 } });
   console.log("[scheduler] kaptan-watch kuruldu: her 10 dakika");
+
+  // ── partner-watch: her 5 dk partner hatırlatmaları + 20:00-21:59 TR akşam koç raporu ──
+  await clearRepeatableJobs(partnerWatchQueue, "partner-watch");
+  await partnerWatchQueue.add("partner-watch", {}, { repeat: { every: 5 * 60 * 1000 } });
+  console.log("[scheduler] partner-watch kuruldu: her 5 dakika");
 
   // ── ebay-cases: her 30 dk (inquiry / iade / eBay vakası → EbayCase + Telegram) ──
   await clearRepeatableJobs(ebayCasesQueue, "ebay-cases");

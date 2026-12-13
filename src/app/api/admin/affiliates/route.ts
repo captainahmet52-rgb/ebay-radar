@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { PARTNER_DEFAULT_RATE_PCT } from "@/lib/partner/access";
 
 /**
  * GET /api/admin/affiliates
@@ -47,14 +48,19 @@ export const PATCH = requireAdmin(async (req) => {
   }
 
   const { userId, isAffiliate, commissionRatePct, addBalanceUsd } = parsed.data;
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, commissionRatePct: true } });
   if (!user) return NextResponse.json({ error: "Kullanıcı bulunamadı" }, { status: 404 });
+
+  // Ortak yapılırken oran 0 kalırsa partnere varsayılan oran (%15) verilir.
+  const effectiveRate = commissionRatePct ?? user.commissionRatePct;
+  const defaultRate = isAffiliate === true && effectiveRate <= 0 ? PARTNER_DEFAULT_RATE_PCT : undefined;
 
   const updated = await prisma.user.update({
     where: { id: userId },
     data: {
       ...(isAffiliate !== undefined ? { isAffiliate } : {}),
       ...(commissionRatePct !== undefined ? { commissionRatePct } : {}),
+      ...(defaultRate !== undefined ? { commissionRatePct: defaultRate } : {}),
       ...(addBalanceUsd ? { commissionBalanceUsd: { increment: addBalanceUsd } } : {}),
     },
     select: { isAffiliate: true, commissionRatePct: true, commissionBalanceUsd: true },

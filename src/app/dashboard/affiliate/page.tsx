@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import useSWR from "swr";
 import { motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Handshake, Copy, Check, Users, DollarSign, Percent, Mail } from "lucide-react";
+import { ArrowRight, Handshake, Copy, Check, Users, DollarSign, Percent, Mail } from "lucide-react";
 
 interface AffiliateData {
   isAffiliate: boolean;
@@ -66,6 +67,15 @@ export default function AffiliatePage() {
         </Card>
       ) : (
         <>
+          {/* Partner Paneli (müşteriler, komisyonlar, çekim) */}
+          <Link
+            href="/dashboard/partner"
+            className="flex items-center justify-between gap-3 rounded-2xl p-5 text-white font-semibold bg-gradient-to-r from-fuchsia-600 to-violet-600 hover:brightness-110 transition"
+          >
+            <span className="flex items-center gap-2"><Handshake className="h-5 w-5" /> Partner Paneline git</span>
+            <ArrowRight className="h-5 w-5" />
+          </Link>
+
           {/* İstatistikler */}
           <div className="grid grid-cols-3 gap-4">
             <Card className="p-5">

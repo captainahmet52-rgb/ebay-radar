@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ADMIN_DURATIONS, adminPaidUntil } from "@/lib/store-access";
 import { getPlan, PLANS, type PlanId } from "@/lib/plans";
 import { z } from "zod";
+import { defaultPaymentUsd, recordStorePaymentCommission } from "@/lib/partner/commission";
 
 // Admin bir plan seçmezse (ör. eski istemci) geriye dönük varsayılan — en üst limit.
 const DEFAULT_COMP_PLAN: PlanId = "enterprise";
@@ -28,7 +29,14 @@ export const GET = requireAdmin(async () => {
       createdAt: true,
       plan: true,
       productLimit: true,
-      user: { select: { id: true, email: true, plan: true } },
+      user: {
+        select: {
+          id: true,
+          email: true,
+          plan: true,
+          referredBy: { select: { email: true, partnerDiscountPct: true, isAffiliate: true } },
+        },
+      },
     },
   });
   return NextResponse.json({ data: accounts });
@@ -43,6 +51,8 @@ const patchSchema = z.object({
   // Erişim süresi (gün) veya "comp" (süresiz hediye). Gönderilmezse (ör. sadece
   // paket değişikliği) mevcut geçerli bitiş korunur; yoksa 30 gün verilir.
   duration: z.enum(ADMIN_DURATIONS).optional(),
+  // Müşteriden gerçekte alınan tutar ($). Boşsa paket fiyatı (partner indirimi düşülerek) kullanılır.
+  paidAmountUsd: z.number().min(0).max(100000).optional(),
 });
 
 /**
@@ -59,10 +69,16 @@ export const PATCH = requireAdmin(async (req) => {
     return NextResponse.json({ error: "Geçersiz veri", details: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { accountId, isActive, plan, duration } = parsed.data;
+  const { accountId, isActive, plan, duration, paidAmountUsd } = parsed.data;
   const account = await prisma.ebayAccount.findUnique({
     where: { id: accountId },
-    select: { id: true, paidUntil: true },
+    select: {
+      id: true,
+      paidUntil: true,
+      userId: true,
+      ebayUserId: true,
+      user: { select: { referredBy: { select: { partnerDiscountPct: true } } } },
+    },
   });
   if (!account) {
     return NextResponse.json({ error: "Mağaza bulunamadı" }, { status: 404 });
@@ -85,5 +101,36 @@ export const PATCH = requireAdmin(async (req) => {
     },
   });
 
+  if (isActive && duration && duration !== "comp") {
+    await recordPartnerCommission({
+      account,
+      plan: resolvedPlan,
+      durationDays: Number(duration),
+      paidAmountUsd,
+    });
+  }
+
   return NextResponse.json({ ok: true, isActive, plan: isActive ? resolvedPlan : undefined });
 });
+
+/** Partner komisyonu hatası aktivasyonu ASLA bozmaz — yalnız loglanır. */
+async function recordPartnerCommission(args: {
+  account: { id: string; userId: string; ebayUserId: string; user: { referredBy: { partnerDiscountPct: number } | null } };
+  plan: PlanId;
+  durationDays: number;
+  paidAmountUsd: number | undefined;
+}): Promise<void> {
+  try {
+    const discount = args.account.user.referredBy?.partnerDiscountPct ?? 0;
+    const paymentUsd = args.paidAmountUsd ?? defaultPaymentUsd(args.plan, args.durationDays, discount);
+    await recordStorePaymentCommission({
+      customerId: args.account.userId,
+      storeId: args.account.id,
+      storeLabel: args.account.ebayUserId,
+      plan: args.plan,
+      paymentUsd,
+    });
+  } catch (err) {
+    console.error("[admin user-stores] partner komisyonu yazılamadı", err instanceof Error ? err.message : "hata");
+  }
+}

@@ -40,6 +40,7 @@ import { createVerifyImportMatchWorker } from "./jobs/verify-import-match";
 import { createEbayMessagesWorker } from "./jobs/ebay-messages";
 import { createOpsWatchWorker } from "./jobs/ops-watch";
 import { createKaptanWatchWorker } from "./jobs/kaptan-watch";
+import { createPartnerWatchWorker } from "./jobs/partner-watch";
 import { createEbayCasesWorker } from "./jobs/ebay-cases";
 import { createEbayAdsWorker } from "./jobs/ebay-ads";
 import { createListingHealthWorker } from "./jobs/listing-health";
@@ -85,6 +86,7 @@ const workers: Worker[] = [
   createEbayMessagesWorker(connection),
   createOpsWatchWorker(connection),
   createKaptanWatchWorker(connection),
+  createPartnerWatchWorker(connection),
   createEbayCasesWorker(connection),
   createEbayAdsWorker(connection),
   createListingHealthWorker(connection),
@@ -114,6 +116,7 @@ console.log("  → dispatch-polls         (concurrency: 1)");
 console.log("  → dispatch-poll-orders   (concurrency: 1)");
 console.log("  → ebay-messages          (concurrency: 1)");
 console.log("  → kaptan-watch           (concurrency: 1)");
+console.log("  → partner-watch          (concurrency: 1)");
 console.log("  → ebay-cases             (concurrency: 1)");
 console.log("  → ebay-ads               (concurrency: 1)");
 console.log("  → listing-health         (concurrency: 1)");

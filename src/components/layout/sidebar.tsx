@@ -85,6 +85,18 @@ export function Sidebar() {
     return () => { alive = false; };
   }, [userId]);
 
+  // Partner Paneli linki: yetki sunucudan (DB isAffiliate / admin)
+  const [isPartner, setIsPartner] = useState(false);
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    fetch("/api/partner/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { partner?: boolean } | null) => { if (alive) setIsPartner(Boolean(d?.partner)); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [userId]);
+
   return (
     <motion.aside
       animate={{ width: collapsed ? 72 : 256 }}
@@ -222,6 +234,24 @@ export function Sidebar() {
           >
             <Anchor className="h-5 w-5 flex-shrink-0" />
             {!collapsed && <span className="text-sm font-medium truncate">Kaptan Paneli</span>}
+          </Link>
+        </div>
+      )}
+
+      {/* Partner Paneli (onaylı affiliate + admin) */}
+      {isPartner && (
+        <div className="px-3 pb-1">
+          <Link
+            href="/dashboard/partner"
+            className={cn(
+              "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200",
+              pathname.startsWith("/dashboard/partner")
+                ? "bg-gradient-to-r from-fuchsia-600/20 to-violet-600/10 border border-fuchsia-500/30 text-white shadow-lg shadow-fuchsia-500/10"
+                : "text-fuchsia-400 hover:text-fuchsia-300 hover:bg-fuchsia-500/10"
+            )}
+          >
+            <Handshake className="h-5 w-5 flex-shrink-0" />
+            {!collapsed && <span className="text-sm font-medium truncate">Partner Paneli</span>}
           </Link>
         </div>
       )}

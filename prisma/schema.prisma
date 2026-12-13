@@ -128,6 +128,11 @@ model User {
   isAffiliate          Boolean @default(false) // admin onaylar
   commissionRatePct    Float   @default(0) // ör. 20 = %20 komisyon
   commissionBalanceUsd Float   @default(0) // biriken (ödenmemiş) komisyon
+  // ─── Partner paneli (2026-12-13) ───────────────────────────────────────────
+  partnerDiscountPct   Int     @default(0) // davet linkiyle gelen müşteriye indirim % (0/5/10)
+  partnerPayoutInfo    String? // IBAN + ad soyad (çekim talebinde kopyalanır)
+  partnerNotes         String? @db.Text // partnerin özel not defteri
+  partnerNotifyPrefs   Json? // { newCustomer, commission, payout, reminder, coach } aç/kapa
 
   // NextAuth
   accounts       Account[]
@@ -1818,4 +1823,82 @@ model KaptanChatMessage {
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+// ─── Partner paneli (2026-12-13) ─────────────────────────────────────────────
+// Partner (affiliate) davet linkiyle gelen müşterinin her ödemesinden komisyon
+// kazanır. Ödeme sağlayıcı yok: admin mağazayı elle aktifleştirdiğinde komisyon
+// satırı yazılır. Bakiye = earned satırlar − ödenen çekimler (defterden hesaplanır).
+model PartnerCommission {
+  id            String   @id @default(cuid())
+  partnerId     String
+  customerId    String
+  storeId       String?
+  storeLabel    String?
+  plan          String?
+  // first | renewal
+  kind          String
+  paymentUsd    Decimal  @db.Decimal(10, 2)
+  ratePct       Float
+  commissionUsd Decimal  @db.Decimal(10, 2)
+  // earned | paid | void
+  status        String   @default("earned")
+  payoutId      String?
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@index([partnerId, createdAt])
+  @@index([partnerId, status])
+  @@index([customerId])
+  @@index([payoutId])
+}
+
+model PartnerPayout {
+  id          String    @id @default(cuid())
+  partnerId   String
+  amountUsd   Decimal   @db.Decimal(10, 2)
+  payoutInfo  String
+  note        String?
+  // requested | paid | rejected
+  status      String    @default("requested")
+  adminNote   String?
+  requestedAt DateTime  @default(now())
+  decidedAt   DateTime?
+
+  @@index([partnerId, requestedAt])
+  @@index([status])
+}
+
+// Kendine Telegram hatırlatması (takvim + alarm). Saatler İstanbul saati.
+model PartnerReminder {
+  id         String    @id @default(cuid())
+  userId     String
+  title      String
+  message    String?
+  leadId     String?
+  // once | daily | weekly | weekdays | monthly | yearly | every_n_days
+  repeat     String    @default("once")
+  weekdays   Int[]     @default([])
+  everyNDays Int?
+  timeHm     String
+  nextRunAt  DateTime
+  lastSentAt DateTime?
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+
+  @@index([active, nextRunAt])
+  @@index([userId, active])
+}
+
+// Akşam 20:00 AI koç raporu (gün özeti) — geçmişi panelde okunur.
+model PartnerCoachReport {
+  id        String    @id @default(cuid())
+  userId    String
+  day       String
+  stats     Json
+  text      String    @db.Text
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, day])
 }

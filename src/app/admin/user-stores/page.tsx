@@ -14,7 +14,12 @@ interface UserStore {
   createdAt: string;
   plan: string;
   productLimit: number;
-  user: { id: string; email: string; plan: string };
+  user: {
+    id: string;
+    email: string;
+    plan: string;
+    referredBy: { email: string; partnerDiscountPct: number; isAffiliate: boolean } | null;
+  };
 }
 
 // Aktifleştir/paket değiştir dropdown'unda gösterilen seçenekler (ana grid + Pro+).
@@ -53,6 +58,8 @@ export default function AdminUserStoresPage() {
   // sunucudan yeni veri gelince (mutate) hâlâ boşsa mağazanın gerçek planına düşer.
   const [selectedPlan, setSelectedPlan] = useState<Record<string, PlanId>>({});
   const [selectedDuration, setSelectedDuration] = useState<Record<string, AdminDuration>>({});
+  // Müşteriden gerçekte alınan tutar ($) — boşsa sunucu paket fiyatını kullanır (partner komisyonu için).
+  const [paidAmount, setPaidAmount] = useState<Record<string, string>>({});
 
   const stores = data?.data ?? [];
   const filtered = q
@@ -74,14 +81,23 @@ export default function AdminUserStoresPage() {
   // duration verilmezse (paket değişikliği) sunucu mevcut bitiş tarihini korur.
   async function patch(id: string, isActive: boolean, plan: PlanId, duration?: AdminDuration) {
     setBusyId(id);
+    const rawAmount = paidAmount[id]?.trim();
+    const paidAmountUsd = duration && rawAmount ? Number(rawAmount.replace(",", ".")) : undefined;
+    if (paidAmountUsd !== undefined && (!Number.isFinite(paidAmountUsd) || paidAmountUsd < 0)) {
+      alert("Alınan ödeme tutarı geçersiz");
+      setBusyId(null);
+      return;
+    }
     try {
       const res = await fetch("/api/admin/user-stores", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accountId: id, isActive, plan, duration }),
+        body: JSON.stringify({ accountId: id, isActive, plan, duration, paidAmountUsd }),
       });
-      if (res.ok) mutate();
-      else {
+      if (res.ok) {
+        if (duration) setPaidAmount((prev) => ({ ...prev, [id]: "" }));
+        mutate();
+      } else {
         const j = await res.json();
         alert(j.error ?? "Hata");
       }
@@ -149,7 +165,17 @@ export default function AdminUserStoresPage() {
             <tbody className="divide-y divide-slate-800">
               {filtered.map((s) => (
                 <tr key={s.id} className="hover:bg-white/5">
-                  <td className="px-4 py-3 text-slate-300">{s.user.email}</td>
+                  <td className="px-4 py-3 text-slate-300">
+                    {s.user.email}
+                    {s.user.referredBy?.isAffiliate && (
+                      <span
+                        title={`Partner: ${s.user.referredBy.email}`}
+                        className="ml-2 text-[10px] font-medium px-2 py-0.5 rounded-full bg-fuchsia-500/15 text-fuchsia-300 whitespace-nowrap"
+                      >
+                        Partner: %{s.user.referredBy.partnerDiscountPct} indirim
+                      </span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-white font-medium">{s.ebayUserId}</td>
                   <td className="px-4 py-3 text-slate-400">{marketLabel(s.marketplace)}</td>
                   <td className="px-4 py-3">
@@ -181,6 +207,19 @@ export default function AdminUserStoresPage() {
                     {s.isActive ? paidUntilLabel(s.paidUntil) : "—"}
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      value={paidAmount[s.id] ?? ""}
+                      onChange={(e) => setPaidAmount((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                      disabled={busyId === s.id}
+                      placeholder="boşsa paket fiyatı"
+                      aria-label="Alınan ödeme ($)"
+                      title="Alınan ödeme $ — partner komisyonu bunun üzerinden hesaplanır"
+                      className="mr-2 w-32 bg-slate-800 border border-slate-700/50 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-violet-500/50 disabled:opacity-50"
+                    />
                     <select
                       value={durationFor(s)}
                       onChange={(e) =>
