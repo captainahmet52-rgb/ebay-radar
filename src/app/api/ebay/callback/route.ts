@@ -9,7 +9,7 @@ import { consumeOnce } from "@/lib/rate-limit";
 import { isMarketplaceDisabled, normalizeEbayMarketplaceId } from "@/lib/ebay-markets";
 import { addDays, STORE_TRIAL_DAYS } from "@/lib/store-access";
 import { REFERRAL_MAX_BONUS_PER_STORE } from "@/lib/referral";
-import { listingImportQueue } from "@/lib/queues";
+import { listingImportQueue, opsWatchQueue } from "@/lib/queues";
 import { ensureSellerSetup } from "@/lib/ebay/policy-setup";
 import { refreshAccountLimitsById } from "@/lib/ebay/selling-limits";
 
@@ -232,14 +232,25 @@ export async function GET(req: NextRequest) {
 
     // Pazarın (ABD/UK/AU/DE) standart Lean Automation politikaları + depo konumu
     // OTOMATİK kurulur — kullanıcı eBay'de hiçbir ayar yapmaz. Başarısız olursa
-    // bağlamayı BOZMA: ilk ilan yayınlanırken kurulum kendiliğinden tekrar dener.
+    // bağlamayı BOZMA. Yeni hesapta eBay "işletme politikaları" dahil etmeyi birkaç dk
+    // işler, hemen ardından politika oluşturma çoğu zaman düşer → 10 dk sonra tek
+    // seferlik tekrar kurulur; ardından ops-watch "setup-retry" 30 dk'da bir eksik
+    // mağazaları tamamlar (ilk ilanı beklemeden). İlk ilanda da kurulum yine denenir.
     try {
       await ensureSellerSetup(account.id);
     } catch (err) {
       console.error(
-        "[ebay/callback] politika kurulumu ertelendi (ilk ilanda tekrar denenecek):",
+        "[ebay/callback] politika kurulumu ertelendi (10 dk sonra + 30 dk'da bir tekrar denenecek):",
         err instanceof Error ? err.message : err
       );
+      try {
+        await opsWatchQueue.add("setup-retry", {}, { delay: 10 * 60 * 1000, jobId: `setup-retry-${account.id}` });
+      } catch (queueErr) {
+        console.error(
+          "[ebay/callback] kurulum tekrar işi kuyruğa eklenemedi:",
+          queueErr instanceof Error ? queueErr.message : queueErr
+        );
+      }
     }
 
     // eBay satış limitini oku + önerilen günlük yükleme planını hesapla (Sell Account

@@ -53,7 +53,9 @@ export async function setupScheduler(): Promise<void> {
   await opsWatchQueue.add("summary", {}, { repeat: { pattern: "0 18 * * *" } }); // 18:00 UTC = 21:00 TR
   // eBay satış limiti + önerilen günlük yükleme planı: her gün 03:00 TR (00:00 UTC)
   await opsWatchQueue.add("limits", {}, { repeat: { pattern: "0 0 * * *" } });
-  console.log("[scheduler] ops-watch kuruldu: 10 dk nöbet + 21:00 özet + 03:00 limit yenileme");
+  // Politikası/konumu eksik kalan aktif mağazaların kurulumunu 30 dk'da bir tamamla (ilk ilanı bekleme)
+  await opsWatchQueue.add("setup-retry", {}, { repeat: { every: 30 * 60 * 1000 } });
+  console.log("[scheduler] ops-watch kuruldu: 10 dk nöbet + 21:00 özet + 03:00 limit yenileme + 30 dk kurulum tekrarı");
   // İlan olayları (Stok & Fiyat günlüğü): 90 günden eskiyi her gün 04:00 TR (01:00 UTC) parça parça sil
   await opsWatchQueue.add("events-cleanup", {}, { repeat: { pattern: "0 1 * * *" } });
 

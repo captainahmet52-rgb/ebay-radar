@@ -1,9 +1,11 @@
 // ops-watch worker — "watch" (10 dk): bot/eklenti nöbeti + bilgi bildirimleri;
-// "summary" (her akşam): sahibe günün özeti; "limits" (her gün): eBay satış limiti yenileme. Ayrıntı: src/lib/ops/watch.ts
+// "summary" (her akşam): sahibe günün özeti; "limits" (her gün): eBay satış limiti yenileme;
+// "setup-retry" (30 dk): eksik mağaza kurulumunu (politika/konum) tamamlama. Ayrıntı: src/lib/ops/watch.ts
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { runOpsWatch, sendDailySummary } from "@/lib/ops/watch";
 import { refreshAllAccountLimits } from "@/lib/ebay/selling-limits";
+import { retryIncompleteSellerSetups } from "@/lib/ebay/setup-retry";
 import { cleanupOldListingEvents } from "@/lib/listing-events";
 import type { OpsWatchJobData } from "@/lib/queues";
 
@@ -22,6 +24,12 @@ async function processOpsWatch(job: Job<OpsWatchJobData>): Promise<void> {
     // Günlük: 90 günden eski ilan olayları (Stok & Fiyat günlüğü) parça parça silinir
     const deleted = await cleanupOldListingEvents();
     await job.log(`eski ilan olayları silindi: ${deleted}`);
+    return;
+  }
+  if (job.name === "setup-retry") {
+    // 30 dk'da bir (+ bağlamadan 10 dk sonra): politikası/konumu eksik aktif mağazaları tamamla
+    const r = await retryIncompleteSellerSetups();
+    await job.log(`kurulum tekrar: kontrol ${r.checked}, tamamlanan ${r.fixed}, başarısız ${r.failed}`);
     return;
   }
   const errors = await runOpsWatch();
