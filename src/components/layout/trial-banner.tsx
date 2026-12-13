@@ -2,7 +2,16 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Zap, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Zap, X } from "lucide-react";
+import { getPlan } from "@/lib/plans";
+
+const ACTIVE_STORE_DISMISS_KEY = "trial-banner-active-store-dismissed";
+
+interface ActiveStore {
+  plan: string | null;
+  paidUntil: string;
+  isComp: boolean;
+}
 
 interface TrialStatus {
   onTrial: boolean;
@@ -10,6 +19,15 @@ interface TrialStatus {
   hasSubscription: boolean;
   trialExpired: boolean;
   trialStarted: boolean;
+  activeStore: ActiveStore | null;
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("tr-TR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 }
 
 export function TrialBanner() {
@@ -19,11 +37,55 @@ export function TrialBanner() {
   useEffect(() => {
     fetch("/api/user/trial-status")
       .then((r) => r.json())
-      .then(setStatus)
+      .then((data: TrialStatus) => {
+        setStatus(data);
+        if (data.activeStore) {
+          try {
+            setDismissed(
+              localStorage.getItem(ACTIVE_STORE_DISMISS_KEY) === data.activeStore.paidUntil
+            );
+          } catch {
+            // localStorage erişilemezse banner gösterilmeye devam eder
+          }
+        }
+      })
       .catch(() => {});
   }, []);
 
   if (!status || dismissed) return null;
+
+  // Admin aktivasyonu / mağaza paketi aktif → yeşil bilgi çubuğu
+  if (status.activeStore) {
+    const { plan, paidUntil, isComp } = status.activeStore;
+    const planName = (plan && getPlan(plan)?.name) || plan || "Paket";
+    const dismiss = () => {
+      try {
+        localStorage.setItem(ACTIVE_STORE_DISMISS_KEY, paidUntil);
+      } catch {
+        // localStorage erişilemezse sadece bu oturumda gizlenir
+      }
+      setDismissed(true);
+    };
+    return (
+      <div className="bg-emerald-500/10 border-b border-emerald-500/20 px-6 py-2.5 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2 text-sm">
+          <CheckCircle2 className="h-4 w-4 text-emerald-400 flex-shrink-0" />
+          <span className="text-slate-300">
+            Paketin aktif: <span className="text-emerald-300 font-semibold">{planName}</span> —{" "}
+            {isComp ? "süresiz" : `${formatDate(paidUntil)} tarihine kadar`}
+          </span>
+        </div>
+        <button
+          onClick={dismiss}
+          aria-label="Kapat"
+          className="text-slate-500 hover:text-slate-300 transition-colors"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  }
+
   if (status.hasSubscription) return null;
 
   // Henüz mağaza bağlanmamış → trial başlamamış

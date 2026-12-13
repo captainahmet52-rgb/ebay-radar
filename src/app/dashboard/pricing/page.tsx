@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PLAN_LIST, isOnTrial, trialDaysLeft } from "@/lib/plans";
+import { summarizePaidStores } from "@/lib/store-access";
 import { ProPlusCard } from "@/components/pricing/pro-plus-card";
 import { PlanCheckoutButton } from "@/components/pricing/plan-checkout-button";
 import { Check, Zap } from "lucide-react";
@@ -21,10 +22,20 @@ export default async function PricingPage({
       })
     : null;
 
-  const currentPlan = user?.plan ?? "starter";
-  const onTrial = isOnTrial(user?.trialEndsAt ?? null);
+  // Admin aktivasyonu / paket alımı mağaza (EbayAccount) seviyesinde tutulur.
+  const stores = session?.user?.id
+    ? await prisma.ebayAccount.findMany({
+        where: { userId: session.user.id, paidUntil: { not: null } },
+        select: { paidUntil: true, plan: true },
+        take: 100,
+      })
+    : [];
+  const paidStore = summarizePaidStores(stores);
+
+  const currentPlan = paidStore.plan ?? user?.plan ?? "starter";
+  const hasPaid = !!user?.lemonSqueezySubscriptionId || paidStore.hasPaidStore;
+  const onTrial = !hasPaid && isOnTrial(user?.trialEndsAt ?? null);
   const daysLeft = trialDaysLeft(user?.trialEndsAt ?? null);
-  const hasPaid = !!user?.lemonSqueezySubscriptionId;
 
   return (
     <div className="max-w-6xl mx-auto py-4 space-y-10">
@@ -50,7 +61,9 @@ export default async function PricingPage({
       {/* Plans */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {PLAN_LIST.map((plan) => {
-          const isCurrentPlan = !hasPaid && !onTrial && currentPlan === plan.id;
+          const isCurrentPlan = paidStore.hasPaidStore
+            ? paidStore.plan === plan.id
+            : !hasPaid && !onTrial && currentPlan === plan.id;
           const isPopular = plan.id === "growth";
           const features = [
             `${plan.productLimit.toLocaleString("tr-TR")} ürün yükleme limiti`,
@@ -131,14 +144,16 @@ export default async function PricingPage({
       <ProPlusCard storeId={storeId} />
 
       {/* Trial info */}
-      <div className="rounded-2xl border border-violet-500/20 bg-violet-500/5 p-6 text-center space-y-2">
-        <Zap className="h-6 w-6 text-violet-400 mx-auto" />
-        <h3 className="text-white font-semibold">7 Günlük Ücretsiz Deneme</h3>
-        <p className="text-slate-400 text-sm max-w-md mx-auto">
-          İlk eBay mağazanızı bağladığınızda deneme otomatik başlar. 50 ürüne kadar
-          tüm özellikleri kullanabilirsiniz. Kredi kartı gerekmez.
-        </p>
-      </div>
+      {!hasPaid && (
+        <div className="rounded-2xl border border-violet-500/20 bg-violet-500/5 p-6 text-center space-y-2">
+          <Zap className="h-6 w-6 text-violet-400 mx-auto" />
+          <h3 className="text-white font-semibold">7 Günlük Ücretsiz Deneme</h3>
+          <p className="text-slate-400 text-sm max-w-md mx-auto">
+            İlk eBay mağazanızı bağladığınızda deneme otomatik başlar. 50 ürüne kadar
+            tüm özellikleri kullanabilirsiniz. Kredi kartı gerekmez.
+          </p>
+        </div>
+      )}
 
       {/* Ödeme sistemi notu */}
       <p className="text-center text-slate-600 text-xs">

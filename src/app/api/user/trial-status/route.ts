@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isOnTrial, trialDaysLeft } from "@/lib/plans";
+import { summarizePaidStores } from "@/lib/store-access";
 
 export async function GET() {
   const session = await auth();
@@ -18,9 +19,17 @@ export async function GET() {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
+  // Admin aktivasyonu / paket alımı mağaza (EbayAccount) seviyesinde tutulur.
+  const stores = await prisma.ebayAccount.findMany({
+    where: { userId: session.user.id, paidUntil: { not: null } },
+    select: { paidUntil: true, plan: true },
+    take: 100,
+  });
+  const paid = summarizePaidStores(stores);
+
   const onTrial = isOnTrial(user.trialEndsAt);
   const daysLeft = trialDaysLeft(user.trialEndsAt);
-  const hasSubscription = !!user.lemonSqueezySubscriptionId;
+  const hasSubscription = !!user.lemonSqueezySubscriptionId || paid.hasPaidStore;
   const trialStarted = !!user.trialEndsAt;
   const trialExpired = trialStarted && !onTrial;
 
@@ -32,5 +41,8 @@ export async function GET() {
     trialStarted,
     trialExpired,
     plan: user.plan,
+    activeStore: paid.hasPaidStore
+      ? { plan: paid.plan, paidUntil: paid.paidUntil, isComp: paid.isComp }
+      : null,
   });
 }

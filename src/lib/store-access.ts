@@ -67,6 +67,36 @@ export function adminPaidUntil(
   return addDays(base, Number(duration));
 }
 
+export interface PaidStoresSummary {
+  hasPaidStore: boolean;
+  isComp: boolean;
+  paidUntil: Date | null;
+  plan: string | null;
+}
+
+/**
+ * Kullanıcının mağazaları arasında ücretli süresi devam eden en geç bitenin özeti
+ * (üst banner / fiyat sayfası için). Süresiz hediye (comp) bitiş >= 2099 ile anlaşılır.
+ */
+export function summarizePaidStores(
+  stores: { paidUntil: Date | null; plan: string | null }[],
+  now: Date = new Date()
+): PaidStoresSummary {
+  const best = stores.reduce<{ paidUntil: Date | null; plan: string | null } | null>((acc, s) => {
+    if (!s.paidUntil || s.paidUntil.getTime() <= now.getTime()) return acc;
+    if (acc?.paidUntil && acc.paidUntil.getTime() >= s.paidUntil.getTime()) return acc;
+    return s;
+  }, null);
+
+  if (!best?.paidUntil) return { hasPaidStore: false, isComp: false, paidUntil: null, plan: null };
+  return {
+    hasPaidStore: true,
+    isComp: best.paidUntil.getTime() >= ADMIN_COMP_UNTIL.getTime(),
+    paidUntil: best.paidUntil,
+    plan: best.plan,
+  };
+}
+
 /** Denemenin bitmesine kalan gün sayısı (0 = bitti). */
 export function trialDaysLeft(trialEndsAt: Date | null, now: Date = new Date()): number {
   if (!trialEndsAt) return 0;
