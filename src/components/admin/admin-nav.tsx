@@ -61,6 +61,7 @@ const SECTIONS: Section[] = [
     color: "#7c3aed",
     links: [
       { href: "/admin/user-stores", label: "Müşteri Mağazaları" },
+      { href: "/admin/wallet", label: "Cüzdan Yükleme" },
       { href: "/admin/coupons", label: "Kuponlar" },
       { href: "/admin/affiliates", label: "Ortaklar" },
       { href: "/admin/notifications", label: "Bildirimler", notif: true },
@@ -77,6 +78,7 @@ function resolveSection(pathname: string): SectionKey {
   if (pathname.startsWith("/admin/etsy")) return "etsy";
   const genelPrefixes = [
     "/admin/user-stores",
+    "/admin/wallet",
     "/admin/coupons",
     "/admin/affiliates",
     "/admin/notifications",

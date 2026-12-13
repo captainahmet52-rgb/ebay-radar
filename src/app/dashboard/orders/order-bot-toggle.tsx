@@ -3,6 +3,7 @@
 // "Siparişi bot versin" anahtarı — açıkken yeni eBay siparişlerini sipariş botu
 // şirketin Amazon hesabıyla verir, takip numarası kendiliğinden eBay'e yüklenir.
 import { useState } from "react";
+import Link from "next/link";
 import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
 
@@ -45,7 +46,12 @@ export function OrderBotToggle() {
           Kapalıyken siparişi kendin verirsin (eklentiyle ücretsiz).
         </p>
         {s?.enabled && s.balanceUsd < 20 && (
-          <p className="text-xs text-amber-400 mt-1">Cüzdan bakiyen düşük (${s.balanceUsd.toFixed(2)}) — yetmezse bot bekler.</p>
+          <p className="text-xs text-amber-400 mt-1">
+            Cüzdan bakiyen düşük (${s.balanceUsd.toFixed(2)}) — yetmezse bot bekler.{" "}
+            <Link href="/dashboard/wallet" className="font-semibold underline hover:text-amber-300">
+              Bakiye yükle
+            </Link>
+          </p>
         )}
         {error && <p className="text-xs text-red-400 mt-1">{error}</p>}
       </div>

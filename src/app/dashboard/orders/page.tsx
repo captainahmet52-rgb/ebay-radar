@@ -85,7 +85,7 @@ export default function OrdersPage() {
         if (okMsg) alert(okMsg + (j.trackingNumber ? `\nTakip: ${j.trackingNumber}` : ""));
         mutate();
       } else if (j.needTopUp) {
-        alert(`Yetersiz bakiye${j.amount ? ` ($${j.amount.toFixed(2)} gerekli)` : ""} — cüzdana yükle.`);
+        alert(`Yetersiz bakiye${j.amount ? ` ($${j.amount.toFixed(2)} gerekli)` : ""} — Cüzdan sayfasından bakiye yükle.`);
       } else {
         alert(j.error ?? "İşlem başarısız.");
       }

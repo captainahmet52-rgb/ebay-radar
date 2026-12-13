@@ -45,7 +45,12 @@ export const POST = requireAdmin(async (req) => {
         });
       }
       await tx.creditTransaction.create({
-        data: { userId: user.id, amountUsd, type: "topup", note: note ?? "Admin yükleme" },
+        data: {
+          userId: user.id,
+          amountUsd,
+          type: amountUsd < 0 ? "adjustment" : "topup",
+          note: note ?? (amountUsd < 0 ? "Admin düzeltme" : "Admin yükleme"),
+        },
       });
       return tx.user.findUnique({ where: { id: user.id }, select: { creditBalanceUsd: true } });
     });
@@ -60,6 +65,41 @@ export const POST = requireAdmin(async (req) => {
     return NextResponse.json({ ok: true, balanceUsd: result.creditBalanceUsd });
   } catch (err) {
     console.error("[admin/credit POST]", err);
+    return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
+  }
+});
+
+/**
+ * GET /api/admin/credit
+ * Tüm kullanıcılardaki son 50 manuel yükleme/düzeltme (type=topup|adjustment) + kullanıcı e-postası.
+ */
+export const GET = requireAdmin(async () => {
+  try {
+    const rows = await prisma.creditTransaction.findMany({
+      where: { type: { in: ["topup", "adjustment"] } },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: {
+        id: true,
+        amountUsd: true,
+        type: true,
+        note: true,
+        createdAt: true,
+        user: { select: { email: true } },
+      },
+    });
+    return NextResponse.json({
+      data: rows.map((r) => ({
+        id: r.id,
+        email: r.user.email,
+        amountUsd: r.amountUsd,
+        type: r.type,
+        note: r.note,
+        createdAt: r.createdAt,
+      })),
+    });
+  } catch (err) {
+    console.error("[admin/credit GET]", err);
     return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
   }
 });
