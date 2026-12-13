@@ -2,16 +2,32 @@
 
 // Kaptan → AI Yardımcı: yalnız teşhis. Kayıtlara bakar, ne yapılacağını söyler; hiçbir şeyi değiştirmez.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bot, Loader2, Send } from "lucide-react";
+import Image from "next/image";
+import { Loader2, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ChatItem } from "@/lib/kaptan/assistant";
 
 const MAX_CHARS = 2000;
 
+type RobotPose = "anlatiyor" | "dusunuyor" | "uyari";
+
+function Robot({ pose, size, className }: { pose: RobotPose; size: number; className?: string }) {
+  return (
+    <Image
+      src={`/brand/robot-${pose}.webp`}
+      alt="AI Yardımcı robot"
+      width={size}
+      height={size}
+      className={cn("flex-shrink-0 object-contain", className)}
+    />
+  );
+}
+
 function Bubble({ m }: { m: ChatItem }) {
   const mine = m.role === "user";
   return (
-    <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
+    <div className={cn("flex items-end gap-2", mine ? "justify-end" : "justify-start")}>
+      {!mine && <Robot pose="anlatiyor" size={28} className="mb-1 rounded-full" />}
       <div
         className={cn(
           "max-w-[85%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap break-words",
@@ -71,11 +87,14 @@ export default function YardimciPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-black">AI Yardımcı</h1>
-          <p className="text-sm text-slate-400 max-w-xl">
-            Eklentide ya da panelde bir sorun mu var? Yaz: kayıtlara bakar, sebebini ve adım adım ne yapacağını söyler. Hiçbir şeyi değiştirmez.
-          </p>
+        <div className="flex items-start gap-3">
+          <Robot pose="anlatiyor" size={40} className="rounded-xl border border-violet-500/30 bg-violet-500/10" />
+          <div>
+            <h1 className="text-2xl font-black">AI Yardımcı</h1>
+            <p className="text-sm text-slate-400 max-w-xl">
+              Eklentide ya da panelde bir sorun mu var? Yaz: kayıtlara bakar, sebebini ve adım adım ne yapacağını söyler. Hiçbir şeyi değiştirmez.
+            </p>
+          </div>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-300">
           <span className="w-2 h-2 rounded-full bg-emerald-400" /> Çevrimiçi
@@ -90,7 +109,7 @@ export default function YardimciPage() {
         ) : messages.length === 0 ? (
           <div className="h-full grid place-items-center text-center text-slate-500 text-sm">
             <div className="space-y-2">
-              <Bot className="w-8 h-8 mx-auto text-slate-600" />
+              <Robot pose="anlatiyor" size={96} className="mx-auto" />
               <p>Örnek: &quot;US stok eklentisi neden durdu?&quot; ya da &quot;Bekleyen siparişler neden birikti?&quot;</p>
             </div>
           </div>
@@ -99,13 +118,17 @@ export default function YardimciPage() {
         )}
         {busy && (
           <p className="text-sm text-slate-400 inline-flex items-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" /> Kayıtlara bakıyorum…
+            <Robot pose="dusunuyor" size={40} /> Kayıtlara bakıyorum…
           </p>
         )}
         <div ref={bottomRef} />
       </div>
 
-      {err && <p className="text-sm text-rose-300 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2">{err}</p>}
+      {err && (
+        <p className="flex items-center gap-2 text-sm text-rose-300 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2">
+          <Robot pose="uyari" size={32} /> {err}
+        </p>
+      )}
 
       <div className="flex gap-2 items-end">
         <textarea

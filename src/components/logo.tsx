@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 interface LogoMarkProps {
@@ -5,23 +6,17 @@ interface LogoMarkProps {
   className?: string;
 }
 
-/** Radar pingi — dedektör noktası + tek yöne yayılan üç kavis. Marka rengi tek başına, degrade yok. */
+/** Marka işareti: kaptan şapkalı mor ahtapot. 64px üstünde 256'lık kaynak kullanılır (retina netliği). */
 export function LogoMark({ size = 40, className }: LogoMarkProps) {
+  const src = size > 64 ? "/brand/ahtapot-mark-256.png" : "/brand/ahtapot-mark-128.png";
   return (
-    <svg
+    <Image
+      src={src}
+      alt="Lean Automation"
       width={size}
       height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-label="Lean Automation"
-    >
-      <circle cx="11" cy="21" r="2.6" fill="#7c3aed" />
-      <path d="M11 15 A6 6 0 0 1 17 21" stroke="#7c3aed" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M11 10 A11 11 0 0 1 22 21" stroke="#7c3aed" strokeWidth="2.6" strokeLinecap="round" opacity="0.65" />
-      <path d="M11 5 A16 16 0 0 1 27 21" stroke="#7c3aed" strokeWidth="2.6" strokeLinecap="round" opacity="0.4" />
-    </svg>
+      className={cn("object-contain", className)}
+    />
   );
 }
 
@@ -39,7 +34,7 @@ export function Logo({ size = 40, withText = true, className }: LogoProps) {
       {withText && (
         <div className="leading-none">
           <p className="font-black text-white text-sm tracking-[0.22em]">LEAN</p>
-          <p className="text-[#6b7280] text-[10px] tracking-[0.22em] mt-1">AUTOMATION</p>
+          <p className="text-violet-400 text-[10px] tracking-[0.22em] mt-1">AUTOMATION</p>
         </div>
       )}
     </div>

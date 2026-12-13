@@ -19,6 +19,7 @@ import { FAQ } from "@/lib/faq";
 import { FaqStructuredData } from "@/components/structured-data";
 import { AiShowcase } from "@/components/landing/ai-showcase";
 import { SaleJourney } from "@/components/landing/sale-journey";
+import { HeroMascot } from "@/components/landing/hero-mascot";
 
 /** Demo videosu (YouTube/Vimeo embed). Boşken şık yer tutucu görünür. */
 const DEMO_VIDEO_URL = "";
@@ -263,6 +264,8 @@ export default function LandingPage() {
 
       {/* ══ HERO: sol metin / sağ canlı sahne ══ */}
       <section id="anasayfa" className="relative z-10 max-w-7xl mx-auto px-6 md:px-10 pt-14 md:pt-20 pb-16">
+        {/* Maskot: mobilde başlık üstündeki boşlukta (düzeni itmez), masaüstünde sağ kolonun üst köşesinde */}
+        <HeroMascot className="absolute top-1 right-6 z-20 w-14 md:w-20 md:right-10 lg:top-0 lg:right-14 lg:w-28" />
         <div className="grid lg:grid-cols-[1.05fr_1fr] gap-12 lg:gap-10 items-center">
           <div>
             <motion.h1
