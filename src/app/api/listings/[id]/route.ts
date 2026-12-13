@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { endListing } from "@/lib/ebay/inventory";
+import { endAndDeleteListing } from "@/lib/listings/end-and-delete";
 
 // Listing silme: eBay'de ilan ÖNCE sonlandırılır (qty 0 + offer withdraw),
 // ancak eBay onayladıktan SONRA DB satırı silinir. Aksi halde "sildim" denip
-// eBay'de satılabilir kalır → OVERSELL.
+// eBay'de satılabilir kalır → OVERSELL. Mantık: src/lib/listings/end-and-delete.ts
 export const DELETE = requireAuth(async (_req, { userId, params }) => {
   try {
     const { id } = await params;
@@ -30,26 +30,17 @@ export const DELETE = requireAuth(async (_req, { userId, params }) => {
       );
     }
 
-    // eBay'de yayında ise önce sonlandır. Token getValidToken üzerinden alınır
-    // (endListing içinde). Başarısız olursa DB'yi SİLMEYİZ — oversell riski.
-    if (listing.ebayListingId) {
-      const sku = listing.ebaySku ?? (listing.product?.asin ? `EBAY-${listing.product.asin}` : null);
-      try {
-        await endListing(listing.ebayAccountId, sku, listing.ebayOfferId ?? null);
-      } catch (err) {
-        console.error("[listings DELETE eBay end]", err);
-        return NextResponse.json(
-          {
-            error:
-              "eBay ilanı sonlandırılamadı — oversell riski nedeniyle silme iptal edildi. Lütfen tekrar deneyin.",
-          },
-          { status: 502 }
-        );
-      }
+    // eBay'de yayında ise önce sonlandır; başarısız olursa DB'yi SİLMEYİZ — oversell riski.
+    const result = await endAndDeleteListing(listing);
+    if (!result.ok) {
+      return NextResponse.json(
+        {
+          error:
+            "eBay ilanı sonlandırılamadı — oversell riski nedeniyle silme iptal edildi. Lütfen tekrar deneyin.",
+        },
+        { status: 502 }
+      );
     }
-
-    // eBay güvenli — şimdi DB satırını sil.
-    await prisma.listing.delete({ where: { id } });
 
     return NextResponse.json({ data: { success: true } });
   } catch (err) {
