@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
 import { fetcher } from "@/lib/fetcher";
 import type { FulfillmentStatus } from "@/types";
+import { WalletPanel } from "@/components/wallet/wallet-panel";
 import { OrderBotToggle } from "./order-bot-toggle";
 
 function marketLabel(m?: string): string {
@@ -85,7 +86,7 @@ export default function OrdersPage() {
         if (okMsg) alert(okMsg + (j.trackingNumber ? `\nTakip: ${j.trackingNumber}` : ""));
         mutate();
       } else if (j.needTopUp) {
-        alert(`Yetersiz bakiye${j.amount ? ` ($${j.amount.toFixed(2)} gerekli)` : ""} — Cüzdan sayfasından bakiye yükle.`);
+        alert(`Yetersiz bakiye${j.amount ? ` ($${j.amount.toFixed(2)} gerekli)` : ""} — Aşağıdaki Cüzdan bölümünden bakiye yükle.`);
       } else {
         alert(j.error ?? "İşlem başarısız.");
       }
@@ -157,6 +158,7 @@ export default function OrdersPage() {
       </div>
 
       <OrderBotToggle />
+      <WalletPanel />
 
       {/* Summary */}
       <div className="grid grid-cols-2 gap-4">

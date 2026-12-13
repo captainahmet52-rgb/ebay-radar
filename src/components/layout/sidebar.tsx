@@ -28,7 +28,6 @@ import {
   LifeBuoy,
   MessageSquare,
   Activity,
-  Wallet,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
@@ -45,7 +44,6 @@ const navItems = [
   { href: "/dashboard/listings",    label: "eBay Listeler", icon: List },
   { href: "/dashboard/products",    label: "Ürünler",       icon: Package },
   { href: "/dashboard/orders",      label: "Siparişler",    icon: ShoppingCart },
-  { href: "/dashboard/wallet",      label: "Cüzdan",        icon: Wallet },
   { href: "/dashboard/health",      label: "Hesap Kalkanı", icon: Shield },
   { href: "/dashboard/cases",       label: "Talepler (Cases)", icon: LifeBuoy },
   { href: "/dashboard/messages",    label: "Mesajlar",      icon: MessageSquare },

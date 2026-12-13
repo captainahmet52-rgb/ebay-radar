@@ -65,7 +65,7 @@ export default function AmazonOrdersPage() {
       const r = await fetch(`/api/amazon/orders/${orderId}/convert-tracking`, { method: "POST" });
       const j = await r.json();
       if (!r.ok) {
-        if (j.needTopUp) setMsg("Yetersiz bakiye — Cüzdan sayfasından bakiye yükle.");
+        if (j.needTopUp) setMsg("Yetersiz bakiye — Siparişler sayfasındaki Cüzdan bölümünden bakiye yükle.");
         else setMsg(j.error ?? "Çevirme başarısız");
         return;
       }
@@ -101,7 +101,7 @@ export default function AmazonOrdersPage() {
               <p className="text-xs text-slate-500">
                 Her çevirme: <b style={{ color: AMZ_ACCENT }}>${fee.toFixed(2)}</b>
               </p>
-              <Link href="/dashboard/wallet" className="text-xs font-semibold hover:underline" style={{ color: AMZ_ACCENT }}>
+              <Link href="/dashboard/orders#cuzdan" className="text-xs font-semibold hover:underline" style={{ color: AMZ_ACCENT }}>
                 Bakiye yükle (Cüzdan)
               </Link>
             </div>

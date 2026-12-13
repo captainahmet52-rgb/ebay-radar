@@ -48,7 +48,7 @@ export function OrderBotToggle() {
         {s?.enabled && s.balanceUsd < 20 && (
           <p className="text-xs text-amber-400 mt-1">
             Cüzdan bakiyen düşük (${s.balanceUsd.toFixed(2)}) — yetmezse bot bekler.{" "}
-            <Link href="/dashboard/wallet" className="font-semibold underline hover:text-amber-300">
+            <Link href="#cuzdan" className="font-semibold underline hover:text-amber-300">
               Bakiye yükle
             </Link>
           </p>
