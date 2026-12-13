@@ -114,7 +114,7 @@ function ShippingStep({ order, types, balanceUsd, onDone }: { order: ShopOrderRo
                   type="button"
                   onClick={() => setChoice(i)}
                   className={cn(
-                    "flex justify-between px-3 py-2 rounded-lg border text-sm text-left",
+                    "flex justify-between gap-3 px-3 py-2.5 rounded-lg border text-sm text-left",
                     i === choice ? "border-[#f1641e] bg-[#f1641e]/10" : "border-[#292524] hover:border-[#44403c]"
                   )}
                 >
@@ -200,13 +200,13 @@ export function SupplierFlowModal(props: {
   const step = order.supplier?.status === "label_ready" ? "forward" : "shipping";
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-center justify-center p-4" onClick={props.onClose}>
-      <div className="bg-[#1c1917] border border-[#292524] rounded-2xl w-full max-w-lg p-6" onClick={(e) => e.stopPropagation()}>
-        <div className="flex justify-between items-start mb-4">
-          <div>
+      <div className="bg-[#1c1917] border border-[#292524] rounded-2xl w-full max-w-lg p-4 sm:p-6 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="flex justify-between items-start gap-3 mb-4">
+          <div className="min-w-0">
             <p className="text-xs text-stone-500">{step === "shipping" ? "Adım 1/2 — Kargo" : "Adım 2/2 — Tedarikçi"}</p>
             <h3 className="font-bold text-[#fafaf9] line-clamp-2">{order.productTitle}</h3>
           </div>
-          <button onClick={props.onClose} className="text-stone-500 hover:text-white">
+          <button onClick={props.onClose} className="text-stone-500 hover:text-white p-2 -m-2 flex-shrink-0">
             <X className="w-5 h-5" />
           </button>
         </div>

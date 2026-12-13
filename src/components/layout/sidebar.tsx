@@ -33,6 +33,8 @@ import { signOut, useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { LogoMark } from "@/components/logo";
+import { useSidebarShell } from "@/components/layout/sidebar-context";
+import { closeOnLinkClick, drawerPanelClass } from "@/components/layout/mobile-drawer";
 
 // eBayBot paneli — sadece eBay'e ait sayfalar
 const navItems = [
@@ -60,14 +62,9 @@ export function Sidebar() {
   const pathname = usePathname();
   const { data: session } = useSession();
 
-  const [collapsed, setCollapsed] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return localStorage.getItem("sidebar-collapsed") === "true";
-  });
-
-  useEffect(() => {
-    localStorage.setItem("sidebar-collapsed", String(collapsed));
-  }, [collapsed]);
+  const { collapsed: collapsedPref, toggleCollapsed, mobileOpen, closeMobile, isDesktop } = useSidebarShell();
+  // Mobil çekmecede her zaman tam (daraltılmamış) menü; daralma yalnızca lg+ için geçerli.
+  const collapsed = collapsedPref && isDesktop;
 
   const plan = (session?.user?.plan ?? "starter") as "free" | "starter" | "basic" | "growth" | "pro" | "enterprise";
   const isAdmin = session?.user?.role === "admin";
@@ -101,7 +98,12 @@ export function Sidebar() {
     <motion.aside
       animate={{ width: collapsed ? 72 : 256 }}
       transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-      className="fixed left-0 top-0 h-screen bg-slate-900/80 backdrop-blur-xl border-r border-slate-700/50 z-40 flex flex-col overflow-hidden"
+      initial={false}
+      onClick={closeOnLinkClick(closeMobile)}
+      className={cn(
+        "fixed left-0 top-0 h-dvh bg-slate-900/80 backdrop-blur-xl border-r border-slate-700/50 z-50 lg:z-40 flex flex-col overflow-hidden",
+        drawerPanelClass(mobileOpen)
+      )}
     >
       {/* Logo + platform */}
       <div className="flex items-center gap-3 px-4 py-5 border-b border-slate-700/50 min-h-[72px]">
@@ -343,8 +345,9 @@ export function Sidebar() {
 
         {/* Collapse toggle */}
         <button
-          onClick={() => setCollapsed(!collapsed)}
-          className="flex items-center justify-center w-full py-2 rounded-xl text-slate-500 hover:text-white hover:bg-white/5 transition-all duration-200"
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? "Menüyü genişlet" : "Menüyü daralt"}
+          className="hidden lg:flex items-center justify-center w-full py-2 rounded-xl text-slate-500 hover:text-white hover:bg-white/5 transition-all duration-200"
         >
           <motion.div
             animate={{ rotate: collapsed ? 180 : 0 }}

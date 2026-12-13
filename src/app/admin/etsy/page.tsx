@@ -164,7 +164,7 @@ function CategoryBlock({ category, saved, onSaved }: { category: string; saved: 
         </table>
       </div>
       <form
-        className="mt-3 flex gap-2"
+        className="mt-3 flex flex-wrap gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           const n = newName.trim();

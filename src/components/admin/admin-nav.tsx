@@ -96,8 +96,8 @@ export function AdminNav({ unreadNotifs }: { unreadNotifs: number }) {
   return (
     <div className="bg-slate-900 border-b border-slate-700/50">
       {/* Üst sıra: pazar seçici + logo + kullanıcı paneli linki */}
-      <div className="px-6 pt-3 flex items-center gap-2">
-        <span className="font-bold text-violet-400 mr-2">Admin</span>
+      <div className="px-4 sm:px-6 pt-3 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <span className="font-bold text-violet-400 mr-2 shrink-0">Admin</span>
         {SECTIONS.map((s) => {
           const isActive = s.key === activeKey;
           const firstHref = s.links[0].href;
@@ -106,7 +106,7 @@ export function AdminNav({ unreadNotifs }: { unreadNotifs: number }) {
               key={s.key}
               href={firstHref}
               className={cn(
-                "px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors",
+                "shrink-0 px-3 py-2 sm:py-1.5 rounded-lg text-sm font-semibold transition-colors",
                 isActive ? "text-white" : "text-slate-400 hover:text-white hover:bg-white/5"
               )}
               style={isActive ? { background: `${s.color}22`, border: `1px solid ${s.color}55`, color: s.color } : undefined}
@@ -115,13 +115,13 @@ export function AdminNav({ unreadNotifs }: { unreadNotifs: number }) {
             </Link>
           );
         })}
-        <a href="/dashboard" className="ml-auto text-sm text-slate-500 hover:text-white transition-colors">
+        <a href="/dashboard" className="ml-auto shrink-0 whitespace-nowrap pl-3 text-sm text-slate-500 hover:text-white transition-colors">
           Kullanıcı Paneli
         </a>
       </div>
 
       {/* Alt sıra: seçili pazarın linkleri */}
-      <nav className="px-6 py-2.5 flex items-center gap-5">
+      <nav aria-label="Admin bağlantıları" className="px-4 sm:px-6 py-2.5 flex items-center gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {activeSection.links.map((l) => {
           const isActive = l.exact ? pathname === l.href : pathname.startsWith(l.href);
           return (
@@ -129,7 +129,7 @@ export function AdminNav({ unreadNotifs }: { unreadNotifs: number }) {
               key={l.href}
               href={l.href}
               className={cn(
-                "text-sm transition-colors flex items-center gap-1.5",
+                "shrink-0 whitespace-nowrap py-1 text-sm transition-colors flex items-center gap-1.5",
                 isActive ? "text-white font-semibold" : "text-slate-300 hover:text-white"
               )}
               style={isActive ? { color: activeSection.color } : undefined}

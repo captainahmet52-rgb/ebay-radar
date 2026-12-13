@@ -225,20 +225,20 @@ export default function ImportPage() {
 
       {/* Mağaza seçimi */}
       {accounts.length === 0 ? (
-        <Card className="p-8 text-center">
+        <Card className="p-6 sm:p-8 text-center">
           <Package className="h-9 w-9 text-slate-600 mx-auto mb-3" />
           <p className="text-slate-300 font-medium">Önce bir eBay mağazası bağla</p>
           <p className="text-sm text-slate-500 mt-1">İçe aktarma için bağlı bir mağaza gerekir.</p>
         </Card>
       ) : (
         <>
-          <Card className="p-4 flex flex-wrap items-center gap-3 justify-between">
-            <div className="flex items-center gap-3">
+          <Card className="p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 sm:justify-between">
+            <div className="flex items-center gap-3 min-w-0">
               <span className="text-sm text-slate-400">Mağaza:</span>
               <select
                 value={accountId ?? ""}
                 onChange={(e) => setSelectedId(e.target.value)}
-                className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white"
+                className="min-w-0 flex-1 sm:flex-none bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 sm:py-1.5 text-sm text-white"
               >
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -247,7 +247,7 @@ export default function ImportPage() {
                 ))}
               </select>
             </div>
-            <Button onClick={startImport} loading={busy && !running} disabled={running}>
+            <Button onClick={startImport} loading={busy && !running} disabled={running} className="w-full sm:w-auto min-h-11 sm:min-h-0">
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <DownloadCloud className="h-4 w-4" />}
               {running ? "İçe aktarılıyor…" : latest ? "Yeniden İçe Aktar" : "İçe Aktarmayı Başlat"}
             </Button>
@@ -256,7 +256,7 @@ export default function ImportPage() {
           {/* İlerleme / özet */}
           {latest && (
             <Card className="p-4 space-y-3">
-              <div className="flex items-center justify-between text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
                 <span className="text-slate-300 font-medium flex items-center gap-2">
                   {running ? (
                     <><Loader2 className="h-4 w-4 animate-spin text-violet-400" /> Keşif sürüyor…</>
@@ -290,7 +290,7 @@ export default function ImportPage() {
               )}
 
               {latest.status === "completed" && (
-                <div className="flex flex-wrap items-center gap-4 pt-1 text-sm">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-sm">
                   <span className="text-slate-300">
                     Toplam: <b className="text-white">{latest.totalListings.toLocaleString()}</b>
                   </span>
@@ -361,7 +361,7 @@ export default function ImportPage() {
                     <button
                       key={t.key}
                       onClick={() => setTab(t.key)}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition ${
+                      className={`flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-sm font-medium transition ${
                         active
                           ? "bg-violet-600/20 border border-violet-500/30 text-white"
                           : "bg-slate-800/50 border border-slate-700/50 text-slate-400 hover:text-white"
@@ -378,12 +378,12 @@ export default function ImportPage() {
               {/* İlan listesi */}
               <div className="space-y-2">
                 {listings.length === 0 ? (
-                  <Card className="p-8 text-center text-sm text-slate-500">
+                  <Card className="p-6 sm:p-8 text-center text-sm text-slate-500">
                     Bu durumda ilan yok.
                   </Card>
                 ) : (
                   listings.map((il) => (
-                    <Card key={il.id} className="p-3 flex items-center gap-3">
+                    <Card key={il.id} className="p-3 flex flex-wrap sm:flex-nowrap items-center gap-3">
                       {il.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={il.imageUrl} alt="" className="w-12 h-12 rounded object-cover bg-slate-800 flex-shrink-0" />
@@ -392,7 +392,7 @@ export default function ImportPage() {
                           <Package className="h-5 w-5 text-slate-600" />
                         </div>
                       )}
-                      <div className="flex-1 min-w-0">
+                      <div className="flex-1 min-w-0 basis-[calc(100%-4rem)] sm:basis-0">
                         <p className="text-sm text-white truncate">{il.title ?? "(başlık yok)"}</p>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-400 mt-0.5">
                           <span>SKU: {il.ebaySku ?? "—"}</span>
@@ -415,6 +415,7 @@ export default function ImportPage() {
                       {il.matchStatus === "review" && il.detectedAsin && (
                         <Button
                           size="sm"
+                          className="w-full sm:w-auto min-h-10 sm:min-h-0"
                           onClick={() => approveAndTrack(il)}
                           loading={trackingBusy.has(il.id)}
                         >
@@ -425,6 +426,7 @@ export default function ImportPage() {
                       {il.matchStatus === "confirmed" && (
                         <Button
                           size="sm"
+                          className="w-full sm:w-auto min-h-10 sm:min-h-0"
                           variant={il.trackingEnabled ? "ghost" : undefined}
                           onClick={() => toggleTracking(il)}
                           loading={trackingBusy.has(il.id)}

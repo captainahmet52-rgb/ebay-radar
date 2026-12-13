@@ -119,7 +119,7 @@ function CompetitorsContent() {
       />
 
       <div className="space-y-6 max-w-4xl">
-        <div className="rounded-2xl p-6" style={CARD_STYLE}>
+        <div className="rounded-2xl p-4 sm:p-6" style={CARD_STYLE}>
           <p className="font-bold mb-4 flex items-center gap-2">
             <Search className="h-4 w-4" style={{ color: SHOPIFY_ACCENT }} /> Rakip taraması
           </p>
@@ -137,7 +137,7 @@ function CompetitorsContent() {
               <select
                 value={selectedId}
                 onChange={(e) => { setSelectedId(e.target.value); setScan(null); setErr(""); }}
-                className="w-full rounded-xl px-4 py-2.5 text-sm bg-white/5 border border-white/10 outline-none focus:border-lime-500/50 text-white [&>option]:bg-slate-900"
+                className="w-full min-w-0 rounded-xl px-4 py-3 sm:py-2.5 text-sm bg-white/5 border border-white/10 outline-none focus:border-lime-500/50 text-white [&>option]:bg-slate-900"
               >
                 <option value="">Ürün seç...</option>
                 {listings.map((l) => (
@@ -152,12 +152,12 @@ function CompetitorsContent() {
                   onChange={(e) => setKeyword(e.target.value)}
                   maxLength={80}
                   placeholder="Arama terimi (İngilizce, ör. posture corrector) — boş bırakırsan otomatik"
-                  className="flex-1 rounded-xl px-4 py-2.5 text-sm bg-white/5 border border-white/10 outline-none focus:border-lime-500/50 text-white placeholder:text-slate-600"
+                  className="flex-1 min-w-0 rounded-xl px-4 py-3 sm:py-2.5 text-sm bg-white/5 border border-white/10 outline-none focus:border-lime-500/50 text-white placeholder:text-slate-600"
                 />
                 <button
                   onClick={start}
                   disabled={busy || running || !selectedId}
-                  className="px-5 py-2.5 rounded-xl text-sm font-bold text-black disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                  className="px-5 py-3 sm:py-2.5 rounded-xl text-sm font-bold text-black disabled:opacity-50 inline-flex items-center justify-center gap-2"
                   style={{ background: SHOPIFY_ACCENT }}
                 >
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
@@ -181,7 +181,7 @@ function CompetitorsContent() {
 function ScanResult({ scan }: { scan: Scan }) {
   if (scan.status === "scanning" || scan.status === "analyzing") {
     return (
-      <div className="rounded-2xl p-6 flex items-center gap-3 text-sm text-slate-300" style={CARD_STYLE}>
+      <div className="rounded-2xl p-4 sm:p-6 flex items-center gap-3 text-sm text-slate-300" style={CARD_STYLE}>
         <Loader2 className="h-4 w-4 animate-spin" style={{ color: SHOPIFY_ACCENT }} />
         {scan.status === "scanning"
           ? `"${scan.keyword}" için reklam kütüphanesi taranıyor… (1-3 dk)`
@@ -196,7 +196,7 @@ function ScanResult({ scan }: { scan: Scan }) {
   return (
     <div className="space-y-4">
       {scan.ads.length === 0 ? (
-        <div className="rounded-2xl p-6 text-sm text-slate-300" style={CARD_STYLE}>
+        <div className="rounded-2xl p-4 sm:p-6 text-sm text-slate-300" style={CARD_STYLE}>
           &quot;{scan.keyword}&quot; için ABD&apos;de şu an yayında reklam bulunamadı — bu terimde rekabet düşük
           olabilir ya da farklı bir terim denemelisin.
         </div>
@@ -217,7 +217,7 @@ function AnalysisView({ analysis }: { analysis: Analysis }) {
     { title: "Teklifler", items: analysis.offers },
   ];
   return (
-    <div className="rounded-2xl p-5 space-y-4" style={{ background: `${SHOPIFY_ACCENT}0d`, border: `1px solid ${SHOPIFY_ACCENT}26` }}>
+    <div className="rounded-2xl p-4 sm:p-5 space-y-4" style={{ background: `${SHOPIFY_ACCENT}0d`, border: `1px solid ${SHOPIFY_ACCENT}26` }}>
       <div>
         <p className="text-[10.5px] font-bold uppercase tracking-wide mb-2" style={{ color: SHOPIFY_ACCENT }}>
           AI rakip özeti
@@ -246,16 +246,16 @@ function AnalysisView({ analysis }: { analysis: Analysis }) {
 
 function AdList({ keyword, ads }: { keyword: string; ads: CompetitorAd[] }) {
   return (
-    <div className="rounded-2xl p-5" style={CARD_STYLE}>
+    <div className="rounded-2xl p-4 sm:p-5" style={CARD_STYLE}>
       <p className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500 mb-3">
         &quot;{keyword}&quot; · {ads.length} reklam · en uzun süredir yayında olan önce
       </p>
       <div className="space-y-2.5">
         {ads.map((ad) => (
           <div key={ad.id} className="rounded-xl p-3.5 bg-black/30 border border-white/10">
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <p className="text-xs font-bold text-slate-200 truncate">{ad.pageName ?? "Bilinmeyen sayfa"}</p>
-              <div className="flex items-center gap-3 text-[11px] text-slate-400 flex-shrink-0">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2 mb-1.5">
+              <p className="text-xs font-bold text-slate-200 truncate min-w-0">{ad.pageName ?? "Bilinmeyen sayfa"}</p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400 sm:flex-shrink-0">
                 <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {ad.daysRunning} gün</span>
                 {ad.variations > 1 && (
                   <span className="inline-flex items-center gap-1"><Layers className="h-3 w-3" /> {ad.variations} varyasyon</span>

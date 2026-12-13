@@ -105,6 +105,7 @@ const inputStyle: React.CSSProperties = {
   padding: "6px 10px",
   fontSize: "0.85rem",
   width: "100%",
+  minWidth: 0,
   outline: "none",
 };
 
@@ -260,12 +261,12 @@ export default function AutoUploadPage() {
       <ApprovalList />
 
       {/* Başlık */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
+      <div className="flex-wrap gap-3" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
         <h4 style={{ fontWeight: 700, margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ color: C.accent }}><Robot /></span>
           Otomatik Yükleme
         </h4>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div className="w-full sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none [&>button]:min-h-[40px] sm:[&>button]:min-h-0 [&>button]:justify-center" style={{ display: "flex", gap: 8 }}>
           <button
             onClick={handleRunNow}
             disabled={running}
@@ -310,7 +311,7 @@ export default function AutoUploadPage() {
       </div>
 
       {/* İki kolon layout */}
-      <div style={{ display: "grid", gridTemplateColumns: "5fr 7fr", gap: "1.5rem" }}>
+      <div className="grid grid-cols-1 lg:grid-cols-[5fr_7fr] gap-6">
 
         {/* ── SOL PANEL ── */}
         <div>
@@ -658,7 +659,7 @@ export default function AutoUploadPage() {
       {/* Toast */}
       {toast && (
         <div style={{
-          position: "fixed", bottom: "1.5rem", right: "1.5rem", zIndex: 9999,
+          position: "fixed", bottom: "1.5rem", right: "1rem", left: "1rem", maxWidth: "fit-content", marginLeft: "auto", zIndex: 9999,
           padding: "0.75rem 1.25rem", borderRadius: 8,
           background: toast.type === "success" ? "#10b981" : "#ef4444",
           color: "#fff", fontWeight: 600, boxShadow: "0 4px 12px rgba(0,0,0,.3)",

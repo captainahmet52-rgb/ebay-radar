@@ -50,7 +50,7 @@ export default function ShopifyProductsPage() {
           />
           <Link
             href="/shopify/depot"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-black"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-2.5 w-full sm:w-auto rounded-xl text-sm font-bold text-black"
             style={{ background: SHOPIFY_ACCENT }}
           >
             <Package className="h-4 w-4" /> Depoya Git
@@ -94,7 +94,7 @@ function ListingCard({ listing }: { listing: ListingRow }) {
   return (
     <div className="rounded-2xl overflow-hidden"
       style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)" }}>
-      <div className="p-4 flex items-center gap-4">
+      <div className="p-3.5 sm:p-4 flex items-center gap-3 sm:gap-4">
         <div className="w-16 h-16 rounded-xl bg-white/5 overflow-hidden flex-shrink-0 flex items-center justify-center">
           {listing.product.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -105,7 +105,7 @@ function ListingCard({ listing }: { listing: ListingRow }) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium leading-snug line-clamp-2">{listing.product.title ?? "—"}</p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 mt-1 break-all">
             {listing.shopifyAccount.shopDomain} · ${listing.salePrice?.toFixed(2) ?? "—"} · {listing.currentQty} adet
           </p>
           {listing.lastError && (
@@ -118,10 +118,10 @@ function ListingCard({ listing }: { listing: ListingRow }) {
       </div>
 
       {/* Eylem tuşları — sahibin istediği desen: ürünün altında tuşlar */}
-      <div className="px-4 pb-4 flex flex-wrap gap-2">
+      <div className="px-3.5 sm:px-4 pb-4 flex flex-wrap gap-2">
         <Link
           href={`/shopify/videos?listing=${listing.id}`}
-          className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3 py-2"
+          className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3 py-2.5 sm:py-2"
           style={{ background: `${SHOPIFY_ACCENT}1a`, border: `1px solid ${SHOPIFY_ACCENT}33`, color: SHOPIFY_ACCENT }}
         >
           <Clapperboard className="h-3.5 w-3.5" /> Video Üret
@@ -129,7 +129,7 @@ function ListingCard({ listing }: { listing: ListingRow }) {
         <button
           onClick={draft ? () => setOpen(!open) : makeDraft}
           disabled={draftBusy}
-          className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3 py-2 text-white bg-white/5 border border-white/10 hover:bg-white/10 disabled:opacity-50 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3 py-2.5 sm:py-2 text-white bg-white/5 border border-white/10 hover:bg-white/10 disabled:opacity-50 transition-colors"
         >
           {draftBusy
             ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -139,7 +139,7 @@ function ListingCard({ listing }: { listing: ListingRow }) {
         </button>
         <button
           onClick={() => setSuppliersOpen(!suppliersOpen)}
-          className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3 py-2 text-white bg-white/5 border border-white/10 hover:bg-white/10 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3 py-2.5 sm:py-2 text-white bg-white/5 border border-white/10 hover:bg-white/10 transition-colors"
         >
           <Truck className="h-3.5 w-3.5" /> Tedarikçiler
           <ChevronDown className={`h-3.5 w-3.5 transition-transform ${suppliersOpen ? "rotate-180" : ""}`} />
@@ -201,7 +201,7 @@ function DraftView({ draft, listingId, metaConnected }: { draft: CampaignDraft; 
   }
 
   return (
-    <div className="border-t border-white/5 p-4 space-y-4 text-sm">
+    <div className="border-t border-white/5 p-3.5 sm:p-4 space-y-4 text-sm">
       {/* Aşama 1: AI'ın ürün araştırması */}
       <div className="rounded-xl p-3.5" style={{ background: `${SHOPIFY_ACCENT}0d`, border: `1px solid ${SHOPIFY_ACCENT}26` }}>
         <p className="text-[10.5px] font-bold uppercase tracking-wide mb-2" style={{ color: SHOPIFY_ACCENT }}>
@@ -251,7 +251,7 @@ function DraftView({ draft, listingId, metaConnected }: { draft: CampaignDraft; 
             <button
               onClick={launchOnMeta}
               disabled={launching}
-              className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3.5 py-2.5 text-black disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 text-xs font-bold rounded-lg px-3.5 py-3 sm:py-2.5 w-full sm:w-auto text-black disabled:opacity-50"
               style={{ background: SHOPIFY_ACCENT }}
             >
               {launching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
@@ -274,7 +274,7 @@ function Field({ label, value, multiline }: { label: string; value: string; mult
     <div>
       <p className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500 mb-1.5">{label}</p>
       <div className="flex items-start gap-2 rounded-lg px-3 py-2.5 bg-black/30 border border-white/10">
-        <p className={`text-xs text-slate-200 flex-1 ${multiline ? "leading-relaxed" : "truncate"}`}>{value}</p>
+        <p className={`text-xs text-slate-200 flex-1 min-w-0 ${multiline ? "leading-relaxed break-words" : "truncate"}`}>{value}</p>
         <CopyBtn text={value} />
       </div>
     </div>

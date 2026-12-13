@@ -225,9 +225,12 @@ export default function LandingPage() {
       </div>
 
       {/* ══ Navbar ══ */}
-      <nav className="sticky top-0 z-30 flex items-center justify-between px-6 md:px-14 py-4"
+      <nav className="sticky top-0 z-30 flex items-center justify-between gap-2 px-4 sm:px-6 md:px-14 py-3 sm:py-4"
         style={{ background: "rgba(5,5,8,0.78)", backdropFilter: "blur(16px)", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-        <Link href="/"><Logo size={38} /></Link>
+        <Link href="/" aria-label="Lean Automation" className="flex-shrink-0">
+          <LogoMark size={36} className="sm:hidden" />
+          <Logo size={38} className="hidden sm:flex" />
+        </Link>
         <div className="hidden md:flex items-center gap-9">
           {[
             { label: "Platformlar", href: "#entegrasyonlar" },
@@ -241,19 +244,19 @@ export default function LandingPage() {
             </a>
           ))}
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1 sm:gap-2.5">
           {isAuthed ? (
             <button onClick={() => signOut({ callbackUrl: "/" })}
-              className="text-sm font-semibold px-4 py-2 rounded-xl text-slate-300 hover:text-white transition-colors">
+              className="text-sm font-semibold px-3 sm:px-4 py-2 rounded-xl text-slate-300 hover:text-white transition-colors">
               Çıkış Yap
             </button>
           ) : (
             <>
-              <Link href="/login" className="text-sm font-semibold px-4 py-2 rounded-xl text-slate-300 hover:text-white transition-colors">
+              <Link href="/login" className="text-sm font-semibold px-3 sm:px-4 py-2 rounded-xl text-slate-300 hover:text-white transition-colors">
                 Giriş Yap
               </Link>
               <Link href="/register"
-                className="text-sm font-bold px-5 py-2.5 rounded-xl text-white transition-transform hover:scale-[1.03]"
+                className="text-[13px] sm:text-sm font-bold px-3.5 sm:px-5 py-2.5 rounded-xl text-white whitespace-nowrap transition-transform hover:scale-[1.03]"
                 style={{ background: "#7c3aed", boxShadow: "0 8px 24px rgba(124,58,237,0.4)" }}>
                 Ücretsiz Başla
               </Link>
@@ -266,18 +269,17 @@ export default function LandingPage() {
       <section id="anasayfa" className="relative z-10 max-w-7xl mx-auto px-6 md:px-10 pt-14 md:pt-20 pb-16">
         {/* Maskot: mobilde başlık üstündeki boşlukta (düzeni itmez), masaüstünde sağ kolonun üst köşesinde */}
         <HeroMascot className="absolute top-1 right-6 z-20 w-14 md:w-20 md:right-10 lg:top-0 lg:right-14 lg:w-28" />
-        <div className="grid lg:grid-cols-[1.05fr_1fr] gap-12 lg:gap-10 items-center">
-          <div>
+        <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-12 lg:gap-10 items-center">
+          <div className="min-w-0">
             <motion.h1
               initial={{ opacity: 0, y: 26 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, ease: EASE }}
-              className="font-display display-wide font-extrabold leading-[1.02]"
-              style={{ fontSize: "clamp(2.3rem, 4.1vw, 3.7rem)", textWrap: "balance" }}
+              className="font-display display-wide font-extrabold leading-[1.05] lg:leading-[1.02] break-words text-[clamp(1.85rem,8.4vw,3.2rem)] lg:text-[clamp(2.3rem,4.1vw,3.7rem)]"
+              style={{ textWrap: "balance" }}
             >
               E-ticaretin motoru.
-              <br />
-              <span style={{ color: "#a78bfa" }}>Sen kârına bak.</span>
+              <span className="block" style={{ color: "#a78bfa" }}>Sen kârına bak.</span>
             </motion.h1>
 
             <motion.p
@@ -322,6 +324,7 @@ export default function LandingPage() {
           </div>
 
           <motion.div
+            className="min-w-0"
             initial={{ opacity: 0, y: 30, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.8, delay: 0.15, ease: EASE }}

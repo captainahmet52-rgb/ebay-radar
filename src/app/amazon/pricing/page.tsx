@@ -26,10 +26,10 @@ export default async function AmazonPricingPage({
   const daysLeft = trialDaysLeft(user?.amazonTrialEndsAt ?? null);
 
   return (
-    <div className="max-w-6xl mx-auto py-4 space-y-10">
+    <div className="max-w-6xl mx-auto py-2 sm:py-4 space-y-8 sm:space-y-10">
       {/* Header */}
       <div className="text-center space-y-3">
-        <h1 className="text-3xl font-bold text-white">AmazonBot Planınızı Seçin</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-white">AmazonBot Planınızı Seçin</h1>
         {onTrial ? (
           <p className="font-medium" style={{ color: AMZ_ACCENT }}>
             <Zap className="inline h-4 w-4 mr-1" />
@@ -102,7 +102,7 @@ export default async function AmazonPricingPage({
                 plan={plan.id}
                 accountId={accountId}
                 label="Satın Al"
-                className={`w-full py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-60 ${
+                className={`w-full py-3 sm:py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-60 ${
                   isPopular ? "text-black" : "bg-white/10 hover:bg-white/15 text-white"
                 }`}
                 {...(isPopular ? { style: { background: AMZ_ACCENT } } : {})}
@@ -116,7 +116,7 @@ export default async function AmazonPricingPage({
       <AmazonProPlusCard accountId={accountId} />
 
       {/* Trial info */}
-      <div className="rounded-2xl border p-6 text-center space-y-2"
+      <div className="rounded-2xl border p-4 sm:p-6 text-center space-y-2"
         style={{ borderColor: `${AMZ_ACCENT}33`, background: `${AMZ_ACCENT}0d` }}>
         <Zap className="h-6 w-6 mx-auto" style={{ color: AMZ_ACCENT }} />
         <h3 className="text-white font-semibold">7 Günlük Ücretsiz Deneme</h3>

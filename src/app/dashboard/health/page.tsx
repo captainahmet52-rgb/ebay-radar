@@ -16,7 +16,7 @@ import {
   type HealthDetail,
 } from "./types";
 
-const card = "bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-6";
+const card = "bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-4 sm:p-6";
 
 function Stat({ label, value, hint }: { label: string; value: number; hint: string }) {
   return (
@@ -71,7 +71,7 @@ export default function HealthPage() {
       transition={{ duration: 0.4 }}
       className="space-y-6 max-w-5xl mx-auto"
     >
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white flex items-center gap-2">
             <ShieldCheck className="h-6 w-6 text-violet-400" /> Hesap Kalkanı
@@ -85,7 +85,7 @@ export default function HealthPage() {
             value={selected ?? ""}
             onChange={(e) => setSelected(e.target.value)}
             aria-label="Mağaza seç"
-            className="rounded-xl bg-slate-800/60 border border-slate-700 px-3 py-2 text-sm text-white"
+            className="w-full sm:w-auto rounded-xl bg-slate-800/60 border border-slate-700 px-3 py-2.5 sm:py-2 text-sm text-white"
           >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
@@ -112,7 +112,7 @@ export default function HealthPage() {
           <button
             onClick={reconnect}
             disabled={connecting}
-            className="rounded-xl px-4 py-2 text-sm font-medium bg-amber-500 text-slate-900 hover:bg-amber-400 disabled:opacity-50 transition"
+            className="w-full sm:w-auto min-h-10 sm:min-h-0 rounded-xl px-4 py-2 text-sm font-medium bg-amber-500 text-slate-900 hover:bg-amber-400 disabled:opacity-50 transition"
           >
             {connecting ? "Yönlendiriliyor…" : "Bağlantıyı Yenile"}
           </button>
@@ -129,7 +129,7 @@ export default function HealthPage() {
 
       {d && !isLoading && (
         <>
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid gap-4 sm:gap-6 md:grid-cols-2">
             <div className={card}>
               <h2 className="text-sm font-semibold text-slate-300 flex items-center gap-2">
                 <Activity className="h-4 w-4 text-violet-400" /> Kalkan durumu

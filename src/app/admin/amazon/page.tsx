@@ -115,7 +115,7 @@ export default function AdminAmazonPage() {
                 ) : (
                   <div style={{ width: 40, height: 40, borderRadius: 6, background: "#21262d", flexShrink: 0 }} />
                 )}
-                <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ minWidth: 0, flex: 1, overflowWrap: "anywhere" }}>
                   <a
                     href={`https://www.aliexpress.com/item/${p.aliId}.html`}
                     target="_blank"
@@ -146,7 +146,7 @@ export default function AdminAmazonPage() {
           <div style={{ ...card, padding: 0 }}>
             {uploaded.map((l, i) => (
               <div key={l.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "10px 14px", borderBottom: i < uploaded.length - 1 ? "1px solid #21262d" : undefined }}>
-                <div style={{ minWidth: 0 }}>
+                <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                   <p style={{ fontSize: "0.85rem", margin: 0 }}>{l.product.title ?? l.product.aliId}</p>
                   <p style={{ fontSize: "0.72rem", color: "#8b949e", margin: "3px 0 0" }}>
                     {l.market.toUpperCase()} · {l.user.email} · {l.currentQty} adet

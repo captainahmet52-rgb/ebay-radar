@@ -29,7 +29,7 @@ export function ProPlusCard({ storeId }: { storeId?: string }) {
   const plan = PRO_PLUS_PLANS[idx];
 
   return (
-    <div className="rounded-2xl border border-violet-500/40 bg-gradient-to-br from-violet-600/10 to-slate-800/30 p-6 md:p-8">
+    <div className="rounded-2xl border border-violet-500/40 bg-gradient-to-br from-violet-600/10 to-slate-800/30 p-4 sm:p-6 md:p-8">
       <div className="grid gap-6 md:grid-cols-2 md:items-start">
         {/* Sol: başlık + limit seçimi + fiyat */}
         <div className="space-y-4">

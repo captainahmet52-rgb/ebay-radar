@@ -87,7 +87,87 @@ export function ProductTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-700/50">
+    <>
+    {/* Mobil: kart listesi */}
+    <div className="md:hidden divide-y divide-slate-700/30">
+      {loading
+        ? Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="p-4 space-y-2">
+              <div className="shimmer h-4 rounded w-1/3" />
+              <div className="shimmer h-4 rounded w-full" />
+              <div className="shimmer h-4 rounded w-2/3" />
+            </div>
+          ))
+        : products.map((p) => {
+            const profitPct = netProfitPct(p.amazonPrice, p.ebayPrice, p.ebayFeeRate);
+            return (
+              <div key={p.id} className="p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <span className="inline-block font-mono text-xs text-violet-400 bg-violet-500/10 px-2 py-1 rounded-lg">
+                      {p.asin}
+                    </span>
+                    <p className="text-slate-200 text-sm mt-2 line-clamp-2 break-words">{p.title}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">{p.category}</p>
+                  </div>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    {onRefresh && (
+                      <button
+                        onClick={() => onRefresh(p.id)}
+                        className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-all"
+                        title="Yenile"
+                        aria-label="Yenile"
+                      >
+                        <RefreshCw className="h-4 w-4" />
+                      </button>
+                    )}
+                    {onDelete && (
+                      <button
+                        onClick={() => onDelete(p.id)}
+                        className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                        title="Sil"
+                        aria-label="Sil"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-500">Amazon</p>
+                    <p className="font-mono text-slate-300">${p.amazonPrice.toFixed(2)}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-500">eBay</p>
+                    <p className="font-mono font-semibold text-white">${p.ebayPrice.toFixed(2)}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-500">Kâr</p>
+                    <p
+                      className={cn(
+                        "font-semibold",
+                        profitPct >= 20 ? "text-emerald-400" : profitPct >= 10 ? "text-amber-400" : "text-red-400"
+                      )}
+                    >
+                      %{profitPct.toFixed(1)}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={stockBadgeVariant(p.amazonStockStatus)}>
+                    {stockLabel[p.amazonStockStatus]}
+                  </Badge>
+                  <Badge variant={tierBadge[p.pollTier]} />
+                  <Badge variant={statusBadge[p.status]} />
+                </div>
+              </div>
+            );
+          })}
+    </div>
+
+    {/* Masaüstü: tablo */}
+    <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-700/50">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-slate-700/50 bg-slate-900/60">
@@ -183,5 +263,6 @@ export function ProductTable({
         </tbody>
       </table>
     </div>
+    </>
   );
 }

@@ -89,7 +89,7 @@ export default function ShopifyDepotPage() {
       <div className="space-y-5">
         {/* Araç çubuğu: arama + hedef mağaza */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 rounded-xl px-3 py-2 bg-white/5 border border-white/10 flex-1 min-w-56">
+          <div className="flex items-center gap-2 rounded-xl px-3 py-2 bg-white/5 border border-white/10 flex-1 min-w-0 sm:min-w-56 w-full sm:w-auto">
             <Search className="h-4 w-4 text-slate-500" />
             <input
               value={q}
@@ -102,7 +102,7 @@ export default function ShopifyDepotPage() {
           <select
             value={accountId}
             onChange={(e) => setAccountId(e.target.value)}
-            className="rounded-xl px-3 py-2 text-sm bg-white/5 border border-white/10 text-white"
+            className="rounded-xl px-3 py-2.5 sm:py-2 text-sm bg-white/5 border border-white/10 text-white w-full sm:w-auto min-w-0"
           >
             {accounts.length === 0 && <option value="">Mağaza yok — önce bağla</option>}
             {accounts.map((a) => (
@@ -125,7 +125,7 @@ export default function ShopifyDepotPage() {
             text="Radar sistemi ürün buldukça depo dolar. Depoya ürün düştüğünde burada görünecek ve tek tıkla mağazana yükleyebileceksin."
           />
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
             {products.map((p) => (
               <div key={p.id} className="rounded-2xl overflow-hidden flex flex-col"
                 style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)" }}>
@@ -137,7 +137,7 @@ export default function ShopifyDepotPage() {
                     <span className="text-slate-600 text-xs">Görsel yok</span>
                   )}
                 </div>
-                <div className="p-3.5 flex flex-col flex-1">
+                <div className="p-3 sm:p-3.5 flex flex-col flex-1">
                   <p className="text-xs font-medium leading-snug line-clamp-2 flex-1">{p.title ?? "—"}</p>
                   <WhyProductButton why={p.why} />
                   <div className="flex items-center gap-2 mt-2 text-[11px] text-slate-500">
@@ -146,7 +146,7 @@ export default function ShopifyDepotPage() {
                     </span>
                     <span>· {p.aliOrders.toLocaleString("tr-TR")} satış</span>
                   </div>
-                  <div className="flex items-center justify-between mt-2.5">
+                  <div className="flex items-end justify-between gap-2 mt-2.5">
                     <div className="leading-tight">
                       <p className="text-sm font-black">${p.suggestedPrice.toFixed(2)}</p>
                       <p className="text-[10px]" style={{ color: SHOPIFY_ACCENT }}
@@ -158,7 +158,7 @@ export default function ShopifyDepotPage() {
                     <button
                       onClick={() => upload(p.id)}
                       disabled={uploading === p.id}
-                      className="flex items-center gap-1.5 text-[11px] font-bold text-black rounded-lg px-2.5 py-1.5 disabled:opacity-50"
+                      className="flex items-center gap-1.5 text-[11px] font-bold text-black rounded-lg px-3 py-2 min-h-9 flex-shrink-0 disabled:opacity-50"
                       style={{ background: SHOPIFY_ACCENT }}
                     >
                       {uploading === p.id

@@ -74,7 +74,7 @@ export function ShipFromSection({ id, info, onChanged }: { id: string; info: Shi
         <MapPin className="h-4 w-4 text-violet-400" /> Ürünler hangi konumdan listelensin?
       </p>
 
-      <div role="radiogroup" aria-label="İlan konumu" className="inline-flex rounded-lg bg-slate-900/60 border border-slate-700/50 p-0.5">
+      <div role="radiogroup" aria-label="İlan konumu" className="flex w-full sm:inline-flex sm:w-auto rounded-lg bg-slate-900/60 border border-slate-700/50 p-0.5">
         {MODES.map((m) => (
           <button
             key={m.value}
@@ -84,7 +84,7 @@ export function ShipFromSection({ id, info, onChanged }: { id: string; info: Shi
             disabled={busy !== null}
             onClick={() => setMode(m.value)}
             className={cn(
-              "px-3 py-1 text-xs font-medium rounded-md transition-colors disabled:opacity-60",
+              "flex-1 sm:flex-none px-3 py-2 sm:py-1 text-xs font-medium rounded-md transition-colors disabled:opacity-60",
               info.mode === m.value ? "bg-violet-600 text-white shadow shadow-violet-500/30" : "text-slate-400 hover:text-white"
             )}
           >

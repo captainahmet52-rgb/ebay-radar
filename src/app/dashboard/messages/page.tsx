@@ -88,7 +88,7 @@ export default function MessagesPage() {
           ))}
         </div>
       ) : threads.length === 0 ? (
-        <Card className="p-10 text-center">
+        <Card className="p-6 sm:p-10 text-center">
           <MessageSquare className="h-10 w-10 text-slate-600 mx-auto mb-3" />
           <p className="text-slate-300 font-medium">Son {MESSAGES_WINDOW_DAYS} günde mesaj yok</p>
         </Card>
@@ -99,9 +99,9 @@ export default function MessagesPage() {
               <Card className="p-4 space-y-3">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <User className="h-4 w-4 text-violet-400" />
-                  <span className="font-semibold text-white">{t.sender ?? "Bilinmeyen alıcı"}</span>
+                  <span className="font-semibold text-white break-all">{t.sender ?? "Bilinmeyen alıcı"}</span>
                   <span className="text-slate-500">·</span>
-                  <span className="text-slate-400">Ürün <span className="font-mono">{t.itemId ?? "?"}</span></span>
+                  <span className="text-slate-400">Ürün <span className="font-mono break-all">{t.itemId ?? "?"}</span></span>
                   <span className="text-slate-500 text-xs ml-auto">{formatDate(t.lastAt)}</span>
                 </div>
                 {t.messages.map((m) => (
@@ -188,7 +188,7 @@ function MessageRow({ msg: m, onSent }: { msg: Msg; onSent: () => void }) {
             <span className="text-xs text-slate-500">
               {text.length}/{MANUAL_REPLY_MAX}
             </span>
-            <Button size="sm" onClick={send} loading={sending} disabled={text.trim().length === 0}>
+            <Button size="sm" className="min-h-10 sm:min-h-0" onClick={send} loading={sending} disabled={text.trim().length === 0}>
               <Send className="h-3.5 w-3.5" /> Gönder
             </Button>
           </div>

@@ -77,7 +77,7 @@ function VideosContent() {
       <div className="space-y-6 max-w-4xl">
         {/* Ürün seçimi + üretim */}
         <div
-          className="rounded-2xl p-6"
+          className="rounded-2xl p-4 sm:p-6"
           style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)" }}
         >
           <p className="font-bold mb-4 flex items-center gap-2">
@@ -97,7 +97,7 @@ function VideosContent() {
               <select
                 value={selectedId}
                 onChange={(e) => { setSelectedId(e.target.value); setScript(null); setErr(""); }}
-                className="flex-1 rounded-xl px-4 py-2.5 text-sm bg-white/5 border border-white/10 outline-none focus:border-lime-500/50 text-white [&>option]:bg-slate-900"
+                className="flex-1 min-w-0 rounded-xl px-4 py-3 sm:py-2.5 text-sm bg-white/5 border border-white/10 outline-none focus:border-lime-500/50 text-white [&>option]:bg-slate-900"
               >
                 <option value="">Ürün seç...</option>
                 {listings.map((l) => (
@@ -109,7 +109,7 @@ function VideosContent() {
               <button
                 onClick={generate}
                 disabled={busy || !selectedId}
-                className="px-5 py-2.5 rounded-xl text-sm font-bold text-black disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                className="px-5 py-3 sm:py-2.5 rounded-xl text-sm font-bold text-black disabled:opacity-50 inline-flex items-center justify-center gap-2"
                 style={{ background: SHOPIFY_ACCENT }}
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
@@ -131,7 +131,7 @@ function VideosContent() {
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-medium truncate">{selected.product.title ?? "—"}</p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 break-all">
                   {selected.shopifyAccount.shopDomain} · ${selected.salePrice?.toFixed(2) ?? "—"}
                 </p>
               </div>
@@ -237,7 +237,7 @@ function VideoGenerator({ listingId }: { listingId: string }) {
 
   return (
     <div
-      className="rounded-2xl p-6"
+      className="rounded-2xl p-4 sm:p-6"
       style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)" }}
     >
       <p className="font-bold mb-1.5 flex items-center gap-2">
@@ -256,7 +256,7 @@ function VideoGenerator({ listingId }: { listingId: string }) {
           <div className="flex flex-wrap items-center gap-3">
             {/* Karakter fotoğrafı */}
             <label
-              className="flex items-center gap-2 text-xs font-bold rounded-xl px-4 py-2.5 cursor-pointer bg-white/5 border border-white/10 hover:bg-white/10 transition-colors"
+              className="flex items-center gap-2 text-xs font-bold rounded-xl px-4 py-3 sm:py-2.5 cursor-pointer bg-white/5 border border-white/10 hover:bg-white/10 transition-colors"
             >
               <Upload className="h-3.5 w-3.5" />
               {charFile ? "Fotoğrafı değiştir" : "Oyuncu fotoğrafı yükle"}
@@ -294,7 +294,7 @@ function VideoGenerator({ listingId }: { listingId: string }) {
             <button
               onClick={generate}
               disabled={busy || !charFile || !rightsConfirmed || (job?.status === "processing")}
-              className="px-5 py-2.5 rounded-xl text-sm font-bold text-black disabled:opacity-50 inline-flex items-center gap-2"
+              className="px-5 py-3 sm:py-2.5 w-full sm:w-auto rounded-xl text-sm font-bold text-black disabled:opacity-50 inline-flex items-center justify-center gap-2"
               style={{ background: SHOPIFY_ACCENT }}
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clapperboard className="h-4 w-4" />}
@@ -341,7 +341,7 @@ function VideoGenerator({ listingId }: { listingId: string }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <a
                       href={`/api/shopify/ugc-video/${job.id}/download`}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3.5 py-2 text-black"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3.5 py-2.5 sm:py-2 text-black"
                       style={{ background: SHOPIFY_ACCENT }}
                     >
                       <Download className="h-3.5 w-3.5" /> Videoyu İndir
@@ -373,7 +373,7 @@ function ScriptView({ script }: { script: UgcScript }) {
   return (
     <div className="space-y-4">
       {/* Aşama 1: AI'ın ürün araştırması */}
-      <div className="rounded-2xl p-5" style={{ background: `${SHOPIFY_ACCENT}0d`, border: `1px solid ${SHOPIFY_ACCENT}26` }}>
+      <div className="rounded-2xl p-4 sm:p-5" style={{ background: `${SHOPIFY_ACCENT}0d`, border: `1px solid ${SHOPIFY_ACCENT}26` }}>
         <p className="text-[10.5px] font-bold uppercase tracking-wide mb-2" style={{ color: SHOPIFY_ACCENT }}>
           AI ürün araştırması
         </p>
@@ -400,7 +400,7 @@ function ScriptView({ script }: { script: UgcScript }) {
         <div className="space-y-3">
           {script.scenes.map((s, i) => (
             <div key={i} className="rounded-xl p-3.5 bg-black/30 border border-white/10">
-              <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <p className="text-xs font-bold text-slate-200">
                   {i + 1}. {s.label}
                 </p>
@@ -442,7 +442,7 @@ function ScriptView({ script }: { script: UgcScript }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div
-      className="rounded-2xl p-5"
+      className="rounded-2xl p-4 sm:p-5"
       style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)" }}
     >
       <p className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500 mb-3">{title}</p>
@@ -455,7 +455,7 @@ function CopyRow({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-start gap-2 rounded-lg px-3 py-2.5 bg-black/30 border border-white/10">
-      <p className="text-xs text-slate-200 flex-1 leading-relaxed">{text}</p>
+      <p className="text-xs text-slate-200 flex-1 min-w-0 leading-relaxed break-words">{text}</p>
       <button
         onClick={async () => {
           await navigator.clipboard.writeText(text);

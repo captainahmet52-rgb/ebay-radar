@@ -87,15 +87,15 @@ export function StatsCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay }}
       className={cn(
-        "bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-6",
+        "bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-4 sm:p-6",
         "hover:border-slate-600/50 transition-all duration-300",
         "shadow-lg", colors.glow
       )}
     >
-      <div className="flex items-start justify-between">
-        <div className="flex-1">
-          <p className="text-sm text-slate-400 font-medium">{title}</p>
-          <p className="text-2xl font-bold text-white mt-1">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs sm:text-sm text-slate-400 font-medium">{title}</p>
+          <p className="text-xl sm:text-2xl font-bold text-white mt-1 truncate">
             {prefix}
             {displayValue}
             {suffix}
@@ -119,7 +119,7 @@ export function StatsCard({
         </div>
         <div
           className={cn(
-            "w-12 h-12 rounded-2xl bg-gradient-to-br flex items-center justify-center flex-shrink-0",
+            "w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br flex items-center justify-center flex-shrink-0",
             colors.icon,
             "shadow-lg"
           )}

@@ -109,13 +109,13 @@ function SupplierRow({ option: o }: { option: SupplierOption }) {
   ].filter(Boolean);
 
   return (
-    <div className="rounded-xl p-3 flex items-center justify-between gap-3"
+    <div className="rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3"
       style={{
         background: "rgba(255,255,255,0.025)",
         border: `1px solid ${o.active ? `${SHOPIFY_ACCENT}55` : "rgba(255,255,255,0.07)"}`,
       }}>
       <div className="min-w-0">
-        <p className="text-xs font-bold flex items-center gap-2">
+        <p className="text-xs font-bold flex flex-wrap items-center gap-2">
           {PROVIDER_NAME[o.provider]}
           {o.active && (
             <span className="text-[10px] font-bold rounded-full px-2 py-0.5"
@@ -126,7 +126,7 @@ function SupplierRow({ option: o }: { option: SupplierOption }) {
         </p>
         {details.length > 0 && <p className="text-[11px] text-slate-500 mt-0.5">{details.join(" · ")}</p>}
       </div>
-      <div className="text-right flex-shrink-0">
+      <div className="sm:text-right sm:flex-shrink-0">
         <p className="text-sm font-black">{o.totalUsd !== null ? `$${o.totalUsd.toFixed(2)}` : "—"}</p>
         <p className="text-[10px] text-slate-500">
           {o.costUsd !== null ? `ürün $${o.costUsd.toFixed(2)} + kargo $${(o.shippingUsd ?? 0).toFixed(2)}` : "maliyet bilinmiyor"}

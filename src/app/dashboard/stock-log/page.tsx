@@ -92,7 +92,7 @@ export default function StockLogPage() {
               setSize(1);
             }}
             className={cn(
-              "px-3.5 py-1.5 rounded-full text-sm font-medium border transition-colors",
+              "px-3.5 py-2 sm:py-1.5 rounded-full text-sm font-medium border transition-colors",
               filter === c.key
                 ? "bg-violet-600/20 border-violet-500/40 text-violet-200"
                 : "border-slate-700/50 text-slate-400 hover:text-white hover:bg-white/5"
@@ -112,7 +112,7 @@ export default function StockLogPage() {
           ))}
         </div>
       ) : items.length === 0 ? (
-        <Card className="p-10 text-center">
+        <Card className="p-6 sm:p-10 text-center">
           <Activity className="h-10 w-10 text-slate-600 mx-auto mb-3" />
           <p className="text-slate-300 font-medium">Henüz kayıt yok</p>
           <p className="text-sm text-slate-500 mt-1">Bir ilanın fiyatı veya stoğu değişince burada görünür.</p>
@@ -162,7 +162,7 @@ function Counter({ label, value, Icon, tone }: { label: string; value: number | 
       <div className="flex items-center gap-2 text-xs text-slate-400">
         <Icon className={cn("h-4 w-4", tone)} /> {label}
       </div>
-      <p className={cn("text-2xl font-bold mt-1", tone)}>{value == null ? "—" : value.toLocaleString("tr-TR")}</p>
+      <p className={cn("text-xl sm:text-2xl font-bold mt-1", tone)}>{value == null ? "—" : value.toLocaleString("tr-TR")}</p>
     </Card>
   );
 }

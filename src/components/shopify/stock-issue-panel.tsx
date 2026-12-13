@@ -162,7 +162,7 @@ function ActionButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex items-center gap-1.5 text-[11px] font-bold rounded-lg px-2.5 py-1.5 transition-opacity hover:opacity-80 disabled:opacity-50"
+      className="inline-flex items-center gap-1.5 text-[11px] font-bold rounded-lg px-2.5 py-2 sm:py-1.5 transition-opacity hover:opacity-80 disabled:opacity-50"
       style={{ color, border: `1px solid ${color}40`, background: `${color}10` }}
     >
       {busy && <Loader2 className="h-3 w-3 animate-spin" />}

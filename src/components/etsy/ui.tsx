@@ -199,16 +199,16 @@ export function Modal({
           MODAL_SIZES[size]
         )}
       >
-        <div className="flex items-center justify-between px-6 pt-6">
+        <div className="flex items-center justify-between px-4 pt-4 sm:px-6 sm:pt-6">
           {title && <h2 className="text-lg font-extrabold text-[#fafaf9]">{title}</h2>}
           <button
             onClick={onClose}
-            className="ml-auto w-8 h-8 flex items-center justify-center rounded-lg bg-[#1c1917] border border-[#292524] text-[#a8a29e] hover:text-white transition-colors"
+            className="ml-auto w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg bg-[#1c1917] border border-[#292524] text-[#a8a29e] hover:text-white transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-6">{children}</div>
+        <div className="p-4 sm:p-6">{children}</div>
       </div>
     </div>,
     document.body

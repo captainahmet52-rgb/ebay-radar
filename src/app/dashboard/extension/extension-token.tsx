@@ -43,7 +43,7 @@ export function ExtensionTokenCard() {
   };
 
   return (
-    <div className="rounded-2xl border border-slate-700/50 bg-slate-900/60 p-6 space-y-4">
+    <div className="rounded-2xl border border-slate-700/50 bg-slate-900/60 p-4 sm:p-6 space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <p className="text-white font-semibold flex items-center gap-2">
@@ -56,7 +56,7 @@ export function ExtensionTokenCard() {
         <button
           onClick={create}
           disabled={busy}
-          className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-medium disabled:opacity-50"
+          className="w-full sm:w-auto min-h-10 sm:min-h-0 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-medium disabled:opacity-50"
         >
           {busy ? "…" : "Anahtar oluştur"}
         </button>
@@ -69,7 +69,7 @@ export function ExtensionTokenCard() {
             <code className="flex-1 text-xs text-white break-all font-mono">{fresh}</code>
             <button
               onClick={() => navigator.clipboard.writeText(fresh).then(() => alert("Kopyalandı"))}
-              className="p-2 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700"
+              className="p-2.5 sm:p-2 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 flex-shrink-0"
               title="Kopyala"
             >
               <Copy className="h-4 w-4" />
@@ -81,14 +81,14 @@ export function ExtensionTokenCard() {
       {tokens.length > 0 && (
         <ul className="divide-y divide-slate-700/40 text-sm">
           {tokens.map((t) => (
-            <li key={t.id} className="flex items-center justify-between py-2">
-              <span className="text-slate-300">
+            <li key={t.id} className="flex items-center justify-between gap-2 py-2">
+              <span className="text-slate-300 min-w-0">
                 {t.name ?? "Anahtar"} · {new Date(t.createdAt).toLocaleDateString("tr-TR")}
                 <span className="text-slate-500">
                   {" "}· {t.lastUsedAt ? `son kullanım ${new Date(t.lastUsedAt).toLocaleString("tr-TR")}` : "hiç kullanılmadı"}
                 </span>
               </span>
-              <button onClick={() => revoke(t.id)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-400" title="İptal et">
+              <button onClick={() => revoke(t.id)} className="p-2.5 sm:p-1.5 rounded-lg text-slate-400 hover:text-red-400 flex-shrink-0" title="İptal et">
                 <Trash2 className="h-4 w-4" />
               </button>
             </li>

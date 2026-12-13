@@ -107,7 +107,7 @@ function StoresContent() {
         )}
 
         {/* Bağlama formu */}
-        <Card pad="p-6">
+        <Card pad="p-4 sm:p-6">
           <p className="font-bold mb-1.5 flex items-center gap-2">
             <Plug className="h-4 w-4" style={{ color: SHOPIFY_ACCENT }} /> Yeni mağaza bağla
           </p>
@@ -115,18 +115,18 @@ function StoresContent() {
             Mağazanın <span className="text-slate-300">myshopify.com</span> adresini yaz — Shopify izin
             ekranına yönlendirilirsin, onaylayınca bağlanır.
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <input
               value={shop}
               onChange={(e) => setShop(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && connect()}
               placeholder="magazan.myshopify.com"
-              className="flex-1 rounded-xl px-4 py-2.5 text-sm bg-white/5 border border-white/10 outline-none focus:border-lime-500/50 text-white placeholder:text-slate-600"
+              className="flex-1 min-w-0 rounded-xl px-4 py-3 sm:py-2.5 text-sm bg-white/5 border border-white/10 outline-none focus:border-lime-500/50 text-white placeholder:text-slate-600"
             />
             <button
               onClick={connect}
               disabled={busy || !shop.trim() || !configured}
-              className="px-5 py-2.5 rounded-xl text-sm font-bold text-black disabled:opacity-50"
+              className="px-5 py-3 sm:py-2.5 rounded-xl text-sm font-bold text-black disabled:opacity-50"
               style={{ background: SHOPIFY_ACCENT }}
             >
               {busy ? "Yönlendiriliyor…" : "Bağla"}
@@ -149,8 +149,8 @@ function StoresContent() {
         ) : (
           <div className="space-y-3">
             {accounts.map((a) => (
-              <Card key={a.id} pad="p-5">
-                <div className="flex items-center justify-between gap-4">
+              <Card key={a.id} pad="p-4 sm:p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
                       style={{ background: `${SHOPIFY_ACCENT}1a`, border: `1px solid ${SHOPIFY_ACCENT}33` }}>
@@ -163,11 +163,11 @@ function StoresContent() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 flex-shrink-0">
+                  <div className="flex items-center justify-between gap-3 sm:flex-shrink-0">
                     <AccessBadge state={a.accessState} trialDaysLeft={a.trialDaysLeft} />
                     <button
                       onClick={() => remove(a.id, a.shopDomain)}
-                      className="text-slate-600 hover:text-red-400 transition-colors"
+                      className="text-slate-600 hover:text-red-400 transition-colors p-2.5 -m-2.5"
                       title="Bağlantıyı kaldır"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -227,7 +227,7 @@ function PlanPicker({ accountId, plans, currentPlan }: { accountId: string; plan
             key={p.id}
             onClick={() => subscribe(p.id)}
             disabled={Boolean(busyPlan)}
-            className="text-xs font-bold rounded-lg px-3.5 py-2 text-white bg-white/5 border border-white/10 hover:bg-white/10 disabled:opacity-50 transition-colors"
+            className="text-xs font-bold rounded-lg px-3.5 py-2.5 sm:py-2 text-white bg-white/5 border border-white/10 hover:bg-white/10 disabled:opacity-50 transition-colors text-left"
             style={p.id === currentPlan ? { borderColor: `${SHOPIFY_ACCENT}66` } : undefined}
           >
             {busyPlan === p.id

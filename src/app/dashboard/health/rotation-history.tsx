@@ -26,8 +26,8 @@ export function RotationHistory({ accountId }: { accountId: string }) {
         {rows.map((r) => (
           <li key={r.id} className="py-2.5 flex flex-wrap items-baseline justify-between gap-2">
             <div className="min-w-0">
-              <p className="font-mono text-xs text-violet-400">{r.asin ?? "—"}</p>
-              <p className="text-xs text-slate-300 truncate max-w-[480px]">{r.title ?? r.detail ?? ""}</p>
+              <p className="font-mono text-xs text-violet-400 break-all">{r.asin ?? "—"}</p>
+              <p className="text-xs text-slate-300 truncate max-w-full sm:max-w-[480px]">{r.title ?? r.detail ?? ""}</p>
             </div>
             <span className="text-[11px] text-slate-500 whitespace-nowrap">{formatDate(r.at)}</span>
           </li>

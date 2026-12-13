@@ -61,7 +61,7 @@ export function StoreProfile() {
 
   if (accountsResp && accounts.length === 0) {
     return (
-      <Card className="mb-6">
+      <Card className="mb-6 p-4 sm:p-6">
         <p className="text-sm text-slate-300 flex items-center gap-2">
           <Store className="h-4 w-4 text-violet-400" /> Mağaza profili için önce bir eBay mağazası bağla.
         </p>
@@ -70,7 +70,7 @@ export function StoreProfile() {
   }
 
   return (
-    <Card variant="glow" className="mb-6 space-y-5">
+    <Card variant="glow" className="mb-6 space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-white flex items-center gap-2">
           <Store className="h-5 w-5 text-violet-400" /> Mağaza profili
@@ -82,7 +82,7 @@ export function StoreProfile() {
                 key={a.id}
                 type="button"
                 onClick={() => setPicked(a.id)}
-                className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+                className={`rounded-full border px-3 py-1.5 sm:py-1 text-xs transition-colors ${
                   a.id === accountId
                     ? "border-violet-500/70 bg-violet-500/20 text-white"
                     : "border-slate-700/60 text-slate-300 hover:border-violet-500/40"
@@ -100,7 +100,7 @@ export function StoreProfile() {
 
       {view && (
         <>
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 flex items-center gap-3">
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 flex flex-wrap items-center gap-3">
             <PackageCheck className="h-5 w-5 text-emerald-400" />
             <p className="text-sm text-emerald-100">
               <b className="text-lg text-white">{view.readyCount.toLocaleString("tr-TR")}</b> ürün yüklenmeye hazır

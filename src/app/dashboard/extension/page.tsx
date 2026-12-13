@@ -58,7 +58,7 @@ export default function ExtensionPage() {
       {/* Header */}
       <div>
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center flex-shrink-0">
             <Chrome className="h-6 w-6 text-white" />
           </div>
           <div>
@@ -71,7 +71,7 @@ export default function ExtensionPage() {
       </div>
 
       {/* Download card */}
-      <div className="bg-gradient-to-br from-violet-600/15 to-blue-600/10 border border-violet-500/20 rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="bg-gradient-to-br from-violet-600/15 to-blue-600/10 border border-violet-500/20 rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <p className="text-white font-semibold">Lean Automation — ASIN Grabber + Kendin Gönder</p>
           <p className="text-sm text-slate-400 mt-1">Sürüm 0.7.0 · Chrome / Edge · ~30 KB</p>
@@ -79,7 +79,7 @@ export default function ExtensionPage() {
         <a
           href={EXTENSION_ZIP}
           download
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-semibold text-sm shadow-lg shadow-violet-500/20 transition-all whitespace-nowrap"
+          className="inline-flex w-full sm:w-auto justify-center items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-semibold text-sm shadow-lg shadow-violet-500/20 transition-all whitespace-nowrap"
         >
           <Download className="h-5 w-5" />
           Eklentiyi İndir (.zip)
@@ -101,12 +101,12 @@ export default function ExtensionPage() {
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: i * 0.06 }}
-              className="flex gap-4 p-4 rounded-xl border border-slate-700/50 bg-slate-900/60"
+              className="flex gap-3 sm:gap-4 p-3 sm:p-4 rounded-xl border border-slate-700/50 bg-slate-900/60"
             >
               <div className="w-10 h-10 rounded-lg bg-slate-800 flex items-center justify-center flex-shrink-0">
                 <Icon className="h-5 w-5 text-violet-400" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-white font-medium text-sm">{title}</p>
                 <p className="text-slate-400 text-sm mt-0.5">{desc}</p>
               </div>

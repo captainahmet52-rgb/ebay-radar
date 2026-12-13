@@ -42,12 +42,12 @@ export default function AmazonPanelPage() {
   useEffect(() => { void load(); }, []);
 
   return (
-    <div className="space-y-7 max-w-7xl mx-auto">
+    <div className="space-y-5 sm:space-y-7 max-w-7xl mx-auto">
       {/* Başlık + hızlı aksiyonlar */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="min-w-0">
           <motion.h1 initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
-            className="text-2xl md:text-3xl font-black flex items-center gap-2">
+            className="text-xl sm:text-2xl md:text-3xl font-black flex items-center gap-2">
             AmazonBot Paneli <span className="w-2 h-2 rounded-full" style={{ background: AMZ_ACCENT }} />
           </motion.h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}
@@ -55,14 +55,14 @@ export default function AmazonPanelPage() {
             Mağazanı bağla, kurallarını ayarla — sistem depodan uygun ürünleri otomatik listeler, fiyatlar ve siparişleri yönetir.
           </motion.p>
         </div>
-        <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="flex items-center gap-2.5">
+        <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center">
           <Link href="/amazon/stores"
-            className="flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl text-black transition-transform hover:scale-[1.03]"
+            className="flex items-center justify-center gap-2 text-sm font-semibold px-4 py-3 sm:py-2.5 rounded-xl text-black transition-transform hover:scale-[1.03]"
             style={{ background: AMZ_ACCENT }}>
             <Plus className="h-4 w-4" /> Mağaza Bağla
           </Link>
           <Link href="/amazon/auto-upload"
-            className="flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl text-slate-300 hover:text-white transition-colors"
+            className="flex items-center justify-center gap-2 text-sm font-semibold px-4 py-3 sm:py-2.5 rounded-xl text-slate-300 hover:text-white transition-colors"
             style={{ border: "1px solid rgba(255,255,255,0.1)" }}>
             <Upload className="h-4 w-4" /> Oto Yükleme
           </Link>
@@ -76,7 +76,7 @@ export default function AmazonPanelPage() {
       ) : (
         <>
           {/* İstatistikler (count-up) */}
-          <motion.div variants={stagger} initial="initial" animate="animate" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <motion.div variants={stagger} initial="initial" animate="animate" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <StatsCard title="Mağazalarım" value={accounts} icon={<Store />} color="green" delay={0} />
             <StatsCard title="Listelemelerim" value={listingsCount} icon={<Package />} color="green" delay={0.1} />
             <StatsCard title="Siparişler" value={orders} icon={<ShoppingCart />} color="blue" delay={0.2} />
@@ -85,12 +85,12 @@ export default function AmazonPanelPage() {
 
           {accounts === 0 && (
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}
-              className="rounded-2xl p-5 flex items-center justify-between gap-4 flex-wrap"
+              className="rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 sm:gap-4 flex-wrap"
               style={{ background: `${AMZ_ACCENT}0d`, border: `1px solid ${AMZ_ACCENT}33` }}>
               <p className="text-sm text-slate-200">
                 Başlamak için bir Amazon mağazası bağla, sonra Ayarlar&apos;dan oto-yüklemeyi aç.
               </p>
-              <Link href="/amazon/stores" className="rounded-lg px-4 py-2 text-sm font-semibold text-black flex items-center gap-1.5 flex-shrink-0"
+              <Link href="/amazon/stores" className="rounded-lg px-4 py-3 sm:py-2 w-full sm:w-auto justify-center text-sm font-semibold text-black flex items-center gap-1.5 flex-shrink-0"
                 style={{ background: AMZ_ACCENT }}>
                 Mağaza bağla <ArrowRight className="h-4 w-4" />
               </Link>
@@ -99,7 +99,7 @@ export default function AmazonPanelPage() {
 
           {/* Son listelemeler */}
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between gap-3 mb-3">
               <h2 className="text-lg font-bold">Son listelemelerim</h2>
               <Link href="/amazon/products" className="text-sm text-slate-400 hover:text-white flex items-center gap-1">
                 Tümü <ArrowRight className="h-4 w-4" />
@@ -118,10 +118,10 @@ export default function AmazonPanelPage() {
                   return (
                     <motion.div key={l.id} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 0.5 + i * 0.05 }} whileHover={{ x: 3 }}
-                      className="rounded-xl p-4 flex items-center justify-between gap-4 transition-colors hover:border-emerald-500/30"
+                      className="rounded-xl p-3.5 sm:p-4 flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4 transition-colors hover:border-emerald-500/30"
                       style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)" }}>
-                      <p className="text-sm font-medium min-w-0 truncate">{l.product.title ?? l.product.aliId}</p>
-                      <span className="text-xs text-slate-400 whitespace-nowrap">
+                      <p className="text-sm font-medium min-w-0 w-full truncate">{l.product.title ?? l.product.aliId}</p>
+                      <span className="text-xs text-slate-400 sm:whitespace-nowrap">
                         {l.market.toUpperCase()}{l.salePrice != null ? ` · ${sym}${l.salePrice.toFixed(2)}` : ""} · {l.status}
                       </span>
                     </motion.div>

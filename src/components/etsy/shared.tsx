@@ -71,14 +71,14 @@ export function EtsyReady({ children }: { children: (data: EtsyOverview) => Reac
   }
   if (state.kind === "not-configured") {
     return (
-      <InfoCard
+      <div><InfoCard
         title="Etsy bağlantısı kurulmadı"
         text="Sunucuda ETSYFLOW_SUPABASE_SERVICE_KEY tanımlanmalı. Anahtar girilince panel otomatik çalışır."
-      />
+      /></div>
     );
   }
   if (state.kind === "error") {
-    return <InfoCard title="Bir hata oluştu" text={state.message} />;
+    return <div><InfoCard title="Bir hata oluştu" text={state.message} /></div>;
   }
   return <>{children(state.data)}</>;
 }
@@ -88,19 +88,19 @@ export function EtsyReady({ children }: { children: (data: EtsyOverview) => Reac
 export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   const { reload, email } = useEtsyData();
   return (
-    <div className="flex items-start justify-between gap-4 mb-8">
-      <div>
-        <h1 className="text-2xl md:text-3xl font-black">{title}</h1>
+    <div className="flex items-start justify-between gap-3 sm:gap-4 mb-5 sm:mb-8">
+      <div className="min-w-0">
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-black break-words">{title}</h1>
         {subtitle && <p className="text-stone-400 text-sm mt-1.5 max-w-2xl leading-relaxed">{subtitle}</p>}
         {email && (
-          <p className="text-xs text-stone-500 mt-2">
+          <p className="text-xs text-stone-500 mt-2 break-all">
             Bağlı hesap: <span className="text-stone-300 font-medium">{email}</span>
           </p>
         )}
       </div>
       <button
         onClick={reload}
-        className="flex items-center gap-1.5 text-stone-400 hover:text-white text-sm transition-colors flex-shrink-0"
+        className="flex items-center gap-1.5 text-stone-400 hover:text-white text-sm transition-colors flex-shrink-0 py-2 -my-2"
       >
         <RefreshCw className="h-4 w-4" /> Yenile
       </button>
@@ -113,7 +113,7 @@ export function Stat({
 }: { icon: React.ElementType; label: string; value: number; sub?: string }) {
   return (
     <div
-      className="relative rounded-2xl p-5 overflow-hidden"
+      className="relative rounded-2xl p-4 sm:p-5 overflow-hidden"
       style={{
         background: "linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.015) 100%)",
         border: "1px solid rgba(255,255,255,0.07)",
@@ -125,7 +125,7 @@ export function Stat({
       />
       <div className="relative">
         <div
-          className="w-10 h-10 rounded-xl flex items-center justify-center mb-4"
+          className="w-10 h-10 rounded-xl flex items-center justify-center mb-3 sm:mb-4"
           style={{ background: `${ETSY_ACCENT}1f`, border: `1px solid ${ETSY_ACCENT}33` }}
         >
           <Icon className="h-5 w-5" style={{ color: ETSY_ACCENT }} />
@@ -159,8 +159,8 @@ export function Empty({ text }: { text: string }) {
 
 export function InfoCard({ title, text }: { title: string; text: string }) {
   return (
-    <div className="rounded-2xl border p-6 max-w-xl" style={{ borderColor: `${ETSY_ACCENT}33`, background: `${ETSY_ACCENT}0d` }}>
-      <div className="flex items-start gap-3">
+    <div className="rounded-2xl border p-4 sm:p-6 max-w-xl" style={{ borderColor: `${ETSY_ACCENT}33`, background: `${ETSY_ACCENT}0d` }}>
+      <div className="flex items-start gap-3 min-w-0">
         <AlertCircle className="h-5 w-5 flex-shrink-0 mt-0.5" style={{ color: ETSY_ACCENT }} />
         <div>
           <p className="font-semibold mb-1">{title}</p>

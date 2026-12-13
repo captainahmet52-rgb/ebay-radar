@@ -43,7 +43,7 @@ const IMPORT_STEPS = [
 
 export default function HelpPage() {
   return (
-    <div className="max-w-5xl mx-auto space-y-10">
+    <div className="max-w-5xl mx-auto space-y-8 sm:space-y-10">
       {/* Başlık */}
       <div>
         <h1 className="text-2xl font-bold text-white">Nasıl Çalışır?</h1>
@@ -59,7 +59,7 @@ export default function HelpPage() {
           {FLOW.map((s) => (
             <div
               key={s.n}
-              className="relative bg-slate-900/50 border border-slate-700/50 rounded-2xl p-5"
+              className="relative bg-slate-900/50 border border-slate-700/50 rounded-2xl p-4 sm:p-5"
             >
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-violet-400 flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-violet-500/20">
                 {s.n}
@@ -78,7 +78,7 @@ export default function HelpPage() {
           {PAGES.map(({ icon: Icon, name, desc }) => (
             <div
               key={name}
-              className="flex gap-4 bg-slate-900/50 border border-slate-700/50 rounded-2xl p-4"
+              className="flex gap-3 sm:gap-4 bg-slate-900/50 border border-slate-700/50 rounded-2xl p-4"
             >
               <div className="w-10 h-10 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center flex-shrink-0">
                 <Icon className="h-5 w-5 text-violet-400" />
@@ -105,7 +105,7 @@ export default function HelpPage() {
           {IMPORT_STEPS.map(({ icon: Icon, title, desc }) => (
             <div
               key={title}
-              className="bg-gradient-to-br from-violet-600/10 to-transparent border border-violet-500/20 rounded-2xl p-5"
+              className="bg-gradient-to-br from-violet-600/10 to-transparent border border-violet-500/20 rounded-2xl p-4 sm:p-5"
             >
               <div className="w-10 h-10 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
                 <Icon className="h-5 w-5 text-violet-400" />
@@ -124,7 +124,7 @@ export default function HelpPage() {
           {RULES.map(({ icon: Icon, title, desc }) => (
             <div
               key={title}
-              className="flex gap-4 bg-gradient-to-br from-violet-600/5 to-transparent border border-slate-700/50 rounded-2xl p-5"
+              className="flex gap-3 sm:gap-4 bg-gradient-to-br from-violet-600/5 to-transparent border border-slate-700/50 rounded-2xl p-4 sm:p-5"
             >
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600/20 to-blue-600/20 border border-violet-500/20 flex items-center justify-center flex-shrink-0">
                 <Icon className="h-5 w-5 text-violet-400" />
@@ -139,12 +139,12 @@ export default function HelpPage() {
       </section>
 
       {/* CTA */}
-      <section className="bg-gradient-to-br from-violet-600/10 to-blue-600/5 border border-violet-500/20 rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <section className="bg-gradient-to-br from-violet-600/10 to-blue-600/5 border border-violet-500/20 rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h3 className="text-white font-semibold">Başlamaya hazır mısın?</h3>
           <p className="text-sm text-slate-400 mt-1">Önce eBay mağazanı bağla, sonra ilk ürününü ekle.</p>
         </div>
-        <div className="flex items-center gap-3 flex-shrink-0">
+        <div className="flex flex-wrap items-center gap-3 flex-shrink-0">
           <Link
             href="/dashboard/stores"
             className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white transition-colors"

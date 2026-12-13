@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import {
   LayoutDashboard, Grid3X3, Store, Package, ClipboardList, Home, Loader2,
-  LogOut, Menu, X, Camera, Server, PlayCircle,
+  LogOut, Camera, Server, PlayCircle,
 } from "lucide-react";
 import { EtsyDataProvider, ETSY_ACCENT } from "@/components/etsy/shared";
 import { LogoMark } from "@/components/logo";
 import { cn } from "@/lib/utils";
+import {
+  DrawerBackdrop, HamburgerButton, closeOnLinkClick, drawerPanelClass, useMobileDrawer,
+} from "@/components/layout/mobile-drawer";
 
 /** Sayfa yapısı EtsyFlow'un kendi paneli (KODLAR/etsyflow-project/src/components/Sidebar.jsx) baz alındı; marka Lean Automation'a uyarlandı. */
 const NAV = [
@@ -28,7 +31,7 @@ export default function EtsyLayout({ children }: { children: React.ReactNode }) 
   const { status, data: session } = useSession();
   const router = useRouter();
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const { open: mobileOpen, close: closeMobile, toggle: toggleMobile } = useMobileDrawer();
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -81,7 +84,6 @@ export default function EtsyLayout({ children }: { children: React.ReactNode }) 
           <Link
             key={item.href}
             href={item.href}
-            onClick={() => setMobileOpen(false)}
             className={cn(
               "flex items-center px-5 py-2.5 text-sm font-medium w-full text-left transition",
               active
@@ -113,35 +115,31 @@ export default function EtsyLayout({ children }: { children: React.ReactNode }) 
   return (
     <EtsyDataProvider email={email || null}>
       <div className="min-h-screen bg-[#0c0a09] text-[#d6d3d1]">
-        {/* Mobil menü butonu */}
-        <button
-          onClick={() => setMobileOpen(!mobileOpen)}
-          className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-[#1c1917] border border-[#292524] rounded-lg text-[#a8a29e] hover:text-white"
+        {/* Mobil üst çubuk (lg altı) */}
+        <div className="lg:hidden fixed top-0 inset-x-0 h-14 z-30 flex items-center gap-2 px-2 bg-[#0c0a09]/90 backdrop-blur-xl border-b border-[#292524]">
+          <HamburgerButton onClick={toggleMobile} open={mobileOpen} className="text-[#a8a29e]" />
+          <LogoMark size={28} className="flex-shrink-0" />
+          <p className="text-sm font-black text-[#fafaf9] flex items-center gap-1.5">
+            Lean Automation
+            <span className="w-1.5 h-1.5 rounded-full" style={{ background: ETSY_ACCENT }} />
+          </p>
+        </div>
+
+        <DrawerBackdrop open={mobileOpen} onClose={closeMobile} />
+
+        {/* Sidebar: lg+ sabit, altında çekmece */}
+        <aside
+          onClick={closeOnLinkClick(closeMobile)}
+          className={cn(
+            "w-[220px] bg-[#0c0a09] border-r border-[#292524] flex-col fixed left-0 top-0 bottom-0 z-50 lg:z-40 overflow-y-auto flex",
+            drawerPanelClass(mobileOpen)
+          )}
         >
-          {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
-
-        {mobileOpen && (
-          <div className="lg:hidden fixed inset-0 bg-black/60 z-30" onClick={() => setMobileOpen(false)} />
-        )}
-
-        {/* Masaüstü sidebar */}
-        <aside className="hidden lg:flex w-[220px] bg-[#0c0a09] border-r border-[#292524] flex-col fixed left-0 top-0 bottom-0 z-40 overflow-y-auto">
           {sidebarContent}
         </aside>
 
-        {/* Mobil sidebar */}
-        <aside
-          className={cn(
-            "lg:hidden fixed left-0 top-0 bottom-0 w-[220px] bg-[#0c0a09] border-r border-[#292524] z-40 flex flex-col transition-transform duration-300",
-            mobileOpen ? "translate-x-0" : "-translate-x-full"
-          )}
-        >
-          <div className="pt-14 flex-1 flex flex-col min-h-0">{sidebarContent}</div>
-        </aside>
-
         {/* İçerik */}
-        <main className="relative lg:ml-[220px] min-h-screen p-6 lg:p-8">
+        <main className="relative lg:ml-[220px] min-h-screen px-4 pb-6 pt-[4.5rem] sm:px-6 lg:p-8">
           <div
             className="fixed top-0 right-0 w-[45vw] h-[45vh] pointer-events-none -z-0"
             style={{ background: `radial-gradient(ellipse at top right, ${ETSY_ACCENT}14 0%, transparent 65%)` }}

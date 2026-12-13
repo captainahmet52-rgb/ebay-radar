@@ -34,7 +34,7 @@ export default function EtsyDashboardPage() {
             <PageHeader title="Anasayfa" />
 
             {/* İstatistikler */}
-            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mb-6">
+            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mb-6 [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1">
               <Stat icon={Package} label="Toplam Ürün" value={data.products.length} />
               <Stat icon={Store} label="Aktif Mağaza" value={activeStores} />
               <Stat icon={ShoppingCart} label="Bu Ay Sipariş" value={thisMonthOrders} />
@@ -44,7 +44,7 @@ export default function EtsyDashboardPage() {
 
             {/* Mağaza Depoları */}
             {data.stores.length > 0 && (
-              <Card pad="p-5">
+              <Card pad="p-4 sm:p-5">
                 <h3 className="text-sm font-bold text-[#f5f5f4] mb-3">Mağaza Depoları</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                   {data.stores.map((store) => {
@@ -53,13 +53,13 @@ export default function EtsyDashboardPage() {
                     const storeUploaded = storeProducts.filter((p) => p.upload_status === "uploaded").length;
                     return (
                       <div key={store.id} className="bg-[#0c0a09] border border-[#292524] rounded-xl p-3">
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-sm font-bold text-[#f5f5f4]">{store.name}</span>
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <span className="text-sm font-bold text-[#f5f5f4] truncate min-w-0">{store.name}</span>
                           {store.client_id && (
-                            <span className="text-[10px] font-mono text-[#f1641e]/70">{store.client_id}</span>
+                            <span className="text-[10px] font-mono text-[#f1641e]/70 flex-shrink-0">{store.client_id}</span>
                           )}
                         </div>
-                        <div className="flex gap-4 text-xs">
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                           <div>
                             <span className="text-[#78716c]">Toplam </span>
                             <span className="font-bold text-[#d6d3d1]">{storeProducts.length}</span>
@@ -83,7 +83,7 @@ export default function EtsyDashboardPage() {
             {/* İki kolon */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
               {/* Son Ürünler */}
-              <Card pad="p-5">
+              <Card pad="p-4 sm:p-5">
                 <h3 className="text-sm font-bold text-[#f5f5f4] mb-4">Son Ürünler</h3>
                 {data.products.length === 0 ? (
                   <Empty text="Henüz ürün yok." />
@@ -91,7 +91,7 @@ export default function EtsyDashboardPage() {
                   data.products.slice(0, 5).map((p) => (
                     <div
                       key={p.id}
-                      className="flex justify-between items-center py-2.5 border-b border-[#292524]/30 last:border-0"
+                      className="flex justify-between items-center gap-3 py-2.5 border-b border-[#292524]/30 last:border-0"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -104,7 +104,7 @@ export default function EtsyDashboardPage() {
                           }}
                         />
                         <div className="min-w-0">
-                          <div className="font-medium text-xs text-[#f5f5f4] truncate max-w-[180px]">{p.title}</div>
+                          <div className="font-medium text-xs text-[#f5f5f4] truncate sm:max-w-[180px]">{p.title}</div>
                           <div className="text-[11px] text-[#78716c]">
                             {findStore(data.stores, p.store_id)?.name || "—"}
                           </div>
@@ -127,7 +127,7 @@ export default function EtsyDashboardPage() {
               </Card>
 
               {/* Son Siparişler */}
-              <Card pad="p-5">
+              <Card pad="p-4 sm:p-5">
                 <h3 className="text-sm font-bold text-[#f5f5f4] mb-4">Son Siparişler</h3>
                 {data.orders.length === 0 ? (
                   <Empty text="Henüz sipariş yok." />
@@ -135,7 +135,7 @@ export default function EtsyDashboardPage() {
                   data.orders.slice(0, 5).map((o) => (
                     <div
                       key={o.id}
-                      className="flex justify-between items-center py-2.5 border-b border-[#292524]/30 last:border-0"
+                      className="flex justify-between items-center gap-3 py-2.5 border-b border-[#292524]/30 last:border-0"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-9 h-9 rounded-lg bg-[#292524] flex items-center justify-center text-[10px] text-[#a8a29e] font-mono shrink-0">

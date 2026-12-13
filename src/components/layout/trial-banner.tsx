@@ -67,8 +67,8 @@ export function TrialBanner() {
       setDismissed(true);
     };
     return (
-      <div className="bg-emerald-500/10 border-b border-emerald-500/20 px-6 py-2.5 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-sm">
+      <div className="bg-emerald-500/10 border-b border-emerald-500/20 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 sm:gap-4">
+        <div className="flex items-center gap-2 text-sm min-w-0">
           <CheckCircle2 className="h-4 w-4 text-emerald-400 flex-shrink-0" />
           <span className="text-slate-300">
             Paketin aktif: <span className="text-emerald-300 font-semibold">{planName}</span> —{" "}
@@ -91,8 +91,8 @@ export function TrialBanner() {
   // Henüz mağaza bağlanmamış → trial başlamamış
   if (!status.trialStarted) {
     return (
-      <div className="bg-violet-600/10 border-b border-violet-500/20 px-6 py-2.5 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-sm">
+      <div className="bg-violet-600/10 border-b border-violet-500/20 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 sm:gap-4">
+        <div className="flex items-center gap-2 text-sm min-w-0">
           <Zap className="h-4 w-4 text-violet-400 flex-shrink-0" />
           <span className="text-slate-300">
             eBay mağazanı bağla ve{" "}
@@ -114,13 +114,13 @@ export function TrialBanner() {
     const isLow = status.daysLeft <= 2;
     return (
       <div
-        className={`border-b px-6 py-2.5 flex items-center justify-between gap-4 ${
+        className={`border-b px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 sm:gap-4 ${
           isLow
             ? "bg-amber-500/10 border-amber-500/20"
             : "bg-blue-500/10 border-blue-500/20"
         }`}
       >
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-2 text-sm min-w-0">
           <Zap
             className={`h-4 w-4 flex-shrink-0 ${isLow ? "text-amber-400" : "text-blue-400"}`}
           />
@@ -154,8 +154,8 @@ export function TrialBanner() {
 
   // Trial doldu
   return (
-    <div className="bg-red-500/10 border-b border-red-500/20 px-6 py-2.5 flex items-center justify-between gap-4">
-      <div className="flex items-center gap-2 text-sm">
+    <div className="bg-red-500/10 border-b border-red-500/20 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 sm:gap-4">
+      <div className="flex items-center gap-2 text-sm min-w-0">
         <AlertTriangle className="h-4 w-4 text-red-400 flex-shrink-0" />
         <span className="text-slate-300">
           <span className="text-red-400 font-semibold">Deneme süreniz doldu.</span>{" "}

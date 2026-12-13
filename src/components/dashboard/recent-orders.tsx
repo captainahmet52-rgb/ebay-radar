@@ -32,7 +32,7 @@ export function RecentOrders({ orders = [] }: RecentOrdersProps) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.3 }}
-      className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-6"
+      className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-4 sm:p-6"
     >
       <h3 className="text-sm font-medium text-slate-400 mb-4">Son Siparişler</h3>
 

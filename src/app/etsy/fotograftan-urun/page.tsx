@@ -137,11 +137,11 @@ export default function PhotoProductPage() {
             {stores.length === 0 ? (
               <Empty text="Önce Mağazalarım sayfasından bir mağaza ekle." />
             ) : (
-              <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-5 mb-8 grid gap-5 md:grid-cols-[220px_1fr]">
+              <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-4 sm:p-5 mb-8 grid gap-5 md:grid-cols-[220px_1fr]">
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="aspect-square rounded-xl border-2 border-dashed border-[#44403c] hover:border-[#f1641e]/60 transition flex items-center justify-center overflow-hidden bg-[#0c0a09]"
+                  className="aspect-square w-full max-w-[16rem] mx-auto md:mx-0 md:max-w-none rounded-xl border-2 border-dashed border-[#44403c] hover:border-[#f1641e]/60 transition flex items-center justify-center overflow-hidden bg-[#0c0a09]"
                 >
                   {preview ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -202,7 +202,7 @@ export default function PhotoProductPage() {
                     type="button"
                     disabled={busy || !file || !price || !configured}
                     onClick={() => void submit(stores)}
-                    className="self-start inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#f1641e] hover:bg-[#d65212] text-white text-sm font-bold transition disabled:opacity-50"
+                    className="w-full sm:w-auto sm:self-start inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-2.5 rounded-lg bg-[#f1641e] hover:bg-[#d65212] text-white text-sm font-bold transition disabled:opacity-50"
                   >
                     {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
                     Ürünü oluştur
@@ -221,7 +221,7 @@ export default function PhotoProductPage() {
                   const st = statusLine(item);
                   const photos = [item.originalUrl, ...item.sceneUrls];
                   return (
-                    <div key={item.id} className="bg-[#1c1917] border border-[#292524] rounded-xl p-4 flex flex-col gap-3">
+                    <div key={item.id} className="bg-[#1c1917] border border-[#292524] rounded-xl p-3.5 sm:p-4 flex flex-col gap-3">
                       <div className="flex gap-2 overflow-x-auto">
                         {photos.map((src) => (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -259,7 +259,7 @@ export default function PhotoProductPage() {
                         <button
                           type="button"
                           onClick={() => void retry(item.id)}
-                          className="self-start inline-flex items-center gap-1.5 text-xs font-bold text-[#ff8a50] border border-[#f1641e]/40 px-3 py-1.5 rounded-lg hover:bg-[#f1641e]/10 transition"
+                          className="self-start inline-flex items-center gap-1.5 text-xs font-bold text-[#ff8a50] border border-[#f1641e]/40 px-3 py-2.5 sm:py-1.5 rounded-lg hover:bg-[#f1641e]/10 transition"
                         >
                           <RotateCcw className="w-3.5 h-3.5" /> Tekrar dene
                         </button>

@@ -46,14 +46,14 @@ export function LossReviewPanel({
         <button
           onClick={() => decide("approve_loss")}
           disabled={Boolean(busy)}
-          className="text-xs font-bold rounded-lg px-3 py-2 text-black bg-amber-400 hover:bg-amber-300 disabled:opacity-50 transition-colors"
+          className="text-xs font-bold rounded-lg px-3 py-2.5 sm:py-2 text-black bg-amber-400 hover:bg-amber-300 disabled:opacity-50 transition-colors"
         >
           {busy === "approve_loss" ? <Loader2 className="h-3.5 w-3.5 animate-spin inline" /> : "Yine de otomatik ver"}
         </button>
         <button
           onClick={() => decide("manual")}
           disabled={Boolean(busy)}
-          className="text-xs font-bold rounded-lg px-3 py-2 text-white bg-white/5 border border-white/10 hover:bg-white/10 disabled:opacity-50 transition-colors"
+          className="text-xs font-bold rounded-lg px-3 py-2.5 sm:py-2 text-white bg-white/5 border border-white/10 hover:bg-white/10 disabled:opacity-50 transition-colors"
         >
           {busy === "manual" ? <Loader2 className="h-3.5 w-3.5 animate-spin inline" /> : "Elle vereceğim"}
         </button>

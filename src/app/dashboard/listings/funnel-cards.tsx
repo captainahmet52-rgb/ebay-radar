@@ -25,14 +25,14 @@ function pct(n: number | null): string {
   return n === null ? "—" : `%${n.toString().replace(".", ",")}`;
 }
 
-function Card({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub?: string }) {
+function Card({ icon, label, value, sub, className = "" }: { icon: React.ReactNode; label: string; value: string; sub?: string; className?: string }) {
   return (
-    <div className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-4 hover:border-violet-500/30 transition-colors">
+    <div className={`bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-4 hover:border-violet-500/30 transition-colors ${className}`}>
       <div className="flex items-center gap-2 text-xs text-slate-400">
         {icon}
         {label}
       </div>
-      <p className="text-2xl font-bold text-white mt-2">{value}</p>
+      <p className="text-xl sm:text-2xl font-bold text-white mt-2">{value}</p>
       {sub && <p className="text-[11px] text-slate-500 mt-1">{sub}</p>}
     </div>
   );
@@ -78,7 +78,7 @@ export function FunnelCards() {
           <Card icon={<MousePointerClick className="h-3.5 w-3.5" />} label="Görüntülenme" value={fmt(t.funnel.views)} sub="ilana tıklama" />
           <Card icon={<ShoppingCart className="h-3.5 w-3.5" />} label="Satış" value={fmt(t.funnel.sales)} sub="tamamlanan işlem" />
           <Card icon={<TrendingUp className="h-3.5 w-3.5" />} label="Tıklama oranı" value={pct(t.funnel.ctrPct)} sub="görüntülenme / gösterim" />
-          <Card icon={<TrendingUp className="h-3.5 w-3.5" />} label="Dönüşüm" value={pct(t.funnel.conversionPct)} sub="satış / görüntülenme" />
+          <Card icon={<TrendingUp className="h-3.5 w-3.5" />} label="Dönüşüm" value={pct(t.funnel.conversionPct)} sub="satış / görüntülenme" className="col-span-2 lg:col-span-1" />
         </div>
       )}
       <p className="text-xs text-slate-500">

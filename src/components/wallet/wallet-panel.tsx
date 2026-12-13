@@ -103,19 +103,19 @@ export function WalletPanel() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Bakiye */}
-        <Card variant="glow" className="p-6 lg:col-span-1">
+        <Card variant="glow" className="p-4 sm:p-6 lg:col-span-1">
           <p className="text-sm text-slate-400">Mevcut bakiye</p>
           {isLoading ? (
             <div className="shimmer h-12 w-40 rounded mt-2" />
           ) : (
-            <p className="text-5xl font-black text-white mt-2 tracking-tight">
+            <p className="text-4xl sm:text-5xl font-black text-white mt-2 tracking-tight">
               ${(data?.balanceUsd ?? 0).toFixed(2)}
             </p>
           )}
         </Card>
 
         {/* Bakiye yükle */}
-        <Card className="p-6 space-y-4 lg:col-span-2">
+        <Card className="p-4 sm:p-6 space-y-4 lg:col-span-2">
           <h3 className="text-lg font-semibold text-white flex items-center gap-2">
             <PlusCircle className="h-5 w-5 text-violet-400" /> Bakiye yükle
           </h3>
@@ -127,7 +127,7 @@ export function WalletPanel() {
                 onaylanınca bakiyen anında eklenir.
               </p>
               <div className="flex flex-wrap items-center gap-3">
-                <Button type="button" variant="secondary" size="sm" onClick={openSupportChat}>
+                <Button type="button" variant="secondary" size="sm" className="min-h-10 sm:min-h-0" onClick={openSupportChat}>
                   <LifeBuoy className="h-4 w-4" /> Destekle iletişime geç
                 </Button>
                 <a
@@ -141,14 +141,14 @@ export function WalletPanel() {
           )}
 
           <form onSubmit={startTopUp} className="space-y-4">
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
               {PRESETS.map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => setAmount(String(p))}
                   className={cn(
-                    "px-4 py-2 rounded-xl text-sm font-semibold border transition-colors",
+                    "px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl text-sm font-semibold border transition-colors",
                     Number(amount) === p
                       ? "bg-violet-600/30 border-violet-500/60 text-white"
                       : "bg-slate-800/60 border-slate-700/50 text-slate-300 hover:text-white hover:border-slate-600"
@@ -183,7 +183,7 @@ export function WalletPanel() {
               <p className={cn("text-sm", msg.ok ? "text-emerald-400" : "text-red-400")}>{msg.text}</p>
             )}
 
-            <Button type="submit" loading={busy} disabled={busy || providerMissing}>
+            <Button type="submit" loading={busy} disabled={busy || providerMissing} className="w-full sm:w-auto min-h-11 sm:min-h-0">
               Bakiye yükle
             </Button>
           </form>
@@ -191,7 +191,7 @@ export function WalletPanel() {
       </div>
 
       {/* Hareketler */}
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <div className="flex items-center justify-between gap-3 mb-4">
           <h3 className="text-lg font-semibold text-white flex items-center gap-2">
             <History className="h-5 w-5 text-violet-400" /> Hareketler
@@ -216,7 +216,27 @@ export function WalletPanel() {
         ) : txs.length === 0 ? (
           <p className="text-sm text-slate-500 py-6 text-center">Henüz cüzdan hareketi yok.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="sm:hidden divide-y divide-slate-800/60">
+            {visibleTxs.map((t) => (
+              <li key={t.id} className="py-3 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm text-slate-200">{transactionTypeLabel(t.type, t.amountUsd)}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">{formatDate(t.createdAt)}</p>
+                  {t.note && <p className="text-xs text-slate-400 mt-1 break-words">{t.note}</p>}
+                </div>
+                <span
+                  className={cn(
+                    "text-sm font-semibold whitespace-nowrap",
+                    t.amountUsd < 0 ? "text-red-400" : "text-emerald-400"
+                  )}
+                >
+                  {formatSigned(t.amountUsd)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-slate-500 border-b border-slate-700/50">
@@ -247,6 +267,7 @@ export function WalletPanel() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
     </section>

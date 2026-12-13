@@ -38,10 +38,10 @@ export default async function PricingPage({
   const daysLeft = trialDaysLeft(user?.trialEndsAt ?? null);
 
   return (
-    <div className="max-w-6xl mx-auto py-4 space-y-10">
+    <div className="max-w-6xl mx-auto py-2 sm:py-4 space-y-8 sm:space-y-10">
       {/* Header */}
       <div className="text-center space-y-3">
-        <h1 className="text-3xl font-bold text-white">Planınızı Seçin</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-white">Planınızı Seçin</h1>
         {onTrial ? (
           <p className="text-amber-400 font-medium">
             <Zap className="inline h-4 w-4 mr-1" />
@@ -145,7 +145,7 @@ export default async function PricingPage({
 
       {/* Trial info */}
       {!hasPaid && (
-        <div className="rounded-2xl border border-violet-500/20 bg-violet-500/5 p-6 text-center space-y-2">
+        <div className="rounded-2xl border border-violet-500/20 bg-violet-500/5 p-4 sm:p-6 text-center space-y-2">
           <Zap className="h-6 w-6 text-violet-400 mx-auto" />
           <h3 className="text-white font-semibold">7 Günlük Ücretsiz Deneme</h3>
           <p className="text-slate-400 text-sm max-w-md mx-auto">

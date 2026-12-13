@@ -131,7 +131,7 @@ export default function StoresPage() {
   return (
     <div className="space-y-6">
       {/* Başlık */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white flex items-center gap-2">
             <Store className="h-6 w-6 text-violet-400" /> Mağazalarım
@@ -140,7 +140,7 @@ export default function StoresPage() {
             eBay mağazalarını bağla, aktifleştir ve yönet.
           </p>
         </div>
-        <Button onClick={connectStore} loading={connecting}>
+        <Button onClick={connectStore} loading={connecting} className="w-full sm:w-auto min-h-11 sm:min-h-0">
           <Plus className="h-4 w-4" /> Mağaza Ekle
         </Button>
       </div>
@@ -154,7 +154,7 @@ export default function StoresPage() {
 
       {/* Durum özeti */}
       <Card className="p-4 flex flex-wrap items-center gap-4 justify-between">
-        <div className="flex items-center gap-4 text-sm">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
           <span className="flex items-center gap-1.5 text-emerald-400">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Aktif: {counts.active}
           </span>
@@ -174,7 +174,7 @@ export default function StoresPage() {
       {isLoading ? (
         <p className="text-slate-400 text-sm">Yükleniyor…</p>
       ) : accounts.length === 0 ? (
-        <Card className="p-10 text-center">
+        <Card className="p-6 sm:p-10 text-center">
           <Store className="h-10 w-10 text-slate-600 mx-auto mb-3" />
           <p className="text-slate-300 font-medium">Henüz mağaza yok</p>
           <p className="text-sm text-slate-500 mt-1 mb-4">eBay mağazanı bağlayarak başla.</p>
@@ -192,21 +192,21 @@ export default function StoresPage() {
                   const daysLeft = trialDaysLeft(a.trialEndsAt ? new Date(a.trialEndsAt) : null);
                   return (
                     <>
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <p className="font-semibold text-white">{a.ebayUserId}</p>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-white break-all">{a.ebayUserId}</p>
                           <p className="text-xs text-slate-400 mt-0.5">{marketLabel(a.marketplace)}</p>
                         </div>
                         {state === "active" ? (
-                          <span className="text-xs font-medium px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center gap-1">
+                          <span className="text-xs font-medium px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center gap-1 flex-shrink-0">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Aktif
                           </span>
                         ) : state === "trial" ? (
-                          <span className="text-xs font-medium px-2 py-1 rounded-full bg-blue-500/15 text-blue-400 flex items-center gap-1">
+                          <span className="text-xs font-medium px-2 py-1 rounded-full bg-blue-500/15 text-blue-400 flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
                             <Clock className="h-3 w-3" /> Deneme — {daysLeft} gün
                           </span>
                         ) : (
-                          <span className="text-xs font-medium px-2 py-1 rounded-full bg-red-500/15 text-red-400 flex items-center gap-1">
+                          <span className="text-xs font-medium px-2 py-1 rounded-full bg-red-500/15 text-red-400 flex items-center gap-1 flex-shrink-0">
                             <Snowflake className="h-3 w-3" /> Donduruldu
                           </span>
                         )}
@@ -242,23 +242,23 @@ export default function StoresPage() {
 
                       <div className="flex flex-wrap gap-2 pt-1">
                         {state === "frozen" ? (
-                          <Button size="sm" onClick={() => goToCheckout(a.id)}>
+                          <Button size="sm" className="min-h-10 sm:min-h-0" onClick={() => goToCheckout(a.id)}>
                             <Crown className="h-3.5 w-3.5" /> Paket Al
                           </Button>
                         ) : (
                           <>
                             <Link href="/dashboard/products">
-                              <Button size="sm">
+                              <Button size="sm" className="min-h-10 sm:min-h-0">
                                 <Upload className="h-3.5 w-3.5" /> Ürün Yükle
                               </Button>
                             </Link>
-                            <Button size="sm" variant="ghost" onClick={() => deactivate(a.id)} loading={busyId === a.id}>
+                            <Button size="sm" variant="ghost" className="min-h-10 sm:min-h-0" onClick={() => deactivate(a.id)} loading={busyId === a.id}>
                               <Power className="h-3.5 w-3.5" /> Pasifleştir
                             </Button>
                           </>
                         )}
                         <Button size="sm" variant="ghost" onClick={() => remove(a.id)} loading={busyId === a.id}
-                          className="text-red-400 hover:bg-red-500/10 ml-auto">
+                          className="min-h-10 sm:min-h-0 text-red-400 hover:bg-red-500/10 ml-auto">
                           <Trash2 className="h-3.5 w-3.5" /> Kaldır
                         </Button>
                       </div>

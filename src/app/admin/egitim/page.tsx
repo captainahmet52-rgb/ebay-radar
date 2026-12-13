@@ -96,10 +96,10 @@ export default function AdminTrainingPage() {
       {msg && <p className="text-xs text-red-400 mb-2">{msg}</p>}
       <div className="grid gap-2">
         {(data?.items ?? []).map((v) => (
-          <div key={v.id} className={`flex items-center gap-3 rounded-lg border border-slate-800 p-2 ${v.active ? "" : "opacity-50"}`}>
+          <div key={v.id} className={`flex flex-wrap items-center gap-2 sm:gap-3 rounded-lg border border-slate-800 p-2 ${v.active ? "" : "opacity-50"}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={youtubeThumbUrl(v.youtubeId)} alt="" className="w-28 aspect-video object-cover rounded" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-40">
               <p className="text-sm font-semibold truncate">{v.title}</p>
               <p className="text-xs text-slate-500">{label(v.platform)} · sıra {v.sortOrder}</p>
             </div>
@@ -113,7 +113,7 @@ export default function AdminTrainingPage() {
               className={`${input} w-16`}
               title="Sıra"
             />
-            <button onClick={() => void patch(v.id, { active: !v.active })} className="text-xs px-2 py-1 rounded border border-slate-700">
+            <button onClick={() => void patch(v.id, { active: !v.active })} className="text-xs px-2.5 py-2 sm:py-1 rounded border border-slate-700">
               {v.active ? "Yayında" : "Gizli"}
             </button>
             <button onClick={() => void remove(v)} className="text-xs text-slate-400 hover:text-red-400">Sil</button>

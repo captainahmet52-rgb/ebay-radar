@@ -59,7 +59,7 @@ export function ExtensionKeyCard({ showGuideLink = true }: { showGuideLink?: boo
   }
 
   return (
-    <div className="bg-[#1c1917] border border-[#f1641e]/30 rounded-xl p-5 mb-6">
+    <div className="bg-[#1c1917] border border-[#f1641e]/30 rounded-xl p-4 sm:p-5 mb-6">
       <div className="flex items-center gap-2 mb-1">
         <KeyRound className="w-4 h-4 text-[#f1641e]" />
         <h3 className="text-sm font-bold text-[#f5f5f4]">Eklenti anahtarı</h3>
@@ -77,9 +77,9 @@ export function ExtensionKeyCard({ showGuideLink = true }: { showGuideLink?: boo
 
       {fresh && (
         <div className="bg-[#0c0a09] border border-green-500/30 rounded-lg p-3 mb-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <span className="font-mono text-sm text-green-300 break-all">{fresh}</span>
-            <button onClick={copy} className="shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#44403c] text-[#a8a29e] hover:text-white flex items-center gap-1">
+            <button onClick={copy} className="shrink-0 self-start px-2.5 py-2 sm:py-1 rounded-lg text-xs font-semibold border border-[#44403c] text-[#a8a29e] hover:text-white flex items-center gap-1">
               {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
               {copied ? "Kopyalandı" : "Kopyala"}
             </button>
@@ -91,7 +91,7 @@ export function ExtensionKeyCard({ showGuideLink = true }: { showGuideLink?: boo
       {info === undefined && !error && <p className="text-xs text-[#78716c]">Yükleniyor…</p>}
       {info && !fresh && (
         <p className="text-xs text-[#a8a29e] mb-3">
-          Aktif anahtar: <span className="font-mono text-[#d6d3d1]">lak_…{info.keyHint}</span> · son kullanım: {fmt(info.lastUsedAt)}
+          Aktif anahtar: <span className="font-mono text-[#d6d3d1] break-all">lak_…{info.keyHint}</span> · son kullanım: {fmt(info.lastUsedAt)}
         </p>
       )}
       {error && <p className="text-xs text-red-400 mb-3">{error}</p>}
@@ -100,7 +100,7 @@ export function ExtensionKeyCard({ showGuideLink = true }: { showGuideLink?: boo
         <button
           onClick={() => void generate()}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg bg-[#f1641e] text-[#0c0a09] hover:opacity-90 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2.5 sm:py-2 rounded-lg bg-[#f1641e] text-[#0c0a09] hover:opacity-90 disabled:opacity-50"
         >
           {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : info ? <RefreshCw className="w-3.5 h-3.5" /> : <KeyRound className="w-3.5 h-3.5" />}
           {info ? "Yeni anahtar üret" : "Anahtar oluştur"}

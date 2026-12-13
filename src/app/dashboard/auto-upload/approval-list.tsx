@@ -105,10 +105,10 @@ export function ApprovalList() {
             <button className="text-xs text-violet-300 hover:text-violet-200" onClick={selectPage}>
               İlk {Math.min(MAX_APPROVAL_BATCH, items.length)} tanesini seç
             </button>
-            <Button size="sm" onClick={() => act("approve")} loading={busy} disabled={busy || selected.size === 0}>
+            <Button size="sm" className="min-h-10 sm:min-h-0" onClick={() => act("approve")} loading={busy} disabled={busy || selected.size === 0}>
               <CheckCheck className="h-3.5 w-3.5" /> Onayla ({selected.size})
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => act("reject")} disabled={busy || selected.size === 0}>
+            <Button size="sm" variant="ghost" className="min-h-10 sm:min-h-0" onClick={() => act("reject")} disabled={busy || selected.size === 0}>
               <X className="h-3.5 w-3.5" /> Reddet
             </Button>
           </div>
@@ -120,7 +120,7 @@ export function ApprovalList() {
 
         <div className="max-h-96 overflow-y-auto divide-y divide-slate-800/60">
           {items.map((i) => (
-            <label key={i.id} className="flex items-center gap-3 py-2 cursor-pointer hover:bg-slate-800/20">
+            <label key={i.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1 py-2 cursor-pointer hover:bg-slate-800/20">
               <input type="checkbox" className="accent-violet-500" checked={selected.has(i.id)} onChange={() => toggle(i.id)} />
               {i.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -128,11 +128,11 @@ export function ApprovalList() {
               ) : (
                 <div className="h-10 w-10 rounded-lg bg-slate-700/50" />
               )}
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-[calc(100%-6.5rem)] sm:basis-0">
                 <p className="text-sm text-slate-100 truncate">{i.title ?? "Başlık yok"}</p>
                 <p className="text-xs text-slate-400 font-mono">{i.asin}</p>
               </div>
-              <div className="text-right text-xs shrink-0">
+              <div className="text-xs shrink-0 w-full sm:w-auto flex gap-3 sm:block pl-[4.5rem] sm:pl-0 sm:text-right">
                 <p className="text-slate-400">Maliyet {money(i.cost)}</p>
                 <p className="text-emerald-400 font-medium">eBay {money(i.ebayPrice)}</p>
               </div>

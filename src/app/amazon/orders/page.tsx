@@ -89,7 +89,7 @@ export default function AmazonOrdersPage() {
         <Card pad="p-4">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: `${AMZ_ACCENT}1f`, border: `1px solid ${AMZ_ACCENT}33` }}>
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${AMZ_ACCENT}1f`, border: `1px solid ${AMZ_ACCENT}33` }}>
                 <Wallet className="h-5 w-5" style={{ color: AMZ_ACCENT }} />
               </div>
               <div>
@@ -97,7 +97,7 @@ export default function AmazonOrdersPage() {
                 <p className="text-2xl font-black">${(data?.balanceUsd ?? 0).toFixed(2)}</p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <p className="text-xs text-slate-500">
                 Her çevirme: <b style={{ color: AMZ_ACCENT }}>${fee.toFixed(2)}</b>
               </p>
@@ -123,9 +123,9 @@ export default function AmazonOrdersPage() {
             <motion.div key={o.id} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }}
               transition={{ delay: Math.min(i * 0.04, 0.4) }}>
             <Card pad="p-4">
-              <div className="flex items-start justify-between gap-4 flex-wrap">
+              <div className="flex items-start justify-between gap-3 sm:gap-4 flex-wrap">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold">#{o.amazonOrderId}</p>
+                  <p className="text-sm font-semibold break-all">#{o.amazonOrderId}</p>
                   <p className="text-xs text-slate-400 mt-0.5">
                     {o.market.toUpperCase()} · {o.qty} adet
                     {o.soldPrice != null ? ` · ${o.soldPrice.toFixed(2)}` : ""} · {o.status}
@@ -134,11 +134,11 @@ export default function AmazonOrdersPage() {
 
                 {/* Geçerli numara hazırsa göster */}
                 {o.validTrackingNo ? (
-                  <div className="text-right">
+                  <div className="sm:text-right min-w-0 max-w-full">
                     <p className="text-[11px] text-slate-400">Geçerli takip ({o.validCarrierCode})</p>
                     <button
                       onClick={() => navigator.clipboard?.writeText(o.validTrackingNo!)}
-                      className="inline-flex items-center gap-1.5 text-sm font-bold"
+                      className="inline-flex items-center gap-1.5 text-sm font-bold break-all text-left py-1"
                       style={{ color: AMZ_ACCENT }}
                     >
                       {o.validTrackingNo} <Copy className="h-3.5 w-3.5" />
@@ -146,17 +146,17 @@ export default function AmazonOrdersPage() {
                     <p className="text-[11px] text-slate-500 mt-0.5">Bu numarayı Amazon’a gir</p>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 flex-wrap justify-end">
+                  <div className="flex items-center gap-2 flex-wrap sm:justify-end w-full sm:w-auto">
                     <input
                       placeholder="AliExpress takip no"
                       defaultValue={o.aliTrackingNo ?? ""}
                       onChange={(e) => setDrafts((d) => ({ ...d, [o.id]: e.target.value }))}
-                      className="w-44 rounded-lg bg-white/5 border border-white/10 px-3 py-1.5 text-sm text-white focus:outline-none focus:border-emerald-500/50"
+                      className="w-full sm:w-44 rounded-lg bg-white/5 border border-white/10 px-3 py-2.5 sm:py-1.5 text-sm text-white focus:outline-none focus:border-emerald-500/50"
                     />
                     <button
                       onClick={() => saveAli(o.id)}
                       disabled={busy === o.id}
-                      className="rounded-lg px-3 py-1.5 text-sm border border-white/10 text-white hover:border-emerald-500/40 disabled:opacity-50"
+                      className="rounded-lg px-3 py-2.5 sm:py-1.5 text-sm border border-white/10 text-white hover:border-emerald-500/40 disabled:opacity-50"
                     >
                       Kaydet
                     </button>
@@ -164,7 +164,7 @@ export default function AmazonOrdersPage() {
                       onClick={() => convert(o.id)}
                       disabled={busy === o.id || !o.aliTrackingNo}
                       title={!o.aliTrackingNo ? "Önce AliExpress numarasını kaydet" : `Çevir ($${fee.toFixed(2)})`}
-                      className="rounded-lg px-4 py-1.5 text-sm font-semibold text-black disabled:opacity-50"
+                      className="rounded-lg px-4 py-2.5 sm:py-1.5 text-sm font-semibold text-black disabled:opacity-50"
                       style={{ background: AMZ_ACCENT }}
                     >
                       {busy === o.id ? "..." : `Oluştur ($${fee.toFixed(2)})`}

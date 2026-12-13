@@ -132,12 +132,12 @@ export default function AdminUserStoresPage() {
         müşteriler için buradan paket ata). Süre dolunca mağaza otomatik dondurulur.
       </p>
 
-      <div className="flex items-center gap-3 mb-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="E-posta veya eBay kullanıcı adı ara…"
-          className="flex-1 bg-slate-800 border border-slate-700/50 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50"
+          className="flex-1 min-w-[12rem] bg-slate-800 border border-slate-700/50 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50"
         />
         <span className="text-sm text-slate-400">
           Aktif: <span className="text-emerald-400 font-bold">{activeCount}</span> / {stores.length}

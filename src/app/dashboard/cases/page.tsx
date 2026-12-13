@@ -105,7 +105,7 @@ export default function CasesPage() {
         </span>
       </Card>
 
-      <div className="flex gap-2">
+      <div className="grid grid-cols-2 sm:flex gap-2">
         {(["open", "closed"] as const).map((t) => (
           <button
             key={t}
@@ -114,7 +114,7 @@ export default function CasesPage() {
               setSize(1);
             }}
             className={cn(
-              "px-4 py-2 rounded-xl text-sm font-medium border transition-colors",
+              "px-4 py-2.5 sm:py-2 rounded-xl text-sm font-medium border transition-colors",
               tab === t
                 ? "bg-violet-600/20 border-violet-500/40 text-violet-200"
                 : "border-slate-700/50 text-slate-400 hover:text-white hover:bg-white/5"
@@ -147,7 +147,7 @@ export default function CasesPage() {
           ))}
         </div>
       ) : items.length === 0 ? (
-        <Card className="p-10 text-center">
+        <Card className="p-6 sm:p-10 text-center">
           <LifeBuoy className="h-10 w-10 text-slate-600 mx-auto mb-3" />
           <p className="text-slate-300 font-medium">{tab === "open" ? "Açık talep yok" : "Kapalı talep yok"}</p>
           <p className="text-sm text-slate-500 mt-1">
@@ -188,7 +188,7 @@ function CaseCard({ item: c, now }: { item: CaseItem; now: Date }) {
               <span className="text-xs text-slate-500">· {c.store}</span>
             </div>
             <p className="text-sm text-white">
-              Ürün <span className="font-mono text-slate-300">{c.itemId ?? "?"}</span>
+              Ürün <span className="font-mono text-slate-300 break-all">{c.itemId ?? "?"}</span>
               {c.orderId && (
                 <>
                   {" "}
@@ -208,7 +208,7 @@ function CaseCard({ item: c, now }: { item: CaseItem; now: Date }) {
               {c.closedAt && <> · Kapandı: {formatDate(c.closedAt)}</>}
             </p>
           </div>
-          <div className="flex flex-col items-end gap-2">
+          <div className="flex flex-row flex-wrap items-center gap-2 w-full sm:w-auto sm:flex-col sm:items-end">
             {cd && (
               <span
                 className={cn(
@@ -220,7 +220,7 @@ function CaseCard({ item: c, now }: { item: CaseItem; now: Date }) {
               </span>
             )}
             <a href={c.ebayUrl} target="_blank" rel="noopener noreferrer">
-              <Button size="sm" variant="ghost">
+              <Button size="sm" variant="ghost" className="min-h-10 sm:min-h-0">
                 <ExternalLink className="h-3.5 w-3.5" /> eBay&apos;de aç
               </Button>
             </a>

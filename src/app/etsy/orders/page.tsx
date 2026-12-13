@@ -92,7 +92,7 @@ function ExtensionBar({ items }: { items: ExtensionInfo[] }) {
         <span
           key={e.etsyStoreId}
           className={cn(
-            "inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border",
+            "inline-flex items-center gap-1.5 max-w-full text-xs px-3 py-1.5 rounded-full border",
             e.online ? "text-green-400 border-green-400/30 bg-green-400/10" : "text-red-400 border-red-400/30 bg-red-400/10"
           )}
         >
@@ -110,14 +110,14 @@ function OrderCard({ o, onOpen, onLabelRetry }: { o: Order; onOpen: () => void; 
   const s = o.supplier;
   const canStart = !s || s.status === "cancelled";
   return (
-    <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-4 flex gap-4">
+    <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-3.5 sm:p-4 flex flex-wrap sm:flex-nowrap gap-3 sm:gap-4">
       {o.productImage ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={o.productImage} alt="" className="w-20 h-20 rounded-lg object-cover border border-[#292524] shrink-0" />
+        <img src={o.productImage} alt="" className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg object-cover border border-[#292524] shrink-0" />
       ) : (
-        <div className="w-20 h-20 rounded-lg bg-[#0c0a09] border border-[#292524] shrink-0" />
+        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg bg-[#0c0a09] border border-[#292524] shrink-0" />
       )}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 w-[calc(100%-4.75rem)] sm:w-auto sm:flex-1">
         <div className="flex flex-wrap items-center gap-2 mb-1">
           <span className={cn("text-[11px] font-bold px-2 py-0.5 rounded-full border", stage.cls)}>{stage.label}</span>
           <span className="text-xs text-stone-500">#{o.receiptId} · {o.storeName ?? "Mağaza"} · {o.orderedAt ? ago(o.orderedAt) : ago(o.createdAt)}</span>
@@ -132,9 +132,9 @@ function OrderCard({ o, onOpen, onLabelRetry }: { o: Order; onOpen: () => void; 
         )}
         {s?.trackingNumber && (
           <div className="mt-2 rounded-lg border border-sky-400/30 bg-sky-400/5 p-2.5">
-            <div className="flex items-center gap-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-stone-400 text-xs">Takip no:</span>
-              <b className="font-mono">{s.trackingNumber}</b>
+              <b className="font-mono break-all">{s.trackingNumber}</b>
               <button onClick={() => void navigator.clipboard.writeText(s.trackingNumber ?? "")} className="text-stone-500 hover:text-white" title="Kopyala">
                 <Copy className="w-3.5 h-3.5" />
               </button>
@@ -147,14 +147,14 @@ function OrderCard({ o, onOpen, onLabelRetry }: { o: Order; onOpen: () => void; 
           <p className="text-xs text-amber-400 mt-1">Etiket bekleniyor — yönetici kontrol ediyor, paran güvende.</p>
         )}
       </div>
-      <div className="flex flex-col items-end gap-2 shrink-0">
+      <div className="flex flex-row flex-wrap items-center sm:flex-col sm:items-end gap-2 w-full sm:w-auto sm:shrink-0">
         {canStart && (
-          <button onClick={onOpen} disabled={o.addressMissing.length > 0} className="text-xs font-bold px-3 py-2 rounded-lg bg-[#f1641e] hover:bg-[#d65212] text-white disabled:opacity-40">
+          <button onClick={onOpen} disabled={o.addressMissing.length > 0} className="text-xs font-bold px-3 py-2.5 sm:py-2 rounded-lg bg-[#f1641e] hover:bg-[#d65212] text-white disabled:opacity-40">
             Tedarikçiye gönder
           </button>
         )}
         {s?.status === "label_ready" && (
-          <button onClick={onOpen} className="text-xs font-bold px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white">
+          <button onClick={onOpen} className="text-xs font-bold px-3 py-2.5 sm:py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white">
             Tedarikçi ücretini öde
           </button>
         )}
@@ -224,16 +224,16 @@ export default function EtsyOrdersPage() {
               <button
                 key={k}
                 onClick={() => setStage(k)}
-                className={cn("text-xs px-3 py-1.5 rounded-full border", stage === k ? "border-[#f1641e] text-[#ff8a50] bg-[#f1641e]/10" : "border-[#292524] text-stone-400")}
+                className={cn("text-xs px-3 py-2 sm:py-1.5 rounded-full border", stage === k ? "border-[#f1641e] text-[#ff8a50] bg-[#f1641e]/10" : "border-[#292524] text-stone-400")}
               >
                 {label}
               </button>
             ))}
-            <div className="relative ml-auto">
+            <div className="relative w-full sm:w-auto sm:ml-auto flex-1 sm:flex-none min-w-[12rem]">
               <Search className="w-4 h-4 absolute left-3 top-2.5 text-stone-500" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Sipariş no, ürün, mağaza…" className="pl-9 pr-3 py-2 bg-[#0c0a09] border border-[#292524] rounded-lg text-sm" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Sipariş no, ürün, mağaza…" className="w-full pl-9 pr-3 py-2 bg-[#0c0a09] border border-[#292524] rounded-lg text-sm" />
             </div>
-            <button onClick={() => void load()} className="p-2 rounded-lg border border-[#292524] text-stone-400 hover:text-white" title="Yenile">
+            <button onClick={() => void load()} className="p-2.5 sm:p-2 rounded-lg border border-[#292524] text-stone-400 hover:text-white" title="Yenile">
               <RefreshCw className="w-4 h-4" />
             </button>
           </div>

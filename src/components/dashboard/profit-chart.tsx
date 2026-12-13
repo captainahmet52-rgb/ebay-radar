@@ -43,9 +43,9 @@ export function ProfitChart({ data }: ProfitChartProps) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.2 }}
-      className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-6"
+      className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-4 sm:p-6"
     >
-      <div className="flex items-start justify-between mb-6">
+      <div className="flex items-start justify-between gap-2 mb-4 sm:mb-6">
         <div>
           <h3 className="text-sm font-medium text-slate-400">30 Günlük Kâr</h3>
           <p className="text-2xl font-bold text-white mt-1">

@@ -95,14 +95,14 @@ export default function AmazonStoresPage() {
           </span>
           <a
             href="/api/amazon/connect?region=na"
-            className="rounded-lg px-4 py-2 text-sm font-semibold text-black"
+            className="rounded-lg px-4 py-2.5 sm:py-2 text-sm font-semibold text-black"
             style={{ background: AMZ_ACCENT }}
           >
             🇺🇸 Amazon US
           </a>
           <a
             href="/api/amazon/connect?region=eu"
-            className="rounded-lg px-4 py-2 text-sm font-semibold border border-white/10 text-white hover:border-emerald-500/40"
+            className="rounded-lg px-4 py-2.5 sm:py-2 text-sm font-semibold border border-white/10 text-white hover:border-emerald-500/40"
           >
             🇬🇧🇦🇪🇸🇦 Amazon UK / BAE / Suudi
           </a>
@@ -116,8 +116,8 @@ export default function AmazonStoresPage() {
       {/* Durum özeti */}
       {accounts && accounts.length > 0 && (
         <Card pad="p-4">
-          <div className="flex flex-wrap items-center gap-4 justify-between">
-            <div className="flex items-center gap-4 text-sm">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 justify-between">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <span className="flex items-center gap-1.5 text-emerald-400">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Aktif: {counts.active}
               </span>
@@ -154,15 +154,15 @@ export default function AmazonStoresPage() {
               <motion.div key={a.id} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: Math.min(i * 0.05, 0.4) }} whileHover={{ x: 3 }}>
               <Card pad="p-4">
-                <div className="flex items-center justify-between gap-4 flex-wrap">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center"
+                <div className="flex items-center justify-between gap-3 sm:gap-4 flex-wrap">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
                       style={{ background: `${AMZ_ACCENT}1f`, border: `1px solid ${AMZ_ACCENT}33` }}>
                       <Store className="h-5 w-5" style={{ color: AMZ_ACCENT }} />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-semibold">{MARKET_LABELS[a.market] ?? a.market}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">
+                      <p className="text-xs text-slate-400 mt-0.5 break-all">
                         Satıcı: {a.sellerId} · {a._count.listings}/{a.productLimit} listeleme
                       </p>
                     </div>
@@ -185,19 +185,19 @@ export default function AmazonStoresPage() {
 
                     {state === "frozen" ? (
                       <button onClick={() => goToCheckout(a.id)}
-                        className="rounded-lg px-3 py-1.5 text-xs font-semibold text-black flex items-center gap-1"
+                        className="rounded-lg px-3 py-2.5 sm:py-1.5 text-xs font-semibold text-black flex items-center gap-1"
                         style={{ background: AMZ_ACCENT }}>
                         <Crown className="h-3.5 w-3.5" /> Paket Al
                       </button>
                     ) : (
                       <button onClick={() => deactivate(a.id)} disabled={busyId === a.id}
-                        className="p-2 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 transition-colors disabled:opacity-50"
+                        className="p-2.5 sm:p-2 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 transition-colors disabled:opacity-50"
                         title="Pasifleştir">
                         <Power className="h-4 w-4" />
                       </button>
                     )}
                     <button onClick={() => disconnect(a.id)} disabled={busyId === a.id}
-                      className="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
+                      className="p-2.5 sm:p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
                       title="Bağlantıyı kes">
                       <Trash2 className="h-4 w-4" />
                     </button>

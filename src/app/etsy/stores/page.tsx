@@ -73,14 +73,14 @@ export default function EtsyStoresPage() {
           )}
 
           <button
-            className="bg-gradient-to-r from-[#f1641e] to-[#d65212] text-[#0c0a09] px-5 py-2.5 rounded-xl text-sm font-bold mb-5 hover:opacity-90 transition"
+            className="bg-gradient-to-r from-[#f1641e] to-[#d65212] text-[#0c0a09] px-5 py-3 sm:py-2.5 rounded-xl text-sm font-bold mb-5 hover:opacity-90 transition"
             onClick={() => setShowForm((v) => !v)}
           >
             {showForm ? "✕ Kapat" : "+ Mağaza Ekle"}
           </button>
 
           {showForm && (
-            <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-5 mb-5">
+            <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-4 sm:p-5 mb-5">
               <h3 className="text-sm font-bold text-[#f5f5f4] mb-4">Yeni Mağaza Ekle</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
@@ -140,7 +140,7 @@ export default function EtsyStoresPage() {
                 </div>
               </div>
               <button
-                className="bg-gradient-to-r from-[#f1641e] to-[#d65212] text-[#0c0a09] px-5 py-2.5 rounded-xl text-sm font-bold mt-4 hover:opacity-90 transition disabled:opacity-50"
+                className="bg-gradient-to-r from-[#f1641e] to-[#d65212] text-[#0c0a09] px-5 py-3 sm:py-2.5 rounded-xl text-sm font-bold mt-4 hover:opacity-90 transition disabled:opacity-50 w-full sm:w-auto"
                 onClick={handleSave}
                 disabled={saving}
               >
@@ -234,19 +234,19 @@ function StoreCard({
   const icon = findCatalogCategory(store.category ?? "")?.icon ?? "🛍️";
 
   return (
-    <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-5">
-      <div className="flex justify-between items-center mb-3">
-        <h3 className="text-lg font-bold text-[#f5f5f4] flex items-center gap-2">
+    <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-4 sm:p-5">
+      <div className="flex justify-between items-center gap-2 mb-3">
+        <h3 className="text-lg font-bold text-[#f5f5f4] flex items-center gap-2 min-w-0 break-words">
           <span>{icon}</span> {store.name}
         </h3>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${statusColors[store.status] ?? statusColors.active}`}>
             {store.status === "active" ? "Aktif" : store.status === "paused" ? "Durduruldu" : "Pasif"}
           </span>
           <button
             onClick={remove}
             disabled={busy}
-            className="p-1.5 rounded-lg text-xs border text-red-400 border-red-400/30 hover:bg-red-400/10 transition disabled:opacity-50"
+            className="p-2.5 sm:p-1.5 rounded-lg text-xs border text-red-400 border-red-400/30 hover:bg-red-400/10 transition disabled:opacity-50"
             title="Mağazayı Sil"
           >
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
@@ -263,10 +263,10 @@ function StoreCard({
         <div className="bg-[#0c0a09] border border-[#f1641e]/20 rounded-xl p-3 mb-3">
           <div className="text-[10px] font-semibold text-[#78716c] uppercase tracking-wider mb-1">Client ID</div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-lg font-black font-mono text-[#f1641e] tracking-widest">{store.client_id}</span>
+            <span className="text-base sm:text-lg font-black font-mono text-[#f1641e] tracking-widest break-all">{store.client_id}</span>
             <button
               onClick={copyClientId}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition flex items-center gap-1 ${
+              className={`px-2.5 py-2 sm:py-1 flex-shrink-0 rounded-lg text-xs font-semibold border transition flex items-center gap-1 ${
                 copied ? "text-green-400 border-green-400/30 bg-green-400/10" : "text-[#a8a29e] border-[#44403c] hover:text-[#f1641e] hover:border-[#f1641e]/30"
               }`}
             >
@@ -289,7 +289,7 @@ function StoreCard({
         <button
           onClick={toggleStatus}
           disabled={busy}
-          className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-[#292524] text-[#a8a29e] hover:text-[#d6d3d1] hover:border-[#44403c] transition disabled:opacity-50"
+          className="text-xs font-semibold px-3 py-2.5 sm:py-1.5 rounded-lg border border-[#292524] text-[#a8a29e] hover:text-[#d6d3d1] hover:border-[#44403c] transition disabled:opacity-50"
         >
           {isActive ? "Durdur" : "Başlat"}
         </button>

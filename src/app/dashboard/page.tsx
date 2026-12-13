@@ -15,7 +15,7 @@ const ProfitChart = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-6 h-[340px] animate-pulse" />
+      <div className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-6 h-[260px] sm:h-[340px] animate-pulse" />
     ),
   }
 );
@@ -34,7 +34,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Title + Quick actions */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <motion.h1
             initial={{ opacity: 0, y: -10 }}
@@ -55,16 +55,16 @@ export default function DashboardPage() {
         <motion.div
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
-          className="flex items-center gap-3"
+          className="grid grid-cols-2 gap-3 sm:flex sm:items-center"
         >
-          <Link href="/dashboard/products">
-            <Button size="sm">
+          <Link href="/dashboard/products" className="block">
+            <Button size="sm" className="w-full min-h-10 sm:w-auto sm:min-h-0">
               <Plus className="h-4 w-4" />
               Ürün Ekle
             </Button>
           </Link>
-          <Link href="/dashboard/stores">
-            <Button variant="ghost" size="sm">
+          <Link href="/dashboard/stores" className="block">
+            <Button variant="ghost" size="sm" className="w-full min-h-10 sm:w-auto sm:min-h-0">
               <Zap className="h-4 w-4" />
               eBay Bağla
             </Button>
@@ -130,7 +130,7 @@ export default function DashboardPage() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5 }}
-        className="grid grid-cols-3 gap-4"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4"
       >
         {[
           { label: "Başarı Oranı", value: `%${stats?.successRate ?? 0}`, color: "text-emerald-400" },

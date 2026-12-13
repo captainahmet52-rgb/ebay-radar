@@ -208,10 +208,10 @@ function AccountMetaCard({ account, metaConfigured }: { account: AccountRow; met
   }
 
   return (
-    <Card pad="p-6">
-      <div className="flex items-center justify-between mb-4">
-        <p className="font-bold flex items-center gap-2">
-          <Megaphone className="h-4 w-4" style={{ color: SHOPIFY_ACCENT }} /> {account.shopDomain}
+    <Card pad="p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <p className="font-bold flex items-center gap-2 min-w-0 break-all">
+          <Megaphone className="h-4 w-4 flex-shrink-0" style={{ color: SHOPIFY_ACCENT }} /> {account.shopDomain}
         </p>
         {account.metaConnected ? (
           <span className="text-[11px] font-bold rounded-full px-2.5 py-1" style={{ color: SHOPIFY_ACCENT, border: `1px solid ${SHOPIFY_ACCENT}55`, background: `${SHOPIFY_ACCENT}14` }}>
@@ -220,7 +220,7 @@ function AccountMetaCard({ account, metaConfigured }: { account: AccountRow; met
         ) : (
           <a
             href={`/api/shopify/meta/connect?accountId=${account.id}`}
-            className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3.5 py-2 text-black"
+            className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3.5 py-2.5 sm:py-2 text-black"
             style={{ background: metaConfigured ? SHOPIFY_ACCENT : "#475569", pointerEvents: metaConfigured ? "auto" : "none" }}
           >
             <Plug className="h-3.5 w-3.5" /> Meta&apos;yı Bağla
@@ -236,8 +236,8 @@ function AccountMetaCard({ account, metaConfigured }: { account: AccountRow; met
         <div>
           <p className="text-xs text-slate-400 mb-1.5">Katalog besleme adresi (Meta Commerce Manager&apos;a yapıştır)</p>
           <div className="flex gap-2">
-            <code className="flex-1 text-[11px] rounded-lg px-3 py-2.5 bg-black/40 border border-white/10 text-slate-300 truncate">{feedUrl}</code>
-            <button onClick={copyFeed} className="px-3 rounded-lg border border-white/10 text-slate-400 hover:text-white transition-colors" title="Kopyala">
+            <code className="flex-1 min-w-0 text-[11px] rounded-lg px-3 py-2.5 bg-black/40 border border-white/10 text-slate-300 truncate">{feedUrl}</code>
+            <button onClick={copyFeed} className="px-3 min-w-10 rounded-lg border border-white/10 text-slate-400 hover:text-white transition-colors flex-shrink-0" title="Kopyala">
               {copied ? <Check className="h-4 w-4" style={{ color: SHOPIFY_ACCENT }} /> : <Copy className="h-4 w-4" />}
             </button>
           </div>
@@ -250,9 +250,9 @@ function AccountMetaCard({ account, metaConfigured }: { account: AccountRow; met
               value={pixel}
               onChange={(e) => setPixel(e.target.value)}
               placeholder="ör. 1234567890123456"
-              className="flex-1 rounded-lg px-3 py-2.5 text-sm bg-white/5 border border-white/10 outline-none focus:border-lime-500/50 text-white placeholder:text-slate-600"
+              className="flex-1 min-w-0 rounded-lg px-3 py-2.5 text-sm bg-white/5 border border-white/10 outline-none focus:border-lime-500/50 text-white placeholder:text-slate-600"
             />
-            <button onClick={savePixel} disabled={saving} className="px-4 rounded-lg text-sm font-bold text-black disabled:opacity-50" style={{ background: SHOPIFY_ACCENT }}>
+            <button onClick={savePixel} disabled={saving} className="px-4 min-h-10 rounded-lg text-sm font-bold text-black disabled:opacity-50 flex-shrink-0" style={{ background: SHOPIFY_ACCENT }}>
               {saving ? "…" : saved ? "✓" : "Kaydet"}
             </button>
           </div>
@@ -283,14 +283,14 @@ function CampaignCard({ campaign, onChange }: { campaign: CampaignRow; onChange:
 
   return (
     <Card pad="p-4">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="w-10 h-10 rounded-lg bg-white/5 overflow-hidden flex-shrink-0">
           {campaign.listing.product.imageUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={campaign.listing.product.imageUrl} alt="" className="w-full h-full object-cover" loading="lazy" />
           )}
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 w-[calc(100%-3.25rem)] sm:w-auto sm:flex-1">
           <p className="text-sm font-medium truncate">{campaign.headline ?? campaign.name}</p>
           <p className="text-xs text-slate-500 mt-0.5">
             ${campaign.dailyBudgetUsd}/gün · {campaign.impressions} gösterim · {campaign.clicks} tıklama · ${campaign.spendUsd.toFixed(2)} harcandı · {campaign.ordersAttributed} satış
@@ -306,7 +306,7 @@ function CampaignCard({ campaign, onChange }: { campaign: CampaignRow; onChange:
         <button
           onClick={toggle}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3 py-2 text-white bg-white/5 border border-white/10 hover:bg-white/10 disabled:opacity-50 transition-colors flex-shrink-0"
+          className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3 py-2.5 sm:py-2 text-white bg-white/5 border border-white/10 hover:bg-white/10 disabled:opacity-50 transition-colors flex-shrink-0 ml-auto sm:ml-0"
         >
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : campaign.status === "ACTIVE" ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
           {campaign.status === "ACTIVE" ? "Duraklat" : "Aktif Et"}

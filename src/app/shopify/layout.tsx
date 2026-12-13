@@ -14,6 +14,9 @@ import {
 import { LogoMark } from "@/components/logo";
 import { SHOPIFY_ACCENT } from "@/components/shopify/shared";
 import { cn } from "@/lib/utils";
+import {
+  DrawerBackdrop, HamburgerButton, closeOnLinkClick, drawerPanelClass, useMobileDrawer,
+} from "@/components/layout/mobile-drawer";
 
 const NAV = [
   { href: "/shopify", label: "Panel", icon: LayoutDashboard, exact: true },
@@ -30,6 +33,7 @@ export default function ShopifyLayout({ children }: { children: React.ReactNode 
   const { status } = useSession();
   const router = useRouter();
   const pathname = usePathname();
+  const { open, close, toggle } = useMobileDrawer();
 
   useEffect(() => {
     if (status === "unauthenticated") router.replace(`/login?callbackUrl=${encodeURIComponent(pathname)}`);
@@ -45,9 +49,24 @@ export default function ShopifyLayout({ children }: { children: React.ReactNode 
 
   return (
     <div className="min-h-screen text-white" style={{ background: "#050508" }}>
+      {/* Mobil üst çubuk (lg altı) */}
+      <div
+        className="lg:hidden fixed top-0 inset-x-0 h-14 z-30 flex items-center gap-2 px-2"
+        style={{ background: "rgba(9,12,8,0.9)", backdropFilter: "blur(20px)", borderBottom: "1px solid rgba(255,255,255,0.06)" }}
+      >
+        <HamburgerButton onClick={toggle} open={open} />
+        <LogoMark size={28} />
+        <p className="font-black text-sm flex items-center gap-1.5">
+          ShopifyBot <span className="w-1.5 h-1.5 rounded-full" style={{ background: SHOPIFY_ACCENT }} />
+        </p>
+      </div>
+
+      <DrawerBackdrop open={open} onClose={close} />
+
       {/* Sidebar */}
       <aside
-        className="fixed left-0 top-0 h-screen w-60 z-40 flex flex-col"
+        onClick={closeOnLinkClick(close)}
+        className={cn("fixed left-0 top-0 h-dvh w-60 z-50 lg:z-40 flex flex-col", drawerPanelClass(open))}
         style={{ background: "rgba(9,12,8,0.85)", backdropFilter: "blur(20px)", borderRight: "1px solid rgba(255,255,255,0.06)" }}
       >
         {/* Logo */}
@@ -73,7 +92,7 @@ export default function ShopifyLayout({ children }: { children: React.ReactNode 
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 p-3 space-y-1">
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
           {NAV.map(({ href, label, icon: Icon, exact }) => {
             const active = exact ? pathname === href : pathname.startsWith(href);
             return (
@@ -95,13 +114,13 @@ export default function ShopifyLayout({ children }: { children: React.ReactNode 
       </aside>
 
       {/* İçerik */}
-      <main className="ml-60 min-h-screen">
+      <main className="pt-14 lg:pt-0 lg:ml-60 min-h-screen">
         {/* Arka plan parlaması */}
-        <div className="fixed inset-0 pointer-events-none overflow-hidden ml-60">
+        <div className="fixed inset-0 pointer-events-none overflow-hidden lg:ml-60">
           <div className="absolute -top-32 right-0 w-[55vw] h-[60vh]"
             style={{ background: `radial-gradient(ellipse at top right, ${SHOPIFY_ACCENT}1f 0%, transparent 65%)` }} />
         </div>
-        <div className="relative z-10 px-6 md:px-10 py-8">{children}</div>
+        <div className="relative z-10 px-4 py-6 md:px-10 md:py-8">{children}</div>
       </main>
     </div>
   );

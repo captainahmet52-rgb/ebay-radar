@@ -63,9 +63,9 @@ export default function AdminDepotPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Urun Deposu</h1>
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
+        <h1 className="text-xl sm:text-2xl font-bold">Urun Deposu</h1>
+        <div className="flex flex-wrap items-center gap-3">
           <select
             value={uploadedFilter}
             onChange={(e) => {
@@ -102,11 +102,12 @@ export default function AdminDepotPage() {
 
       <div className="bg-slate-900/50 border border-slate-700/50 rounded-2xl overflow-hidden">
         {isLoading ? (
-          <div className="p-8 text-center text-slate-400">Yukleniyor...</div>
+          <div className="p-6 sm:p-8 text-center text-slate-400">Yukleniyor...</div>
         ) : !data?.data.length ? (
-          <div className="p-8 text-center text-slate-400">Depoda henuz urun yok.</div>
+          <div className="p-6 sm:p-8 text-center text-slate-400">Depoda henuz urun yok.</div>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[44rem] text-sm">
             <thead>
               <tr className="border-b border-slate-700/50 text-slate-400">
                 <th className="text-left p-4">Gorsel</th>
@@ -170,6 +171,7 @@ export default function AdminDepotPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 

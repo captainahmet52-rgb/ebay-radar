@@ -133,7 +133,7 @@ export function RotationPanel({ accountId, rotation, disabled, onChanged }: Prop
         <button
           onClick={runNow}
           disabled={busy || disabled || waitMin > 0}
-          className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium bg-violet-600 text-white disabled:opacity-40 hover:bg-violet-500 transition"
+          className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 min-h-10 sm:min-h-0 text-sm font-medium bg-violet-600 text-white disabled:opacity-40 hover:bg-violet-500 transition"
           title="Saatte en fazla bir kez"
         >
           <Play className="h-4 w-4" />

@@ -32,7 +32,8 @@ export function ExtensionPingsSection() {
       <p className="text-xs text-slate-400 mb-3">
         &quot;0 sipariş&quot; görünüp Etsy&apos;de sipariş varsa okuyucu ayarlanmalı: &quot;Yapı&quot;yı aç ve geliştiriciye ilet (müşteri bilgisi içermez).
       </p>
-      <table className="text-xs w-full">
+      <div className="overflow-x-auto">
+      <table className="text-xs w-full min-w-[40rem]">
         <tbody>
           {items.map((p) => (
             <tr key={p.clientId} className="border-t border-slate-800 align-top">
@@ -57,6 +58,7 @@ export function ExtensionPingsSection() {
           )}
         </tbody>
       </table>
+      </div>
       {open && (
         <pre className="mt-3 max-h-96 overflow-auto rounded bg-slate-950 p-3 text-[11px] text-slate-300">
           {JSON.stringify(items.find((p) => p.clientId === open)?.lastShape, null, 2)}

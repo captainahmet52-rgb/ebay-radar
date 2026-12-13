@@ -34,7 +34,7 @@ export default function AmazonProductsPage() {
         title="Ürünler"
         subtitle="Amazon mağazalarına yüklenmiş listelemelerin."
         right={
-          <button onClick={load} className="flex items-center gap-1.5 text-slate-400 hover:text-white text-sm">
+          <button onClick={load} className="flex items-center gap-1.5 text-slate-400 hover:text-white text-sm py-2">
             <RefreshCw className="h-4 w-4" /> Yenile
           </button>
         }
@@ -55,10 +55,10 @@ export default function AmazonProductsPage() {
               <motion.div key={l.id} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: Math.min(i * 0.04, 0.4) }} whileHover={{ x: 3 }}>
               <Card pad="p-4">
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start justify-between gap-3 sm:gap-4">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium">{l.product.title ?? l.product.aliId}</p>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-sm font-medium break-words">{l.product.title ?? l.product.aliId}</p>
+                    <p className="text-xs text-slate-400 mt-1 break-all">
                       {l.market.toUpperCase()} · {l.currentQty} adet
                       {l.salePrice != null ? ` · ${sym}${l.salePrice.toFixed(2)}` : ""}
                       {l.sku ? ` · SKU ${l.sku}` : ""}

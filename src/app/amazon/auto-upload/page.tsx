@@ -157,14 +157,14 @@ export default function AmazonAutoUploadPage() {
         title="Oto Yükleme"
         subtitle="Depo kazananlarını kurallarına göre otomatik Amazon mağazana listeler."
         right={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button onClick={runNow} disabled={running}
-              className="rounded-lg px-3 py-1.5 text-sm font-semibold border flex items-center gap-1.5 disabled:opacity-50"
+              className="rounded-lg px-3 py-2.5 sm:py-1.5 text-sm font-semibold border flex items-center gap-1.5 disabled:opacity-50"
               style={{ borderColor: `${AMZ_ACCENT}55`, color: AMZ_ACCENT }}>
               <PlayCircle className="h-4 w-4" /> {running ? "Çalışıyor..." : "Şimdi Çalıştır"}
             </button>
             <button onClick={save} disabled={!s || saving}
-              className="rounded-lg px-3 py-1.5 text-sm font-semibold text-black flex items-center gap-1.5 disabled:opacity-50"
+              className="rounded-lg px-3 py-2.5 sm:py-1.5 text-sm font-semibold text-black flex items-center gap-1.5 disabled:opacity-50"
               style={{ background: AMZ_ACCENT }}>
               <Save className="h-4 w-4" /> {saving ? "Kaydediliyor..." : "Kaydet"}
             </button>
@@ -178,8 +178,8 @@ export default function AmazonAutoUploadPage() {
         {/* ── SOL: ayarlar ── */}
         <div className="space-y-4">
           <Card>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
                 <Power className="h-4 w-4" style={{ color: AMZ_ACCENT }} />
                 <div>
                   <p className="text-sm font-bold">Otomatik Yükleme</p>
@@ -280,10 +280,10 @@ export default function AmazonAutoUploadPage() {
                 const val = s ? (s[field] as number | null) : null;
                 return (
                   <div key={m.key} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="flex-1">{m.name}</span>
-                    <span className="text-xs text-slate-500 w-16 text-right">KDV %{Math.round(m.vatRate * 100)}</span>
-                    <span className="text-xs text-slate-500 w-20 text-right">Gümrük %{Math.round(m.customsDutyRate * 100)}</span>
-                    <input type="number" className="w-20 rounded-lg bg-white/5 border border-white/10 px-2 py-1 text-sm text-white text-right focus:outline-none focus:border-emerald-500/50"
+                    <span className="flex-1 min-w-0 truncate">{m.name}</span>
+                    <span className="text-xs text-slate-500 w-14 sm:w-16 text-right">KDV %{Math.round(m.vatRate * 100)}</span>
+                    <span className="text-xs text-slate-500 w-[4.5rem] sm:w-20 text-right">Gümrük %{Math.round(m.customsDutyRate * 100)}</span>
+                    <input type="number" className="w-16 sm:w-20 rounded-lg bg-white/5 border border-white/10 px-2 py-1.5 sm:py-1 text-sm text-white text-right focus:outline-none focus:border-emerald-500/50"
                       disabled={!s} placeholder={`${Math.round(m.defaultMargin * 100)}`}
                       value={val ?? ""}
                       onChange={(e) => set(field, (e.target.value === "" ? null : Number(e.target.value)) as never)} />
@@ -296,7 +296,7 @@ export default function AmazonAutoUploadPage() {
           <Card>
             <SectionTitle icon={Tag} text="Mağazalar" />
             <a href="/amazon/stores"
-              className="inline-block rounded-lg px-4 py-2 text-sm font-semibold border border-white/10 text-white hover:border-emerald-500/40 transition-colors">
+              className="inline-block rounded-lg px-4 py-2.5 sm:py-2 text-sm font-semibold border border-white/10 text-white hover:border-emerald-500/40 transition-colors">
               Mağazalarım (bağla / yönet)
             </a>
             <p className="text-xs text-slate-500 mt-2">

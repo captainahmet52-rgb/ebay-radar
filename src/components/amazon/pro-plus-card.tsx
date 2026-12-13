@@ -23,7 +23,7 @@ export function AmazonProPlusCard({ accountId }: { accountId?: string }) {
   const plan = PRO_PLUS_PLANS[idx];
 
   return (
-    <div className="rounded-2xl border p-6 md:p-8"
+    <div className="rounded-2xl border p-4 sm:p-6 md:p-8"
       style={{ borderColor: `${AMZ_ACCENT}66`, background: `linear-gradient(135deg, ${AMZ_ACCENT}1a 0%, rgba(15,23,42,0.3) 100%)` }}>
       <div className="grid gap-6 md:grid-cols-2 md:items-start">
         <div className="space-y-4">
@@ -43,7 +43,7 @@ export function AmazonProPlusCard({ accountId }: { accountId?: string }) {
             <select
               value={idx}
               onChange={(e) => setIdx(Number(e.target.value))}
-              className="w-full rounded-xl bg-slate-900/80 border border-slate-700 text-white text-sm px-3 py-2.5 outline-none"
+              className="w-full min-w-0 rounded-xl bg-slate-900/80 border border-slate-700 text-white text-sm px-3 py-2.5 outline-none"
             >
               {PRO_PLUS_PLANS.map((p, i) => (
                 <option key={p.id} value={i}>
@@ -62,7 +62,7 @@ export function AmazonProPlusCard({ accountId }: { accountId?: string }) {
             plan={plan.id}
             accountId={accountId}
             label="Satın Al"
-            className="w-full py-2.5 rounded-xl text-sm font-semibold text-black transition-all disabled:opacity-60"
+            className="w-full py-3 sm:py-2.5 rounded-xl text-sm font-semibold text-black transition-all disabled:opacity-60"
             style={{ background: AMZ_ACCENT }}
           />
         </div>

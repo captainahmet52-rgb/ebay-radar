@@ -50,7 +50,7 @@ export default function AffiliatePage() {
         <p className="text-slate-400 text-sm">Yükleniyor…</p>
       ) : !data?.isAffiliate ? (
         /* Affiliate değil → başvuru ekranı */
-        <Card className="p-8 text-center">
+        <Card className="p-6 sm:p-8 text-center">
           <Handshake className="h-10 w-10 text-slate-600 mx-auto mb-3" />
           <p className="text-white font-semibold">Henüz ortak değilsin</p>
           <p className="text-sm text-slate-400 mt-1 mb-4 max-w-md mx-auto">
@@ -70,39 +70,39 @@ export default function AffiliatePage() {
           {/* Partner Paneli (müşteriler, komisyonlar, çekim) */}
           <Link
             href="/dashboard/partner"
-            className="flex items-center justify-between gap-3 rounded-2xl p-5 text-white font-semibold bg-gradient-to-r from-fuchsia-600 to-violet-600 hover:brightness-110 transition"
+            className="flex items-center justify-between gap-3 rounded-2xl p-4 sm:p-5 text-white font-semibold bg-gradient-to-r from-fuchsia-600 to-violet-600 hover:brightness-110 transition"
           >
             <span className="flex items-center gap-2"><Handshake className="h-5 w-5" /> Partner Paneline git</span>
             <ArrowRight className="h-5 w-5" />
           </Link>
 
           {/* İstatistikler */}
-          <div className="grid grid-cols-3 gap-4">
-            <Card className="p-5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+            <Card className="p-4 sm:p-5">
               <div className="flex items-center gap-2 text-slate-400 text-sm"><Users className="h-4 w-4" /> Getirdiğin</div>
-              <p className="text-3xl font-bold text-white mt-2">{data.referredCount ?? 0}</p>
+              <p className="text-2xl sm:text-3xl font-bold text-white mt-2">{data.referredCount ?? 0}</p>
             </Card>
-            <Card className="p-5">
+            <Card className="p-4 sm:p-5">
               <div className="flex items-center gap-2 text-slate-400 text-sm"><Percent className="h-4 w-4" /> Komisyon</div>
-              <p className="text-3xl font-bold text-violet-400 mt-2">%{data.commissionRatePct ?? 0}</p>
+              <p className="text-2xl sm:text-3xl font-bold text-violet-400 mt-2">%{data.commissionRatePct ?? 0}</p>
             </Card>
-            <Card className="p-5">
+            <Card className="p-4 sm:p-5 col-span-2 sm:col-span-1">
               <div className="flex items-center gap-2 text-slate-400 text-sm"><DollarSign className="h-4 w-4" /> Bakiye</div>
-              <p className="text-3xl font-bold text-emerald-400 mt-2">${(data.commissionBalanceUsd ?? 0).toFixed(2)}</p>
+              <p className="text-2xl sm:text-3xl font-bold text-emerald-400 mt-2">${(data.commissionBalanceUsd ?? 0).toFixed(2)}</p>
             </Card>
           </div>
 
           {/* Tanıtım linki */}
-          <Card className="p-5 space-y-3">
+          <Card className="p-4 sm:p-5 space-y-3">
             <p className="text-sm font-medium text-slate-300">Tanıtım Linkin</p>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 readOnly
                 value={data.link ?? ""}
                 onFocus={(e) => e.target.select()}
-                className="flex-1 bg-slate-800/60 border border-slate-700/50 rounded-xl px-4 py-2.5 text-sm text-white font-mono focus:outline-none"
+                className="flex-1 min-w-0 bg-slate-800/60 border border-slate-700/50 rounded-xl px-4 py-2.5 text-sm text-white font-mono focus:outline-none"
               />
-              <Button onClick={copy} variant="secondary">
+              <Button onClick={copy} variant="secondary" className="min-h-10 sm:min-h-0">
                 {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
                 {copied ? "Kopyalandı" : "Kopyala"}
               </Button>

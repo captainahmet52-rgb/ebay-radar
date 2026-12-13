@@ -129,9 +129,9 @@ export default function ApiSetupPage() {
               {it.vars.map((v) => {
                 const set = isSet(v.name);
                 return (
-                  <div key={v.name} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.78rem" }}>
+                  <div key={v.name} style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, fontSize: "0.78rem" }}>
                     <span style={{ width: 8, height: 8, borderRadius: 999, background: set ? "#3fb950" : (v.required ? "#f85149" : "#8b949e") }} />
-                    <code style={{ color: set ? "#3fb950" : "#f0f6fc" }}>{v.name}</code>
+                    <code style={{ color: set ? "#3fb950" : "#f0f6fc", wordBreak: "break-all" }}>{v.name}</code>
                     {!v.required && <span style={{ color: "#8b949e", fontSize: "0.7rem" }}>(opsiyonel)</span>}
                     {v.note && <span style={{ color: "#6e7681", fontSize: "0.72rem" }}>— {v.note}</span>}
                     <span style={{ marginLeft: "auto", color: set ? "#3fb950" : "#6e7681", fontSize: "0.72rem" }}>

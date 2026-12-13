@@ -41,7 +41,7 @@ export default function ShopifyOverviewPage() {
       />
 
       <div className="space-y-8">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <Stat icon={Store} label="Mağaza" value={stats.stores} />
           <Stat icon={Warehouse} label="Yüklenen Ürün" value={stats.listings} />
           <Stat icon={RefreshCcw} label="Aktif Takipte" value={stats.active} />
@@ -62,7 +62,7 @@ function OnboardingCard() {
     { n: "3", t: "Gerisi otomatik", d: "Stok bitti mi ürün kapanır, fiyat değişti mi güncellenir." },
   ];
   return (
-    <div className="relative rounded-3xl overflow-hidden p-8 md:p-10"
+    <div className="relative rounded-3xl overflow-hidden p-5 sm:p-8 md:p-10"
       style={{
         background: "linear-gradient(180deg, rgba(14,20,10,0.7) 0%, rgba(6,10,6,0.85) 100%)",
         border: `1px solid ${SHOPIFY_ACCENT}26`,
@@ -75,11 +75,11 @@ function OnboardingCard() {
           style={{ background: `${SHOPIFY_ACCENT}1a`, border: `1px solid ${SHOPIFY_ACCENT}40` }}>
           <Rocket className="h-7 w-7" style={{ color: SHOPIFY_ACCENT }} />
         </div>
-        <h2 className="text-2xl font-black mb-2">3 adımda başla</h2>
-        <p className="text-slate-400 max-w-xl leading-relaxed mb-8">
+        <h2 className="text-xl sm:text-2xl font-black mb-2">3 adımda başla</h2>
+        <p className="text-slate-400 max-w-xl leading-relaxed mb-6 sm:mb-8">
           Shopify mağazan yoksa 5 dakikada açabilirsin — sonra buraya bağla, gerisini sistem yürütür.
         </p>
-        <div className="grid md:grid-cols-3 gap-5 mb-8">
+        <div className="grid md:grid-cols-3 gap-4 sm:gap-5 mb-6 sm:mb-8">
           {steps.map((s) => (
             <div key={s.n} className="flex gap-3">
               <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-black text-black flex-shrink-0"
@@ -95,7 +95,7 @@ function OnboardingCard() {
         </div>
         <Link
           href="/shopify/stores"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-black"
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-2.5 w-full sm:w-auto rounded-xl text-sm font-bold text-black"
           style={{ background: SHOPIFY_ACCENT }}
         >
           Mağaza Bağla <ArrowRight className="h-4 w-4" />

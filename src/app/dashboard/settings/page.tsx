@@ -65,8 +65,8 @@ export default function SettingsPage() {
 
       {/* Section 1: eBay Accounts */}
       <motion.section variants={fadeUp} initial="initial" animate="animate" transition={{ delay: 0.1 }}>
-        <Card>
-          <div className="flex items-center justify-between mb-6">
+        <Card className="p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4 sm:mb-6">
             <div>
               <h2 className="text-lg font-semibold text-white">eBay Hesapları</h2>
               <p className="text-sm text-slate-400 mt-1">Mağazalarınızı bağlayın ve yönetin</p>
@@ -95,14 +95,14 @@ export default function SettingsPage() {
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.08 }}
-                  className="flex items-center justify-between p-4 bg-slate-800/50 border border-slate-700/30 rounded-xl"
+                  className="flex items-center justify-between gap-2 p-3 sm:p-4 bg-slate-800/50 border border-slate-700/30 rounded-xl"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600/20 to-blue-600/20 border border-violet-500/20 flex items-center justify-center">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 flex-shrink-0 rounded-xl bg-gradient-to-br from-violet-600/20 to-blue-600/20 border border-violet-500/20 flex items-center justify-center">
                       <Zap className="h-4 w-4 text-violet-400" />
                     </div>
-                    <div>
-                      <p className="text-sm font-medium text-white">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white break-all">
                         {account.ebayUserId}
                         {account.marketplace && (
                           <span className="ml-2 text-xs font-normal text-violet-300">
@@ -115,11 +115,12 @@ export default function SettingsPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
                     <Badge variant="verified" />
                     <button
                       onClick={() => handleEbayDisconnect(account.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                      aria-label="Hesabı kaldır"
+                      className="p-2.5 sm:p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

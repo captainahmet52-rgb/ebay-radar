@@ -83,12 +83,12 @@ export default function ProductsPage() {
             {products.length} ürün takip ediliyor
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
-          <Button variant="ghost" onClick={() => setBulkOpen(true)}>
+        <div className="grid grid-cols-2 sm:flex items-center gap-2.5">
+          <Button variant="ghost" className="min-h-10 sm:min-h-0" onClick={() => setBulkOpen(true)}>
             <Layers className="h-4 w-4" />
             Toplu ASIN
           </Button>
-          <Button onClick={() => setModalOpen(true)}>
+          <Button className="min-h-10 sm:min-h-0" onClick={() => setModalOpen(true)}>
             <Plus className="h-4 w-4" />
             Ürün Ekle
           </Button>
@@ -96,14 +96,14 @@ export default function ProductsPage() {
       </div>
 
       {/* Filters + Search */}
-      <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+      <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 sm:items-center">
         {/* Tabs */}
-        <div className="flex gap-1 bg-slate-900/60 border border-slate-700/50 rounded-xl p-1">
+        <div className="flex gap-1 bg-slate-900/60 border border-slate-700/50 rounded-xl p-1 overflow-x-auto max-w-full">
           {FILTER_TABS.map((tab) => (
             <button
               key={tab.value}
               onClick={() => setFilter(tab.value)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+              className={`flex-1 sm:flex-none whitespace-nowrap px-3 py-2 sm:py-1.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                 filter === tab.value
                   ? "bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-lg"
                   : "text-slate-400 hover:text-white hover:bg-white/5"
@@ -115,7 +115,7 @@ export default function ProductsPage() {
         </div>
 
         {/* Search */}
-        <div className="flex-1 max-w-xs">
+        <div className="w-full sm:flex-1 sm:max-w-xs">
           <Input
             placeholder="ASIN veya başlık ara..."
             value={search}

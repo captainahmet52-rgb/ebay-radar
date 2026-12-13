@@ -23,7 +23,7 @@ export function WhyProductButton({ why }: { why: WhyProduct }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-2 self-start inline-flex items-center gap-1 text-[10px] font-bold rounded-full px-2 py-0.5"
+        className="mt-2 self-start inline-flex items-center gap-1 text-[10px] font-bold rounded-full px-2.5 py-1.5 sm:px-2 sm:py-0.5"
         style={{ color: SHOPIFY_ACCENT, border: `1px solid ${SHOPIFY_ACCENT}44`, background: `${SHOPIFY_ACCENT}12` }}
       >
         <Lightbulb className="h-3 w-3" />
@@ -46,7 +46,7 @@ export function WhyProductButton({ why }: { why: WhyProduct }) {
               <p className="font-bold flex items-center gap-2">
                 <Lightbulb className="h-4 w-4" style={{ color: SHOPIFY_ACCENT }} /> Neden bu ürün?
               </p>
-              <button onClick={() => setOpen(false)} className="text-slate-500 hover:text-white" aria-label="Kapat">
+              <button onClick={() => setOpen(false)} className="text-slate-500 hover:text-white p-2 -m-2" aria-label="Kapat">
                 <X className="h-4 w-4" />
               </button>
             </div>

@@ -35,7 +35,7 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
   return (
     <div className="rounded-xl border border-slate-700/50 bg-slate-800/30 p-4">
       <p className="text-xs text-slate-400">{label}</p>
-      <p className="text-2xl font-bold text-white mt-1">{value}</p>
+      <p className="text-xl sm:text-2xl font-bold text-white mt-1">{value}</p>
       {sub && <p className="text-xs text-emerald-400 mt-0.5">{sub}</p>}
     </div>
   );
@@ -70,7 +70,7 @@ export function DepotSummary() {
   const s = data?.data;
 
   return (
-    <Card variant="glow" className="mb-6">
+    <Card variant="glow" className="mb-6 p-4 sm:p-6">
       <h2 className="text-lg font-bold text-white flex items-center gap-2 mb-4">
         <Boxes className="h-5 w-5 text-violet-400" /> Depoda ne var
       </h2>

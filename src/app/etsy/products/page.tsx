@@ -50,9 +50,9 @@ export default function EtsyProductsPage() {
             <PageHeader title="Ürünlerim" />
 
             {failedCount > 0 && (
-              <div className="mb-4 flex items-center gap-3 px-4 py-3 bg-red-500/8 border border-red-500/25 rounded-xl">
+              <div className="mb-4 flex flex-wrap items-center gap-3 px-4 py-3 bg-red-500/8 border border-red-500/25 rounded-xl">
                 <span className="text-red-400 text-lg">⚠️</span>
-                <div className="flex-1 text-sm text-red-400">
+                <div className="flex-1 min-w-[10rem] text-sm text-red-400">
                   <strong>{failedCount}</strong> ürün hata verdi.
                   <span className="text-red-400/70 ml-1">&quot;Hatalı&quot; filtresinden bulup tekrar deneyebilirsin.</span>
                 </div>
@@ -76,7 +76,7 @@ export default function EtsyProductsPage() {
                   onChange={(e) => setQuery(e.target.value)}
                 />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {(
                   [
                     ["all", "Tümü"],
@@ -89,7 +89,7 @@ export default function EtsyProductsPage() {
                     key={id}
                     onClick={() => setFilter(id)}
                     className={cn(
-                      "px-3 py-2 rounded-lg text-xs font-semibold border transition",
+                      "px-3 py-2.5 sm:py-2 rounded-lg text-xs font-semibold border transition",
                       filter === id
                         ? id === "failed"
                           ? "bg-red-400/15 text-red-300 border-red-400/40"
@@ -104,13 +104,13 @@ export default function EtsyProductsPage() {
             </div>
 
             {/* Ürün Listesi */}
-            <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-4">
+            <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-3 sm:p-4">
               {data.products.length === 0 ? (
                 <Empty text="Henüz ürün yok." />
               ) : filtered.length === 0 ? (
                 <Empty text="Filtreye uygun ürün bulunamadı." />
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
                   {filtered.map((p) => (
                     <ProductCard
                       key={p.id}
@@ -329,8 +329,8 @@ function ProductDetailModal({
           <X className="w-4 h-4" />
         </button>
 
-        <div className="flex flex-col lg:flex-row h-full overflow-hidden">
-          <div className="w-full lg:w-1/2 bg-[#0c0a09] border-r border-[#292524] overflow-y-auto p-6">
+        <div className="flex flex-col lg:flex-row h-full min-h-0 overflow-y-auto lg:overflow-hidden">
+          <div className="w-full lg:w-1/2 bg-[#0c0a09] lg:border-r border-b lg:border-b-0 border-[#292524] max-h-[45vh] lg:max-h-none overflow-y-auto p-4 sm:p-6 flex-shrink-0 lg:flex-shrink">
             <div className="space-y-4">
               {images.length === 0 ? (
                 <div className="aspect-square rounded-2xl border border-[#292524] flex items-center justify-center text-[#44403c]">
@@ -345,11 +345,11 @@ function ProductDetailModal({
             </div>
           </div>
 
-          <div className="w-full lg:w-1/2 p-8 overflow-y-auto">
+          <div className="w-full lg:w-1/2 p-5 sm:p-8 lg:overflow-y-auto">
             <div className="mb-6">
               <div className="text-[10px] text-[#f1641e] font-black uppercase tracking-[0.2em] mb-2">Ürün Detayları</div>
               <h2 className="text-xl font-black text-white leading-tight mb-4">{product.title}</h2>
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                 <div className="bg-[#f1641e]/10 border border-[#f1641e]/20 px-4 py-2 rounded-2xl">
                   <div className="text-[9px] text-[#f1641e] font-black uppercase tracking-tighter">Fiyat</div>
                   <div className="text-lg font-black text-white">{formatPrice(product)}</div>
@@ -386,7 +386,7 @@ function ProductDetailModal({
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4 pt-4">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 sm:gap-4 pt-4">
                 <div className="bg-[#0c0a09] p-4 rounded-2xl border border-[#292524]">
                   <div className="text-[9px] text-[#78716c] font-black uppercase">SKU / ID</div>
                   <div className="text-xs font-mono text-[#a8a29e] mt-1 truncate">{product.id}</div>
@@ -398,13 +398,13 @@ function ProductDetailModal({
               </div>
             </div>
 
-            <div className="mt-10 flex gap-3">
+            <div className="mt-8 sm:mt-10 flex flex-wrap gap-3">
               {product.etsy_listing_id && (
                 <a
                   href={`https://www.etsy.com/listing/${product.etsy_listing_id}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex-1 py-4 bg-[#f1641e] text-[#0c0a09] text-center text-xs font-black rounded-2xl hover:bg-[#ff8a50] transition-all"
+                  className="flex-1 basis-full sm:basis-0 py-4 bg-[#f1641e] text-[#0c0a09] text-center text-xs font-black rounded-2xl hover:bg-[#ff8a50] transition-all"
                 >
                   Etsy&apos;de Görüntüle ↗
                 </a>

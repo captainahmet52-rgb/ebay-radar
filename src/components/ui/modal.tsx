@@ -31,7 +31,7 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
           {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -48,22 +48,22 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ type: "spring", damping: 25, stiffness: 300 }}
             className={cn(
-              "relative z-10 w-full max-w-lg bg-slate-900 border border-slate-700/50 rounded-2xl shadow-2xl",
+              "relative z-10 w-full max-w-lg max-h-[90dvh] flex flex-col bg-slate-900 border border-slate-700/50 rounded-2xl shadow-2xl",
               className
             )}
           >
             {title && (
-              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/50">
-                <h2 className="text-lg font-semibold text-white">{title}</h2>
+              <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b flex-shrink-0 border-slate-700/50">
+                <h2 className="text-lg font-semibold text-white min-w-0 pr-2">{title}</h2>
                 <button
                   onClick={onClose}
-                  className="text-slate-400 hover:text-white transition-colors rounded-lg p-1 hover:bg-white/5"
+                  className="text-slate-400 hover:text-white transition-colors rounded-lg p-2 -m-1 hover:bg-white/5 flex-shrink-0"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
             )}
-            <div className="p-6">{children}</div>
+            <div className="p-4 sm:p-6 overflow-y-auto">{children}</div>
           </motion.div>
         </div>
       )}

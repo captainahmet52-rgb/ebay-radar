@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -13,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { LogoMark } from "@/components/logo";
 import { AMZ_ACCENT } from "@/components/amazon/shared";
+import { closeOnLinkClick, drawerPanelClass } from "@/components/layout/mobile-drawer";
 
 // AmazonBot müşteri menüsü — radar/depo YOK (admin'e ait)
 const navItems = [
@@ -24,26 +24,31 @@ const navItems = [
   { href: "/amazon/pricing", label: "Paketler", icon: Crown },
 ];
 
-export function AmazonSidebar() {
+interface AmazonSidebarProps {
+  /** lg+ daraltma tercihi (layout'ta tutulur; main marjı da buna uyar). */
+  collapsedPref: boolean;
+  onToggleCollapsed: () => void;
+  isDesktop: boolean;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+}
+
+export function AmazonSidebar({ collapsedPref, onToggleCollapsed, isDesktop, mobileOpen, onCloseMobile }: AmazonSidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
-
-  const [collapsed, setCollapsed] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return localStorage.getItem("amz-sidebar-collapsed") === "true";
-  });
-  useEffect(() => {
-    localStorage.setItem("amz-sidebar-collapsed", String(collapsed));
-  }, [collapsed]);
+  // Mobil çekmecede her zaman tam menü; daralma yalnızca lg+ için.
+  const collapsed = collapsedPref && isDesktop;
 
   const plan = (session?.user?.plan ?? "starter") as "free" | "starter" | "basic" | "growth" | "pro" | "enterprise";
   const isAdmin = session?.user?.role === "admin";
 
   return (
     <motion.aside
+      initial={false}
       animate={{ width: collapsed ? 72 : 240 }}
       transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-      className="fixed left-0 top-0 h-screen z-40 flex flex-col overflow-hidden"
+      onClick={closeOnLinkClick(onCloseMobile)}
+      className={cn("fixed left-0 top-0 h-dvh z-50 lg:z-40 flex flex-col overflow-hidden", drawerPanelClass(mobileOpen))}
       style={{ background: "rgba(6,14,10,0.85)", backdropFilter: "blur(20px)", borderRight: "1px solid rgba(255,255,255,0.06)" }}
     >
       {/* Logo */}
@@ -157,8 +162,8 @@ export function AmazonSidebar() {
           </AnimatePresence>
         </button>
 
-        <button onClick={() => setCollapsed(!collapsed)}
-          className="flex items-center justify-center w-full py-2 rounded-xl text-slate-500 hover:text-white hover:bg-white/5 transition-all duration-200">
+        <button onClick={onToggleCollapsed} aria-label={collapsed ? "Menüyü genişlet" : "Menüyü daralt"}
+          className="hidden lg:flex items-center justify-center w-full py-2 rounded-xl text-slate-500 hover:text-white hover:bg-white/5 transition-all duration-200">
           <motion.div animate={{ rotate: collapsed ? 180 : 0 }} transition={{ duration: 0.3 }}>
             <ChevronLeft className="h-4 w-4" />
           </motion.div>

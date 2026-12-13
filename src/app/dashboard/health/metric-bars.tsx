@@ -33,7 +33,7 @@ export function MetricBars({ metrics }: { metrics: MetricBarDto[] }) {
       {metrics.map((m) => (
         <div key={m.key}>
           <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="text-slate-200">{m.label}</span>
+            <span className="text-slate-200 min-w-0">{m.label}</span>
             <span className="text-xs text-slate-400">
               <span className="font-mono text-white">{m.value === null ? "—" : pct(m.value)}</span>
               {" · "}

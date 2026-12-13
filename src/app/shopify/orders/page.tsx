@@ -130,7 +130,7 @@ function OrderCard({ order, onChanged }: { order: OrderRow; onChanged: () => voi
 
   return (
     <div
-      className="rounded-2xl p-4"
+      className="rounded-2xl p-3.5 sm:p-4"
       style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)" }}
     >
       <div className="flex flex-wrap items-center gap-3">
@@ -143,11 +143,11 @@ function OrderCard({ order, onChanged }: { order: OrderRow; onChanged: () => voi
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold">
             {order.name}
-            <span className="text-slate-500 font-normal text-xs ml-2">{order.shopifyAccount.shopDomain}</span>
+            <span className="block sm:inline text-slate-500 font-normal text-xs sm:ml-2 break-all">{order.shopifyAccount.shopDomain}</span>
           </p>
           <p className="text-xs text-slate-500 mt-0.5">{date}</p>
         </div>
-        <div className="text-right">
+        <div className="text-right flex-shrink-0">
           <p className="text-sm font-black">
             {order.totalPrice.toFixed(2)} {order.currency}
           </p>
@@ -170,7 +170,7 @@ function OrderCard({ order, onChanged }: { order: OrderRow; onChanged: () => voi
       {(order.trackingNumber || order.fulfillChargedUsd !== null) && (
         <p className="text-[11px] text-slate-400 mt-2">
           {order.trackingNumber && (
-            <>Takip: <span className="text-slate-200 font-mono">{order.trackingNumber}</span>
+            <>Takip: <span className="text-slate-200 font-mono break-all">{order.trackingNumber}</span>
               {order.trackingCompany && ` (${order.trackingCompany})`}</>
           )}
           {order.trackingNumber && order.fulfillChargedUsd !== null && " · "}
@@ -184,8 +184,8 @@ function OrderCard({ order, onChanged }: { order: OrderRow; onChanged: () => voi
       {order.lineItems.length > 0 && (
         <div className="mt-3 space-y-1.5">
           {order.lineItems.map((li, i) => (
-            <div key={i} className="flex items-center gap-2 min-w-0">
-              <p className="text-xs text-slate-400 truncate flex-1">
+            <div key={i} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2 min-w-0">
+              <p className="text-xs text-slate-400 truncate sm:flex-1 min-w-0">
                 {li.quantity}× {li.title}
                 {!li.listingId && <span className="text-slate-600"> (sistem dışı)</span>}
               </p>
@@ -194,7 +194,7 @@ function OrderCard({ order, onChanged }: { order: OrderRow; onChanged: () => voi
                   href={`https://www.aliexpress.com/item/${li.aliId}.html`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] font-bold rounded-lg px-2.5 py-1.5 flex-shrink-0 transition-opacity hover:opacity-80"
+                  className="inline-flex items-center justify-center gap-1 text-[11px] font-bold rounded-lg px-2.5 py-2 sm:py-1.5 sm:flex-shrink-0 transition-opacity hover:opacity-80"
                   style={{ background: `${SHOPIFY_ACCENT}1a`, border: `1px solid ${SHOPIFY_ACCENT}33`, color: SHOPIFY_ACCENT }}
                 >
                   AliExpress&apos;te Sipariş Ver <ExternalLink className="h-3 w-3" />

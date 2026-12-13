@@ -91,7 +91,7 @@ export default function StockHealthPage() {
           ) : (
             <ul className="space-y-1.5 text-sm">
               {data.pauseReasons.map((r) => (
-                <li key={r.reason} className="flex justify-between">
+                <li key={r.reason} className="flex justify-between gap-3">
                   <span className="text-slate-300">{REASON_LABEL[r.reason] ?? r.reason}</span>
                   <span className="font-mono text-slate-400">{r.count}</span>
                 </li>
@@ -104,7 +104,7 @@ export default function StockHealthPage() {
           <h2 className="font-semibold text-sm mb-3">Tarama grubu (aktif)</h2>
           <ul className="space-y-1.5 text-sm">
             {data.tiers.map((t) => (
-              <li key={t.tier} className="flex justify-between">
+              <li key={t.tier} className="flex justify-between gap-3">
                 <span className="text-slate-300">{t.tier === "hot" ? "🔥 Sıcak (15dk)" : t.tier === "normal" ? "Normal (2sa)" : "Ölü (12sa)"}</span>
                 <span className="font-mono text-slate-400">{t.count}</span>
               </li>
@@ -118,8 +118,8 @@ export default function StockHealthPage() {
           <h2 className="font-semibold text-sm mb-3 text-red-300">Tarama hatası olan ürünler</h2>
           <div className="space-y-2">
             {data.recentErrors.map((e) => (
-              <div key={e.asin} className="text-xs flex items-start justify-between gap-3 border-b border-slate-700/30 pb-2">
-                <div>
+              <div key={e.asin} className="text-xs flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1 sm:gap-3 border-b border-slate-700/30 pb-2">
+                <div className="min-w-0">
                   <span className="font-mono text-violet-400">{e.asin}</span>
                   <span className="text-slate-500 ml-2">{e.scrapeFailCount} hata</span>
                   <p className="text-slate-500 mt-0.5 max-w-md truncate">{e.lastScrapeError ?? "—"}</p>

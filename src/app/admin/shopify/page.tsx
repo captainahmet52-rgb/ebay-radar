@@ -124,7 +124,7 @@ export default function AdminShopifyPage() {
           <div style={{ ...card, padding: 0 }}>
             {accounts.map((a, i) => (
               <div key={a.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 14px", borderBottom: i < accounts.length - 1 ? "1px solid #21262d" : undefined }}>
-                <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ minWidth: 0, flex: 1, overflowWrap: "anywhere" }}>
                   <p style={{ fontSize: "0.85rem", margin: 0 }}>
                     {a.shopDomain}
                     <span style={{ color: "#8b949e", fontSize: "0.75rem" }}> · {a.user.email}</span>
@@ -154,7 +154,7 @@ export default function AdminShopifyPage() {
           <div style={{ ...card, padding: 0 }}>
             {orders.map((o, i) => (
               <div key={o.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 14px", borderBottom: i < orders.length - 1 ? "1px solid #21262d" : undefined }}>
-                <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ minWidth: 0, flex: 1, overflowWrap: "anywhere" }}>
                   <p style={{ fontSize: "0.85rem", margin: 0 }}>
                     {o.name}
                     <span style={{ color: "#8b949e", fontSize: "0.75rem" }}> · {o.shopifyAccount.shopDomain} · {o.user.email}</span>

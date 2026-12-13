@@ -133,8 +133,8 @@ export default function AdminFulfillmentPage() {
         <div className="space-y-3">
           {orders.map((o) => (
             <div key={o.id} className="p-4 rounded-xl border border-slate-700/50 bg-slate-900/60 space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div className="min-w-0 break-words">
                   <p className="text-white font-semibold text-sm">{o.title ?? o.asin ?? "—"}</p>
                   <p className="text-xs text-slate-400">
                     Satış: ${o.soldPrice?.toFixed(2) ?? "—"} · Mağaza: {o.store ?? "—"} · {o.userEmail} (bakiye ${o.userBalance.toFixed(2)})
@@ -145,7 +145,7 @@ export default function AdminFulfillmentPage() {
                 </div>
                 {o.amazonUrl && (
                   <a href={o.amazonUrl} target="_blank" rel="noreferrer"
-                    className="text-xs px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 whitespace-nowrap hover:bg-amber-500/30">
+                    className="self-start text-xs px-3 py-2 sm:py-1.5 rounded-lg bg-amber-500/20 text-amber-300 whitespace-nowrap hover:bg-amber-500/30">
                     Amazon&apos;da Aç ↗
                   </a>
                 )}
@@ -153,7 +153,7 @@ export default function AdminFulfillmentPage() {
 
               {/* Alıcı adresi */}
               <div className="text-xs bg-slate-800/60 rounded-lg p-2.5 flex items-start justify-between gap-2">
-                <span className="text-slate-300">📦 {addrText(o.shipTo) || "Adres yok (eBay'den gelmedi)"}</span>
+                <span className="text-slate-300 min-w-0 break-words">📦 {addrText(o.shipTo) || "Adres yok (eBay'den gelmedi)"}</span>
                 {addrText(o.shipTo) && (
                   <button onClick={() => copy(addrText(o.shipTo))} className="text-violet-400 hover:underline whitespace-nowrap">Kopyala</button>
                 )}
@@ -175,10 +175,10 @@ export default function AdminFulfillmentPage() {
                   <div>
                     <label className="block text-[10px] text-slate-400 mb-1">Amazon takip no</label>
                     <input value={forms[o.id]?.tracking ?? ""} onChange={(e) => setF(o.id, "tracking", e.target.value)}
-                      className="w-44 bg-slate-800 border border-slate-700/50 rounded px-2 py-1.5 text-sm font-mono" />
+                      className="w-44 max-w-full bg-slate-800 border border-slate-700/50 rounded px-2 py-1.5 text-sm font-mono" />
                   </div>
                   <button onClick={() => submit(o)} disabled={busy === o.id}
-                    className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm disabled:opacity-50">
+                    className="px-4 py-2.5 sm:py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm disabled:opacity-50">
                     {busy === o.id ? "…" : "Kullanıcıya Gönder"}
                   </button>
                 </div>
@@ -195,7 +195,7 @@ export default function AdminFulfillmentPage() {
                         onChange={(e) => setF(o.id, "tracking", e.target.value)}
                         placeholder={o.amazonTrackingNo ? "Takip no'yu düzelt" : "Amazon takip no (kargoya verilince)"}
                         aria-label="Amazon takip numarası"
-                        className="w-56 bg-slate-800 border border-slate-700/50 rounded px-2 py-1.5 text-sm font-mono"
+                        className="w-56 max-w-full bg-slate-800 border border-slate-700/50 rounded px-2 py-1.5 text-sm font-mono"
                       />
                       <button onClick={() => saveTracking(o)} disabled={busy === o.id}
                         className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs disabled:opacity-50">

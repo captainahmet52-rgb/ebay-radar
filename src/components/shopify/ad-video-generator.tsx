@@ -75,7 +75,7 @@ export function AdVideoGenerator({ listingId }: { listingId: string }) {
 
   return (
     <div
-      className="rounded-2xl p-6"
+      className="rounded-2xl p-4 sm:p-6"
       style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)" }}
     >
       <p className="font-bold mb-1.5 flex items-center gap-2">
@@ -94,7 +94,7 @@ export function AdVideoGenerator({ listingId }: { listingId: string }) {
           <button
             onClick={generate}
             disabled={busy || job?.status === "processing"}
-            className="px-5 py-2.5 rounded-xl text-sm font-bold text-black disabled:opacity-50 inline-flex items-center gap-2"
+            className="px-5 py-3 sm:py-2.5 w-full sm:w-auto rounded-xl text-sm font-bold text-black disabled:opacity-50 inline-flex items-center justify-center gap-2"
             style={{ background: SHOPIFY_ACCENT }}
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Megaphone className="h-4 w-4" />}
@@ -126,7 +126,7 @@ function AdJobStatus({ job }: { job: AdVideoJob }) {
           <div className="flex flex-wrap items-center gap-2">
             <a
               href={`/api/shopify/ad-video/${job.id}/download`}
-              className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3.5 py-2 text-black"
+              className="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3.5 py-2.5 sm:py-2 text-black"
               style={{ background: SHOPIFY_ACCENT }}
             >
               <Download className="h-3.5 w-3.5" /> Videoyu İndir

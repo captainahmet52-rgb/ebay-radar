@@ -29,15 +29,15 @@ export function PartnerNav({ ratePct }: { ratePct: number }) {
           <Handshake className="w-6 h-6 text-white" />
         </div>
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-black">Partner Paneli</h1>
+          <h1 className="text-xl sm:text-2xl font-black">Partner Paneli</h1>
           <p className="text-sm text-slate-400">Getirdiğin her müşterinin her ödemesinden %{ratePct} komisyon</p>
         </div>
-        <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white shrink-0">
-          <ArrowLeft className="w-3.5 h-3.5" /> Panelime dön
+        <Link href="/dashboard" aria-label="Panelime dön" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white shrink-0 p-2 -m-2">
+          <ArrowLeft className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> <span className="hidden sm:inline">Panelime dön</span>
         </Link>
       </div>
 
-      <nav aria-label="Partner sekmeleri" className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-slate-800 [scrollbar-width:thin]">
+      <nav aria-label="Partner sekmeleri" className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-slate-800 [scrollbar-width:thin] -mx-4 px-4 sm:mx-0 sm:px-0">
         {TABS.map((t) => {
           const active = isActive(t.href);
           return (
@@ -46,7 +46,7 @@ export function PartnerNav({ ratePct }: { ratePct: number }) {
               href={t.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "shrink-0 text-sm font-semibold px-4 py-2 rounded-full border transition",
+                "shrink-0 whitespace-nowrap text-sm font-semibold px-4 py-2 rounded-full border transition",
                 active
                   ? "border-fuchsia-500/60 bg-fuchsia-500/15 text-white"
                   : "border-slate-800 text-slate-400 hover:text-white hover:border-slate-600"

@@ -39,21 +39,21 @@ function OrderRow({ o, onMove }: { o: SupplierOrder; onMove: (id: string, action
   }
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex gap-4">
+    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex flex-wrap sm:flex-nowrap gap-3 sm:gap-4">
       {o.productImage ? (
         <a href={o.productImage} target="_blank" rel="noreferrer" className="shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={o.productImage} alt="" className="w-24 h-24 rounded-lg object-cover border border-slate-700" />
+          <img src={o.productImage} alt="" className="w-16 h-16 sm:w-24 sm:h-24 rounded-lg object-cover border border-slate-700" />
         </a>
       ) : (
-        <div className="w-24 h-24 rounded-lg bg-slate-800 shrink-0" />
+        <div className="w-16 h-16 sm:w-24 sm:h-24 rounded-lg bg-slate-800 shrink-0" />
       )}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 mb-1">
+      <div className="min-w-0 flex-1 basis-[calc(100%-5rem)] sm:basis-0">
+        <div className="flex flex-wrap items-center gap-2 mb-1">
           <span className={cn("text-[11px] font-bold px-2 py-0.5 rounded-full border", st.cls)}>{st.label}</span>
           <span className="text-xs text-slate-500">{o.category} · {o.typeName}</span>
         </div>
-        <p className="font-semibold text-sm">{o.productTitle}</p>
+        <p className="font-semibold text-sm break-words">{o.productTitle}</p>
         {o.note && <p className="text-sm text-amber-200 mt-1 whitespace-pre-wrap">Not: {o.note}</p>}
         <div className="flex flex-wrap gap-3 mt-2 text-xs">
           {label ? (
@@ -73,7 +73,7 @@ function OrderRow({ o, onMove }: { o: SupplierOrder; onMove: (id: string, action
           <p className="text-xs text-slate-500 mt-1">Takip no: <span className="font-mono">{o.trackingNumber}</span>{o.carrier && ` (${o.carrier})`}</p>
         )}
       </div>
-      <div className="flex flex-col gap-2 shrink-0">
+      <div className="flex flex-row sm:flex-col gap-2 shrink-0 w-full sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none [&>button]:justify-center [&>button]:min-h-10 sm:[&>button]:min-h-0">
         {o.status === "sent" && (
           <button disabled={busy} onClick={() => void move("start")} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50">
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Hammer className="w-3.5 h-3.5" />} Üretime aldım

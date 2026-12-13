@@ -273,12 +273,12 @@ function OrderCard({ o, onChanged }: { o: KaptanOrder; onChanged: (msg: string) 
   }
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex gap-4">
+    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 sm:p-4 flex gap-3 sm:gap-4">
       {o.imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={o.imageUrl} alt="" className="w-20 h-20 rounded-lg object-cover border border-slate-700 shrink-0" />
+        <img src={o.imageUrl} alt="" className="w-14 h-14 sm:w-20 sm:h-20 rounded-lg object-cover border border-slate-700 shrink-0" />
       ) : (
-        <div className="w-20 h-20 rounded-lg bg-slate-800 shrink-0" />
+        <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-lg bg-slate-800 shrink-0" />
       )}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2 mb-1">
@@ -300,11 +300,11 @@ function OrderCard({ o, onChanged }: { o: KaptanOrder; onChanged: (msg: string) 
         <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-xs text-slate-400">
           {o.asin && <span className="font-mono">{o.asin}</span>}
           {o.knownPrice != null && <span>Bilinen fiyat {sym}{o.knownPrice.toFixed(2)}</span>}
-          {o.amazonOrderId && <span className="font-mono text-slate-300">{o.amazonOrderId}</span>}
+          {o.amazonOrderId && <span className="font-mono text-slate-300 break-all">{o.amazonOrderId}</span>}
           {o.amazonTotal != null && <span>Ödenen {sym}{o.amazonTotal.toFixed(2)}</span>}
           {o.placedBy && <span>Veren: {PLACED_BY[o.placedBy] ?? o.placedBy}</span>}
           {o.zipUsed && <span>Posta kodu: {o.zipUsed}</span>}
-          {o.trackingNumber && <span className="font-mono">Takip {o.trackingNumber}</span>}
+          {o.trackingNumber && <span className="font-mono break-all">Takip {o.trackingNumber}</span>}
         </div>
         {o.error && <p className="text-xs text-amber-200 mt-1">{o.error}</p>}
         {o.lostHunt && LOST[o.lostHunt] && <p className="text-xs text-rose-300 mt-1">{LOST[o.lostHunt]}</p>}

@@ -25,10 +25,10 @@ const tooltipStyle = {
 
 export function AdminCharts({ monthlyUsers, monthlyOrders, planCounts }: Props) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem" }}>
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
       {/* Kullanıcı Büyümesi */}
-      <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid #30363d", borderRadius: 12, padding: "1.25rem" }}>
+      <div className="min-w-0" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid #30363d", borderRadius: 12, padding: "1.25rem" }}>
         <p style={{ color: "#8b949e", fontSize: "0.78rem", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>Son 6 Ay — Yeni Kullanıcı</p>
         <ResponsiveContainer width="100%" height={200}>
           <LineChart data={monthlyUsers}>
@@ -42,7 +42,7 @@ export function AdminCharts({ monthlyUsers, monthlyOrders, planCounts }: Props) 
       </div>
 
       {/* Aylık Sipariş */}
-      <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid #30363d", borderRadius: 12, padding: "1.25rem" }}>
+      <div className="min-w-0" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid #30363d", borderRadius: 12, padding: "1.25rem" }}>
         <p style={{ color: "#8b949e", fontSize: "0.78rem", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>Son 6 Ay — Sipariş</p>
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={monthlyOrders}>
@@ -56,7 +56,7 @@ export function AdminCharts({ monthlyUsers, monthlyOrders, planCounts }: Props) 
       </div>
 
       {/* Plan Dağılımı */}
-      <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid #30363d", borderRadius: 12, padding: "1.25rem" }}>
+      <div className="min-w-0" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid #30363d", borderRadius: 12, padding: "1.25rem" }}>
         <p style={{ color: "#8b949e", fontSize: "0.78rem", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>Plan Dağılımı</p>
         <ResponsiveContainer width="100%" height={200}>
           <PieChart>
@@ -70,7 +70,7 @@ export function AdminCharts({ monthlyUsers, monthlyOrders, planCounts }: Props) 
       </div>
 
       {/* Aylık Gelir */}
-      <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid #30363d", borderRadius: 12, padding: "1.25rem" }}>
+      <div className="min-w-0" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid #30363d", borderRadius: 12, padding: "1.25rem" }}>
         <p style={{ color: "#8b949e", fontSize: "0.78rem", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>Son 6 Ay — Tahmini Gelir ($)</p>
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={monthlyOrders}>

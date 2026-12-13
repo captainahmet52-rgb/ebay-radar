@@ -66,9 +66,9 @@ export function OnboardingCard({ status }: OnboardingCardProps) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="bg-gradient-to-br from-violet-600/10 to-blue-600/5 border border-violet-500/20 rounded-2xl p-6"
+      className="bg-gradient-to-br from-violet-600/10 to-blue-600/5 border border-violet-500/20 rounded-2xl p-4 sm:p-6"
     >
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex items-center justify-between gap-2 mb-4 sm:mb-5">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-600 to-violet-400 flex items-center justify-center shadow-lg shadow-violet-500/20">
             <Rocket className="h-5 w-5 text-white" />
@@ -78,7 +78,7 @@ export function OnboardingCard({ status }: OnboardingCardProps) {
             <p className="text-xs text-slate-400">4 adımda otomasyona geç</p>
           </div>
         </div>
-        <span className="text-xs font-medium text-violet-300 bg-violet-500/10 px-3 py-1 rounded-full">
+        <span className="text-xs font-medium text-violet-300 bg-violet-500/10 px-3 py-1 rounded-full whitespace-nowrap flex-shrink-0">
           {completed}/{steps.length} tamam
         </span>
       </div>
@@ -87,7 +87,7 @@ export function OnboardingCard({ status }: OnboardingCardProps) {
         {steps.map((step, i) => (
           <div
             key={step.title}
-            className={`flex items-center gap-4 p-3 rounded-xl border transition-colors ${
+            className={`flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-4 p-3 rounded-xl border transition-colors ${
               step.done
                 ? "border-emerald-500/20 bg-emerald-500/5"
                 : "border-slate-700/40 bg-slate-900/40"
@@ -105,7 +105,7 @@ export function OnboardingCard({ status }: OnboardingCardProps) {
             </div>
 
             {/* Başlık + açıklama */}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-0">
               <p className={`text-sm font-medium ${step.done ? "text-slate-400 line-through" : "text-white"}`}>
                 {step.title}
               </p>
@@ -116,7 +116,7 @@ export function OnboardingCard({ status }: OnboardingCardProps) {
             {!step.done && step.href && step.cta && (
               <Link
                 href={step.href}
-                className="flex-shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white transition-colors"
+                className="flex-shrink-0 inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3.5 py-2 min-h-10 sm:min-h-0 rounded-lg w-full sm:w-auto bg-violet-600 hover:bg-violet-500 text-white transition-colors"
               >
                 {step.cta}
                 <ArrowRight className="h-3.5 w-3.5" />

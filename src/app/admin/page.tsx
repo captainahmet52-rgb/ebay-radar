@@ -77,7 +77,7 @@ export default async function AdminPage() {
 
   return (
     <div style={{ color: "#f0f6fc", minHeight: "100vh" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
+      <div className="flex flex-wrap items-center justify-between gap-2" style={{ marginBottom: "1.5rem" }}>
         <h1 style={{ fontSize: "1.5rem", fontWeight: 700, margin: 0 }}>Analytics Dashboard</h1>
         <span style={{ fontSize: "0.8rem", color: "#8b949e" }}>
           {now.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })}
@@ -85,7 +85,7 @@ export default async function AdminPage() {
       </div>
 
       {/* Stat kartları */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: "1rem", marginBottom: "1.25rem" }}>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4" style={{ marginBottom: "1.25rem" }}>
         {statCards.map(s => (
           <div key={s.label} style={{ background: "rgba(255,255,255,0.02)", border: "1px solid #30363d", borderRadius: 12, padding: "1rem" }}>
             <p style={{ fontSize: "0.72rem", color: "#8b949e", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>{s.label}</p>
@@ -101,7 +101,7 @@ export default async function AdminPage() {
       </div>
 
       {/* Alt bilgi + hızlı işlemler */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem" }}>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
         {/* Sistem istatistikleri */}
         <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid #30363d", borderRadius: 12, padding: "1.25rem" }}>

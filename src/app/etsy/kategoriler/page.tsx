@@ -51,10 +51,10 @@ export default function EtsyKategorilerPage() {
           data.products.filter((p) => p.category === category && p.sub_category === sub);
 
         return (
-          <div className="flex -m-6 lg:-m-8 min-h-[calc(100vh-0px)]">
+          <div className="flex flex-col lg:flex-row lg:-m-8 lg:min-h-[calc(100vh-0px)]">
             {/* İç Sidebar */}
-            <aside className="w-[200px] flex-shrink-0 border-r border-[#292524] pt-5 pb-6 px-3">
-              <p className="text-[10px] font-bold text-[#57534e] uppercase tracking-widest mb-3 px-2">
+            <aside className="flex lg:block gap-2 lg:gap-0 overflow-x-auto lg:overflow-visible w-full lg:w-[200px] flex-shrink-0 lg:border-r border-[#292524] pt-2 pb-3 lg:pt-5 lg:pb-6 px-0 lg:px-3">
+              <p className="hidden lg:block text-[10px] font-bold text-[#57534e] uppercase tracking-widest mb-3 px-2">
                 Alt Kategoriler
               </p>
               {ETSY_CATALOG.map((cat) => {
@@ -64,9 +64,9 @@ export default function EtsyKategorilerPage() {
                     key={cat.name}
                     onClick={() => setActiveName(cat.name)}
                     className={cn(
-                      "flex items-center justify-between w-full px-3 py-2.5 rounded-lg text-sm font-medium transition mb-0.5 text-left",
+                      "flex items-center justify-between flex-shrink-0 whitespace-nowrap lg:whitespace-normal lg:w-full px-3 py-2.5 rounded-lg text-sm font-medium transition lg:mb-0.5 text-left",
                       active
-                        ? "bg-[#f1641e]/10 text-[#f1641e] border-l-2 border-[#f1641e]"
+                        ? "bg-[#f1641e]/10 text-[#f1641e] lg:border-l-2 border-[#f1641e]"
                         : "text-[#a8a29e] hover:text-[#d6d3d1] hover:bg-[#1c1917]"
                     )}
                   >
@@ -88,9 +88,9 @@ export default function EtsyKategorilerPage() {
             </aside>
 
             {/* Ana İçerik */}
-            <div className="flex-1 pt-5 pb-8 px-6 overflow-y-auto">
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-2 text-sm">
+            <div className="flex-1 min-w-0 pt-2 lg:pt-5 pb-8 px-0 lg:px-6 overflow-y-auto">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4 sm:mb-6">
+                <div className="flex flex-wrap items-center gap-x-2 text-sm">
                   <span className="text-[#78716c]">Talep Üzerine Üretim</span>
                   <span className="text-[#44403c]">›</span>
                   <span className="font-semibold text-[#f5f5f4]">{activeCategory.name}</span>
@@ -100,7 +100,7 @@ export default function EtsyKategorilerPage() {
                 </span>
               </div>
 
-              <div key={activeName} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              <div key={activeName} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 {activeCategory.subCategories.map((sub) => (
                   <ProductCard
                     key={sub}

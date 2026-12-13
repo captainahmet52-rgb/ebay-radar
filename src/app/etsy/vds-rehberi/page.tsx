@@ -89,7 +89,7 @@ export default function VdsGuidePage() {
       <ExtensionKeyCard showGuideLink={false} />
       <ol className="space-y-4">
         {STEPS.map((s, i) => (
-          <li key={s.title} className="bg-[#1c1917] border border-[#292524] rounded-xl p-5">
+          <li key={s.title} className="bg-[#1c1917] border border-[#292524] rounded-xl p-4 sm:p-5">
             <h2 className="font-bold text-[#f5f5f4] mb-2">
               <span className="text-[#f1641e] mr-2">{i + 1}.</span>
               {s.title}

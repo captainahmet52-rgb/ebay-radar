@@ -6,6 +6,30 @@ import { useRouter, usePathname } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { TrialBanner } from "@/components/layout/trial-banner";
+import { DrawerBackdrop } from "@/components/layout/mobile-drawer";
+import { SidebarShellProvider, useSidebarShell } from "@/components/layout/sidebar-context";
+import { cn } from "@/lib/utils";
+
+/** Sidebar + header + içerik; main marjı sidebar'ın daralma durumuna uyar (lg+). */
+function DashboardShell({ children }: { children: React.ReactNode }) {
+  const { collapsed, mobileOpen, closeMobile } = useSidebarShell();
+  return (
+    <div className="min-h-screen bg-slate-950">
+      <Sidebar />
+      <DrawerBackdrop open={mobileOpen} onClose={closeMobile} />
+      <Header />
+      <main
+        className={cn(
+          "ml-0 pt-16 min-h-screen transition-all duration-300",
+          collapsed ? "lg:ml-[72px]" : "lg:ml-64"
+        )}
+      >
+        <TrialBanner />
+        <div className="p-4 sm:p-6">{children}</div>
+      </main>
+    </div>
+  );
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
@@ -32,13 +56,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   if (!session) return null;
 
   return (
-    <div className="min-h-screen bg-slate-950">
-      <Sidebar />
-      <Header />
-      <main className="ml-64 pt-16 min-h-screen transition-all duration-300">
-        <TrialBanner />
-        <div className="p-6">{children}</div>
-      </main>
-    </div>
+    <SidebarShellProvider>
+      <DashboardShell>{children}</DashboardShell>
+    </SidebarShellProvider>
   );
 }

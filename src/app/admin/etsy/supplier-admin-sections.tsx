@@ -83,11 +83,12 @@ export function SuppliersSection() {
         <button className="px-3 py-1 rounded bg-pink-600/80 hover:bg-pink-600 text-sm">Tedarikçi yap</button>
       </form>
       {msg && <p className="text-xs text-slate-300 mb-2">{msg}</p>}
-      <table className="text-sm w-full">
+      <div className="overflow-x-auto">
+      <table className="text-sm w-full min-w-[28rem]">
         <tbody>
           {(data?.items ?? []).map((s) => (
             <tr key={s.id} className="border-t border-slate-800">
-              <td className="py-1.5">{s.email}</td>
+              <td className="py-1.5 break-all">{s.email}</td>
               <td className="py-1.5 text-slate-400">{s.supplierCategory ?? "—"}</td>
               <td className="py-1.5 text-slate-400">{s.openOrders} açık iş</td>
               <td className="py-1.5 text-right">
@@ -100,6 +101,7 @@ export function SuppliersSection() {
           )}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }
