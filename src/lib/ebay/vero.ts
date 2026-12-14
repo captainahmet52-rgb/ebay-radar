@@ -19,6 +19,20 @@ interface VeroBrand {
 
 const B = (name: string, titleMatch = true): VeroBrand => ({ name, titleMatch });
 
+/**
+ * Amazon'un kendi (private label) markaları: başlıkta geçmesi yeterli. Hem VeRO listesi hem depo aday
+ * süzgeci (buildCandidateWhere) AYNI listeyi kullanır; AI/görsel parası harcanmadan elenir.
+ * "Presto!" ve yalın "Amazon" burada YOK (ortak kelime / "for Amazon Echo" başlıkları engellenmemeli).
+ */
+export const AMAZON_OWN_BRAND_PHRASES: readonly string[] = [
+  "Amazon Basics",
+  "AmazonBasics",
+  "Amazon Essentials",
+  "Amazon Commercial",
+  "Amazon Collection",
+  "Amazon Aware",
+];
+
 export const BUILTIN_VERO_BRANDS: VeroBrand[] = [
   // Elektronik / teknoloji
   B("Apple", false), B("Beats"), B("Bose"), B("Dyson"), B("GoPro"), B("Otterbox"), B("LifeProof"),
@@ -45,6 +59,16 @@ export const BUILTIN_VERO_BRANDS: VeroBrand[] = [
   B("Traeger"), B("Bissell"), B("Simplehuman"),
   // Spor ligleri / takımlar
   B("NFL"), B("NBA"), B("MLB"), B("NHL"), B("FIFA"), B("UEFA"),
+  // Amazon'un kendi markaları
+  ...AMAZON_OWN_BRAND_PHRASES.map((p) => B(p)),
+  B("Solimo"),
+  B("Presto!", false), // normalize → "presto": ortak kelime, yalnız marka alanı
+  B("Amazon", false), // yalnız marka alanı; "for Amazon Echo" başlıkları engellenmez
+  // Giyim / sık şikâyet eden markalar
+  B("Hanes"), B("Dickies"), B("Carhartt"), B("Levi's"), B("Levis"), B("Levi Strauss"), B("Wrangler"),
+  B("Fruit of the Loom"), B("Champion", false), B("Columbia", false), B("Timberland"), B("Skechers"),
+  B("Reebok"), B("Puma", false), B("Asics"), B("Hoka"), B("Gildan", false), B("Jockey", false),
+  B("Maidenform"), B("Bali", false), B("Spanx"), B("Fila", false), B("Lacoste"), B("Guess", false),
 ];
 
 // Başlıkta görülünce markadan bağımsız engel (sahte/taklit beyanı)

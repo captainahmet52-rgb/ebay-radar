@@ -151,6 +151,19 @@ describe("depot seed: VeRO", () => {
     expect(r.counts.veroSkipped).toBe(1);
   });
 
+  it("Amazon'un kendi markaları (Basics/Essentials) elenir; 'for Amazon Echo' başlığı elenmez", () => {
+    const rows = [
+      row([
+        item({ asin: "B0AAAAAAA1", title: "Amazon Essentials Men's Fleece Pullover Hoodie" }),
+        item({ asin: "B0AAAAAAA2", title: "Amazon Basics Collapsible Fabric Storage Cubes, 6-Pack" }),
+        item({ asin: "B0AAAAAAA3", title: "Wall Mount Stand Holder for Amazon Echo Dot" }),
+      ]),
+    ];
+    const r = selectSeedProducts(rows, { existingAsins: none });
+    expect(r.selected.map((c) => c.asin)).toEqual(["B0AAAAAAA3"]);
+    expect(r.counts.veroSkipped).toBe(2);
+  });
+
   it("titleMatch=false markalar başlıkta tek başına engel değil (elma sirkesi)", () => {
     const rows = [row([item({ title: "Apple Cider Vinegar Gummies" })])];
     expect(selectSeedProducts(rows, { existingAsins: none }).selected).toHaveLength(1);

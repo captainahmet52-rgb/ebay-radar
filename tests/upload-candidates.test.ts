@@ -4,10 +4,12 @@ import type { PricingParams } from "@/lib/ebay/upload-strategy";
 
 const depotFindMany = vi.fn();
 const queryRaw = vi.fn();
+const listingFindMany = vi.fn();
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     depotProduct: { findMany: (...a: unknown[]) => depotFindMany(...a) },
+    listing: { findMany: (...a: unknown[]) => listingFindMany(...a) },
     $queryRaw: (...a: unknown[]) => queryRaw(...a),
   },
 }));
@@ -45,14 +47,16 @@ const baseProfile: StoreProfileInput = {
   priorityUntil: null,
 };
 
-function depot(id: string, asin: string, amazonPrice: number) {
-  return { id, asin, title: `Item ${asin}`, imageUrl: null, category: "Toys", amazonMarket: "US", amazonPrice, ebayFeeRate: 0.136 };
+function depot(id: string, asin: string, amazonPrice: number, title: string | null = `Item ${asin}`) {
+  return { id, asin, title, imageUrl: null, category: "Toys", amazonMarket: "US", amazonPrice, ebayFeeRate: 0.136 };
 }
 
 beforeEach(() => {
   depotFindMany.mockReset();
   queryRaw.mockReset();
   queryRaw.mockResolvedValue([]);
+  listingFindMany.mockReset();
+  listingFindMany.mockResolvedValue([]);
   delete process.env.DEPOT_MAX_STORES_PER_PRODUCT;
 });
 
@@ -85,6 +89,21 @@ describe("buildCandidateWhere", () => {
     expect(w.amazonPrice.gte).toBeGreaterThan(5);
     expect(w.amazonPrice.lte).toBeLessThan(25);
     expect(w.amazonPrice.gte).toBeLessThan(w.amazonPrice.lte);
+  });
+});
+
+describe("Amazon'un kendi markaları (aday aşamasında elenir)", () => {
+  it("buildCandidateWhere başlıkta Amazon Basics/Essentials/... içerenleri NOT ile dışlar", () => {
+    const w = buildCandidateWhere(baseProfile, ctx, null) as { NOT: { OR: { title: { contains: string; mode: string } }[] } };
+    const phrases = w.NOT.OR.map((c) => c.title.contains);
+    expect(phrases).toEqual(expect.arrayContaining(["Amazon Basics", "AmazonBasics", "Amazon Essentials", "Amazon Commercial", "Amazon Collection", "Amazon Aware"]));
+    expect(w.NOT.OR.every((c) => c.title.mode === "insensitive")).toBe(true);
+  });
+
+  it("tema kelimesi varken de NOT korunur", () => {
+    const w = buildCandidateWhere(baseProfile, ctx, "Christmas") as { NOT?: unknown; title: unknown };
+    expect(w.NOT).toBeDefined();
+    expect(w.title).toEqual({ contains: "Christmas", mode: "insensitive" });
   });
 });
 
@@ -236,5 +255,50 @@ describe("ürün başına mağaza tavanı (DEPOT_MAX_STORES_PER_PRODUCT)", () =>
     depotFindMany.mockResolvedValueOnce([depot("d1", "A", 10)]);
     await run();
     expect((queryRaw.mock.calls[0][0] as { values: unknown[] }).values).toEqual(expect.arrayContaining(["A", "me", "EBAY_US"]));
+  });
+});
+
+describe("varyant ailesi: mağaza başına en fazla 1 renk/ölçü", () => {
+  const CUBE_BEIGE = 'Amazon Basics Collapsible Fabric Storage Cubes Organizer with Handles, 10.5" x 11", Beige, 6-Pack';
+  const CUBE_GRAY = "Amazon Basics Collapsible Fabric Storage Cubes Organizer with Handles, 13 inch, Gray, 6-Pack";
+  const run = (need = 5, ebaySite?: string) =>
+    fetchStoreCandidates({ profile: baseProfile, ctx: { ...ctx, ebaySite }, need, exclude: new Set(), storeId: "me" });
+
+  it("mağazada canlı olan ürünün varyantını aday yapmaz", async () => {
+    listingFindMany.mockResolvedValueOnce([{ product: { title: CUBE_BEIGE } }]);
+    depotFindMany.mockResolvedValueOnce([depot("d1", "A1", 10, CUBE_GRAY), depot("d2", "A2", 10, "Portable Neck Fan Rechargeable")]);
+    expect((await run()).candidates.map((c) => c.asin)).toEqual(["A2"]);
+  });
+
+  it("aynı çağrıda aynı aileden yalnız biri seçilir; null anahtarlar tekilleştirilmez", async () => {
+    depotFindMany.mockResolvedValueOnce([
+      depot("d1", "A1", 10, CUBE_BEIGE),
+      depot("d2", "A2", 10, CUBE_GRAY),
+      depot("d3", "A3", 10, null),
+      depot("d4", "A4", 10, null),
+    ]);
+    expect((await run()).candidates.map((c) => c.asin)).toEqual(["A1", "A3", "A4"]);
+  });
+
+  it("tema ve normal aşama arasında da aile paylaşılır", async () => {
+    depotFindMany
+      .mockResolvedValueOnce([depot("t1", "T1", 10, CUBE_BEIGE)])
+      .mockResolvedValueOnce([depot("n1", "N1", 10, CUBE_GRAY), depot("n2", "N2", 10, "Portable Neck Fan Rechargeable")]);
+    const r = await fetchStoreCandidates({
+      profile: { ...baseProfile, priorityKeyword: "Cube", priorityUntil: new Date("2026-12-15T00:00:00Z") },
+      ctx,
+      need: 3,
+      exclude: new Set(),
+      storeId: "me",
+    });
+    expect(r.candidates.map((c) => c.asin)).toEqual(["T1", "N2"]);
+  });
+
+  it("canlı ilan sorgusu mağaza, bitmemiş durum ve eBay sitesiyle sınırlı + üst sınırlıdır", async () => {
+    depotFindMany.mockResolvedValueOnce([]);
+    await run(5, "EBAY_US");
+    const q = listingFindMany.mock.calls[0][0] as { where: Record<string, unknown>; take: number };
+    expect(q.where).toEqual({ ebayAccountId: "me", status: { not: "ended" }, ebaySite: "EBAY_US" });
+    expect(q.take).toBe(25000);
   });
 });

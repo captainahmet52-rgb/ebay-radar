@@ -15,6 +15,8 @@ import { applyStoreCap, loadStoreUse, maxStoresPerProduct } from "@/lib/ebay/sto
 import { convertSourceToEbayCurrency } from "@/lib/repricer";
 import { resolveExtraCosts, type IntlCostSettings } from "@/lib/cross-market";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
+import { AMAZON_OWN_BRAND_PHRASES } from "@/lib/ebay/vero";
+import { variantFamilyKey } from "@/lib/ebay/variant-family";
 import {
   amazonRangeForEbayBand,
   depotOrderBy,
@@ -37,6 +39,11 @@ const MS_PER_DAY = 24 * 3600 * 1000;
 /** DepotProduct.ebayFeeRate varsayılanı ve poll-product'taki varsayılan marj. */
 const DEFAULT_COMMISSION = 0.136;
 const DEFAULT_MARGIN = 0.2;
+/**
+ * Mağazanın canlı ilan başlıkları (varyant ailesi için) bu kadarıyla sınırlı: 100K ürünlü mağazada bile
+ * tek sorguda yalnız metin çekilir (~birkaç MB); en yeni ilanlar önce gelir.
+ */
+const LIVE_TITLES_LIMIT = 25000;
 
 export interface StoreProfileInput {
   uploadCategories: readonly string[];
@@ -128,6 +135,8 @@ export function buildCandidateWhere(
     ...(profile.uploadCategories.length > 0 ? { category: { in: [...profile.uploadCategories] } } : {}),
     ...(soldCutoff ? { lastSoldAt: { gte: soldCutoff } } : {}),
     ...(keyword ? { title: { contains: keyword, mode: "insensitive" as const } } : {}),
+    // Amazon'un kendi markaları hiç aday olmaz (AI/görsel parası harcanmaz)
+    NOT: { OR: AMAZON_OWN_BRAND_PHRASES.map((p) => ({ title: { contains: p, mode: "insensitive" as const } })) },
   };
 }
 
@@ -144,6 +153,37 @@ interface PhaseArgs {
   storeId: string;
   /** Ürün başına en fazla mağaza. */
   cap: number;
+  /**
+   * Bu mağazada canlı olan + bu çağrıda seçilen varyant aileleri. Çağrı sahibi tutar;
+   * kabul edilen adayın ailesi içine eklenir (aile başına en fazla 1 ürün).
+   */
+  families: Set<string>;
+}
+
+/** Aday, aynı ailenin zaten var olduğu bir varyant mı? Değilse ailesini kaydeder (null anahtar tekilleştirilmez). */
+function claimFamily(families: Set<string>, title: string | null): boolean {
+  const key = variantFamilyKey(title);
+  if (key === null) return true;
+  if (families.has(key)) return false;
+  families.add(key);
+  return true;
+}
+
+/** Mağazanın canlı (bitmemiş) ilanlarının varyant ailesi anahtarları; ebaySite verilirse yalnız o pazar. */
+async function loadLiveFamilies(storeId: string, ebaySite?: string): Promise<Set<string>> {
+  // İndeks: Listing @@index([ebayAccountId, status, createdAt]); yalnız başlık metni çekilir
+  const rows = await prisma.listing.findMany({
+    where: { ebayAccountId: storeId, status: { not: "ended" }, ...(ebaySite ? { ebaySite } : {}) },
+    select: { product: { select: { title: true } } },
+    orderBy: { createdAt: "desc" },
+    take: LIVE_TITLES_LIMIT,
+  });
+  const families = new Set<string>();
+  for (const r of rows) {
+    const key = variantFamilyKey(r.product.title);
+    if (key !== null) families.add(key);
+  }
+  return families;
 }
 
 /** Tek aşama: sayfa sayfa tara, alınmış/dışlanmış/bant-dışı olanları ele, `need` kadar topla. */
@@ -171,6 +211,7 @@ async function collectPhase(a: PhaseArgs): Promise<DepotCandidate[]> {
       // KESİN eBay fiyatı: ürünün gerçek komisyonuyla, yükleme fiyatıyla birebir aynı formül
       const price = r.amazonPrice === null ? null : ebayPriceForAmazon(r.amazonPrice, { ...a.ctx.pricing, commission: r.ebayFeeRate });
       if (bandActive && !isInEbayBand(price, a.profile.ebayPriceMin, a.profile.ebayPriceMax)) continue;
+      if (!claimFamily(a.families, r.title)) continue;
       out.push({ ...r, ebayPrice: price });
       a.exclude.add(r.id);
     }
@@ -203,18 +244,19 @@ export async function fetchStoreCandidates(args: {
   if (need <= 0) return { candidates: [], priorityMatched: 0 };
   const now = ctx.now ?? new Date();
   const orderBy = depotOrderBy(asStrategy(profile.uploadPriceStrategy));
+  const families = await loadLiveFamilies(storeId, ctx.ebaySite);
 
   let priority: DepotCandidate[] = [];
   const keyword = isPriorityActive(profile.priorityKeyword, profile.priorityUntil, now)
     ? sanitizeKeyword(profile.priorityKeyword)
     : null;
   if (keyword) {
-    priority = await collectPhase({ where: buildCandidateWhere(profile, ctx, keyword), orderBy, need, profile, ctx, exclude, excludeAsins, storeId, cap });
+    priority = await collectPhase({ where: buildCandidateWhere(profile, ctx, keyword), orderBy, need, profile, ctx, exclude, excludeAsins, storeId, cap, families });
   }
 
   const rest =
     priority.length < need
-      ? await collectPhase({ where: buildCandidateWhere(profile, ctx, null), orderBy, need: need - priority.length, profile, ctx, exclude, excludeAsins, storeId, cap })
+      ? await collectPhase({ where: buildCandidateWhere(profile, ctx, null), orderBy, need: need - priority.length, profile, ctx, exclude, excludeAsins, storeId, cap, families })
       : [];
   return { candidates: [...priority, ...rest], priorityMatched: priority.length };
 }
