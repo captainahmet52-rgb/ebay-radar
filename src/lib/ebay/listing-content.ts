@@ -85,10 +85,13 @@ export function planHold(
   return { giveUp: false, delayMs: policy.delayMs, holds: { ...holds, [kind]: used + 1 } };
 }
 
+/** Metin AI için ikisinden biri yeterli: OmniRoute adresi ya da Anthropic anahtarı. */
+const AI_TEXT_KEYS_LABEL = "OMNIROUTE_BASE_URL veya ANTHROPIC_API_KEY";
+
 /** İlan için gereken ama tanımlı olmayan AI anahtarları. */
 export function missingAiKeys(): string[] {
   const missing: string[] = [];
-  if (!isEbayCopyConfigured()) missing.push("ANTHROPIC_API_KEY");
+  if (!isEbayCopyConfigured()) missing.push(AI_TEXT_KEYS_LABEL);
   if (!isSharkApiConfigured()) missing.push("SHARKAPI_KEY");
   return missing;
 }
@@ -137,7 +140,7 @@ async function ensureCopy(
       aspects: (cached.aspects ?? {}) as Record<string, string[]>,
     };
   }
-  if (!isEbayCopyConfigured()) throw missingKeysHold(["ANTHROPIC_API_KEY"], productId);
+  if (!isEbayCopyConfigured()) throw missingKeysHold([AI_TEXT_KEYS_LABEL], productId);
   try {
     const copy = await generateEbayCopy(input);
     await prisma.ebayListingContent

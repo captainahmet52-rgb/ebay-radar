@@ -8,7 +8,13 @@ function isSet(name: string): boolean {
   return Boolean(v && v.trim().length > 0);
 }
 
-interface EnvVar { name: string; required: boolean; note?: string }
+/** Zorunlu değişken dolu mu, ya da yerine geçen başka bir değişken dolu mu? */
+function isSatisfied(v: EnvVar): boolean {
+  return isSet(v.name) || (v.satisfiedBy ?? []).some(isSet);
+}
+
+// satisfiedBy: bu zorunlu değişken boşsa, listedeki başka değişkenlerden biri doluysa yine tamam sayılır ("anyOf")
+interface EnvVar { name: string; required: boolean; note?: string; satisfiedBy?: string[] }
 interface Integration {
   title: string;
   desc: string;
@@ -21,13 +27,15 @@ const INTEGRATIONS: Integration[] = [
     title: "eBay dropshipping çekirdeği (ilan yazma + görsel + stok kontrolü)",
     desc: "Bunlardan biri eksikse eBay'e ürün yüklenmez ya da stok/fiyat takibi durur. İlk mağazayı bağlamadan önce üçü de yeşil olmalı.",
     steps: [
-      "ANTHROPIC_API_KEY: ilan başlığı/açıklaması/varyasyonları yazan yapay zeka (console.anthropic.com, kredi yüklü olmalı).",
+      "OMNIROUTE_BASE_URL: ilan başlığı/açıklaması/varyasyonlarını yazan ücretsiz yapay zeka ağ geçidi (docker ağ geçidi adresi, ör. http://<docker-gateway>:20128). OMNIROUTE_MODEL boşsa kombo1 kullanılır. Ağ geçidi hata verirse ANTHROPIC_API_KEY (console.anthropic.com, kredi yüklü olmalı) yedek olarak devreye girer; ağ geçidi yoksa tek başına da yeter.",
       "SHARKAPI_KEY: Amazon görsellerini eBay'e uygun hale getiren servis.",
       "SCRAPINGBEE_API_KEY: Amazon'dan stok/fiyat kontrolü (aylık kredi; %80'de admin bildirimine uyarı düşer).",
       "Üçünü Coolify > ebay-radar > Environment Variables'a gir, sonra Redeploy.",
     ],
     vars: [
-      { name: "ANTHROPIC_API_KEY", required: true, note: "İlan metni" },
+      { name: "OMNIROUTE_BASE_URL", required: true, satisfiedBy: ["ANTHROPIC_API_KEY"], note: "İlan metni — ücretsiz ağ geçidi (ör. http://<docker-gateway>:20128)" },
+      { name: "OMNIROUTE_MODEL", required: false, note: "varsayılan kombo1" },
+      { name: "ANTHROPIC_API_KEY", required: false, note: "yedek" },
       { name: "SHARKAPI_KEY", required: true, note: "İlan görselleri" },
       { name: "SCRAPINGBEE_API_KEY", required: true, note: "Stok/fiyat kontrolü" },
     ],
@@ -108,7 +116,7 @@ export default function ApiSetupPage() {
       </p>
 
       {INTEGRATIONS.map((it) => {
-        const missing = it.vars.filter((v) => v.required && !isSet(v.name)).length;
+        const missing = it.vars.filter((v) => v.required && !isSatisfied(v)).length;
         return (
           <div key={it.title} style={{ background: "rgba(255,255,255,0.02)", border: "1px solid #30363d", borderRadius: 12, padding: "1.1rem", marginBottom: "1rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 4 }}>
@@ -130,7 +138,7 @@ export default function ApiSetupPage() {
                 const set = isSet(v.name);
                 return (
                   <div key={v.name} style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, fontSize: "0.78rem" }}>
-                    <span style={{ width: 8, height: 8, borderRadius: 999, background: set ? "#3fb950" : (v.required ? "#f85149" : "#8b949e") }} />
+                    <span style={{ width: 8, height: 8, borderRadius: 999, background: set ? "#3fb950" : (v.required && !isSatisfied(v) ? "#f85149" : "#8b949e") }} />
                     <code style={{ color: set ? "#3fb950" : "#f0f6fc", wordBreak: "break-all" }}>{v.name}</code>
                     {!v.required && <span style={{ color: "#8b949e", fontSize: "0.7rem" }}>(opsiyonel)</span>}
                     {v.note && <span style={{ color: "#6e7681", fontSize: "0.72rem" }}>— {v.note}</span>}

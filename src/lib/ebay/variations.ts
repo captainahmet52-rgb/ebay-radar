@@ -11,7 +11,6 @@
 // Varyant değerleri: önce Amazon teknik tablosundan (Color/Size/Style…), olmazsa AI ile
 // başlıklardan çıkarılır. Her üyenin değer kombinasyonu benzersiz olmak ZORUNDA.
 
-import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { EbayClient } from "@/lib/ebay/client";
@@ -22,6 +21,7 @@ import { suggestCategoryIdFor } from "@/lib/ebay/taxonomy";
 import { identifierFields, loadCompetitorHints } from "@/lib/ebay/competitor-hints";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
 import { extractJson } from "@/lib/shopify/product-copy";
+import { generateText, isTextAiConfigured } from "@/lib/ai/text-llm";
 import { RetryLaterError, prepareListingContent, type PreparedContent } from "@/lib/ebay/listing-content";
 
 export const MIN_MEMBERS = 2;
@@ -132,9 +132,7 @@ async function existingGroupLocationKey(
 }
 
 export async function inferVariantsWithAi(members: VariantMember[]): Promise<VariantPlan | null> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return null;
-  const client = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 1 });
+  if (!isTextAiConfigured()) return null;
   const prompt = [
     "These products are variations (e.g. color/size) of the same item. Find the 1 or 2",
     "attributes that differ between them and each product's value. Use eBay aspect names",
@@ -146,15 +144,7 @@ export async function inferVariantsWithAi(members: VariantMember[]): Promise<Var
     "values must have exactly one object per product, in the same order.",
   ].join("\n");
   try {
-    const res = await client.messages.create({
-      model: AI_MODEL,
-      max_tokens: 800,
-      messages: [{ role: "user", content: prompt }],
-    });
-    const text = res.content
-      .filter((b): b is Anthropic.TextBlock => b.type === "text")
-      .map((b) => b.text)
-      .join("");
+    const text = await generateText({ prompt, maxTokens: 800, anthropicModel: AI_MODEL });
     const raw = AiPlanSchema.parse(JSON.parse(extractJson(text)));
     if (raw.values.length !== members.length) return null;
     const values: VariantPlan["values"] = {};

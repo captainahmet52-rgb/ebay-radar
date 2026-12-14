@@ -223,13 +223,19 @@ describe("EPS yükleme", () => {
 
 describe("AI içerik yoksa ilan bekler (Amazon içeriğine düşülmez)", () => {
   it("eksik anahtarları sayar", () => {
-    const keep = { a: process.env.ANTHROPIC_API_KEY, s: process.env.SHARKAPI_KEY };
+    const keep = {
+      a: process.env.ANTHROPIC_API_KEY,
+      o: process.env.OMNIROUTE_BASE_URL,
+      s: process.env.SHARKAPI_KEY,
+    };
     delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.OMNIROUTE_BASE_URL;
     delete process.env.SHARKAPI_KEY;
     try {
-      expect(missingAiKeys()).toEqual(["ANTHROPIC_API_KEY", "SHARKAPI_KEY"]);
+      expect(missingAiKeys()).toEqual(["OMNIROUTE_BASE_URL veya ANTHROPIC_API_KEY", "SHARKAPI_KEY"]);
     } finally {
       if (keep.a !== undefined) process.env.ANTHROPIC_API_KEY = keep.a;
+      if (keep.o !== undefined) process.env.OMNIROUTE_BASE_URL = keep.o;
       if (keep.s !== undefined) process.env.SHARKAPI_KEY = keep.s;
     }
   });

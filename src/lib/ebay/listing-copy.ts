@@ -5,12 +5,14 @@
 // Kurallar: Amazon/marketplace adı YOK, veride olmayan özellik UYDURMA YOK, sağlık
 // iddiası / kargo süresi / garanti vaadi YOK (product-copy.ts RISKY_CLAIMS ortak).
 // SELECTION_ONLY özelliklerde yalnız eBay'in izin verdiği değerler kabul edilir.
-// ANTHROPIC_API_KEY yoksa / üretim patlarsa ilan YÜKLENMEZ, beklemeye alınır
+// Metin önce OmniRoute ağ geçidinden (OMNIROUTE_BASE_URL, ücretsiz modeller), o hata verirse
+// Anthropic yedeğinden (ANTHROPIC_API_KEY) üretilir — bkz. lib/ai/text-llm.ts.
+// İkisi de yoksa / üretim patlarsa ilan YÜKLENMEZ, beklemeye alınır
 // (Amazon metni eBay'e asla kopyalanmaz — bkz. listing-content.ts ContentHoldError).
 // EBAY_DE için metin Almanca yazılır.
 
-import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import { generateText, isTextAiConfigured } from "@/lib/ai/text-llm";
 import {
   RISKY_CLAIMS,
   escapeHtml,
@@ -28,7 +30,7 @@ import {
   type CompetitorHints,
 } from "@/lib/ebay/competitor-hints";
 
-// product-copy ile aynı model (sahibin maliyet-öncelikli kararı)
+// Anthropic yedeği için model — product-copy ile aynı (sahibin maliyet-öncelikli kararı)
 const MODEL = "claude-haiku-4-5";
 const MAX_TOKENS = 3000;
 
@@ -254,26 +256,16 @@ export function parseEbayCopy(text: string, input: EbayCopyInput): EbayCopy {
 }
 
 export function isEbayCopyConfigured(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+  return isTextAiConfigured();
 }
 
 export async function generateEbayCopy(input: EbayCopyInput): Promise<EbayCopy> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) throw new Error("ANTHROPIC_API_KEY tanımlı değil");
-  const client = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 1 });
+  if (!isTextAiConfigured()) throw new Error("OMNIROUTE_BASE_URL veya ANTHROPIC_API_KEY tanımlı değil");
   const prompt = buildEbayCopyPrompt(input);
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await client.messages.create({
-        model: MODEL,
-        max_tokens: MAX_TOKENS,
-        messages: [{ role: "user", content: prompt }],
-      });
-      const text = res.content
-        .filter((b): b is Anthropic.TextBlock => b.type === "text")
-        .map((b) => b.text)
-        .join("");
+      const text = await generateText({ prompt, maxTokens: MAX_TOKENS, anthropicModel: MODEL });
       return parseEbayCopy(text, input);
     } catch (err) {
       lastError = err;
