@@ -68,7 +68,7 @@ export default function BlogIndexPage() {
           Dropshipping ve pazar yeri rehberleri
         </h1>
         <p className="text-slate-300 text-base md:text-lg leading-relaxed mt-5 max-w-[62ch]">
-          eBay, Amazon ve Etsy'de satış yapmak isteyenler için sade ve uygulanabilir Türkçe rehberler.
+          eBay, Amazon ve Etsy&apos;de satış yapmak isteyenler için sade ve uygulanabilir Türkçe rehberler.
         </p>
 
         <ul className="mt-12 space-y-5">
