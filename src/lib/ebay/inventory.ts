@@ -22,7 +22,8 @@ import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { checkPoliciesValid, getPolicyIds } from "@/lib/ebay/account";
 import { pickFulfillmentPolicyId } from "@/lib/ebay/policy-defaults";
-import { getRequiredAspects, suggestCategoryId } from "@/lib/ebay/taxonomy";
+import { getRequiredAspects, suggestCategoryIdFor } from "@/lib/ebay/taxonomy";
+import { identifierFields, loadCompetitorHintsFor } from "@/lib/ebay/competitor-hints";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
 import {
   RetryLaterError,
@@ -155,9 +156,11 @@ export async function publishListing(
 
   // 3. Kategori — numaralar PAZARA ÖZGÜ; başlıktan o pazarın ağacında önerilir.
   // Bulunamazsa yanlış kategoriye (ör. telefon) koymak yerine durdur.
+  // Rakip eBay başlığı varsa kategori ÖNCE onunla önerilir (alıcıların kelimeleri), yoksa Amazon başlığı.
+  const competitor = await loadCompetitorHintsFor(product.asin);
   let categoryId: string | null;
   try {
-    categoryId = await suggestCategoryId(product.title ?? "", marketplace.key);
+    categoryId = await suggestCategoryIdFor(product.title ?? "", competitor?.title ?? null, marketplace.key);
   } catch (err) {
     const msg = `kategori önerisi alınamadı: ${err instanceof Error ? err.message : String(err)}`;
     await recordError(listingId, msg);
@@ -203,6 +206,7 @@ export async function publishListing(
         marketplace: marketplace.key,
         categoryId,
         accessToken: await getValidToken(ebayAccountId),
+        competitor, // zaten okundu → prepareListingContent tekrar sorgulamaz
       });
     } catch (err) {
       if (err instanceof RetryLaterError) {
@@ -236,6 +240,9 @@ export async function publishListing(
             description: content.description,
             imageUrls: content.imageUrls,
             ...(Object.keys(aspects).length > 0 ? { aspects } : {}),
+            // Gerçek marka/MPN/UPC biliniyorsa üst düzeyde de gönder (eBay eşleştirme/arama);
+            // bilinmeyen alan HİÇ gönderilmez — uydurma yok.
+            ...identifierFields(content),
           },
         }
       );

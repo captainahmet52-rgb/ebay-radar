@@ -18,7 +18,8 @@ import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { getPolicyIds } from "@/lib/ebay/account";
 import { pickFulfillmentPolicyId } from "@/lib/ebay/policy-defaults";
-import { suggestCategoryId } from "@/lib/ebay/taxonomy";
+import { suggestCategoryIdFor } from "@/lib/ebay/taxonomy";
+import { identifierFields, loadCompetitorHints } from "@/lib/ebay/competitor-hints";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
 import { extractJson } from "@/lib/shopify/product-copy";
 import { RetryLaterError, prepareListingContent, type PreparedContent } from "@/lib/ebay/listing-content";
@@ -264,14 +265,26 @@ async function runGroupPublish(groupId: string): Promise<string> {
   const client = new EbayClient(token, undefined, () => getValidToken(accountId));
   const policies = await getPolicyIds(accountId);
 
-  const categoryId = await suggestCategoryId(members[0].product.title ?? group.title, marketplace.key);
+  // Rakip eBay ipuçları: tüm üyeler için TEK toplu sorgu (N+1 yok)
+  const hintsByAsin = await loadCompetitorHints(members.map((m) => m.product.asin));
+  const categoryId = await suggestCategoryIdFor(
+    members[0].product.title ?? group.title,
+    hintsByAsin.get(members[0].product.asin)?.title ?? null,
+    marketplace.key
+  );
   if (!categoryId) throw new Error(`Grup başlığından ${marketplace.name} kategorisi bulunamadı`);
 
   // Her üyenin içeriği (AI metin + görseller + VeRO). Görsel bekleyen varsa RetryLaterError.
   const contents: PreparedContent[] = [];
   for (const m of members) {
     contents.push(
-      await prepareListingContent({ productId: m.productId, marketplace: marketplace.key, categoryId, accessToken: token })
+      await prepareListingContent({
+        productId: m.productId,
+        marketplace: marketplace.key,
+        categoryId,
+        accessToken: token,
+        competitor: hintsByAsin.get(m.product.asin) ?? null,
+      })
     );
   }
 
@@ -300,7 +313,7 @@ async function runGroupPublish(groupId: string): Promise<string> {
     await client.put(`/sell/inventory/v1/inventory_item/${encodeURIComponent(skuOf(m))}`, {
       availability: { shipToLocationAvailability: { quantity: m.currentQty } },
       condition: "NEW",
-      product: { title, description: c.description, imageUrls: c.imageUrls, aspects },
+      product: { title, description: c.description, imageUrls: c.imageUrls, aspects, ...identifierFields(c) },
     });
   }
 

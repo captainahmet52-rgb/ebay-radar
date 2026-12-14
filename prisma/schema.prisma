@@ -164,6 +164,9 @@ model EbayAccount {
   policiesCheckedAt       DateTime?
   // Prime ürünler için hızlı (2 gün) kargo politikası; diğerleri fulfillmentPolicyId (3 gün)
   fulfillmentPolicyIdFast String?
+  // Lean iade politikası sürümü: 0 = iade politikası güncel kural (ücretsiz iade) için henüz doğrulanmadı.
+  // syncReturnPolicy başarılı olunca RETURN_POLICY_VERSION yazılır (günlük "limits" işi, 1 kez).
+  returnPolicyVersion     Int       @default(0)
   // ─── eBay satış limitleri + önerilen günlük yükleme planı (src/lib/ebay/selling-limits.ts) ───
   // Sell Account API /privilege: aylık adet/tutar limiti. Hepsi null = henüz okunmadı.
   sellingLimitQty         Int?
@@ -202,8 +205,9 @@ model EbayAccount {
   rotationLastRunAt       DateTime?
   rotationLastResult      String?
   // ─── Reklam (Promoted Listings Standard — yalnız satışta ücret) ───
-  adsEnabled              Boolean   @default(false)
-  adRatePct               Float     @default(4) // 2–15
+  // 2026-12-14: YENİ mağazalar için varsayılan AÇIK + %5 (mevcut satırlara dokunulmadı)
+  adsEnabled              Boolean   @default(true)
+  adRatePct               Float     @default(5) // 2–15
   adCampaignId            String?
   adsSyncedAt             DateTime?
   // ─── Hesap Kalkanı (satıcı standartları + otomatik koruma) ───
@@ -612,6 +616,13 @@ model DepotProduct {
   projectedProfit     Float? // ekleme-anı net kâr (repricer)
   projectedMarginPct  Float? // ekleme-anı net marj
   rankScore           Float     @default(0) // dağıtım sırası: kâr × talep × rekabetçilik
+  // Rakip eBay ilanı (Radar gönderir) — eBay alıcılarının kullandığı kelimeler:
+  // başlık/kategori önerisi + item specifics için güvenilir ipucu (Amazon görseli DEĞİL).
+  competitorItemId       String?
+  competitorTitle        String?
+  competitorCategoryPath String?
+  // {brand, mpn, upc, model, size, color, material} — yalnız dolu olanlar
+  competitorAspects      Json?
   lastScrapedAt       DateTime?
   status              String    @default("active")
   createdAt           DateTime  @default(now())

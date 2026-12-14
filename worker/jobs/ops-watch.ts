@@ -5,7 +5,7 @@ import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { runOpsWatch, sendDailySummary } from "@/lib/ops/watch";
 import { refreshAllAccountLimits } from "@/lib/ebay/selling-limits";
-import { retryIncompleteSellerSetups } from "@/lib/ebay/setup-retry";
+import { retryIncompleteSellerSetups, syncAllReturnPolicies } from "@/lib/ebay/setup-retry";
 import { cleanupOldListingEvents } from "@/lib/listing-events";
 import type { OpsWatchJobData } from "@/lib/queues";
 
@@ -18,6 +18,13 @@ async function processOpsWatch(job: Job<OpsWatchJobData>): Promise<void> {
     // Günlük: tüm aktif mağazaların eBay satış limiti + önerilen yükleme planı
     const r = await refreshAllAccountLimits();
     await job.log(`limitler yenilendi: ${r.refreshed}/${r.total} (başarısız ${r.failed})`);
+    // Aynı günlük işte: Lean iade politikası ücretsiz iadeye (bir kez; sürüm işaretli) — hata limit yenilemeyi bozmaz
+    try {
+      const rp = await syncAllReturnPolicies();
+      await job.log(`iade politikası: kontrol ${rp.checked}, güncellenen ${rp.updated}, zaten uygun ${rp.ok}, politikası yok ${rp.missing}, başarısız ${rp.failed}`);
+    } catch (err) {
+      await job.log(`iade politikası eşitlenemedi: ${err instanceof Error ? err.message : String(err)}`);
+    }
     return;
   }
   if (job.name === "events-cleanup") {

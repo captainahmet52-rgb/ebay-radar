@@ -150,6 +150,16 @@ export async function syncAccountAds(ebayAccountId: string): Promise<AdsSyncResu
   result.skipped = adsSkipReason(account);
   if (result.skipped) return result;
 
+  // Yeni mağaza (reklam varsayılan AÇIK) henüz yayında ilanı yokken kampanya açmaya çalışma:
+  // eBay yeni satıcıyı reklama uygun bulmayabilir; ilan çıkınca günlük iş kendiliğinden dener.
+  if (!account.adCampaignId) {
+    const anyListing = await prisma.listing.findFirst({
+      where: { ebayAccountId, status: "active", ebayListingId: { not: null } },
+      select: { id: true },
+    });
+    if (!anyListing) return { ...result, skipped: "no_listings" };
+  }
+
   const now = new Date();
   const window = selectSyncWindow(account.adsSyncedAt, now);
   result.mode = window.mode;

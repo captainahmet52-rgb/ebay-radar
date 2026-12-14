@@ -19,6 +19,9 @@ import {
   buildReturnPolicy,
   buildTrLocation,
   buildTrLocationWithPostal,
+  decideReturnPolicyUpdate,
+  RETURN_POLICY_VERSION,
+  type ExistingReturnPolicy,
   leanLocationKey,
   pickShippingService,
   policyProfileFor,
@@ -59,29 +62,54 @@ async function ensurePolicyProgram(client: EbayClient): Promise<void> {
   await client.post(`${ACCOUNT_API}/program/opt_in`, { programType: POLICY_PROGRAM });
 }
 
+type PolicyRecord = Record<string, unknown>;
+
+/** Bizim adımızla politika kaydı (tüm alanlarıyla) — yoksa null. */
+async function findPolicyRecord(
+  client: EbayClient,
+  kind: PolicyKind,
+  marketplaceId: string
+): Promise<PolicyRecord | null> {
+  const meta = KIND_META[kind];
+  const res = await client.get<Record<string, PolicyRecord[] | undefined>>(
+    `${ACCOUNT_API}/${meta.path}`,
+    { marketplace_id: marketplaceId }
+  );
+  return (res[meta.listKey] ?? []).find((p) => p.name === POLICY_NAMES[kind]) ?? null;
+}
+
 async function findPolicyByName(
   client: EbayClient,
   kind: PolicyKind,
   marketplaceId: string
 ): Promise<string | null> {
-  const meta = KIND_META[kind];
-  const res = await client.get<Record<string, Record<string, string>[] | undefined>>(
-    `${ACCOUNT_API}/${meta.path}`,
-    { marketplace_id: marketplaceId }
-  );
-  const hit = (res[meta.listKey] ?? []).find((p) => p.name === POLICY_NAMES[kind]);
-  return hit?.[meta.idKey] ?? null;
+  const hit = await findPolicyRecord(client, kind, marketplaceId);
+  const id = hit?.[KIND_META[kind].idKey];
+  return typeof id === "string" ? id : null;
 }
 
-/** Bizim adımızla politika varsa ID'sini, yoksa oluşturup ID'sini döndürür. */
+/**
+ * Bizim adımızla politika varsa ID'sini, yoksa oluşturup ID'sini döndürür.
+ * `onExisting`: bulunan MEVCUT kayıt için çağrılır (ör. iade politikasını güncel kurala getirme);
+ * hata fırlatmamalıdır — fırlatırsa kurulumu bozmamak için yutulup loglanır.
+ */
 async function findOrCreatePolicy(
   client: EbayClient,
   kind: PolicyKind,
   marketplaceId: string,
-  buildBody: () => Promise<unknown>
+  buildBody: () => Promise<unknown>,
+  onExisting?: (record: PolicyRecord) => Promise<void>
 ): Promise<string> {
-  const existing = await findPolicyByName(client, kind, marketplaceId);
-  if (existing) return existing;
+  const record = await findPolicyRecord(client, kind, marketplaceId);
+  const existing = record?.[KIND_META[kind].idKey];
+  if (record && typeof existing === "string") {
+    if (onExisting) {
+      await onExisting(record).catch((err: unknown) =>
+        console.warn(`[ebay/policy-setup] ${kind} politikası güncellenemedi (${marketplaceId}):`, err instanceof Error ? err.message : err)
+      );
+    }
+    return existing;
+  }
   const meta = KIND_META[kind];
   try {
     const created = await client.post<Record<string, string>>(`${ACCOUNT_API}/${meta.path}`, await buildBody());
@@ -94,6 +122,64 @@ async function findOrCreatePolicy(
     throw err;
   }
   throw new Error(`eBay ${kind} politikası oluşturuldu ama ID dönmedi`);
+}
+
+export type ReturnPolicySyncResult = "ok" | "updated" | "failed";
+
+/**
+ * Mevcut Lean iade politikası alıcı-ödemeli / kısa süreliyse ücretsiz iadeye çevirir
+ * (PUT /sell/account/v1/return_policy/{id}). İdempotent: uyuyorsa eBay'ye yazmaz.
+ * ASLA fırlatmaz — hata loglanır, "failed" döner (kurulum/yayın bozulmaz). Token loglanmaz.
+ */
+export async function reconcileReturnPolicy(
+  client: EbayClient,
+  record: PolicyRecord,
+  profile: MarketPolicyProfile
+): Promise<ReturnPolicySyncResult> {
+  const id = record[KIND_META.return.idKey];
+  if (typeof id !== "string") return "failed";
+  const decision = decideReturnPolicyUpdate(record as ExistingReturnPolicy, profile);
+  if (!decision.update) return "ok";
+  try {
+    await client.put(`${ACCOUNT_API}/return_policy/${encodeURIComponent(id)}`, decision.body);
+    console.log(`[ebay/policy-setup] iade politikası ücretsiz iadeye güncellendi (${profile.marketplaceId}): ${decision.reasons.join(", ")}`);
+    return "updated";
+  } catch (err) {
+    console.warn(
+      `[ebay/policy-setup] iade politikası güncellenemedi (${profile.marketplaceId}):`,
+      err instanceof Error ? err.message.slice(0, 300) : err
+    );
+    return "failed";
+  }
+}
+
+/**
+ * Kurulumu TAM mağazalar için: Lean iade politikasını güncel kurala getirir ve başarılıysa
+ * EbayAccount.returnPolicyVersion = RETURN_POLICY_VERSION yazar (günlük "limits" işi çağırır → bir kez).
+ * Politika henüz yoksa ("missing") sürüm yazılmaz — kurulum yolu onu ücretsiz iadeyle oluşturur.
+ * ASLA fırlatmaz.
+ */
+export async function syncReturnPolicy(ebayAccountId: string): Promise<ReturnPolicySyncResult | "missing"> {
+  try {
+    const account = await prisma.ebayAccount.findUnique({
+      where: { id: ebayAccountId },
+      select: { marketplace: true },
+    });
+    if (!account) return "failed";
+    const profile = policyProfileFor(account.marketplace);
+    const token = await getValidToken(ebayAccountId);
+    const client = new EbayClient(token, undefined, () => getValidToken(ebayAccountId));
+    const record = await findPolicyRecord(client, "return", profile.marketplaceId);
+    if (!record) return "missing";
+    const result = await reconcileReturnPolicy(client, record, profile);
+    if (result !== "failed") {
+      await prisma.ebayAccount.update({ where: { id: ebayAccountId }, data: { returnPolicyVersion: RETURN_POLICY_VERSION } });
+    }
+    return result;
+  } catch (err) {
+    console.warn(`[ebay/policy-setup] iade politikası eşitlenemedi (${ebayAccountId}):`, err instanceof Error ? err.message.slice(0, 300) : err);
+    return "failed";
+  }
 }
 
 async function shippingServiceFor(profile: MarketPolicyProfile, token: string): Promise<string> {
@@ -170,6 +256,9 @@ export async function ensureSellerSetup(ebayAccountId: string): Promise<SellerSe
   await ensurePolicyProgram(client);
 
   const mp = profile.marketplaceId;
+  // İade politikası güncel kurala (ücretsiz iade) doğrulandı mı? Yeni oluşturulan her zaman uyar;
+  // mevcut olan reconcileReturnPolicy ile güncellenir. Doğrulanamazsa sürüm yazılmaz → günlük iş dener.
+  let returnVerified = false;
   // Kargo servis listesi tek sefer çekilir (standart + hızlı politika aynı servisi kullanır)
   let serviceCode: Promise<string> | null = null;
   const sharedService = () => (serviceCode ??= shippingServiceFor(profile, token));
@@ -177,7 +266,18 @@ export async function ensureSellerSetup(ebayAccountId: string): Promise<SellerSe
   const [paymentPolicyId, returnPolicyId, fulfillmentPolicyId, merchantLocationKey, merchantLocationKeyTr, fulfillmentPolicyIdFast] =
     await Promise.all([
       findOrCreatePolicy(client, "payment", mp, async () => buildPaymentPolicy(profile)),
-      findOrCreatePolicy(client, "return", mp, async () => buildReturnPolicy(profile)),
+      findOrCreatePolicy(
+        client,
+        "return",
+        mp,
+        async () => {
+          returnVerified = true;
+          return buildReturnPolicy(profile);
+        },
+        async (record) => {
+          returnVerified = (await reconcileReturnPolicy(client, record, profile)) !== "failed";
+        }
+      ),
       findOrCreatePolicy(client, "fulfillment", mp, async () =>
         buildFulfillmentPolicy(profile, await sharedService(), "standard")
       ),
@@ -212,6 +312,7 @@ export async function ensureSellerSetup(ebayAccountId: string): Promise<SellerSe
       // TR konum bu seferlik kurulamadıysa eski (varsa) anahtarı null'la EZME
       merchantLocationKeyTr: merchantLocationKeyTr ?? undefined,
       policiesCheckedAt: new Date(),
+      ...(returnVerified ? { returnPolicyVersion: RETURN_POLICY_VERSION } : {}),
     },
   });
   return setup;

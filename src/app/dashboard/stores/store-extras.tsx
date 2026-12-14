@@ -132,6 +132,15 @@ function AdsSection({ a, onChanged, onReconnect }: AdsProps) {
             {(a.ads.adCount ?? 0).toLocaleString("tr-TR")} / {a.ads.eligible.toLocaleString("tr-TR")} ilan reklamlı
             {a.ads.adCount === null && a.adsEnabled && " (ilk eşitleme bekleniyor)"}
           </p>
+          {a.adsEnabled && a.ads.eligible === 0 && (
+            <p className="text-[11px] text-slate-400">Henüz yayında ilan yok — ilan çıkınca reklamlar günlük eşitlemede otomatik eklenir.</p>
+          )}
+          {a.adsEnabled && a.ads.lastDetail?.startsWith("HATA") && (
+            <p className="text-[11px] text-amber-300">
+              eBay reklamı şu an eklemedi (yeni satıcı hesapları reklama genelde bir süre sonra uygun olur). Sistem günde bir kez kendiliğinden
+              tekrar dener; bir şey yapman gerekmez.
+            </p>
+          )}
         </>
       )}
 
@@ -157,7 +166,7 @@ function PoliciesSection({ a }: { a: StoreExtrasAccount }) {
     { ok: p.fulfillment, label: POLICY_NAMES.fulfillment, detail: `kargoya verme ${LEAN_POLICY_RULES.handlingDays} iş günü, ücretsiz kargo` },
     { ok: p.fulfillmentFast, label: POLICY_NAMES.fulfillmentFast, detail: `Prime ürünler: ${LEAN_POLICY_RULES.handlingDaysFast} iş günü` },
     { ok: p.payment, label: POLICY_NAMES.payment, detail: "hemen ödeme zorunlu" },
-    { ok: p.returns, label: POLICY_NAMES.return, detail: `${LEAN_POLICY_RULES.returnDays} gün iade` },
+    { ok: p.returns, label: POLICY_NAMES.return, detail: `${LEAN_POLICY_RULES.returnDays} gün${LEAN_POLICY_RULES.returnShippingPayer === "SELLER" ? " ücretsiz" : ""} iade` },
     { ok: p.location, label: "Depo konumu", detail: "ürünün çıktığı yer" },
   ];
   return (

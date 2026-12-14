@@ -9,7 +9,8 @@ import { z } from "zod";
 export const AD_CAMPAIGN_NAME = "Lean Automation";
 export const AD_RATE_MIN = 2;
 export const AD_RATE_MAX = 15;
-export const AD_RATE_DEFAULT = 4;
+// 2026-12-14: yeni mağazalar için varsayılan oran %5 (schema EbayAccount.adRatePct default ile aynı)
+export const AD_RATE_DEFAULT = 5;
 /** bulk_create_ads_by_listing_id çağrı başına üst sınır (eBay belgesi). */
 export const AD_BULK_CHUNK = 500;
 /** Kampanya başına reklam üst sınırı (eBay belgesi). */
@@ -146,7 +147,8 @@ export function parseAdsTotal(json: unknown): number | null {
 }
 
 // ─── Uygunluk + pencere ─────────────────────────────────────────────────────
-export type AdsSkipReason = "disabled" | "reauth" | "inactive" | null;
+// no_listings: henüz yayında ilanı olmayan (ör. yeni bağlanmış) mağaza — eBay'ye hiç gidilmez
+export type AdsSkipReason = "disabled" | "reauth" | "inactive" | "no_listings" | null;
 
 export function adsSkipReason(a: { adsEnabled: boolean; oauthScopeVersion: number; isActive: boolean }): AdsSkipReason {
   if (!a.adsEnabled) return "disabled";

@@ -23,6 +23,7 @@ import {
   type EbayCopyInput,
 } from "@/lib/ebay/listing-copy";
 import { checkVero } from "@/lib/ebay/vero";
+import { loadCompetitorHintsFor, trustedIdentifiers, type CompetitorHints } from "@/lib/ebay/competitor-hints";
 import { uploadSiteHostedPicture } from "@/lib/ebay/trading";
 import { isSharkApiConfigured } from "@/lib/sharkapi";
 
@@ -113,7 +114,10 @@ export interface PreparedContent {
   description: string;
   aspects: Record<string, string[]>;
   imageUrls: string[];
+  /** GERÇEK marka/MPN/UPC (yer tutucu değil, geçerli GTIN) — bilinmiyorsa null; asla uydurulmaz. */
   brand: string | null;
+  mpn: string | null;
+  upc: string | null;
 }
 
 async function ensureCopy(
@@ -184,6 +188,11 @@ export interface PrepareOptions {
   marketplace: string;
   categoryId: string;
   accessToken: string;
+  /**
+   * Rakip eBay ilanı ipuçları. Verilmezse (undefined) ASIN ile depodan okunur; toplu çağıranlar
+   * loadCompetitorHints ile TEK sorguda hazırlayıp verir (null = ipucu yok, tekrar sorgulama).
+   */
+  competitor?: CompetitorHints | null;
   log?: (msg: string) => void;
 }
 
@@ -203,6 +212,7 @@ export async function prepareListingContent(opts: PrepareOptions): Promise<Prepa
   if (!product) throw new Error(`Ürün bulunamadı: ${opts.productId}`);
   const amazonTitle = product.title ?? `Item ${product.asin}`;
 
+  const competitor = opts.competitor !== undefined ? opts.competitor : await loadCompetitorHintsFor(product.asin);
   const details = await ensureAmazonDetails(opts.productId, log);
 
   const vero = await checkVero({ brand: details?.brand ?? null, title: amazonTitle });
@@ -229,11 +239,12 @@ export async function prepareListingContent(opts: PrepareOptions): Promise<Prepa
     opts.productId,
     opts.marketplace,
     opts.categoryId,
-    { amazonTitle, details, aspects, language: languageFor(opts.marketplace) },
+    { amazonTitle, details, aspects, language: languageFor(opts.marketplace), competitor },
     log
   );
 
   const imageUrls = await hostOnEbay(media.urls, opts.marketplace, opts.accessToken, log);
 
-  return { ...copy, imageUrls, brand: details?.brand ?? null };
+  const ids = trustedIdentifiers(details?.brand, competitor);
+  return { ...copy, imageUrls, brand: ids.brand, mpn: ids.mpn, upc: ids.upc };
 }

@@ -7,7 +7,8 @@
 // ilk ilanı BEKLEMEDEN tamamlar. Token ASLA loglanmaz.
 
 import { prisma } from "@/lib/prisma";
-import { ensureSellerSetup } from "@/lib/ebay/policy-setup";
+import { ensureSellerSetup, syncReturnPolicy } from "@/lib/ebay/policy-setup";
+import { RETURN_POLICY_VERSION } from "@/lib/ebay/policy-defaults";
 
 /** Tek çalışmada en fazla kaç hesap denenir (eBay API'sini ve worker'ı boğmamak için). */
 export const SETUP_RETRY_BATCH = 25;
@@ -64,6 +65,48 @@ export async function retryIncompleteSellerSetups(): Promise<SetupRetryResult> {
         console.warn(`[setup-retry] ${id} işaret güncellenemedi: ${shortMessage(updateErr)}`);
       }
     }
+  }
+  return result;
+}
+
+/** İade politikası taramasında sayfa boyutu + tek çalışmada üst sınır (eBay API'sini boğmamak için). */
+export const RETURN_SYNC_PAGE = 50;
+export const RETURN_SYNC_MAX_PER_RUN = 500;
+
+export interface ReturnSyncResult {
+  checked: number;
+  updated: number;
+  ok: number;
+  missing: number;
+  failed: number;
+}
+
+/**
+ * Lean iade politikasını (ücretsiz iade) TÜM aktif mağazalarda bir kez güncel kurala getirir.
+ * Seçim: kurulumu tam (returnPolicyId dolu) + returnPolicyVersion < RETURN_POLICY_VERSION.
+ * Başarılı mağaza sürümü yükseltir → bir daha seçilmez; başarısız mağaza ertesi günkü çalışmada yeniden denenir.
+ * İd imleciyle sayfalanır (başarısız hesap aynı çalışmada döngüye sokmaz); sırayla (eşzamanlılık 1).
+ * Günlük "limits" işinden çağrılır. Bir mağazanın hatası diğerlerini durdurmaz.
+ */
+export async function syncAllReturnPolicies(): Promise<ReturnSyncResult> {
+  const result: ReturnSyncResult = { checked: 0, updated: 0, ok: 0, missing: 0, failed: 0 };
+  let cursor: string | undefined;
+  while (result.checked < RETURN_SYNC_MAX_PER_RUN) {
+    const accounts = await prisma.ebayAccount.findMany({
+      where: { isActive: true, returnPolicyId: { not: null }, returnPolicyVersion: { lt: RETURN_POLICY_VERSION } },
+      select: { id: true },
+      orderBy: { id: "asc" },
+      take: RETURN_SYNC_PAGE,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+    if (accounts.length === 0) break;
+    cursor = accounts[accounts.length - 1].id;
+    for (const { id } of accounts) {
+      result.checked += 1;
+      const r = await syncReturnPolicy(id); // asla fırlatmaz
+      result[r] += 1;
+    }
+    if (accounts.length < RETURN_SYNC_PAGE) break;
   }
   return result;
 }

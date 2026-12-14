@@ -16,8 +16,8 @@ export const LEAN_POLICY_RULES = {
   freeShipping: true,
   /** İade süresi (gün). */
   returnDays: 30,
-  /** İade kargosunu kim öder. */
-  returnShippingPayer: "BUYER" as "BUYER" | "SELLER",
+  /** İade kargosunu kim öder. 2026-12-14: ücretsiz iade (alıcı güveni + arama görünürlüğü) → SELLER. */
+  returnShippingPayer: "SELLER" as "BUYER" | "SELLER",
   /** Hemen ödeme zorunlu (ödenmemiş sipariş riski yok). */
   immediatePay: true,
 } as const;
@@ -90,17 +90,50 @@ export function buildPaymentPolicy(p: MarketPolicyProfile) {
   };
 }
 
-export function buildReturnPolicy(p: MarketPolicyProfile) {
+/**
+ * İade politikası sürümü. Mağazanın Lean iade politikası bu kurala göre doğrulanınca
+ * EbayAccount.returnPolicyVersion buna eşitlenir; kural değişirse sayıyı artır → günlük iş
+ * tüm mağazalarda politikayı yeniden doğrular. (1 = ücretsiz iade, 30 gün, 2026-12-14)
+ */
+export const RETURN_POLICY_VERSION = 1;
+
+export function buildReturnPolicy(p: MarketPolicyProfile, returnDays: number = LEAN_POLICY_RULES.returnDays) {
   return {
     name: POLICY_NAMES.return,
     marketplaceId: p.marketplaceId,
     categoryTypes: CATEGORY_TYPES,
     returnsAccepted: true,
-    returnPeriod: { value: LEAN_POLICY_RULES.returnDays, unit: "DAY" },
+    returnPeriod: { value: returnDays, unit: "DAY" },
     returnShippingCostPayer: LEAN_POLICY_RULES.returnShippingPayer,
     // refundMethod yalnız ABD pazarında geçerli
     ...(p.marketplaceId === "EBAY_US" ? { refundMethod: "MONEY_BACK" } : {}),
   };
+}
+
+/** eBay Account API return_policy kaydından okuduğumuz alanlar (GET listesi / PUT gövdesi ortak). */
+export interface ExistingReturnPolicy {
+  returnsAccepted?: boolean | null;
+  returnPeriod?: { value?: number | null; unit?: string | null } | null;
+  returnShippingCostPayer?: string | null;
+}
+
+export type ReturnPolicyDecision =
+  | { update: false }
+  | { update: true; reasons: string[]; body: ReturnType<typeof buildReturnPolicy> };
+
+/**
+ * Mevcut Lean iade politikası güncel kurala (ücretsiz iade: iade kargosu SATICIDAN, ≥30 gün) uyuyor mu? (saf)
+ * Uymuyorsa tam PUT gövdesini döndürür. Daha cömert süre (ör. 60 gün) KISALTILMAZ; iade kapalıysa açılır.
+ * Uyuyorsa update:false → idempotent (ikinci çağrıda eBay'ye gidilmez).
+ */
+export function decideReturnPolicyUpdate(existing: ExistingReturnPolicy, p: MarketPolicyProfile): ReturnPolicyDecision {
+  const reasons: string[] = [];
+  if (existing.returnsAccepted !== true) reasons.push("iade kapalı");
+  if (existing.returnShippingCostPayer !== LEAN_POLICY_RULES.returnShippingPayer) reasons.push("iade kargosunu alıcı ödüyor");
+  const days = existing.returnPeriod?.unit === "DAY" ? existing.returnPeriod.value ?? 0 : 0;
+  if (days < LEAN_POLICY_RULES.returnDays) reasons.push("iade süresi kısa");
+  if (reasons.length === 0) return { update: false };
+  return { update: true, reasons, body: buildReturnPolicy(p, Math.max(days, LEAN_POLICY_RULES.returnDays)) };
 }
 
 /** Kargo politikası türü: standart (3 gün) veya hızlı/Prime (2 gün). */

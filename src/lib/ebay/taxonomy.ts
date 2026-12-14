@@ -340,3 +340,43 @@ export async function suggestCategoryId(title: string, marketplaceId: string): P
   await redis.set(cacheKey, id ?? "", "EX", SUGGESTION_TTL_S);
   return id;
 }
+
+/**
+ * Kategori önerisi için denenecek başlıklar, ÖNCELİK sırasıyla (saf): önce rakip eBay başlığı
+ * (alıcıların kelimeleri), sonra Amazon başlığı. Boş / aynı sorguya inenler tekrarlanmaz.
+ */
+export function suggestionTitleOrder(title: string, competitorTitle?: string | null): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const t of [competitorTitle ?? "", title]) {
+    const q = buildSuggestionQuery(t);
+    if (!q || seen.has(q)) continue;
+    seen.add(q);
+    out.push(t);
+  }
+  return out;
+}
+
+/** İlk bulunan öneriyi döndürür (saf mantık; arama fonksiyonu enjekte edilir → test edilebilir). */
+export async function firstSuggestion(
+  titles: string[],
+  lookup: (title: string) => Promise<string | null>
+): Promise<string | null> {
+  for (const t of titles) {
+    const id = await lookup(t);
+    if (id) return id;
+  }
+  return null;
+}
+
+/**
+ * Rakip başlığı varsa kategoriyi ÖNCE onunla öner (eBay alıcılarının kelimeleri), bulunamazsa
+ * Amazon başlığına düş. Her sorgu suggestCategoryId'nin Redis önbelleğinden geçer (7 gün).
+ */
+export function suggestCategoryIdFor(
+  title: string,
+  competitorTitle: string | null | undefined,
+  marketplaceId: string
+): Promise<string | null> {
+  return firstSuggestion(suggestionTitleOrder(title, competitorTitle), (t) => suggestCategoryId(t, marketplaceId));
+}
