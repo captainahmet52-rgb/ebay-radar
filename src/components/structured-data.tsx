@@ -18,7 +18,7 @@ const LOW_PRICE = Math.min(...prices).toFixed(2);
 const HIGH_PRICE = Math.max(...prices).toFixed(2);
 
 /** Tek bir JSON-LD script'i basar. */
-function JsonLd({ data }: { data: Record<string, unknown> }) {
+export function JsonLd({ data }: { data: Record<string, unknown> }) {
   return (
     <script
       type="application/ld+json"

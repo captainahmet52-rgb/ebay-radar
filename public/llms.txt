@@ -20,6 +20,11 @@ Lean Automation, e-ticaret satıcılarının birden fazla pazar yerindeki işlem
 ## Önemli Sayfalar
 
 - Ana sayfa (özellikler, fiyatlandırma, SSS): /
+- eBay dropshipping otomasyonu: /ebay-dropshipping-otomasyonu
+- Amazon otomasyonu: /amazon-otomasyonu
+- Etsy otomasyonu: /etsy-otomasyonu
+- Shopify otomasyonu: /shopify-otomasyonu
+- Blog (dropshipping ve pazar yeri rehberleri): /blog
 - Gizlilik Politikası: /privacy
 - Kullanım Şartları: /terms
 

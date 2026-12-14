@@ -20,6 +20,8 @@ import { FaqStructuredData } from "@/components/structured-data";
 import { AiShowcase } from "@/components/landing/ai-showcase";
 import { SaleJourney } from "@/components/landing/sale-journey";
 import { HeroMascot } from "@/components/landing/hero-mascot";
+import { SiteFooter } from "@/components/marketing/site-footer";
+import { LANDING_PAGES } from "@/content/landing";
 
 /** Demo videosu (YouTube/Vimeo embed). Boşken şık yer tutucu görünür. */
 const DEMO_VIDEO_URL = "";
@@ -243,6 +245,9 @@ export default function LandingPage() {
               {label}
             </a>
           ))}
+          <Link href="/blog" className="hidden lg:block text-slate-400 hover:text-white text-sm transition-colors duration-200">
+            Blog
+          </Link>
         </div>
         <div className="flex items-center gap-1 sm:gap-2.5">
           {isAuthed ? (
@@ -278,6 +283,12 @@ export default function LandingPage() {
               className="font-display display-wide font-extrabold leading-[1.05] lg:leading-[1.02] break-words text-[clamp(1.85rem,8.4vw,3.2rem)] lg:text-[clamp(2.3rem,4.1vw,3.7rem)]"
               style={{ textWrap: "balance" }}
             >
+              <span
+                className="block font-sans font-medium text-[13px] sm:text-sm lg:text-[15px] leading-snug tracking-normal text-slate-400 mb-3 sm:mb-4"
+                style={{ fontVariationSettings: "normal", textWrap: "pretty" }}
+              >
+                Amazon, eBay, Etsy ve Shopify için dropshipping otomasyonu
+              </span>
               E-ticaretin motoru.
               <span className="block" style={{ color: "#a78bfa" }}>Sen kârına bak.</span>
             </motion.h1>
@@ -368,25 +379,25 @@ export default function LandingPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
           {[
             {
-              name: "Amazon", href: "/amazon", color: "#f59e0b",
+              name: "Amazon", href: "/amazon", landing: "amazon", color: "#f59e0b",
               video: "/videos/amazon-logo.mp4",
               desc: "Depodan yükle; Buy Box, stok ve siparişler otomatik.",
               feats: ["Stok senkronu", "Sipariş otomasyonu", "Kâr analitiği"],
             },
             {
-              name: "eBay", href: "/dashboard", color: "#3b82f6",
+              name: "eBay", href: "/dashboard", landing: "ebay", color: "#3b82f6",
               video: "/videos/ebay-logo.mp4",
               desc: "Otomatik listele, akıllı fiyatla, kargo takibini sisteme bırak.",
               feats: ["Oto-listeleme", "Akıllı fiyat", "Takip kodu"],
             },
             {
-              name: "Etsy", href: "/etsy", color: "#f97316",
+              name: "Etsy", href: "/etsy", landing: "etsy", color: "#f97316",
               video: "/videos/etsy-logo.mp4",
               desc: "Ürün yayınlama ve mesaj otomasyonu tek panelde.",
               feats: ["Ürün yayınlama", "Mesaj AI", "Mağaza analitiği"],
             },
             {
-              name: "Shopify", href: "/shopify", color: "#96bf48",
+              name: "Shopify", href: "/shopify", landing: "shopify", color: "#96bf48",
               video: "/videos/shopify-logo.mp4",
               desc: "Mağazanı bağla; AI görseller, siparişler ve stok kendiliğinden.",
               feats: ["AI ürün görselleri", "Sipariş yakalama", "Meta feed"],
@@ -433,6 +444,12 @@ export default function LandingPage() {
                     </span>
                   ))}
                 </div>
+                <Link
+                  href={LANDING_PAGES.find((l) => l.key === p.landing)?.path ?? "/"}
+                  className="mb-4 -mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-white underline underline-offset-4 decoration-white/20 transition-colors"
+                >
+                  {p.name} otomasyonu hakkında <ArrowRight className="h-3 w-3" />
+                </Link>
                 <Link href={p.href}
                   className="mt-auto inline-flex items-center justify-center gap-2 w-full py-3 rounded-xl text-sm font-bold text-black transition-all hover:opacity-90"
                   style={{ background: p.color }}>
@@ -593,19 +610,7 @@ export default function LandingPage() {
       </section>
 
       {/* ══ Footer ══ */}
-      <footer className="relative z-10 px-8 md:px-16 py-6" style={{ borderTop: "1px solid rgba(255,255,255,0.04)" }}>
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <LogoMark size={24} />
-            <span className="font-bold text-slate-400 text-sm">Lean Automation</span>
-          </div>
-          <div className="flex items-center gap-6 text-xs text-slate-500">
-            <Link href="/privacy" className="hover:text-white transition-colors">Gizlilik</Link>
-            <Link href="/terms" className="hover:text-white transition-colors">Kullanım Şartları</Link>
-            <span>© {new Date().getFullYear()} Lean Automation</span>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

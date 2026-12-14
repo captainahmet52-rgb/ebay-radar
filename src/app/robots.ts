@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { APP_ROUTE_DISALLOW } from "@/lib/robots-rules";
 import { SITE } from "@/lib/site";
 
 export default function robots(): MetadataRoute.Robots {
@@ -7,9 +8,8 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        // Uygulama/özel alanlar arama motorlarından gizlenir.
-        // /amazon ve /etsy de UYGULAMA sayfası (client dashboard) — pazarlama sayfası değil.
-        disallow: ["/dashboard", "/admin", "/api", "/login", "/register", "/amazon", "/etsy"],
+        // Uygulama/özel alanlar arama motorlarından gizlenir (bkz. APP_ROUTE_DISALLOW).
+        disallow: [...APP_ROUTE_DISALLOW],
       },
       // GEO/AEO — yapay zeka tarayıcılarına açık erişim
       { userAgent: "GPTBot", allow: "/" },

@@ -9,7 +9,7 @@ export const SITE = {
   locale: "tr_TR",
   title: "Lean Automation | Amazon, eBay ve Etsy Pazar Yeri Otomasyonu",
   description:
-    "Amazon, eBay ve Etsy satıcıları için yapay zeka destekli pazar yeri otomasyonu. Ürün listeleme, fiyatlandırma, stok takibi ve sipariş yönetimini tek panelden otomatikleştir. 7 gün ücretsiz dene.",
+    "Amazon, eBay, Etsy ve Shopify için yapay zeka destekli dropshipping otomasyonu: listeleme, fiyat, stok ve sipariş tek panelde. 7 gün ücretsiz dene.",
   keywords: [
     "eBay otomasyon",
     "Amazon otomasyon",
