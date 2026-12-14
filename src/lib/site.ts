@@ -31,7 +31,7 @@ export const LEGAL = {
   controller: "Ahmet Kadir Atlı",
   email: "captainahmet52@gmail.com",
   /** Destek / iletişim adresi (sitede, panelde, ödeme sağlayıcı incelemesinde gösterilir). Markalı posta kutusu gelince SADECE burası değişir. */
-  supportEmail: "captainahmet52@gmail.com",
+  supportEmail: "destek@leanautomation.pro",
   updated: "14 Aralık 2026",
 } as const;
 
