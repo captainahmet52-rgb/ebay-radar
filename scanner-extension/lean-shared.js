@@ -127,15 +127,44 @@
   // ---------------- Amazon doğrulama sayfası: SADECE OKUMA ----------------
   const CAPTCHA_SEL = 'form[action*="validateCaptcha"], form[action*="/errors/validateCaptcha"], #captchacharacters';
   const NORMAL_SEL = "#nav-belt, #navbar, #nav-logo-sprites, #twotabsearchtextbox, #productTitle, #search, #dp, #ppd";
+  // Yeni Amazon sayfası ("Let's confirm you are human" / "I am human", AWS WAF): içinde captcha/awswaf geçen öğe ya da kaynak
+  const WAF_ELEMENT_SEL = '#captcha-container, [id*="captcha" i], [class*="captcha" i], [id*="awswaf" i], [class*="awswaf" i]';
+  const WAF_SOURCE_SEL = 'iframe[src*="awswaf" i], iframe[src*="captcha" i], script[src*="awswaf" i], script[src*="captcha" i]';
+  // SENKRON: src/lib/scanner/captcha-detect.ts (HUMAN_TEXT_RE_SOURCE / CONTINUE_TEXT_RE_SOURCE ve classifyVerification mantığı)
+  const HUMAN_RE = /confirm you are (a )?human|verify you are human|i am human|are you a robot|enter the characters you see/i;
   const CONTINUE_RE = /click the button below to continue shopping/i;
+
+  // Saf karar: sayfa özeti → "captcha" | "continue" | null. src/lib/scanner/captcha-detect.ts ile AYNI kural.
+  function classifyVerification(s) {
+    if (s.oldCaptcha) return "captcha";
+    if (s.hasMainContent) return null; // gerçek Amazon içeriği varken yanlış alarm verme
+    if (s.captchaElement || s.wafSource || s.wafGlobal) return "captcha";
+    const text = s.text || "";
+    if (!s.hasSearchBox && text.length < 4000 && HUMAN_RE.test(text)) return "captcha";
+    if (text.length < 2000 && CONTINUE_RE.test(text)) return "continue";
+    return null;
+  }
+  L.classifyVerification = classifyVerification;
+
+  // SADECE OKUR (querySelector / textContent). Hiçbir şeye tıklamaz, dokunmaz.
+  function snapshotPage() {
+    const wafGlobal = (() => { try { return typeof window.AwsWafCaptcha !== "undefined" || typeof window.AwsWafIntegration !== "undefined"; } catch (e) { return false; } })();
+    return {
+      oldCaptcha: !!document.querySelector(CAPTCHA_SEL),
+      hasSearchBox: !!document.querySelector("#twotabsearchtextbox"),
+      hasMainContent: !!document.querySelector(NORMAL_SEL),
+      captchaElement: !!document.querySelector(WAF_ELEMENT_SEL),
+      wafSource: !!document.querySelector(WAF_SOURCE_SEL),
+      wafGlobal,
+      text: ((document.body && document.body.textContent) || "").slice(0, 4500)
+    };
+  }
 
   // "captcha" | "continue" (tek düğmeli "alışverişe devam et" ara sayfası) | null
   L.detectVerification = () => {
-    if (document.querySelector(CAPTCHA_SEL)) return "captcha";
-    const body = document.body;
-    if (!body || document.querySelector(NORMAL_SEL)) return null; // normal sayfa: ucuz çıkış
-    const text = body.textContent || "";
-    return text.length < 2000 && CONTINUE_RE.test(text) ? "continue" : null;
+    if (document.querySelector(CAPTCHA_SEL)) return "captcha"; // ucuz çıkış: eski captcha
+    if (!document.body) return null;
+    return classifyVerification(snapshotPage());
   };
   const isNormalPage = () => !L.detectVerification() && !!document.querySelector(NORMAL_SEL);
 

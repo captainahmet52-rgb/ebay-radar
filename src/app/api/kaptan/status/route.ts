@@ -8,7 +8,8 @@ import { requireKaptan } from "@/lib/kaptan/access";
 import { firstNameFromEmail } from "@/lib/kaptan/day";
 import { absorbedThisMonth, chargeDueSummary, kaptanCounts } from "@/lib/kaptan/orders";
 import { listTasks, taskCounts } from "@/lib/kaptan/tasks";
-import { getAgentCapacity } from "@/lib/kaptan/capacity";
+import { getCapacityWithAgents } from "@/lib/kaptan/capacity";
+import { alertedList, loadAlerts } from "@/lib/kaptan/agent-alert-load";
 import { getSalesSummary } from "@/lib/kaptan/sales-stats";
 import { getOps, OPS_KEYS, type BotHeartbeat } from "@/lib/ops/settings";
 import { scannerSummary } from "@/lib/scanner/agents";
@@ -40,13 +41,15 @@ export const GET = requireKaptan(async (req, { role, userId }) => {
 
   const extra = full
     ? await (async () => {
-        const [capacities, sales, taskList] = await Promise.all([
-          soft("kapasite", getAgentCapacity),
+        const [capData, sales, taskList] = await Promise.all([
+          soft("kapasite", getCapacityWithAgents),
           soft("satış özeti", () => getSalesSummary(userId, now)),
           soft("görev listesi", () => listTasks(now)),
         ]);
+        const stuckAgents = capData ? alertedList(capData.rows, await loadAlerts(capData.rows, capData.capacity, capData.now).catch(() => new Map())) : [];
         return {
-          capacities,
+          capacities: capData?.capacity ?? null,
+          stuckAgents,
           sales,
           openTasks: taskList
             ? taskList.open.slice(0, OPEN_TASKS_PREVIEW).map((t) => ({ id: t.id, title: t.title, priority: t.priority, daysOpen: t.daysOpen }))

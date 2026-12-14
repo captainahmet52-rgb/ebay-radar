@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { authenticateScanner } from "@/lib/scanner/agents";
+import { markLastWork } from "@/lib/scanner/last-work";
 import { submitRequestResults } from "@/lib/scanner/requests";
 
 const Item = z.object({
@@ -24,5 +25,8 @@ export async function POST(req: NextRequest) {
   }
   const parsed = z.object({ results: z.array(Item).max(20) }).safeParse(json);
   if (!parsed.success) return NextResponse.json({ error: "Geçersiz sonuç verisi" }, { status: 400 });
-  return NextResponse.json({ ok: true, ...(await submitRequestResults(agent, parsed.data.results)) });
+  const out = await submitRequestResults(agent, parsed.data.results);
+  // Gerçek iş: en az bir sonuç başarıyla kabul edildi (takılma tespiti için son iş zamanı)
+  if (out.done > 0) await markLastWork(agent.id);
+  return NextResponse.json({ ok: true, ...out });
 }

@@ -4,6 +4,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireKaptan } from "@/lib/kaptan/access";
 import { agentLiveness, livenessText } from "@/lib/kaptan/agent-status";
+import { ALERT_TEXT } from "@/lib/kaptan/agent-alert";
+import { loadAlerts } from "@/lib/kaptan/agent-alert-load";
 import { getCapacityWithAgents, sampleOf } from "@/lib/kaptan/capacity";
 import { KaptanServerError, requireOpenServer } from "@/lib/kaptan/servers";
 import { createAgent, ROLE_LABEL, SCANNER_MARKETS, SCANNER_ROLES, type ScannerRole } from "@/lib/scanner/agents";
@@ -15,8 +17,10 @@ export const GET = requireKaptan(async () => {
     queueStats(),
     prisma.kaptanServer.findMany({ orderBy: { createdAt: "asc" }, take: 200, select: { id: true, name: true, ip: true, provider: true, note: true, status: true } }),
   ]);
+  const alerts = await loadAlerts(rows, capacity, now).catch(() => new Map());
   const agents = rows.map((a) => {
     const liveness = agentLiveness(a, now);
+    const alert = alerts.get(a.id) ?? null;
     return {
       id: a.id,
       name: a.name,
@@ -33,7 +37,8 @@ export const GET = requireKaptan(async () => {
       today: sampleOf(a, now).todayCount,
       total: a.totalCount,
       liveness,
-      livenessText: livenessText(liveness, a.lastSeenAt, now),
+      livenessText: alert ? ALERT_TEXT[alert as keyof typeof ALERT_TEXT] : livenessText(liveness, a.lastSeenAt, now),
+      alert,
     };
   });
   return NextResponse.json({ agents, capacity, queues, servers });

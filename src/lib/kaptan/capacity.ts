@@ -200,7 +200,7 @@ export interface MarketLoad {
 }
 export type WorkloadMap = Record<CapacityRole, Record<CapacityMarket, MarketLoad>>;
 
-async function workloadByMarket(now: Date): Promise<WorkloadMap> {
+export async function workloadByMarket(now: Date): Promise<WorkloadMap> {
   const since = new Date(now.getTime() - DAY_MS);
   const [stockUS, stockUK, pending, doneRecent] = await Promise.all([
     prisma.product.count({ where: { AND: [TRACKABLE, { amazonMarket: "US" }] } }),

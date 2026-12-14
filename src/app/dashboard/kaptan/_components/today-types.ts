@@ -37,6 +37,8 @@ export interface TodayStatus {
   counts: { attention: number };
   tasks: { open: number; urgent: number };
   capacities: TodayCapacity[] | null;
+  /** Doğrulamada takılan / iş bitirmeyen eklentiler (kırmızı şerit). */
+  stuckAgents?: { id: string; name: string; alert: "captcha" | "stuck" }[];
   sales: TodaySales | null;
   openTasks: TodayTask[] | null;
 }

@@ -47,7 +47,7 @@ export default function BugunPage() {
       {status && (
         <>
           <TodayHero status={status} />
-          <CapacityBanner capacities={status.capacities} />
+          <CapacityBanner capacities={status.capacities} stuckAgents={status.stuckAgents} />
           <TodayRoutine capacities={status.capacities} sales={status.sales} />
         </>
       )}

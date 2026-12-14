@@ -21,6 +21,8 @@ export interface AgentView {
   total: number;
   liveness: AgentLiveness;
   livenessText: string;
+  /** Kırmızı uyarı: doğrulamada takıldı / nabız var ama iş bitmiyor. */
+  alert: "captcha" | "stuck" | null;
 }
 
 export interface ServerLite {

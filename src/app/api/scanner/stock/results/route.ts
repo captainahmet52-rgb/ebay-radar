@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { authenticateScanner } from "@/lib/scanner/agents";
+import { markLastWork } from "@/lib/scanner/last-work";
 import { submitStockResults } from "@/lib/scanner/stock";
 
 const Item = z.object({
@@ -24,5 +25,8 @@ export async function POST(req: NextRequest) {
   if (agent.role !== "stock") return NextResponse.json({ error: "Bu eklentinin görevi stok kontrol değil" }, { status: 403 });
   const parsed = z.object({ results: z.array(Item).max(25) }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Geçersiz sonuç verisi" }, { status: 400 });
-  return NextResponse.json({ ok: true, ...(await submitStockResults(agent, parsed.data.results)) });
+  const out = await submitStockResults(agent, parsed.data.results);
+  // Gerçek iş: en az bir sonuç kabul edildi (takılma tespiti için son iş zamanı)
+  if (out.accepted > 0) await markLastWork(agent.id);
+  return NextResponse.json({ ok: true, ...out });
 }

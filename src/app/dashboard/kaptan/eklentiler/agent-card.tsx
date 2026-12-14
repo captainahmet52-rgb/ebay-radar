@@ -77,19 +77,21 @@ export function AgentCard({ agent, servers, onChanged }: { agent: AgentView; ser
     onChanged();
   }
 
+  const alerted = agent.alert !== null;
   const stopped = agent.liveness === "disabled" || agent.liveness === "captcha" || agent.liveness === "resting";
   const openServers = servers.filter((s) => s.status === "active" || s.id === agent.serverId);
 
   return (
-    <div className="p-3 space-y-2">
+    <div className={cn("p-3 space-y-2", alerted && "border-l-4 border-rose-500 bg-rose-500/10")}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold inline-flex items-center gap-2">
-            <span className={cn("w-2.5 h-2.5 rounded-full shrink-0", DOT_CLASS[agent.liveness])} />
+            <span className={cn("w-2.5 h-2.5 rounded-full shrink-0", alerted ? "bg-rose-500" : DOT_CLASS[agent.liveness])} />
             {agent.name}
             <span className="text-xs text-slate-500 font-normal">· …{agent.keyHint}</span>
+            {alerted && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/50 text-rose-200">{agent.alert === "stuck" ? "Takıldı" : "Doğrulama"}</span>}
           </p>
-          <p className={cn("text-xs mt-0.5", TEXT_CLASS[agent.liveness])}>{agent.livenessText}</p>
+          <p className={cn("text-xs mt-0.5", alerted ? "text-rose-300 font-semibold" : TEXT_CLASS[agent.liveness])}>{agent.livenessText}</p>
           <p className="text-xs text-slate-400">
             {agent.roleLabel} · {agent.market} · bugün {fmt(agent.today)} ürün
             {agent.version && ` · v${agent.version}`}
