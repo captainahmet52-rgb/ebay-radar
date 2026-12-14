@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Amazon Otomatik Arama",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "minimum_chrome_version": "116",
   "description": "Lean tarama eklentisi: ASIN Toplayıcı (kelimeyle arayıp ASIN gönderir), Veri Gönderici (ürün sayfasını okuyup gönderir) ve Stok Kontrol.",
   "permissions": [

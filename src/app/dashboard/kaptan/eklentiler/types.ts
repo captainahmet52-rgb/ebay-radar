@@ -16,6 +16,7 @@ export interface AgentView {
   version: string | null;
   lastSeenAt: string | null;
   lastError: string | null;
+  throttled: boolean;
   today: number;
   total: number;
   liveness: AgentLiveness;

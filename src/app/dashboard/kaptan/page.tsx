@@ -3,6 +3,7 @@
 // Kaptan Paneli → Bugün: selamlama + durum, günlük rutin, günün raporu, hafta tablosu, yapılacaklar.
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { CapacityBanner } from "./_components/capacity-banner";
 import { MiniTasks } from "./_components/mini-tasks";
 import { ReportForm } from "./_components/report-form";
 import { TodayHero } from "./_components/today-hero";
@@ -46,6 +47,7 @@ export default function BugunPage() {
       {status && (
         <>
           <TodayHero status={status} />
+          <CapacityBanner capacities={status.capacities} />
           <TodayRoutine capacities={status.capacities} sales={status.sales} />
         </>
       )}

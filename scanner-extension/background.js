@@ -8,6 +8,8 @@ const MAX_SEND = { requests: 20, stock: 25 };       // sunucunun tek çağrıda 
 const MAX_BODY_BYTES = 1_800_000;                   // sunucu sınırı 2 MB
 const HEARTBEAT_ALARM = "lean-heartbeat";
 const HEARTBEAT_EVERY_MIN = 2;                      // sunucu 10 dk nabız gelmezse eklentiyi çevrimdışı sayar
+const THROTTLE_RATIO = 3;                           // 1 sn'lik zamanlayıcı 3 katından uzun sürüyorsa Chrome kısıyor demektir
+const DRIFT_FRESH_MS = 5 * 60000;                   // bundan eski ölçüm sayılmaz (sayfa kapanmış olabilir)
 
 async function config() {
   const { serverUrl = DEFAULT_SERVER, apiKey = "" } = await chrome.storage.local.get(["serverUrl", "apiKey"]);
@@ -93,10 +95,17 @@ function mapPace(role, p) {
 }
 
 // POST /api/scanner/heartbeat: ad, rol, site, durum ve tempo. /ping'in yerini tutar.
+// Sayfadaki zamanlayıcı ölçümü (lean-shared.js → timerDrift) taze ise kısılıyor mu bilgisi; değilse alan hiç gönderilmez
+async function throttleFlag() {
+  const { timerDrift } = await chrome.storage.local.get(["timerDrift"]);
+  if (!timerDrift || !Number.isFinite(timerDrift.at) || Date.now() - timerDrift.at > DRIFT_FRESH_MS) return {};
+  return { throttled: Number(timerDrift.ratio) > THROTTLE_RATIO };
+}
+
 async function serverHeartbeat() {
   let data;
   try {
-    data = await post("/api/scanner/heartbeat", { version: chrome.runtime.getManifest().version });
+    data = await post("/api/scanner/heartbeat", { version: chrome.runtime.getManifest().version, ...(await throttleFlag()) });
   } catch (e) {
     if (e.status === 401) await chrome.storage.local.set({ agentStatus: "disabled", agentRestUntil: null });
     throw e;

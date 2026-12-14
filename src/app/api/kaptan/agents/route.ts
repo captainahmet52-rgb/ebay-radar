@@ -29,6 +29,7 @@ export const GET = requireKaptan(async () => {
       version: a.version,
       lastSeenAt: a.lastSeenAt,
       lastError: a.lastError,
+      throttled: a.throttled,
       today: sampleOf(a, now).todayCount,
       total: a.totalCount,
       liveness,

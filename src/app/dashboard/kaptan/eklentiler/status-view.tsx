@@ -1,9 +1,11 @@
 "use client";
 
 // Eklentiler → Durum: stok kontrol hesabı, rol satırları, sunucuya göre eklentiler, kapasite ayrıntısı.
+import { AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { roleAdvice, throttledPlaces, throttleWarning, type AdviceRole } from "@/lib/kaptan/capacity-advice";
 import { ServerGroup } from "./server-group";
-import { fmt, ROLE_OPTIONS, type AgentCapacity, type AgentsData } from "./types";
+import { fmt, ROLE_OPTIONS, type AgentCapacity, type AgentsData, type AgentView } from "./types";
 
 const ROLE_HELP: Record<string, string> = {
   stock: "Takipteki ürünlerin Amazon'daki fiyat ve stoğuna bakar; eBay ilanlarını güncel tutan asıl iş budur.",
@@ -20,6 +22,7 @@ export function sumRole(capacity: AgentCapacity[], role: string) {
     workload: rows.reduce((s, c) => s + c.workload, 0),
     done: rows.reduce((s, c) => s + c.doneLast24h, 0),
     enough: rows.every((c) => c.enough),
+    slow: rows.some((c) => c.slow),
     rows,
   };
 }
@@ -56,11 +59,20 @@ function StockCalc({ capacity }: { capacity: AgentCapacity[] }) {
         {lines.length === 0
           ? "Stok kontrolüne giren ürün yok; eBay'e ürün yüklenince burası dolar."
           : lines
-              .map((c) => `Amazon ${c.market}: ${fmt(c.workload)} ürün ÷ eklenti başına günde ~${fmt(c.perAgentDaily)} bakış = ${c.target} eklenti gerekir (${c.active} açık)`)
+              .map((c) => `Amazon ${c.market}: ${fmt(c.workload)} ürün ÷ eklenti başına günde ~${fmt(c.perAgentDaily)} bakış (${c.measured ? "ölçülen hız" : "tahmin"}) = ${c.target} eklenti gerekir (${c.active} açık)`)
               .join(" · ")}
         . Her ürüne günde en az 1 kez bakılmalı.
       </p>
     </div>
+  );
+}
+
+function Warn({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-start gap-1.5 text-xs text-amber-200 w-full">
+      <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-300" />
+      <span>{children}</span>
+    </p>
   );
 }
 
@@ -69,6 +81,7 @@ function RoleRows({ capacity }: { capacity: AgentCapacity[] }) {
     <div className="rounded-xl border border-slate-800 divide-y divide-slate-800 bg-slate-900/60">
       {ROLE_OPTIONS.map((r) => {
         const s = sumRole(capacity, r.key);
+        const advice = roleAdvice(capacity, r.key as AdviceRole);
         return (
           <div key={r.key} className="px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1">
             <p className="text-sm font-semibold w-44">{r.short}</p>
@@ -76,9 +89,25 @@ function RoleRows({ capacity }: { capacity: AgentCapacity[] }) {
               {s.active}/{s.target} açık {s.enough ? "✓" : "· eksik"}
             </p>
             <p className="text-xs text-slate-400 flex-1 min-w-[240px]">{ROLE_HELP[r.key]}</p>
+            {advice.map((t) => (
+              <Warn key={t}>{t}</Warn>
+            ))}
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function ThrottleWarnings({ agents, servers }: { agents: AgentView[]; servers: AgentsData["servers"] }) {
+  const names = Object.fromEntries(servers.map((s) => [s.id, s.name]));
+  const places = throttledPlaces(agents, names);
+  if (places.length === 0) return null;
+  return (
+    <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 space-y-1.5">
+      {places.map((p) => (
+        <Warn key={p}>{throttleWarning(p)}</Warn>
+      ))}
     </div>
   );
 }
@@ -92,7 +121,10 @@ function CapacityDetails({ capacity }: { capacity: AgentCapacity[] }) {
           <li key={`${c.role}-${c.market}`} className="flex flex-wrap gap-x-3">
             <b className="w-32">{ROLE_OPTIONS.find((r) => r.key === c.role)?.short} · {c.market}</b>
             <span>{c.active}/{c.target} açık ({c.total} kayıtlı)</span>
-            <span className="text-slate-500">iş yükü {fmt(c.workload)} · eklenti başına günde ~{fmt(c.perAgentDaily)} · bugün yapılan {fmt(c.doneLast24h)}</span>
+            <span className="text-slate-500">
+              iş yükü {fmt(c.workload)} · eklenti başına günde ~{fmt(c.perAgentDaily)} ({c.measured ? "ölçülen" : "tahmin"}) · bugün yapılan {fmt(c.doneLast24h)}
+              {c.backlog > 0 && ` · kuyruk ${fmt(c.backlog)}${c.backlogDays != null ? ` (~${c.backlogDays} gün)` : ""}`}
+            </span>
             <span className={c.enough ? "text-emerald-300" : "text-amber-300"}>{c.enough ? "yeterli" : "eksik"}</span>
           </li>
         ))}
@@ -109,6 +141,7 @@ export function StatusView({ data, onChanged }: { data: AgentsData; onChanged: (
   return (
     <div className="space-y-5">
       <StockCalc capacity={capacity} />
+      <ThrottleWarnings agents={agents} servers={servers} />
       <RoleRows capacity={capacity} />
       {agents.length === 0 && <p className="text-sm text-slate-400">Henüz eklenti yok — yukarıdan &quot;Yeni eklenti ekle&quot; ile anahtar al.</p>}
       {unassigned.length > 0 && <ServerGroup server={null} agents={unassigned} servers={servers} onChanged={onChanged} />}

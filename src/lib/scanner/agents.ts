@@ -51,12 +51,18 @@ export async function authenticateScanner(req: NextRequest) {
 export type ScannerAgentRow = NonNullable<Awaited<ReturnType<typeof authenticateScanner>>>;
 
 /** Nabız: son görülme + sürüm; dinlenme süresi bittiyse tekrar aktif. */
-export async function touchAgent(agent: ScannerAgentRow, version: string | null) {
+export async function touchAgent(agent: ScannerAgentRow, version: string | null, throttled?: boolean | null) {
   const now = new Date();
   const wake = agent.status === "resting" && agent.restUntil && agent.restUntil < now;
   return prisma.scannerAgent.update({
     where: { id: agent.id },
-    data: { lastSeenAt: now, version: version?.slice(0, 20) ?? agent.version, ...(wake ? { status: "active", restUntil: null } : {}) },
+    data: {
+      lastSeenAt: now,
+      version: version?.slice(0, 20) ?? agent.version,
+      // Eski eklentiler throttled göndermez → mevcut değer kalır
+      ...(typeof throttled === "boolean" ? { throttled } : {}),
+      ...(wake ? { status: "active", restUntil: null } : {}),
+    },
   });
 }
 

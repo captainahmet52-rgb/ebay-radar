@@ -1659,6 +1659,8 @@ model ScannerAgent {
   todayCount Int       @default(0)
   countDay   String?
   totalCount Int       @default(0)
+  // Chrome bu eklentinin zamanlayıcılarını yavaşlatıyor mu (eklenti nabızda bildirir)
+  throttled  Boolean   @default(false)
   createdAt  DateTime  @default(now())
 
   @@index([role, market])

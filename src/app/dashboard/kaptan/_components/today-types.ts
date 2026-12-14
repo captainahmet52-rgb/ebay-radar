@@ -6,6 +6,11 @@ export interface TodayCapacity {
   total: number;
   target: number;
   enough: boolean;
+  measured: boolean;
+  slow: boolean;
+  backlog: number;
+  backlogDays: number | null;
+  throttled: number;
 }
 
 export interface TodaySales {

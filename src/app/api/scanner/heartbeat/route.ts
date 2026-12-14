@@ -1,7 +1,7 @@
 // POST /api/scanner/heartbeat — tarama eklentisinin nabzı. Dönen: rol, site, durum, tempo ayarları.
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { authenticateScanner, touchAgent } from "@/lib/scanner/agents";
+import { HeartbeatBody } from "@/lib/scanner/heartbeat-body";
 
 /** İnsan hızında çalışma: sayfalar arası bekleme, mola (ms). Eklenti bunlara uyar. */
 const PACE = {
@@ -13,8 +13,8 @@ const PACE = {
 export async function POST(req: NextRequest) {
   const agent = await authenticateScanner(req);
   if (!agent) return NextResponse.json({ error: "Eklenti anahtarı geçersiz ya da kapatılmış" }, { status: 401 });
-  const body = z.object({ version: z.string().max(20).nullish() }).safeParse(await req.json().catch(() => ({})));
-  const a = await touchAgent(agent, body.success ? body.data.version ?? null : null);
+  const body = HeartbeatBody.safeParse(await req.json().catch(() => ({})));
+  const a = await touchAgent(agent, body.success ? body.data.version ?? null : null, body.success ? body.data.throttled : null);
   return NextResponse.json({
     ok: true,
     agent: { name: a.name, role: a.role, market: a.market, status: a.status, restUntil: a.restUntil },

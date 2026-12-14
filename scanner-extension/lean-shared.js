@@ -270,4 +270,37 @@
       setTimeout(() => ctx.close().catch(() => {}), 1000);
     } catch (e) { /* önemsiz */ }
   });
+
+  // ---------------- zamanlayıcı kısılma ölçümü ----------------
+  // Chrome gizli/arka plandaki sekmenin setTimeout'larını 1 sn yerine ~1 dk'ya çıkarabilir (RDP penceresi kapanınca
+  // ya da Chrome-Baslat.bat ile açılmadıysa). Düz bir 1 sn'lik zamanlayıcının gerçekte ne kadar sürdüğünü ölçeriz:
+  // son 5 ölçümün ortancası 3 kattan büyükse "kısılıyor". Arka plan bunu nabızda sunucuya bildirir (throttled).
+  const DRIFT_TICK_MS = 1000;
+  const DRIFT_KEEP = 5;
+  const DRIFT_MIN_SAMPLES = 3;
+  const DRIFT_FLUSH_MS = 30000;
+  const driftRatios = [];
+  let driftLast = Date.now();
+  let driftFlushed = 0;
+  const driftMedian = () => {
+    const a = driftRatios.slice().sort((x, y) => x - y);
+    return a[Math.floor(a.length / 2)];
+  };
+  async function driftTick() {
+    if (!L.alive()) return;                          // eklenti yenilendi: bu kopya durur
+    const n = Date.now();
+    driftRatios.push((n - driftLast) / DRIFT_TICK_MS);
+    if (driftRatios.length > DRIFT_KEEP) driftRatios.shift();
+    driftLast = n;
+    // Kısılıyorsa her ölçümde (dakikada bir), değilse 30 sn'de bir yaz; yalnız çalışırken
+    if (driftRatios.length >= DRIFT_MIN_SAMPLES && (n - driftFlushed >= DRIFT_FLUSH_MS || driftRatios[driftRatios.length - 1] > 3)) {
+      driftFlushed = n;
+      try {
+        const { running } = await get(["running"]);
+        if (running) await set({ timerDrift: { at: n, ratio: Math.round(driftMedian() * 10) / 10 } });
+      } catch (e) { /* önemsiz */ }
+    }
+    setTimeout(driftTick, DRIFT_TICK_MS);
+  }
+  setTimeout(driftTick, DRIFT_TICK_MS);
 })();
