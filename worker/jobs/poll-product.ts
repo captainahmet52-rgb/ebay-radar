@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { fetchAmazonProduct, ScraperOutOfCreditsError } from "@/lib/scraper";
 import { calculateEbayPriceForMarket, isPriceSpike, determineQty, isSignificantChange } from "@/lib/repricer";
 import { revalidateListingTitle } from "@/lib/ebay/revalidate";
+import { isListingEligibleForPoll, isStoreOperational, OPERATIONAL_STORE_WHERE } from "@/lib/ebay/listing-eligibility";
 import { resolveExtraCosts } from "@/lib/cross-market";
 import { notifyScraperOutOfCredits } from "@/lib/admin-notify";
 import { updateListingQueue, publishListingQueue, type PollProductJobData } from "@/lib/queues";
@@ -20,9 +21,12 @@ import { eventsForPause, eventsForActive, type ActiveListingUpdate, type PollLis
 // Ters sırada (önce DB) çökersek DB "paused" der ama eBay'de ürün satılabilir
 // kalır VE re-run status:active filtresine takılmaz = KALICI OVERSELL.
 // jobId stable (Date.now() YOK) → tekrar enqueue idempotent, çift qty-0 olmaz.
+// Kapalı (isActive=false) / bağlantısı kopuk mağazanın ilanlarına DOKUNULMAZ (iş kuralı):
+// onlar "active" kalır; mağaza açılınca sonraki taramada normal akışla duraklatılır.
+
 async function pauseAllListings(productId: string): Promise<void> {
   const listings = await prisma.listing.findMany({
-    where: { productId, status: "active" },
+    where: { productId, status: "active", ebayAccount: OPERATIONAL_STORE_WHERE },
     select: { id: true, currentPrice: true, ebayListingId: true },
   });
   // 1) ÖNCE eBay'de yayında olanları qty 0'a çek (Redis'te kalıcı iş)
@@ -39,7 +43,7 @@ async function pauseAllListings(productId: string): Promise<void> {
   );
   // 2) SONRA DB'yi paused yap
   await prisma.listing.updateMany({
-    where: { productId, status: "active" },
+    where: { productId, status: "active", ebayAccount: OPERATIONAL_STORE_WHERE },
     data: { status: "paused", currentQty: 0 },
   });
 }
@@ -64,7 +68,7 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
           currentPrice: true,
           currentQty: true,
           lastEbayError: true,
-          ebayAccount: { select: { isActive: true } },
+          ebayAccount: { select: { isActive: true, needsReauth: true } },
           user: {
             select: {
               uploadProfitMarginPct: true,
@@ -183,7 +187,10 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
   //    tekrar duraklatır (pauseAllListings idempotent, zararsız tekrar).
   // Olay günlüğü (Stok & Fiyat sayfası): pauseAllListings listeleri değiştirmeden ÖNCE okunan
   // anlık görüntüden üretilir; yazım hatası taramayı bozmaz (recordListingEventsSafe yutar).
-  const eventListings: PollListing[] = product.listings.map((l) => ({
+  // Kapalı/kopuk mağazanın ilanları işlenmez → olay da yazılmaz.
+  const eventListings: PollListing[] = product.listings
+    .filter((l) => isStoreOperational(l.ebayAccount))
+    .map((l) => ({
     id: l.id,
     userId: l.userId,
     ebayAccountId: l.ebayAccountId,
@@ -239,12 +246,9 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
   }
 
   // 6. Uygun listing'leri güncelle/yayınla/REAKTİVE et.
-  //    Uygun = aktif VEYA (stok kaynaklı duraklatılmış: eBay hatası yok + mağaza aktif).
-  const eligible = product.listings.filter(
-    (l) =>
-      l.status === "active" ||
-      (l.status === "paused" && !l.lastEbayError && l.ebayAccount?.isActive === true)
-  );
+  //    Uygun = mağaza açık (isActive + bağlantı kopuk değil) VE (aktif VEYA stok kaynaklı
+  //    duraklatılmış: eBay hatası yok). Kapalı mağazanın ilanlarına dokunulmaz.
+  const eligible = product.listings.filter((l) => isListingEligibleForPoll(l));
 
   if (eligible.length === 0) {
     job.log(`Uygun listing yok: ${productId}`);

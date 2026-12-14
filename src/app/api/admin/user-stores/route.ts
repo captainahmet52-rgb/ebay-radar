@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ADMIN_DURATIONS, adminPaidUntil } from "@/lib/store-access";
 import { getPlan, PLANS, type PlanId } from "@/lib/plans";
 import { z } from "zod";
+import { resumeAfterActivation } from "@/lib/ebay/reauth-requeue";
 import { defaultPaymentUsd, recordStorePaymentCommission } from "@/lib/partner/commission";
 
 // Admin bir plan seçmezse (ör. eski istemci) geriye dönük varsayılan — en üst limit.
@@ -76,6 +77,8 @@ export const PATCH = requireAdmin(async (req) => {
     where: { id: accountId },
     select: {
       id: true,
+      isActive: true,
+      needsReauth: true,
       paidUntil: true,
       userId: true,
       ebayUserId: true,
@@ -102,6 +105,11 @@ export const PATCH = requireAdmin(async (req) => {
         : {}),
     },
   });
+
+  // Kapalıyken açıldıysa: dondurma sırasında takılan yayınları kaldığı yerden devam ettir.
+  if (isActive && !account.isActive) {
+    await resumeAfterActivation(accountId, account.needsReauth, "admin user-stores");
+  }
 
   if (isActive && duration && duration !== "comp") {
     await recordPartnerCommission({

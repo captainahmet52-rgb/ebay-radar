@@ -6,6 +6,7 @@ import { getValidToken } from "@/lib/ebay/oauth";
 import { pauseListing, updatePriceAndQty } from "@/lib/ebay/inventory";
 import { reviseInventoryStatus } from "@/lib/ebay/trading";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
+import { isStoreOperational } from "@/lib/ebay/listing-eligibility";
 import type { UpdateListingJobData } from "@/lib/queues";
 
 // ─── Job işleyici ─────────────────────────────────────────────────────────────
@@ -25,6 +26,13 @@ async function processUpdateListing(
 
   if (!listing) {
     throw new Error(`Listing bulunamadı: ${listingId}`);
+  }
+
+  // Kapalı (abonelik ödenmedi) / bağlantısı kopuk mağaza: eBay'e hiç gitme, ilan durumuna dokunma.
+  // Canlı ilan olduğu gibi kalır; mağaza açılınca sonraki taramada güncellenir.
+  if (!isStoreOperational(listing.ebayAccount)) {
+    job.log(`Mağaza kapalı veya bağlantısı kopuk — güncelleme atlandı: ${listingId}`);
+    return;
   }
 
   if (listing.status === "ended") {

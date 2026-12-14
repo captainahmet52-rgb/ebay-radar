@@ -19,6 +19,7 @@ import { notifyScraperFailing } from "@/lib/admin-notify";
 import { chunk, QUEUE_CHUNK } from "@/lib/batch";
 import type { DispatchPollsJobData, PollProductJobData } from "@/lib/queues";
 import { isScannerPrimary } from "@/lib/ops/settings";
+import { OPERATIONAL_STORE_WHERE } from "@/lib/ebay/listing-eligibility";
 
 // EKLENTİLER ANA KAYNAK modu (Kaptan Paneli › Ayarlar, admin açar): stok kontrolünü VDS
 // eklentileri yapar; ScrapingBee yalnız YEDEK — eklentilerin 20 saattir bakamadığı ürünlere
@@ -30,14 +31,17 @@ const BACKUP_STALE_MS = 30 * 60 * 60 * 1000;
 // ürünler için çalışır. Hiç böyle listing'i olmayan ürün (yayına hiç çıkmamış,
 // tüm listeleri kapatılmış ya da hatayla bloke = boşta duran) taranmaz →
 // boşuna ScrapingBee kredisi yakılmaz.
+// Kapalı (abonelik ödenmedi) / bağlantısı kopuk mağaza ilanları HİÇ sayılmaz: tarama kredisi
+// harcanmaz. Ürünün operasyonel bir mağazada da ilanı varsa o ilan sayıldığı için ürün taranır.
 const TRACKABLE_LISTING: Prisma.ListingWhereInput = {
+  ebayAccount: OPERATIONAL_STORE_WHERE,
   OR: [
     // eBay'de yayınlanmış ve kapatılmamış → oversell riski var, durumu ne olursa olsun izle
     { ebayListingId: { not: null }, status: { not: "ended" } },
     // Yayın hattında (aktif) → ilk yayın / fiyat-stok güncellemesi bu taramayla olur
     { status: "active" },
-    // Stok sebebiyle duraklatılmış, eBay hatası yok, mağazası aktif → auto-recovery adayı
-    { status: "paused", lastEbayError: null, ebayAccount: { isActive: true } },
+    // Stok sebebiyle duraklatılmış, eBay hatası yok, mağazası aktif (üstteki filtre) → auto-recovery adayı
+    { status: "paused", lastEbayError: null },
   ],
 };
 
@@ -79,7 +83,7 @@ async function guardStaleProducts(now: Date, scannerPrimary: boolean): Promise<n
 
   // eBay'de yayında olan listing'leri qty 0'a çekmek için önce bul
   const listings = await prisma.listing.findMany({
-    where: { productId: { in: ids }, status: "active" },
+    where: { productId: { in: ids }, status: "active", ebayAccount: OPERATIONAL_STORE_WHERE },
     select: { id: true, currentPrice: true, ebayListingId: true },
   });
 
@@ -104,7 +108,7 @@ async function guardStaleProducts(now: Date, scannerPrimary: boolean): Promise<n
     data: { status: "paused", pauseReason: "stale" },
   });
   await prisma.listing.updateMany({
-    where: { productId: { in: ids }, status: "active" },
+    where: { productId: { in: ids }, status: "active", ebayAccount: OPERATIONAL_STORE_WHERE },
     data: { status: "paused", currentQty: 0 },
   });
 

@@ -130,6 +130,18 @@ describe("requeuePendingListings", () => {
     expect(jobs.every((j) => j.name === "poll-product")).toBe(true);
   });
 
+  test("hem active hem hatasız paused (dondurma artığı) ilanları kapsar", async () => {
+    const { prisma } = await import("@/lib/prisma");
+    (prisma as unknown as { listing: unknown }).listing = { findMany: q.listingFindMany };
+    q.listingFindMany.mockResolvedValue([]);
+    const { requeuePendingListings } = await import("@/lib/ebay/reauth-requeue");
+    await requeuePendingListings("acc1");
+    expect(q.listingFindMany.mock.calls[0][0].where.OR).toEqual([
+      { status: "active" },
+      { status: "paused", lastEbayError: null },
+    ]);
+  });
+
   test("bekleyen ilan yoksa kuyruğa hiçbir şey atmaz", async () => {
     const { prisma } = await import("@/lib/prisma");
     (prisma as unknown as { listing: unknown }).listing = { findMany: q.listingFindMany };
@@ -137,5 +149,39 @@ describe("requeuePendingListings", () => {
     const { requeuePendingListings } = await import("@/lib/ebay/reauth-requeue");
     expect(await requeuePendingListings("acc1")).toBe(0);
     expect(q.addBulk).not.toHaveBeenCalled();
+  });
+});
+
+describe("resumeAfterActivation", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "info").mockImplementation(() => {});
+  });
+
+  test("needsReauth ise hiçbir şey yapmaz", async () => {
+    const { prisma } = await import("@/lib/prisma");
+    (prisma as unknown as { listing: unknown }).listing = { findMany: q.listingFindMany };
+    const { resumeAfterActivation } = await import("@/lib/ebay/reauth-requeue");
+    await resumeAfterActivation("acc1", true, "test");
+    expect(q.listingFindMany).not.toHaveBeenCalled();
+  });
+
+  test("kuyruk/DB hatası fırlatmaz (aktivasyonu bozmaz)", async () => {
+    const { prisma } = await import("@/lib/prisma");
+    (prisma as unknown as { listing: unknown }).listing = { findMany: q.listingFindMany };
+    q.listingFindMany.mockRejectedValue(new Error("db down"));
+    const { resumeAfterActivation } = await import("@/lib/ebay/reauth-requeue");
+    await expect(resumeAfterActivation("acc1", false, "test")).resolves.toBeUndefined();
+  });
+
+  test("bağlantısı sağlam mağazada bekleyen ilanları kuyruğa atar", async () => {
+    const { prisma } = await import("@/lib/prisma");
+    (prisma as unknown as { listing: unknown }).listing = { findMany: q.listingFindMany };
+    q.listingFindMany.mockResolvedValueOnce([{ id: "l1", productId: "p1" }]).mockResolvedValueOnce([]);
+    q.addBulk.mockResolvedValue([]);
+    const { resumeAfterActivation } = await import("@/lib/ebay/reauth-requeue");
+    await resumeAfterActivation("acc1", false, "test");
+    expect(q.addBulk).toHaveBeenCalledTimes(1);
   });
 });

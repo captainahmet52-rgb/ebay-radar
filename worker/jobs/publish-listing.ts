@@ -24,6 +24,7 @@ import {
 import { resetEbayImages } from "@/lib/ebay/listing-media";
 import { publishVariationGroup } from "@/lib/ebay/variations";
 import { EbayReauthRequiredError, reauthListingError } from "@/lib/ebay/reauth";
+import { isStoreOperational } from "@/lib/ebay/listing-eligibility";
 import { prisma } from "@/lib/prisma";
 import { publishListingQueue, type PublishListingJobData } from "@/lib/queues";
 
@@ -56,6 +57,16 @@ async function holdListing(job: Job<PublishListingJobData>, err: ContentHoldErro
 
 async function processPublishListing(job: Job<PublishListingJobData>): Promise<void> {
   const { listingId, ebayAccountId } = job.data;
+  // Kapalı (abonelik ödenmedi) / bağlantısı kopuk mağazada yayın yapılmaz: eBay'e gitme, ilan
+  // durumuna dokunma, hata sayma. Mağaza açılınca requeuePendingListings işi yeniden kuyruğa atar.
+  const account = await prisma.ebayAccount.findUnique({
+    where: { id: ebayAccountId },
+    select: { isActive: true, needsReauth: true },
+  });
+  if (!isStoreOperational(account)) {
+    await job.log(`Mağaza kapalı veya bağlantısı kopuk — yayın atlandı: listing=${listingId}`);
+    return;
+  }
   try {
     const member = await prisma.listing.findUnique({
       where: { id: listingId },

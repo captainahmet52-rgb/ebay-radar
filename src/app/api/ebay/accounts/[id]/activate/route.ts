@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getPlan } from "@/lib/plans";
 import { addDays, STORE_SUBSCRIPTION_DAYS, storeAccessState } from "@/lib/store-access";
 import { enqueueVerificationForAccount } from "@/lib/ebay/listing-import";
+import { resumeAfterActivation } from "@/lib/ebay/reauth-requeue";
 
 /**
  * Mağaza aktifleştirme. PAKET = MAĞAZA: her eBay mağazası KENDİ aboneliğine sahiptir.
@@ -94,6 +95,9 @@ export const POST = requireAuth(async (req, { userId, params }) => {
     } catch (err) {
       console.error("[ebay/accounts/[id]/activate] verify tetikleme atlandı:", err);
     }
+
+    // Dondurma sırasında takılan yayınları kaldığı yerden devam ettir (hata aktivasyonu bozmaz).
+    await resumeAfterActivation(id, account.needsReauth, "ebay/accounts/[id]/activate");
 
     return NextResponse.json({
       success: true,

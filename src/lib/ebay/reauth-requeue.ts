@@ -6,6 +6,29 @@ import { DB_CHUNK, QUEUE_CHUNK, chunk } from "@/lib/batch";
 
 const STAGGER_MS = 1500;
 
+// "active" + stok kaynaklı "paused" (eBay hatası yok) — dondurma bazı ilanları paused bırakır;
+// poll-product bunları (mağaza açıksa) yeniden yayınlar/açar. Hatalı (lastEbayError) paused ilanlar hariç.
+const PENDING_STATUS_FILTER = [{ status: "active" }, { status: "paused", lastEbayError: null }];
+
+/**
+ * Mağaza ödeme/admin ile yeniden AÇILINCA dondurma sırasında takılan işleri devam ettirir.
+ * Bağlantısı kopuksa (needsReauth) atlanır — o durumda yeniden bağlanma callback'i yapar.
+ * Hata ASLA fırlatılmaz (aktivasyonu bozmaz), yalnız loglanır.
+ */
+export async function resumeAfterActivation(
+  ebayAccountId: string,
+  needsReauth: boolean,
+  logTag: string
+): Promise<void> {
+  if (needsReauth) return;
+  try {
+    const n = await requeuePendingListings(ebayAccountId);
+    console.info(`[${logTag}] mağaza açıldı, bekleyen ilan ürünü kuyruğa atıldı: ${n}`);
+  } catch (err) {
+    console.error(`[${logTag}] bekleyen ilanlar kuyruğa atılamadı:`, err instanceof Error ? err.message : err);
+  }
+}
+
 /** @returns kuyruğa atılan ürün sayısı */
 export async function requeuePendingListings(ebayAccountId: string): Promise<number> {
   const stamp = Date.now();
@@ -15,7 +38,7 @@ export async function requeuePendingListings(ebayAccountId: string): Promise<num
 
   for (;;) {
     const rows = await prisma.listing.findMany({
-      where: { ebayAccountId, publishStage: "pending_publish", ebayListingId: null, status: "active" },
+      where: { ebayAccountId, publishStage: "pending_publish", ebayListingId: null, OR: PENDING_STATUS_FILTER },
       orderBy: { id: "asc" },
       take: DB_CHUNK,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
