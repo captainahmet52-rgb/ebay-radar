@@ -27,12 +27,26 @@ interface DepotResponse {
   };
 }
 
+interface SeedPreview {
+  scannedRows: number;
+  candidateItems: number;
+  eligible: number;
+  alreadyInDepot: number;
+  veroSkipped: number;
+  wouldCreate: number;
+}
+
+const SEED_ENDPOINT = "/api/admin/depot/seed-from-scans";
+
 const fetcher = (url: string) => fetch(url).then(r => r.json()) as Promise<DepotResponse>;
 
 export default function AdminDepotPage() {
   const [page, setPage] = useState(1);
   const [uploadedFilter, setUploadedFilter] = useState(""); // "" | "yes" | "no"
   const [clearing, setClearing] = useState(false);
+  const [seedPreview, setSeedPreview] = useState<SeedPreview | null>(null);
+  const [seedBusy, setSeedBusy] = useState<"preview" | "add" | null>(null);
+  const [seedMessage, setSeedMessage] = useState<string | null>(null);
   const { data, isLoading, mutate } = useSWR<DepotResponse>(
     `/api/admin/depot?page=${page}&limit=50${uploadedFilter ? `&uploaded=${uploadedFilter}` : ""}`,
     fetcher
@@ -61,6 +75,41 @@ export default function AdminDepotPage() {
     }
   }
 
+  async function seedRequest(init?: RequestInit) {
+    const res = await fetch(SEED_ENDPOINT, init);
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error ?? `Hata ${res.status}`);
+    return j as SeedPreview & { created?: number };
+  }
+
+  async function previewSeed() {
+    setSeedBusy("preview");
+    setSeedMessage(null);
+    try {
+      setSeedPreview(await seedRequest());
+    } catch (e) {
+      setSeedMessage(e instanceof Error ? e.message : "Önizleme başarısız");
+    } finally {
+      setSeedBusy(null);
+    }
+  }
+
+  async function addSeed() {
+    setSeedBusy("add");
+    setSeedMessage(null);
+    try {
+      const j = await seedRequest({ method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      setSeedMessage(`${j.created ?? 0} ürün eklendi`);
+      setSeedPreview(null);
+      setPage(1);
+      await mutate();
+    } catch (e) {
+      setSeedMessage(e instanceof Error ? e.message : "Ekleme başarısız");
+    } finally {
+      setSeedBusy(null);
+    }
+  }
+
   return (
     <div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
@@ -86,6 +135,43 @@ export default function AdminDepotPage() {
             {clearing ? "Siliniyor…" : "Depoyu Sıfırla"}
           </button>
         </div>
+      </div>
+
+      {/* Eklenti aramalarından depoyu doldur */}
+      <div className="mb-6 bg-slate-900/50 border border-slate-700/50 rounded-2xl p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-base font-semibold">Eklenti aramalarından depoyu doldur</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={previewSeed}
+              disabled={seedBusy !== null}
+              className="text-sm px-3 py-2 rounded-lg bg-slate-800 border border-slate-700/50 text-slate-300 hover:bg-slate-700/50 disabled:opacity-50"
+            >
+              {seedBusy === "preview" ? "Bakılıyor…" : "Önizle"}
+            </button>
+            {seedPreview && seedPreview.wouldCreate > 0 && (
+              <button
+                onClick={addSeed}
+                disabled={seedBusy !== null}
+                className="text-sm px-3 py-2 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 disabled:opacity-50"
+              >
+                {seedBusy === "add" ? "Ekleniyor…" : `Depoya ekle (${seedPreview.wouldCreate} ürün)`}
+              </button>
+            )}
+          </div>
+        </div>
+        {seedPreview && (
+          <div className="mt-3 text-sm text-slate-400">
+            Taranan arama {seedPreview.scannedRows} | Ürün {seedPreview.candidateItems} | Uygun{" "}
+            <span className="text-slate-300">{seedPreview.eligible}</span> | Depoda zaten{" "}
+            {seedPreview.alreadyInDepot} | Marka riski {seedPreview.veroSkipped} | Eklenecek{" "}
+            <span className="text-emerald-400">{seedPreview.wouldCreate}</span>
+          </div>
+        )}
+        {seedMessage && <div className="mt-3 text-sm text-emerald-400">{seedMessage}</div>}
+        <p className="mt-3 text-xs text-slate-500">
+          Rakip satış kanıtı yok; &apos;son X günde satılmış&apos; filtresi açık mağazalar bu ürünleri seçmez.
+        </p>
       </div>
 
       {/* Meta bilgi */}
