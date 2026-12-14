@@ -14,6 +14,8 @@ interface UserStore {
   createdAt: string;
   plan: string;
   productLimit: number;
+  needsReauth: boolean;
+  reauthSince: string | null;
   user: {
     id: string;
     email: string;
@@ -176,7 +178,17 @@ export default function AdminUserStoresPage() {
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-white font-medium">{s.ebayUserId}</td>
+                  <td className="px-4 py-3 text-white font-medium">
+                    {s.ebayUserId}
+                    {s.needsReauth && (
+                      <span
+                        title={s.reauthSince ? `Kopma: ${new Date(s.reauthSince).toLocaleString("tr-TR")}` : undefined}
+                        className="ml-2 text-[10px] font-medium px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 whitespace-nowrap"
+                      >
+                        Bağlantı koptu
+                      </span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-slate-400">{marketLabel(s.marketplace)}</td>
                   <td className="px-4 py-3">
                     <select

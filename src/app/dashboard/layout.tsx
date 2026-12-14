@@ -6,6 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { TrialBanner } from "@/components/layout/trial-banner";
+import { ReauthBanner } from "@/components/layout/reauth-banner";
 import { DrawerBackdrop } from "@/components/layout/mobile-drawer";
 import { SidebarShellProvider, useSidebarShell } from "@/components/layout/sidebar-context";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           collapsed ? "lg:ml-[72px]" : "lg:ml-64"
         )}
       >
+        <ReauthBanner />
         <TrialBanner />
         <div className="p-4 sm:p-6">{children}</div>
       </main>

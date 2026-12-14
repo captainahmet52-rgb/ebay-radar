@@ -6,6 +6,7 @@
 // Böylece bağlanırken kurulum yarıda kaldıysa ilk ilanda kendiliğinden tamamlanır.
 
 import { prisma } from "@/lib/prisma";
+import { EbayReauthRequiredError } from "@/lib/ebay/reauth";
 import { ensureSellerSetup, type SellerSetup } from "@/lib/ebay/policy-setup";
 import { leanLocationKey } from "@/lib/ebay/policy-defaults";
 import { needsSetupBackfill, pickOfferLocationKey, resolveShipFrom, type ShipFrom } from "@/lib/ebay/ship-from";
@@ -140,11 +141,14 @@ export async function getPolicyIds(ebayAccountId: string): Promise<ResolvedSetup
 export async function checkPoliciesValid(ebayAccountId: string): Promise<{
   valid: boolean;
   missing: string[];
+  /** true = sebep politika değil, mağaza bağlantısı kopmuş (yeniden bağlanmalı). */
+  reauth?: boolean;
 }> {
   try {
     await getPolicyIds(ebayAccountId);
     return { valid: true, missing: [] };
   } catch (err) {
+    if (err instanceof EbayReauthRequiredError) return { valid: false, missing: [err.message], reauth: true };
     const reason = err instanceof Error ? err.message : String(err);
     return { valid: false, missing: [`otomatik kurulum başarısız: ${reason.slice(0, 300)}`] };
   }

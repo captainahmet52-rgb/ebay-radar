@@ -209,3 +209,15 @@ export async function notifyAutoFulfillFailed(userId: string, orderName: string,
     userEmail: user?.email ?? null,
   });
 }
+
+/** Müşterinin eBay mağaza bağlantısı koptu (refresh token ölü) → admin paneline UYARI. */
+export async function notifyEbayStoreDisconnected(userId: string, ebayUserId: string): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  await createIfNotDuplicate({
+    type: "ebay_store_disconnected",
+    title: "eBay mağaza bağlantısı koptu",
+    message: `${user?.email ?? userId} kullanıcısının ${ebayUserId} mağazasının eBay bağlantısı koptu (invalid_grant). Yeni ilanlar gönderilemiyor; müşteri mağazayı yeniden bağlamalı.`,
+    userId,
+    userEmail: user?.email ?? null,
+  });
+}

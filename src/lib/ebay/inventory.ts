@@ -21,6 +21,7 @@ import { prisma } from "@/lib/prisma";
 import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { checkPoliciesValid, getPolicyIds } from "@/lib/ebay/account";
+import { EbayReauthRequiredError, reauthListingError } from "@/lib/ebay/reauth";
 import { pickFulfillmentPolicyId } from "@/lib/ebay/policy-defaults";
 import { getRequiredAspects, suggestCategoryIdFor } from "@/lib/ebay/taxonomy";
 import { identifierFields, loadCompetitorHintsFor } from "@/lib/ebay/competitor-hints";
@@ -140,8 +141,18 @@ export async function publishListing(
 
   const { product } = listing;
 
+  // 1b. Mağaza bağlantısı kopmuşsa eBay'e hiç gitme — hızlıca, retry harcamadan yeniden-bağlama hatası
+  if (listing.ebayAccount.needsReauth) {
+    await recordError(listingId, reauthListingError());
+    throw new EbayReauthRequiredError();
+  }
+
   // 2. Politikaları doğrula — eksikse fırlat
   const policyCheck = await checkPoliciesValid(ebayAccountId);
+  if (policyCheck.reauth) {
+    await recordError(listingId, reauthListingError());
+    throw new EbayReauthRequiredError();
+  }
   if (!policyCheck.valid) {
     const msg = `eBay politikaları eksik: ${policyCheck.missing.join(", ")}`;
     await recordError(listingId, msg);

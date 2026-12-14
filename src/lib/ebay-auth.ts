@@ -1,5 +1,7 @@
 // eBay OAuth 2.0 — Authorization Code flow
 import { decryptToken } from "@/lib/crypto";
+import { EbayReauthRequiredError, isInvalidGrant } from "@/lib/ebay/reauth";
+import { markAccountNeedsReauth } from "@/lib/ebay/reauth-mark";
 
 function isSandbox(): boolean {
   return process.env.EBAY_SANDBOX === "true";
@@ -111,8 +113,10 @@ export interface RefreshedToken {
 }
 
 /** Şifreli refresh token kullanarak yeni access token al */
+/** ebayAccountId verilirse 400 invalid_grant'ta hesap "bağlantı koptu" işaretlenir; her durumda EbayReauthRequiredError fırlar. */
 export async function refreshAccessToken(
-  refreshTokenEncrypted: string
+  refreshTokenEncrypted: string,
+  ebayAccountId?: string
 ): Promise<RefreshedToken> {
   const refreshToken = decryptToken(refreshTokenEncrypted);
 
@@ -138,6 +142,10 @@ export async function refreshAccessToken(
 
   if (!response.ok) {
     const errorBody = await response.text().catch(() => "");
+    if (isInvalidGrant(response.status, errorBody)) {
+      if (ebayAccountId) await markAccountNeedsReauth(ebayAccountId);
+      throw new EbayReauthRequiredError();
+    }
     throw new Error(
       `eBay token yenileme hatası: ${response.status} — ${errorBody}`
     );

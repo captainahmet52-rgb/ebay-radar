@@ -8,7 +8,7 @@ import { motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
-  Store, Plus, Power, Trash2, Upload, Crown, AlertCircle, Clock, Snowflake,
+  Store, Plus, Power, Trash2, Upload, Crown, AlertCircle, Clock, Snowflake, Unplug,
 } from "lucide-react";
 import { storeAccessState, trialDaysLeft, STORE_TRIAL_PRODUCT_LIMIT } from "@/lib/store-access";
 import { fetcher } from "@/lib/fetcher";
@@ -31,6 +31,9 @@ interface EbayAccountMeta extends Omit<StoreExtrasAccount, "isActive"> {
   sellingLimitCurrency: string | null;
   recommendedDailyUpload: number | null;
   dailyUploadLimit: number | null;
+  // eBay bağlantısı koptu (refresh token ölü) → yeniden bağlanmadan yükleme/yayın durur
+  needsReauth: boolean;
+  reauthSince: string | null;
 }
 
 function stateOf(a: EbayAccountMeta) {
@@ -197,7 +200,11 @@ export default function StoresPage() {
                           <p className="font-semibold text-white break-all">{a.ebayUserId}</p>
                           <p className="text-xs text-slate-400 mt-0.5">{marketLabel(a.marketplace)}</p>
                         </div>
-                        {state === "active" ? (
+                        {a.needsReauth ? (
+                          <span className="text-xs font-medium px-2 py-1 rounded-full bg-red-500/15 text-red-400 flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
+                            <Unplug className="h-3 w-3" /> Bağlantı koptu
+                          </span>
+                        ) : state === "active" ? (
                           <span className="text-xs font-medium px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center gap-1 flex-shrink-0">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Aktif
                           </span>
@@ -211,6 +218,17 @@ export default function StoresPage() {
                           </span>
                         )}
                       </div>
+
+                      {a.needsReauth && (
+                        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 space-y-2">
+                          <p className="text-xs text-red-200">
+                            Bu mağazanın eBay bağlantısı koptu. Yeni ilanlar gönderilemiyor; yeniden bağlayınca bekleyen ilanlar otomatik yayına döner.
+                          </p>
+                          <Button size="sm" className="w-full sm:w-auto min-h-10 sm:min-h-0 bg-red-600 hover:bg-red-500" onClick={connectStore} loading={connecting}>
+                            <Unplug className="h-3.5 w-3.5" /> Bağlantı koptu — yeniden bağla
+                          </Button>
+                        </div>
+                      )}
 
                       {isMarketplaceDisabled(a.marketplace) ? (
                         <p className="text-xs text-amber-300/90">{MARKETPLACE_DISABLED_MESSAGE}.</p>

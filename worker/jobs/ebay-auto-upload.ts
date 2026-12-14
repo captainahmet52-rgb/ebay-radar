@@ -27,6 +27,7 @@ import {
   UNCOUNTED_LISTING_STATUSES,
 } from "@/lib/ebay/upload-plan";
 import { notifyLimitReachedOncePerDay } from "@/lib/ebay/selling-limits";
+import { reauthAutoUploadMessage } from "@/lib/ebay/reauth";
 import { nextDailyTarget } from "@/lib/ebay/upload-strategy";
 import { recentlyRotatedAsins } from "@/lib/listing-health/rotated-asins";
 import {
@@ -267,14 +268,19 @@ async function processForUser(userId: string): Promise<void> {
     orderBy: { createdAt: "asc" },
   });
   // Kapalı pazar (Avrupa/DE) mağazaları atlanır — kod yolu silinmedi, yalnız listeden çıkınca açılır
-  const accounts = allAccounts.filter((a) => !isMarketplaceDisabled(a.marketplace));
+  // Bağlantısı kopmuş (refresh token ölü) mağazalar atlanır — ölü mağazaya yeni ilan basılmaz.
+  const reauthNotes = allAccounts.filter((a) => a.needsReauth).map((a) => reauthAutoUploadMessage(a.ebayUserId));
+  const accounts = allAccounts.filter((a) => !a.needsReauth && !isMarketplaceDisabled(a.marketplace));
   if (accounts.length === 0 || isMarketplaceDisabled(user.uploadEbaySite)) {
+    const onlyReauthLeft = reauthNotes.length > 0 && !isMarketplaceDisabled(user.uploadEbaySite) &&
+      allAccounts.every((a) => a.needsReauth || isMarketplaceDisabled(a.marketplace));
     await prisma.autoUploadLog.create({
       data: {
         userId,
         status: "failed",
-        errorMessage:
-          allAccounts.length > 0 || isMarketplaceDisabled(user.uploadEbaySite)
+        errorMessage: onlyReauthLeft
+          ? reauthNotes.join(" | ")
+          : allAccounts.length > 0 || isMarketplaceDisabled(user.uploadEbaySite)
             ? MARKETPLACE_DISABLED_MESSAGE
             : "Aktif eBay mağazası yok",
       },
@@ -285,7 +291,7 @@ async function processForUser(userId: string): Promise<void> {
   // Mağaza başına kalan kota (paket + günlük tavan + eBay limit odası);
   // Günlük tavan: mağazada elle/önerilen değer varsa MAĞAZA bazlı, yoksa kullanıcının
   // uploadDailyLimit'i tüm "ortak havuz" mağazaları için birlikte uygulanır (eski davranış).
-  const notes: string[] = [];
+  const notes: string[] = [...reauthNotes];
   const { quotas, poolToday } = await buildQuotas(user, accounts, notes);
   const poolLeft = Math.max(0, user.uploadDailyLimit - poolToday);
   const takes = planTakes(quotas, poolLeft);

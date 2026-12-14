@@ -23,6 +23,7 @@ import {
 } from "@/lib/ebay/listing-content";
 import { resetEbayImages } from "@/lib/ebay/listing-media";
 import { publishVariationGroup } from "@/lib/ebay/variations";
+import { EbayReauthRequiredError, reauthListingError } from "@/lib/ebay/reauth";
 import { prisma } from "@/lib/prisma";
 import { publishListingQueue, type PublishListingJobData } from "@/lib/queues";
 
@@ -87,6 +88,13 @@ async function processPublishListing(job: Job<PublishListingJobData>): Promise<v
       return;
     }
     if (err instanceof VeroBlockedError) throw new UnrecoverableError(err.message);
+    if (err instanceof EbayReauthRequiredError) {
+      // Bağlantı kopuk: yeniden denemek boşuna — retry harcama, sebebi ilanda göster.
+      // Yeniden bağlanınca callback bekleyen ilanları kuyruğa geri atar.
+      const msg = reauthListingError();
+      await setListingError(listingId, msg);
+      throw new UnrecoverableError(msg);
+    }
     throw err;
   }
 }

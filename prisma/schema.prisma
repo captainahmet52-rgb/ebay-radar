@@ -212,6 +212,10 @@ model EbayAccount {
   adsSyncedAt             DateTime?
   // ─── Hesap Kalkanı (satıcı standartları + otomatik koruma) ───
   oauthScopeVersion       Int       @default(1) // 2 = sell.analytics.readonly + sell.marketing izni var
+  // ─── Bağlantı koptu (refresh token invalid_grant) — yeniden bağlanana kadar yükleme/yayın durur ───
+  needsReauth             Boolean   @default(false)
+  reauthReason            String?
+  reauthSince             DateTime?
   sellerLevel             String? // TOP_RATED | ABOVE_STANDARD | BELOW_STANDARD
   healthMetrics           Json? // yalnız oranlar/sayılar — alıcı PII YOK
   healthCheckedAt         DateTime?

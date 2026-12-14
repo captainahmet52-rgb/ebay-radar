@@ -1,6 +1,8 @@
 // eBay OAuth 2.0 — Authorization Code flow + Client Credentials grant
 import { decryptToken, encryptToken } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
+import { EbayReauthRequiredError, isInvalidGrant } from "@/lib/ebay/reauth";
+import { markAccountNeedsReauth } from "@/lib/ebay/reauth-mark";
 
 function isSandbox(): boolean {
   return process.env.EBAY_SANDBOX === "true";
@@ -126,8 +128,13 @@ export interface RefreshedToken {
 }
 
 /** Şifreli refresh token kullanarak yeni access token al */
+/**
+ * @param ebayAccountId verilirse eBay 400 invalid_grant dediğinde hesap "bağlantı koptu" diye
+ *   işaretlenir (yalnız ilk geçişte bildirim). Her durumda EbayReauthRequiredError fırlatılır.
+ */
 export async function refreshAccessToken(
-  refreshTokenEncrypted: string
+  refreshTokenEncrypted: string,
+  ebayAccountId?: string
 ): Promise<RefreshedToken> {
   const refreshToken = decryptToken(refreshTokenEncrypted);
 
@@ -151,6 +158,10 @@ export async function refreshAccessToken(
 
   if (!response.ok) {
     const errorBody = await response.text().catch(() => "");
+    if (isInvalidGrant(response.status, errorBody)) {
+      if (ebayAccountId) await markAccountNeedsReauth(ebayAccountId);
+      throw new EbayReauthRequiredError();
+    }
     throw new Error(
       `eBay token yenileme hatası: ${response.status} — ${errorBody}`
     );
@@ -199,13 +210,16 @@ export async function getValidToken(ebayAccountId: string): Promise<string> {
     return decryptToken(account.oauthTokenEncrypted);
   }
 
+  // Bağlantı zaten kopmuş: eBay'e boşuna gitme, hızlıca yeniden-bağlama hatası ver
+  if (account.needsReauth) throw new EbayReauthRequiredError();
+
   if (!account.refreshTokenEncrypted) {
     throw new Error(
       `Token yenilenmeli ama refresh token yok: ${ebayAccountId}`
     );
   }
 
-  const refreshed = await refreshAccessToken(account.refreshTokenEncrypted);
+  const refreshed = await refreshAccessToken(account.refreshTokenEncrypted, ebayAccountId);
 
   await prisma.ebayAccount.update({
     where: { id: ebayAccountId },

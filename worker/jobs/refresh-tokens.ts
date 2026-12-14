@@ -5,6 +5,7 @@ import type { ConnectionOptions } from "bullmq";
 import { prisma } from "@/lib/prisma";
 import { encryptToken } from "@/lib/crypto";
 import { refreshAccessToken } from "@/lib/ebay/oauth";
+import { EbayReauthRequiredError } from "@/lib/ebay/reauth";
 import type { RefreshTokensJobData } from "@/lib/queues";
 
 // Token'ı bitmeden 30 dk önce yenile
@@ -24,6 +25,8 @@ async function processRefreshTokens(
     : await prisma.ebayAccount.findMany({
         where: {
           refreshTokenEncrypted: { not: null },
+          // Bağlantısı kopmuş mağazaya boşuna eBay'e gitme — yeniden bağlanınca bayrak temizlenir
+          needsReauth: false,
           OR: [
             { tokenExpiresAt: null },
             { tokenExpiresAt: { lt: new Date(now + REFRESH_WINDOW_MS) } },
@@ -51,7 +54,7 @@ async function processRefreshTokens(
         continue;
       }
 
-      const refreshed = await refreshAccessToken(account.refreshTokenEncrypted);
+      const refreshed = await refreshAccessToken(account.refreshTokenEncrypted, account.id);
 
       await prisma.ebayAccount.update({
         where: { id: account.id },
@@ -80,6 +83,12 @@ async function processRefreshTokens(
       await job.log(`Yenilendi: account=${account.id}`);
     } catch (err) {
       // Tek hesabın hatası diğerlerini durdurmaz — token/secret loglanmaz
+      if (err instanceof EbayReauthRequiredError) {
+        // Hesap işaretlendi + bildirim gitti (refreshAccessToken içinde); gürültü yapma
+        console.warn(`[refresh-tokens] Bağlantı koptu, yeniden bağlanmalı: account=${account.id}`);
+        failCount++;
+        continue;
+      }
       const errMsg = err instanceof Error ? err.message : String(err);
       console.error(
         `[refresh-tokens] Hesap yenileme hatası: account=${account.id} | ${errMsg}`

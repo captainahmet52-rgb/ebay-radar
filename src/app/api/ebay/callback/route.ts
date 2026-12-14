@@ -12,6 +12,7 @@ import { REFERRAL_MAX_BONUS_PER_STORE } from "@/lib/referral";
 import { listingImportQueue, opsWatchQueue } from "@/lib/queues";
 import { ensureSellerSetup } from "@/lib/ebay/policy-setup";
 import { refreshAccountLimitsById } from "@/lib/ebay/selling-limits";
+import { requeuePendingListings } from "@/lib/ebay/reauth-requeue";
 
 // Commerce Identity API'si diğer eBay REST API'lerinden farklı olarak "apiz"
 // gateway'inde yaşıyor — "api.ebay.com/commerce/identity/..." hep 404 döner.
@@ -153,7 +154,7 @@ export async function GET(req: NextRequest) {
     // izni) işaretle. Deneme/paket/ilanlar olduğu gibi kalır.
     const existingAccount = await prisma.ebayAccount.findFirst({
       where: { userId: ownerUserId, ebayUserId: identity.userId },
-      select: { id: true },
+      select: { id: true, needsReauth: true },
     });
     if (existingAccount) {
       await prisma.ebayAccount.update({
@@ -166,8 +167,21 @@ export async function GET(req: NextRequest) {
             ? { refreshTokenExpiresAt: new Date(Date.now() + tokens.refreshTokenExpiresIn * 1000) }
             : {}),
           oauthScopeVersion: OAUTH_SCOPE_VERSION,
+          // Bağlantı geri geldi: "koptu" bayrağını temizle (banner/rozet kalkar, yükleme yeniden başlar)
+          needsReauth: false,
+          reauthReason: null,
+          reauthSince: null,
         },
       });
+      if (existingAccount.needsReauth) {
+        // Kopukken pending_publish'te takılan ilanları mevcut yayın hattına geri at. Hata bağlamayı bozmaz.
+        try {
+          const n = await requeuePendingListings(existingAccount.id);
+          console.info(`[ebay/callback] yeniden bağlandı, bekleyen ilan ürünü kuyruğa atıldı: ${n}`);
+        } catch (err) {
+          console.error("[ebay/callback] bekleyen ilanlar kuyruğa atılamadı:", err instanceof Error ? err.message : err);
+        }
+      }
       return NextResponse.redirect(absoluteUrl("/dashboard/health?success=reconnected"));
     }
 

@@ -7,6 +7,7 @@
 //   dispatch-poll-orders  → her 30 dakikada bir
 //   refresh-tokens        → her 30 dakikada bir (tüm hesaplar)
 //   distribute-products   → her gün 02:00 UTC (cron)
+//   ops-watch/depot-seed  → saatte bir (eklenti aramalarından depo doldurma)
 //
 // Her çalıştırmada: önce mevcut repeatable job'lar temizlenir (duplicate önleme),
 // sonra yeniden eklenir. Bu sayede deployment'ta ayarlar güncellenir.
@@ -56,6 +57,10 @@ export async function setupScheduler(): Promise<void> {
   // Politikası/konumu eksik kalan aktif mağazaların kurulumunu 30 dk'da bir tamamla (ilk ilanı bekleme)
   await opsWatchQueue.add("setup-retry", {}, { repeat: { every: 30 * 60 * 1000 } });
   console.log("[scheduler] ops-watch kuruldu: 10 dk nöbet + 21:00 özet + 03:00 limit yenileme + 30 dk kurulum tekrarı");
+  // Eklenti aramalarından depoyu saatlik doldur (DEPOT_AUTO_SEED_ENABLED=false kapatır; limit DEPOT_AUTO_SEED_LIMIT).
+  // Sabit jobId → tek repeatable kayıt; ops-watch worker concurrency=1 → çalıştırmalar üst üste binmez.
+  await opsWatchQueue.add("depot-seed", {}, { repeat: { pattern: "17 * * * *" }, jobId: "depot-auto-seed" });
+  console.log("[scheduler] depot-seed kuruldu: saatte bir (dakika 17)");
   // İlan olayları (Stok & Fiyat günlüğü): 90 günden eskiyi her gün 04:00 TR (01:00 UTC) parça parça sil
   await opsWatchQueue.add("events-cleanup", {}, { repeat: { pattern: "0 1 * * *" } });
 

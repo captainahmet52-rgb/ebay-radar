@@ -54,6 +54,9 @@ export const GET = requireAuth(async (_req, { userId }) => {
           merchantLocationKeyTr: true,
           policiesCheckedAt: true,
           casesSyncedAt: true,
+          // Bağlantı koptu (refresh token ölü) — kartta kırmızı "yeniden bağla" durumu
+          needsReauth: true,
+          reauthSince: true,
         },
         orderBy: { createdAt: "desc" },
         // Kullanıcının mağaza sayısı küçüktür; yine de sınırsız çekme
