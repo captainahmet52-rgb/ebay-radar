@@ -36,6 +36,7 @@ export function ApprovalList() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
 
   const load = useCallback(async (after: string | null) => {
     const qs = new URLSearchParams({ take: "50" });
@@ -93,8 +94,23 @@ export function ApprovalList() {
 
   if (total === 0 && items.length === 0) return null;
 
+  // Varsayılan kapalı: "N ilan onay bekliyor" düğmesi listeyi açar/kapatır.
+  const openButton = (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls="approval-list-body"
+      onClick={() => setOpen((v) => !v)}
+      className="w-full sm:w-auto min-h-10 rounded-lg border border-violet-500/50 bg-violet-500/10 px-3 py-2 text-sm font-semibold text-violet-100 hover:bg-violet-500/20"
+    >
+      {total} ilan onay bekliyor {open ? "▴" : "▾"}
+    </button>
+  );
+  if (!open) return <div className="mt-3">{openButton}</div>;
+
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mb-4">
+    <motion.div id="approval-list-body" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3 space-y-2">
+      {openButton}
       <Card variant="glow" className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h6 className="text-sm font-bold text-white flex items-center gap-2">

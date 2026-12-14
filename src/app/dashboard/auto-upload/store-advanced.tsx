@@ -1,24 +1,21 @@
 "use client";
 
-// Mağaza başına yükleme stratejisi: fiyat sırası, onay modu, otomatik günlük artış + eBay Mağaza
-// paketi bilgisi (yalnız bilgilendirme — hiçbir şey satın alınmaz). Veri upload-plan API'sinden.
+// Gelişmiş ayarların MAĞAZA bölümü: Hesap Kalkanı uyarısı, otomatik günlük artış ve eBay Mağaza paketi
+// bilgisi (yalnız bilgilendirme — hiçbir şey satın alınmaz). Eski strategy-panel.tsx'ten taşındı.
 
 import { useEffect, useState } from "react";
-import useSWR from "swr";
 import { ArrowUpRight, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { fetcher } from "@/lib/fetcher";
 import type { UploadProfileView } from "@/lib/ebay/upload-profile";
-import { AUTO_INCREASE_HARD_CAP, STRATEGY_LABEL_TR, type PriceStrategy } from "@/lib/ebay/upload-strategy";
+import { AUTO_INCREASE_HARD_CAP } from "@/lib/ebay/upload-strategy";
 import { STORE_TIER_LABEL_TR } from "@/lib/ebay/store-subscription";
+import type { ActionResult } from "./use-settings";
+import type { ProfilePatch } from "./use-store-profile";
 
-const STRATEGIES: PriceStrategy[] = ["cheap", "mixed", "expensive"];
 const inputCls =
   "bg-slate-800/60 border border-slate-600/60 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-violet-500";
 
-type Patch = Record<string, unknown>;
-
-function AutoIncrease({ view, busy, onSave }: { view: UploadProfileView; busy: boolean; onSave: (p: Patch) => void }) {
+function AutoIncrease({ view, busy, onSave }: { view: UploadProfileView; busy: boolean; onSave: (p: ProfilePatch) => void }) {
   const ai = view.profile.autoIncrease;
   const [enabled, setEnabled] = useState(ai.enabled);
   const [days, setDays] = useState(String(ai.everyDays));
@@ -91,35 +88,25 @@ function AutoIncrease({ view, busy, onSave }: { view: UploadProfileView; busy: b
   );
 }
 
-export function StrategyPanel({ accountId }: { accountId: string }) {
-  const { data, error, mutate } = useSWR<{ data: UploadProfileView }>(`/api/ebay/accounts/${accountId}/upload-plan`, fetcher, {
-    revalidateOnFocus: false,
-  });
-  const view = data?.data;
+interface Props {
+  view: UploadProfileView | null;
+  loadError: string | null;
+  onSave: (patch: ProfilePatch) => Promise<ActionResult>;
+}
+
+export function StoreAdvanced({ view, loadError, onSave }: Props) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function save(patch: Patch) {
+  async function save(patch: ProfilePatch) {
     setBusy(true);
     setMsg(null);
-    try {
-      const res = await fetch(`/api/ebay/accounts/${accountId}/upload-plan`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error ?? "Kaydedilemedi");
-      setMsg("Kaydedildi ✓");
-      await mutate();
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Kaydedilemedi");
-    } finally {
-      setBusy(false);
-    }
+    const r = await onSave(patch);
+    setMsg(r.message);
+    setBusy(false);
   }
 
-  if (error) return <p className="text-xs text-amber-300">Strateji bilgisi alınamadı: {error.message}</p>;
+  if (loadError) return <p className="text-xs text-amber-300">Mağaza bilgisi alınamadı: {loadError}</p>;
   if (!view) return <p className="text-xs text-slate-400">Yükleniyor…</p>;
 
   const shield = view.account.shieldMode;
@@ -127,7 +114,7 @@ export function StrategyPanel({ accountId }: { accountId: string }) {
   const adv = view.subscription.advice;
 
   return (
-    <div className="space-y-4 border-t border-slate-700/50 pt-3">
+    <div className="space-y-4">
       {shield !== "normal" && (
         <p className="text-xs text-amber-300 flex items-start gap-1.5">
           <ShieldAlert className="h-3.5 w-3.5 mt-0.5 shrink-0" />
@@ -135,51 +122,6 @@ export function StrategyPanel({ accountId }: { accountId: string }) {
           {view.account.shieldReason ? ` — ${view.account.shieldReason}` : ""}
         </p>
       )}
-
-      {view.plan.recommended && (
-        <p className="text-xs text-slate-400">
-          {view.plan.recommended.reasonTr}
-          {view.plan.recommended.monthlyCap !== null && ` · ay sonuna göre günlük sınır ${view.plan.recommended.monthlyCap}`}
-        </p>
-      )}
-
-      <div>
-        <p className="text-sm font-semibold text-slate-200 mb-1">Fiyat sırası</p>
-        <div className="flex flex-wrap gap-1.5">
-          {STRATEGIES.map((s) => (
-            <button
-              key={s}
-              type="button"
-              disabled={busy}
-              onClick={() => save({ uploadPriceStrategy: s })}
-              className={`rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:opacity-40 ${
-                view.profile.uploadPriceStrategy === s
-                  ? "border-violet-500/70 bg-violet-500/15 text-white"
-                  : "border-slate-700/60 text-slate-300 hover:border-violet-500/40"
-              }`}
-            >
-              {STRATEGY_LABEL_TR[s]}
-            </button>
-          ))}
-        </div>
-        {view.plan.strategyHint && <p className="text-xs text-violet-300 mt-1.5">{view.plan.strategyHint}</p>}
-      </div>
-
-      <div>
-        <p className="text-sm font-semibold text-slate-200 mb-1">Onay modu</p>
-        <select
-          className={inputCls}
-          value={view.profile.uploadApprovalMode}
-          disabled={busy}
-          onChange={(e) => save({ uploadApprovalMode: e.target.value })}
-        >
-          <option value="auto">Otomatik — hazırlanan ilan doğrudan eBay&apos;e gider</option>
-          <option value="manual">Önce ben onaylayayım — ilanlar bekler</option>
-        </select>
-        {view.pendingApprovals > 0 && (
-          <p className="text-xs text-amber-300 mt-1">{view.pendingApprovals} ilan onayını bekliyor (aşağıdaki listeden onayla).</p>
-        )}
-      </div>
 
       <AutoIncrease view={view} busy={busy} onSave={save} />
 
@@ -197,7 +139,7 @@ export function StrategyPanel({ accountId }: { accountId: string }) {
           Yalnız bilgi — hiçbir paket satın alınmaz/yükseltilmez. Ücretsiz ilan sayıları: {view.subscription.disclaimer}.
         </p>
       </div>
-      {msg && <p className="text-xs text-slate-300">{msg}</p>}
+      <div role="status" aria-live="polite" className="text-xs text-slate-300 min-h-4">{msg}</div>
     </div>
   );
 }
