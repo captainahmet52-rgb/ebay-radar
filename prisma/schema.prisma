@@ -631,6 +631,7 @@ model DepotProduct {
 
   @@index([status, rankScore])
   @@index([status, category])
+  @@index([createdAt])
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

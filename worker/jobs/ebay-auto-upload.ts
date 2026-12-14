@@ -35,6 +35,7 @@ import {
   type CandidateContext,
   type DepotCandidate,
 } from "@/lib/ebay/upload-candidates";
+import { isProductOpenForStore, maxStoresPerProduct } from "@/lib/ebay/store-cap";
 
 /** Onay modunda hazırlanan ilanların durumu (eBay'e GİTMEZ; limite sayılmaz, günlük tavana sayılır). */
 const STATUS_PENDING_APPROVAL = "pending_approval";
@@ -202,19 +203,15 @@ async function uploadForStore(args: {
   const manual = account.uploadApprovalMode === "manual";
   // Rotasyonla yakın zamanda (90 gün) kapatılan ASIN'ler aynı mağazaya hemen geri yüklenmez
   const excludeAsins = await recentlyRotatedAsins(account.id);
-  const { candidates } = await fetchStoreCandidates({ profile: account, ctx, need: take, exclude: usedDepotIds, excludeAsins });
+  const { candidates } = await fetchStoreCandidates({ profile: account, ctx, need: take, exclude: usedDepotIds, excludeAsins, storeId: account.id });
 
   let uploaded = 0;
   let skipped = 0;
   for (const depot of candidates) {
     const product = await upsertProduct(depot);
 
-    // Zaten HERHANGİ BİR mağazada listesi var mı? (yarış koruması — münhasırlık)
-    const dupe = await prisma.listing.findFirst({
-      where: { productId: product.id, status: { not: "ended" } },
-      select: { id: true },
-    });
-    if (dupe) { skipped++; continue; }
+    // Yarış koruması: bu arada tavan doldu mu / bu mağazada zaten var mı?
+    if (!(await isProductOpenForStore(product.id, account.id, ctx.ebaySite, maxStoresPerProduct()))) { skipped++; continue; }
 
     await prisma.listing.create({
       data: {
@@ -300,15 +297,17 @@ async function processForUser(userId: string): Promise<void> {
     return;
   }
 
-  // MÜNHASIRLIK: bir ürün YALNIZ BİR mağazaya yüklenir. Herhangi bir kullanıcıda kapatılmamış
-  // listing'i olan ASIN havuzdan düşer (aday sayfaları parçalı kontrol edilir — tüm liste belleğe
-  // alınmaz). Aynı çalıştırmada mağazalar birbirinin ürününü almasın diye usedDepotIds paylaşılır.
+  // ÜRÜN TAVANI: bir ürün (ASIN, eBay pazarı başına) en fazla DEPOT_MAX_STORES_PER_PRODUCT (varsayılan 5)
+  // mağazada yayında olur; dolu ürünler havuzdan düşer, daha az mağazada olanlar öne alınır (aday sayfaları
+  // tek gruplu sorguyla sayılır — tüm liste belleğe alınmaz). Aynı çalıştırmada mağazalar birbirinin
+  // ürününü almasın diye usedDepotIds paylaşılır.
   const ctx: CandidateContext = {
     market: user.uploadSourceMarket,
     minAmazon: user.uploadMinAmazonPrice,
     maxAmazon: user.uploadMaxAmazonPrice,
     soldWithinDays: user.uploadSoldWithinDays,
     pricing: await resolvePricingParams(user),
+    ebaySite: user.uploadEbaySite,
   };
   const usedDepotIds = new Set<string>();
   const total: StoreRunResult = { uploaded: 0, skipped: 0, checked: 0, shortfall: null };

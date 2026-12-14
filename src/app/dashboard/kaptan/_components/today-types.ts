@@ -13,6 +13,38 @@ export interface TodayCapacity {
   throttled: number;
 }
 
+/** Filo planı (lib/kaptan/fleet-plan.ts FleetPlanResult'ın JSON hali). */
+export interface TodayFleetRow {
+  role: "stock" | "product" | "asin";
+  label: string;
+  planned: number;
+  current: number;
+  dailyCapacity: number;
+  dailyDemand: number;
+  backlog: number;
+  backlogClearDays: number | null;
+  status: "yeterli" | "eksik";
+  missing: number;
+  perAgentDaily: number;
+  target: number;
+  progress: number;
+  pill: string;
+  pillOk: boolean;
+  description: string;
+}
+
+export interface TodayFleetPlan {
+  rows: TodayFleetRow[];
+  needProduct: number;
+  safe: boolean;
+  headline: string;
+  summary: string;
+  intro: string;
+  productsPerKeyword: number;
+  productsPerKeywordMeasured: boolean;
+  safetyMarginPct: number;
+}
+
 export interface TodaySales {
   todayCalls: number;
   dailyCallTarget: number;
@@ -37,6 +69,7 @@ export interface TodayStatus {
   counts: { attention: number };
   tasks: { open: number; urgent: number };
   capacities: TodayCapacity[] | null;
+  fleetPlan?: TodayFleetPlan | null;
   /** Doğrulamada takılan / iş bitirmeyen eklentiler (kırmızı şerit). */
   stuckAgents?: { id: string; name: string; alert: "captcha" | "stuck" }[];
   sales: TodaySales | null;

@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { CapacityBanner } from "./_components/capacity-banner";
+import { FleetPlanCard } from "./_components/fleet-plan-card";
 import { MiniTasks } from "./_components/mini-tasks";
 import { ReportForm } from "./_components/report-form";
 import { TodayHero } from "./_components/today-hero";
@@ -48,6 +49,7 @@ export default function BugunPage() {
         <>
           <TodayHero status={status} />
           <CapacityBanner capacities={status.capacities} stuckAgents={status.stuckAgents} />
+          <FleetPlanCard plan={status.fleetPlan} />
           <TodayRoutine capacities={status.capacities} sales={status.sales} />
         </>
       )}

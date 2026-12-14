@@ -1,11 +1,12 @@
 // Depo istatistikleri ("Depoda ne var", kategori listesi, fiyat bantları, canlı sayaçlar).
 //
 // ÖLÇEK: tüm sayılar tek aggregate/FILTER sorgusuyla alınır (satır çekilmez). "Hazır" =
-// aktif + stokta + başka mağazaya yüklenmemiş (münhasırlık: kapatılmamış ilanı olan ASIN
-// havuzdan düşer — worker ile AYNI kural). Sonuçlar bellekte ~10 dk önbelleğe alınır.
+// aktif + stokta + ürün tavanına ulaşmamış (en fazla DEPOT_MAX_STORES_PER_PRODUCT mağazada
+// yayında olan ASIN havuzdan düşer — worker ile AYNI kural). Sonuçlar bellekte ~10 dk önbelleğe alınır.
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { maxStoresPerProduct } from "@/lib/ebay/store-cap";
 
 /** İstatistik önbellek süresi. */
 export const STATS_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -67,11 +68,11 @@ export interface ReadyFilter {
   premiumThreshold?: number | null;
 }
 
-/** ASIN başka bir mağazada kapatılmamış ilanla tutulmuyor mu? (münhasırlık) */
-const NOT_TAKEN = Prisma.sql`NOT EXISTS (
-  SELECT 1 FROM "Product" p JOIN "Listing" l ON l."productId" = p.id
+/** Ürün tavana ulaşmamış mı? (en fazla DEPOT_MAX_STORES_PER_PRODUCT mağazada yayında — store-cap.ts) */
+const notAtStoreCap = (): Prisma.Sql => Prisma.sql`(
+  SELECT COUNT(DISTINCT l."ebayAccountId") FROM "Product" p JOIN "Listing" l ON l."productId" = p.id
   WHERE p.asin = d.asin AND l.status <> 'ended'
-)`;
+) < ${maxStoresPerProduct()}`;
 
 /** Hazır ürün WHERE parçaları (alias: d). Hepsi parametreli — enjeksiyon yok. */
 export function readyConditions(f: ReadyFilter, now: Date = new Date()): Prisma.Sql[] {
@@ -80,7 +81,7 @@ export function readyConditions(f: ReadyFilter, now: Date = new Date()): Prisma.
     Prisma.sql`d."amazonStockStatus" = 'in_stock'`,
     Prisma.sql`d."amazonMarket" = ${f.market}`,
     Prisma.sql`d."amazonPrice" IS NOT NULL`,
-    NOT_TAKEN,
+    notAtStoreCap(),
   ];
   if (f.minAmazon !== null && f.minAmazon !== undefined) c.push(Prisma.sql`d."amazonPrice" >= ${f.minAmazon}`);
   if (f.maxAmazon !== null && f.maxAmazon !== undefined) c.push(Prisma.sql`d."amazonPrice" <= ${f.maxAmazon}`);

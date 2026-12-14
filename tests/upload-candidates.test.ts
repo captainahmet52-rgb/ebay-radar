@@ -3,12 +3,12 @@ import { EBAY_MARKETPLACES } from "@/lib/ebay-markets";
 import type { PricingParams } from "@/lib/ebay/upload-strategy";
 
 const depotFindMany = vi.fn();
-const productFindMany = vi.fn();
+const queryRaw = vi.fn();
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     depotProduct: { findMany: (...a: unknown[]) => depotFindMany(...a) },
-    product: { findMany: (...a: unknown[]) => productFindMany(...a) },
+    $queryRaw: (...a: unknown[]) => queryRaw(...a),
   },
 }));
 
@@ -51,8 +51,9 @@ function depot(id: string, asin: string, amazonPrice: number) {
 
 beforeEach(() => {
   depotFindMany.mockReset();
-  productFindMany.mockReset();
-  productFindMany.mockResolvedValue([]);
+  queryRaw.mockReset();
+  queryRaw.mockResolvedValue([]);
+  delete process.env.DEPOT_MAX_STORES_PER_PRODUCT;
 });
 
 describe("buildCandidateWhere", () => {
@@ -97,16 +98,16 @@ describe("asStrategy", () => {
 
 describe("fetchStoreCandidates", () => {
   it("need 0 ise sorgu yapmaz", async () => {
-    const r = await fetchStoreCandidates({ profile: baseProfile, ctx, need: 0, exclude: new Set() });
+    const r = await fetchStoreCandidates({ profile: baseProfile, ctx, need: 0, exclude: new Set(), storeId: "me" });
     expect(r.candidates).toEqual([]);
     expect(depotFindMany).not.toHaveBeenCalled();
   });
 
-  it("başka ilanla tutulan ASIN ve dışlanan id'leri eler; seçilenleri exclude'a ekler", async () => {
+  it("tavana ulaşmış ASIN ve dışlanan id'leri eler; seçilenleri exclude'a ekler", async () => {
     depotFindMany.mockResolvedValueOnce([depot("d1", "A1", 10), depot("d2", "A2", 10), depot("d3", "A3", 10)]);
-    productFindMany.mockResolvedValueOnce([{ asin: "A2" }]); // A2 başka mağazada açık ilanla tutuluyor
+    queryRaw.mockResolvedValueOnce([{ asin: "A2", others: 5, own: false }]); // A2 5 mağazada yayında (tavan)
     const exclude = new Set<string>(["d3"]);
-    const r = await fetchStoreCandidates({ profile: baseProfile, ctx, need: 5, exclude });
+    const r = await fetchStoreCandidates({ profile: baseProfile, ctx, need: 5, exclude, storeId: "me" });
     expect(r.candidates.map((c) => c.asin)).toEqual(["A1"]);
     expect(exclude.has("d1")).toBe(true);
     // her adayın hesaplanan eBay fiyatı vardır
@@ -121,6 +122,7 @@ describe("fetchStoreCandidates", () => {
       ctx,
       need: 5,
       exclude: new Set(),
+      storeId: "me",
     });
     expect(r.candidates.map((c) => c.asin)).toEqual(["OK"]);
   });
@@ -134,6 +136,7 @@ describe("fetchStoreCandidates", () => {
       ctx,
       need: 3,
       exclude: new Set(),
+      storeId: "me",
     });
     expect(r.candidates.map((c) => c.asin)).toEqual(["XMAS1", "N1", "N2"]);
     expect(r.priorityMatched).toBe(1);
@@ -150,11 +153,13 @@ describe("fetchStoreCandidates", () => {
       ctx,
       need: 5,
       exclude: new Set(),
+      storeId: "me",
       excludeAsins: new Set(["ROT"]),
     });
     expect(r.candidates.map((c) => c.asin)).toEqual(["OK"]);
     // elenen ürünün ASIN'i için "alınmış mı" sorgusuna da gerek yoktur
-    expect(productFindMany.mock.calls[0][0].where.asin.in).toEqual(["OK"]);
+    expect((queryRaw.mock.calls[0][0] as { values: unknown[] }).values).toContain("OK");
+    expect((queryRaw.mock.calls[0][0] as { values: unknown[] }).values).not.toContain("ROT");
   });
 
   it("süresi dolmuş tema yok sayılır", async () => {
@@ -164,6 +169,7 @@ describe("fetchStoreCandidates", () => {
       ctx,
       need: 1,
       exclude: new Set(),
+      storeId: "me",
     });
     expect(depotFindMany).toHaveBeenCalledTimes(1);
     expect((depotFindMany.mock.calls[0][0].where as { title?: unknown }).title).toBeUndefined();
@@ -171,7 +177,64 @@ describe("fetchStoreCandidates", () => {
 
   it("fiyat stratejisi sıralamayı belirler", async () => {
     depotFindMany.mockResolvedValue([]);
-    await fetchStoreCandidates({ profile: { ...baseProfile, uploadPriceStrategy: "cheap" }, ctx, need: 1, exclude: new Set() });
+    await fetchStoreCandidates({ profile: { ...baseProfile, uploadPriceStrategy: "cheap" }, ctx, need: 1, exclude: new Set(), storeId: "me" });
     expect(depotFindMany.mock.calls[0][0].orderBy[0]).toEqual({ amazonPrice: "asc" });
+  });
+});
+
+describe("ürün başına mağaza tavanı (DEPOT_MAX_STORES_PER_PRODUCT)", () => {
+  const run = (need = 5) =>
+    fetchStoreCandidates({ profile: baseProfile, ctx: { ...ctx, ebaySite: "EBAY_US" }, need, exclude: new Set(), storeId: "me" });
+
+  it("varsayılan tavan 1: başka mağazada yayında olan ürün verilmez (eski özel davranış)", async () => {
+    depotFindMany.mockResolvedValueOnce([depot("d1", "TAKEN", 10), depot("d2", "FREE", 10)]);
+    queryRaw.mockResolvedValueOnce([{ asin: "TAKEN", others: 1, own: false }]);
+    expect((await run()).candidates.map((c) => c.asin)).toEqual(["FREE"]);
+  });
+
+  it("env tavan 5: 5 mağazada olan ürün verilmez, 4'te olan verilir", async () => {
+    process.env.DEPOT_MAX_STORES_PER_PRODUCT = "5";
+    depotFindMany.mockResolvedValueOnce([depot("d1", "FULL", 10), depot("d2", "FOUR", 10)]);
+    queryRaw.mockResolvedValueOnce([
+      { asin: "FULL", others: 5, own: false },
+      { asin: "FOUR", others: 4, own: false },
+    ]);
+    expect((await run()).candidates.map((c) => c.asin)).toEqual(["FOUR"]);
+  });
+
+  it("env ile tavan değişir (tavan 2)", async () => {
+    process.env.DEPOT_MAX_STORES_PER_PRODUCT = "2";
+    depotFindMany.mockResolvedValueOnce([depot("d1", "TWO", 10), depot("d2", "ONE", 10)]);
+    queryRaw.mockResolvedValueOnce([
+      { asin: "TWO", others: 2, own: false },
+      { asin: "ONE", others: 1, own: false },
+    ]);
+    expect((await run()).candidates.map((c) => c.asin)).toEqual(["ONE"]);
+  });
+
+  it("daha az mağazada olan ürünler öne gelir", async () => {
+    process.env.DEPOT_MAX_STORES_PER_PRODUCT = "5";
+    depotFindMany.mockResolvedValueOnce([depot("d1", "A", 10), depot("d2", "B", 10), depot("d3", "C", 10)]);
+    queryRaw.mockResolvedValueOnce([
+      { asin: "A", others: 3, own: false },
+      { asin: "C", others: 1, own: false },
+    ]); // B hiç kullanılmıyor
+    expect((await run()).candidates.map((c) => c.asin)).toEqual(["B", "C", "A"]);
+  });
+
+  it("kendi ilanı çift sayılmaz: sayım başka mağazalardandır; kendisinde zaten olan ürün aday olmaz", async () => {
+    process.env.DEPOT_MAX_STORES_PER_PRODUCT = "5";
+    depotFindMany.mockResolvedValueOnce([depot("d1", "MINE", 10), depot("d2", "EDGE", 10)]);
+    queryRaw.mockResolvedValueOnce([
+      { asin: "MINE", others: 4, own: true }, // 4 başka + kendisi: kendisinde var → aday değil
+      { asin: "EDGE", others: 4, own: false }, // 4 başka, kendisinde yok → 5. mağaza olabilir
+    ]);
+    expect((await run()).candidates.map((c) => c.asin)).toEqual(["EDGE"]);
+  });
+
+  it("sayım sorgusu pazar (eBay sitesi) ve mağaza id'siyle yapılır", async () => {
+    depotFindMany.mockResolvedValueOnce([depot("d1", "A", 10)]);
+    await run();
+    expect((queryRaw.mock.calls[0][0] as { values: unknown[] }).values).toEqual(expect.arrayContaining(["A", "me", "EBAY_US"]));
   });
 });

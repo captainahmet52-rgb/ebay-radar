@@ -3,14 +3,15 @@
 // Süzgeçler (indeksli: DepotProduct @@index([status, category])):
 //   aktif + stokta + pazar + Amazon fiyat aralığı + kategori profili + eBay satış fiyatı bandı
 //   + (isteğe bağlı) son X günde satılmış. Öncelikli tema kelimesi (7 gün) ÖNCE gelir, sonra
-//   fiyat stratejisi sırası. ASIN başka mağazada kapatılmamış ilanla tutuluyorsa elenir (münhasırlık).
+//   fiyat stratejisi sırası. Ürün tavana ulaştıysa (en fazla DEPOT_MAX_STORES_PER_PRODUCT mağaza) ya da bu
+//   mağazada zaten varsa elenir; kalanlar daha az mağazada olan önce sıralanır (store-cap.ts).
 //
 // ÖLÇEK: tüm "alınmış ASIN" kümesi belleğe YÜKLENMEZ. Aday sayfaları (sınırlı) çekilir, yalnız o
-// sayfanın ASIN'leri parçalı IN(...) ile kontrol edilir. Tarama üst sınırı vardır.
+// sayfanın ASIN'leri tek gruplu, parçalı sorguyla sayılır. Tarama üst sınırı vardır.
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { chunk, DB_CHUNK } from "@/lib/batch";
+import { applyStoreCap, loadStoreUse, maxStoresPerProduct } from "@/lib/ebay/store-cap";
 import { convertSourceToEbayCurrency } from "@/lib/repricer";
 import { resolveExtraCosts, type IntlCostSettings } from "@/lib/cross-market";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
@@ -54,6 +55,8 @@ export interface CandidateContext {
   maxAmazon: number;
   soldWithinDays: number | null;
   pricing: PricingParams;
+  /** Kullanıcının eBay pazarı (EBAY_US | EBAY_GB…): ürün tavanı pazar başına sayılır. */
+  ebaySite?: string;
   now?: Date;
 }
 
@@ -128,19 +131,6 @@ export function buildCandidateWhere(
   };
 }
 
-/** Verilen ASIN'lerden hangileri başka bir ilanla (kapatılmamış) tutuluyor? Parçalı IN. */
-export async function findTakenAsins(asins: readonly string[]): Promise<Set<string>> {
-  const taken = new Set<string>();
-  for (const part of chunk(asins, DB_CHUNK)) {
-    const rows = await prisma.product.findMany({
-      where: { asin: { in: part }, listings: { some: { status: { not: "ended" } } } },
-      select: { asin: true },
-    });
-    for (const r of rows) taken.add(r.asin);
-  }
-  return taken;
-}
-
 interface PhaseArgs {
   where: Prisma.DepotProductWhereInput;
   orderBy: Prisma.DepotProductOrderByWithRelationInput[];
@@ -150,6 +140,10 @@ interface PhaseArgs {
   exclude: Set<string>;
   /** Bu mağazaya geri yüklenmeyecek ASIN'ler (ör. rotasyonla yakın zamanda kapatılanlar). */
   excludeAsins?: ReadonlySet<string>;
+  /** Adayın yükleneceği mağaza (kendi ilanı tavana sayılmaz). */
+  storeId: string;
+  /** Ürün başına en fazla mağaza. */
+  cap: number;
 }
 
 /** Tek aşama: sayfa sayfa tara, alınmış/dışlanmış/bant-dışı olanları ele, `need` kadar topla. */
@@ -170,10 +164,10 @@ async function collectPhase(a: PhaseArgs): Promise<DepotCandidate[]> {
     if (rows.length === 0) break;
 
     const fresh = rows.filter((r) => !a.exclude.has(r.id) && !a.excludeAsins?.has(r.asin));
-    const taken = await findTakenAsins(fresh.map((r) => r.asin));
-    for (const r of fresh) {
+    // Tavan dolu / bu mağazada zaten var → elenir; kalanlar daha az mağazada olan önce
+    const use = await loadStoreUse(fresh.map((r) => r.asin), a.storeId, a.ctx.ebaySite);
+    for (const r of applyStoreCap(fresh, use, a.cap)) {
       if (out.length >= a.need) break;
-      if (taken.has(r.asin)) continue;
       // KESİN eBay fiyatı: ürünün gerçek komisyonuyla, yükleme fiyatıyla birebir aynı formül
       const price = r.amazonPrice === null ? null : ebayPriceForAmazon(r.amazonPrice, { ...a.ctx.pricing, commission: r.ebayFeeRate });
       if (bandActive && !isInEbayBand(price, a.profile.ebayPriceMin, a.profile.ebayPriceMax)) continue;
@@ -201,8 +195,11 @@ export async function fetchStoreCandidates(args: {
   need: number;
   exclude: Set<string>;
   excludeAsins?: ReadonlySet<string>;
+  /** Yüklenecek mağazanın id'si (EbayAccount.id). */
+  storeId: string;
 }): Promise<CandidateResult> {
-  const { profile, ctx, need, exclude, excludeAsins } = args;
+  const { profile, ctx, need, exclude, excludeAsins, storeId } = args;
+  const cap = maxStoresPerProduct();
   if (need <= 0) return { candidates: [], priorityMatched: 0 };
   const now = ctx.now ?? new Date();
   const orderBy = depotOrderBy(asStrategy(profile.uploadPriceStrategy));
@@ -212,12 +209,12 @@ export async function fetchStoreCandidates(args: {
     ? sanitizeKeyword(profile.priorityKeyword)
     : null;
   if (keyword) {
-    priority = await collectPhase({ where: buildCandidateWhere(profile, ctx, keyword), orderBy, need, profile, ctx, exclude, excludeAsins });
+    priority = await collectPhase({ where: buildCandidateWhere(profile, ctx, keyword), orderBy, need, profile, ctx, exclude, excludeAsins, storeId, cap });
   }
 
   const rest =
     priority.length < need
-      ? await collectPhase({ where: buildCandidateWhere(profile, ctx, null), orderBy, need: need - priority.length, profile, ctx, exclude, excludeAsins })
+      ? await collectPhase({ where: buildCandidateWhere(profile, ctx, null), orderBy, need: need - priority.length, profile, ctx, exclude, excludeAsins, storeId, cap })
       : [];
   return { candidates: [...priority, ...rest], priorityMatched: priority.length };
 }

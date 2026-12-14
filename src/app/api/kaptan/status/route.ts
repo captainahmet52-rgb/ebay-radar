@@ -1,6 +1,6 @@
 // GET /api/kaptan/status — Kaptan Paneli üst şeridi + sekme rozetleri: bot nabzı, iş sayıları, eklenti özeti.
 //   Her zaman: counts (elle bakılacak sipariş...), tasks { open, urgent }, bot, scanners, firstName, telegram.
-//   ?full=1 (Bugün sayfası): + capacities, sales (satış özeti), openTasks (kısa liste).
+//   ?full=1 (Bugün sayfası): + capacities, fleetPlan (filo planı), sales (satış özeti), openTasks (kısa liste).
 // Para bilgisi (bu ay ödenen fark) yalnız admin'e döner; sipariş tutarı hiç dönmez.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +9,7 @@ import { firstNameFromEmail } from "@/lib/kaptan/day";
 import { absorbedThisMonth, chargeDueSummary, kaptanCounts } from "@/lib/kaptan/orders";
 import { listTasks, taskCounts } from "@/lib/kaptan/tasks";
 import { getCapacityWithAgents } from "@/lib/kaptan/capacity";
+import { getFleetPlan } from "@/lib/kaptan/fleet-plan-load";
 import { alertedList, loadAlerts } from "@/lib/kaptan/agent-alert-load";
 import { getSalesSummary } from "@/lib/kaptan/sales-stats";
 import { getOps, OPS_KEYS, type BotHeartbeat } from "@/lib/ops/settings";
@@ -47,8 +48,10 @@ export const GET = requireKaptan(async (req, { role, userId }) => {
           soft("görev listesi", () => listTasks(now)),
         ]);
         const stuckAgents = capData ? alertedList(capData.rows, await loadAlerts(capData.rows, capData.capacity, capData.now).catch(() => new Map())) : [];
+        const fleetPlan = capData ? await soft("filo planı", () => getFleetPlan(capData.rows, capData.capacity, capData.now)) : null;
         return {
           capacities: capData?.capacity ?? null,
+          fleetPlan,
           stuckAgents,
           sales,
           openTasks: taskList
