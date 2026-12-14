@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  dailyTargetView,
   ebaySiteForSourceMarket,
   examplePriceLineTr,
   heroStatusTr,
@@ -171,5 +172,29 @@ describe("monthlyLimitUsage", () => {
   it("limit okunmadıysa null döner", () => {
     expect(monthlyLimitUsage(null, 5)).toBeNull();
     expect(monthlyLimitUsage(0, 5)).toBeNull();
+  });
+});
+
+describe("dailyTargetView", () => {
+  it("mağaza yoksa sayı göstermez (no-store)", () => {
+    expect(dailyTargetView({ hasStore: false, manual: null, recommended: null, userLimit: 20 }))
+      .toEqual({ mode: "no-store", value: null, recommended: null });
+  });
+
+  it("öneri varsa ve elle değer yoksa öneriyi izler (auto)", () => {
+    expect(dailyTargetView({ hasStore: true, manual: null, recommended: 12, userLimit: 20 }))
+      .toEqual({ mode: "auto", value: 12, recommended: 12 });
+  });
+
+  it("elle değer önerinin önüne geçer (manual) ve öneriyi korur", () => {
+    expect(dailyTargetView({ hasStore: true, manual: 30, recommended: 12, userLimit: 20 }))
+      .toEqual({ mode: "manual", value: 30, recommended: 12 });
+    expect(dailyTargetView({ hasStore: true, manual: 30, recommended: null, userLimit: 20 }))
+      .toEqual({ mode: "manual", value: 30, recommended: null });
+  });
+
+  it("limit okunmadıysa genel limite düşer (fallback)", () => {
+    expect(dailyTargetView({ hasStore: true, manual: null, recommended: null, userLimit: 20 }))
+      .toEqual({ mode: "fallback", value: 20, recommended: null });
   });
 });

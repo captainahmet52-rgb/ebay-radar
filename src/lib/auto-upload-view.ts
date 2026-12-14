@@ -178,3 +178,33 @@ export function monthlyLimitUsage(limitQty: number | null, activeListings: numbe
     nearLimit: isNearSellingLimit(limitQty, used),
   };
 }
+
+// ─── "Günde kaç ürün?" kartı görünümü ────────────────────────────────────────
+
+export type DailyTargetMode = "no-store" | "auto" | "manual" | "fallback";
+
+export interface DailyTargetInput {
+  hasStore: boolean;
+  /** Mağazanın elle değeri (null = öneriyi izle). */
+  manual: number | null;
+  /** eBay limitinden önerilen (null = limit henüz okunmadı). */
+  recommended: number | null;
+  /** Kullanıcının genel günlük limiti. */
+  userLimit: number;
+}
+
+export interface DailyTargetView {
+  mode: DailyTargetMode;
+  /** Büyük punto gösterilecek sayı; mağaza yoksa null. */
+  value: number | null;
+  recommended: number | null;
+}
+
+/** Worker'ın okuma sırasıyla (elle → önerilen → genel limit) kartın hangi durumda olduğunu söyler. */
+export function dailyTargetView(input: DailyTargetInput): DailyTargetView {
+  const { hasStore, manual, recommended, userLimit } = input;
+  if (!hasStore) return { mode: "no-store", value: null, recommended: null };
+  if (manual !== null) return { mode: "manual", value: manual, recommended };
+  if (recommended !== null) return { mode: "auto", value: recommended, recommended };
+  return { mode: "fallback", value: userLimit, recommended: null };
+}
