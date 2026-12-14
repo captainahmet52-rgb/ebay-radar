@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PLAN_LIST, isOnTrial, trialDaysLeft } from "@/lib/plans";
 import { summarizePaidStores } from "@/lib/store-access";
+import { ebayPlanFeatures } from "@/lib/plan-features";
 import { ProPlusCard } from "@/components/pricing/pro-plus-card";
 import { PlanCheckoutButton } from "@/components/pricing/plan-checkout-button";
 import { Check, Zap } from "lucide-react";
@@ -65,19 +66,7 @@ export default async function PricingPage({
             ? paidStore.plan === plan.id
             : !hasPaid && !onTrial && currentPlan === plan.id;
           const isPopular = plan.id === "growth";
-          const features = [
-            `${plan.productLimit.toLocaleString("tr-TR")} ürün yükleme limiti`,
-            `Günlük ${plan.uploadDailyLimit.toLocaleString("tr-TR")} otomatik yükleme`,
-            "Toplu ASIN yükleme + ASIN Grabber (Chrome)",
-            "15 dk'ya kadar stok & fiyat takibi",
-            "Otomatik repricer (hep %20 kâr)",
-            "Sipariş-anı canlı doğrulama",
-            "Oversell (fazla satış) koruması",
-            "Sınırsız takip kodu",
-            "Sipariş + ürün yöneticisi",
-            "US + UK + Almanya pazarları",
-            "Canlı destek",
-          ];
+          const features = ebayPlanFeatures(plan);
 
           return (
             <div

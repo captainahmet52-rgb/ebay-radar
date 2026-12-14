@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AMAZON_PLAN_LIST as PLAN_LIST, isOnTrial, trialDaysLeft } from "@/lib/plans";
+import { amazonPlanFeatures } from "@/lib/plan-features";
 import { AmazonProPlusCard } from "@/components/amazon/pro-plus-card";
 import { AmazonPlanCheckoutButton } from "@/components/amazon/plan-checkout-button";
 import { AMZ_ACCENT } from "@/components/amazon/shared";
@@ -50,17 +51,7 @@ export default async function AmazonPricingPage({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {PLAN_LIST.map((plan) => {
           const isPopular = plan.id === "growth";
-          const features = [
-            `${plan.productLimit.toLocaleString("tr-TR")} ürün yükleme limiti`,
-            `Günlük ${plan.uploadDailyLimit.toLocaleString("tr-TR")} otomatik yükleme`,
-            "AliExpress → Amazon otomatik oto-yükleme",
-            "Pazar başına özel kâr marjı",
-            "Amazon radar ile sürekli yeni ürün keşfi",
-            "Satışta otomatik AliExpress sipariş (oto-buy)",
-            "Sipariş + takip kodu yöneticisi",
-            "US + UK + BAE + Suudi pazarları",
-            "Canlı destek",
-          ];
+          const features = amazonPlanFeatures(plan);
 
           return (
             <div

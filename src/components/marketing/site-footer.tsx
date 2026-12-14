@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/logo";
 import { LANDING_PAGES } from "@/content/landing";
+import { LEGAL } from "@/lib/site";
 
 const linkClass = "text-slate-500 hover:text-white transition-colors";
 
@@ -20,6 +21,9 @@ export function SiteFooter() {
                 {p.navLabel}
               </Link>
             ))}
+            <Link href="/fiyatlar" className={linkClass}>
+              Fiyatlar
+            </Link>
             <Link href="/blog" className={linkClass}>
               Blog
             </Link>
@@ -28,6 +32,12 @@ export function SiteFooter() {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-500">
           <Link href="/privacy" className="hover:text-white transition-colors">Gizlilik</Link>
           <Link href="/terms" className="hover:text-white transition-colors">Kullanım Şartları</Link>
+          <span>
+            Destek:{" "}
+            <a href={`mailto:${LEGAL.supportEmail}`} className="text-slate-400 hover:text-white transition-colors">
+              {LEGAL.supportEmail}
+            </a>
+          </span>
           <span>© {new Date().getFullYear()} Lean Automation</span>
         </div>
       </div>

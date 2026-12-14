@@ -5,6 +5,7 @@ import Link from "next/link";
 import useSWR from "swr";
 import { motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
+import { LEGAL } from "@/lib/site";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Handshake, Copy, Check, Users, DollarSign, Percent, Mail } from "lucide-react";
 
@@ -58,7 +59,7 @@ export default function AffiliatePage() {
             Getirdiğin her ödeyen müşteriden komisyon kazanırsın.
           </p>
           <a
-            href="mailto:captainahmet52@gmail.com?subject=Ortaklık%20Başvurusu"
+            href={`mailto:${LEGAL.supportEmail}?subject=Ortaklık%20Başvurusu`}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-white"
             style={{ background: "linear-gradient(135deg,#7c3aed,#3b82f6)" }}
           >

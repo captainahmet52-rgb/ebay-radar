@@ -28,9 +28,11 @@ import {
   LifeBuoy,
   MessageSquare,
   Activity,
+  Mail,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
+import { LEGAL } from "@/lib/site";
 import { Badge } from "@/components/ui/badge";
 import { LogoMark } from "@/components/logo";
 import { useSidebarShell } from "@/components/layout/sidebar-context";
@@ -318,6 +320,20 @@ export function Sidebar() {
             )}
           </AnimatePresence>
         </div>
+
+        {/* Destek e-postası (daraltılmış menüde yalnız ikon) */}
+        <a
+          href={`mailto:${LEGAL.supportEmail}`}
+          title={`Destek: ${LEGAL.supportEmail}`}
+          aria-label={`Destek: ${LEGAL.supportEmail}`}
+          className={cn(
+            "flex items-center gap-2 px-3 text-[11px] text-slate-500 hover:text-slate-300 transition-colors",
+            collapsed && "justify-center"
+          )}
+        >
+          <Mail className="h-3.5 w-3.5 flex-shrink-0" />
+          {!collapsed && <span className="truncate">Destek: {LEGAL.supportEmail}</span>}
+        </a>
 
         {/* Logout */}
         <button

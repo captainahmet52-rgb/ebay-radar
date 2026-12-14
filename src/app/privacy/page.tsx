@@ -45,8 +45,8 @@ function Section({ id, title, children }: { id?: string; title: string; children
 
 export default function PrivacyPage() {
   const mail = (
-    <a href={`mailto:${LEGAL.email}`} className="text-emerald-400 hover:underline">
-      {LEGAL.email}
+    <a href={`mailto:${LEGAL.supportEmail}`} className="text-emerald-400 hover:underline">
+      {LEGAL.supportEmail}
     </a>
   );
 

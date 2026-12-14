@@ -111,7 +111,7 @@ function PipelineScene() {
           </div>
           <div className="text-center">
             <p className="text-[11px] font-bold text-white leading-tight">Ortak Depo</p>
-            <p className="text-[10px] text-slate-500">1.500 ürün</p>
+            <p className="text-[10px] text-slate-500">ürün havuzu</p>
           </div>
         </div>
 
@@ -245,6 +245,9 @@ export default function LandingPage() {
               {label}
             </a>
           ))}
+          <Link href="/fiyatlar" className="text-slate-400 hover:text-white text-sm transition-colors duration-200">
+            Fiyatlar
+          </Link>
           <Link href="/blog" className="hidden lg:block text-slate-400 hover:text-white text-sm transition-colors duration-200">
             Blog
           </Link>
@@ -350,7 +353,7 @@ export default function LandingPage() {
         {/* Motor plakası: değer + etiket yan yana, ince ayraçlarla — merkezli metrik kartları değil */}
         <div className="max-w-6xl mx-auto px-6 grid grid-cols-2 md:grid-cols-4">
           {[
-            { v: 1500, s: "", label: "ürünlük ortak depo" },
+            { v: 7, s: " gün", label: "ücretsiz deneme" },
             { v: 4, s: "", label: "platform, tek panel" },
             { v: 15, s: " dk", label: "kritik üründe tarama aralığı" },
             { v: 24, s: "/7", label: "kesintisiz takip" },
@@ -475,7 +478,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {[
               { icon: Radar, title: "Radar keşfeder", desc: "Sistem AliExpress'i sürekli tarar; puan, satış ve marj kanıtı olan ürünleri seçip ortak depoya yazar." },
-              { icon: Warehouse, title: "Depo besler", desc: "1.500 ürünlük havuzdan seçersin; fiyat pazara göre hesaplanır, AI görselleri hazırlanır, kanalına yüklenir." },
+              { icon: Warehouse, title: "Depo besler", desc: "Ortak depodaki ürünlerden seçersin; fiyat pazara göre hesaplanır, AI görselleri hazırlanır, kanalına yüklenir." },
               { icon: TrendingUp, title: "Senkron korur", desc: "Ürünler riskine göre taranır: çok satan/az stoklu ürünlerde 15 dakikaya kadar, normalde saatlik. Kaynak stok biterse ilanın anında durdurulur." },
             ].map(({ icon: Icon, title, desc }, i) => (
               <motion.div
@@ -554,10 +557,10 @@ export default function LandingPage() {
       <section className="relative z-10 max-w-5xl mx-auto px-6 pb-16">
         <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-sm text-slate-400 rounded-2xl py-6 px-8"
           style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)" }}>
-          <span className="flex items-center gap-2"><Shield className="h-4 w-4 text-emerald-400" /> %99.9 uptime</span>
+          <span className="flex items-center gap-2"><Shield className="h-4 w-4 text-emerald-400" /> 7 gün ücretsiz deneme</span>
           <span className="flex items-center gap-2"><Lock className="h-4 w-4 text-emerald-400" /> Şifreli API bağlantıları</span>
-          <span className="flex items-center gap-2"><Cpu className="h-4 w-4 text-emerald-400" /> Kurumsal altyapı</span>
-          <span className="flex items-center gap-2"><Headphones className="h-4 w-4 text-emerald-400" /> 7/24 gerçek insan desteği</span>
+          <span className="flex items-center gap-2"><Cpu className="h-4 w-4 text-emerald-400" /> İstediğin an iptal</span>
+          <span className="flex items-center gap-2"><Headphones className="h-4 w-4 text-emerald-400" /> Gerçek insan desteği</span>
         </div>
       </section>
 

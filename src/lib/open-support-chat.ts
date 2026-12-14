@@ -32,7 +32,7 @@ export function openSupportChat(): void {
     return;
   }
   if (!TAWK_ID) {
-    alert(`Satın almak için bize ${LEGAL.email} adresinden yazın.`);
+    alert(`Satın almak için bize ${LEGAL.supportEmail} adresinden yazın.`);
     return;
   }
   if (loading) return;
@@ -52,7 +52,7 @@ export function openSupportChat(): void {
   s.setAttribute("crossorigin", "*");
   s.onerror = () => {
     loading = false;
-    alert(`Canlı destek açılamadı — bize ${LEGAL.email} adresinden yazın.`);
+    alert(`Canlı destek açılamadı — bize ${LEGAL.supportEmail} adresinden yazın.`);
   };
   document.head.appendChild(s);
 }

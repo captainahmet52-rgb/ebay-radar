@@ -20,8 +20,8 @@ function Section({ id, title, children }: { id?: string; title: string; children
 
 export default function TermsPage() {
   const mail = (
-    <a href={`mailto:${LEGAL.email}`} className="text-emerald-400 hover:underline">
-      {LEGAL.email}
+    <a href={`mailto:${LEGAL.supportEmail}`} className="text-emerald-400 hover:underline">
+      {LEGAL.supportEmail}
     </a>
   );
 
@@ -88,6 +88,14 @@ export default function TermsPage() {
               için bize yazabilirsin.
             </li>
           </ul>
+        </Section>
+
+        <Section id="abonelik-iptal" title="4.1 Abonelik ve İptal">
+          <p>
+            Abonelikler <strong>aylıktır</strong> ve istediğin zaman iptal edebilirsin. İptal, bir
+            sonraki yenilemeyi durdurur; ödediğin dönem sonuna kadar hizmeti kullanmaya devam
+            edersin. İade talepleri için {mail} adresine yazabilirsin.
+          </p>
         </Section>
 
         <Section id="kullanici-icerigi" title="5. Kullanıcı İçeriği, Telif ve Kaldırma">

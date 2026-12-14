@@ -23,6 +23,9 @@ export function SiteHeader() {
             {p.navLabel}
           </Link>
         ))}
+        <Link href="/fiyatlar" className="text-slate-400 hover:text-white text-sm transition-colors duration-200">
+          Fiyatlar
+        </Link>
         <Link href="/blog" className="text-slate-400 hover:text-white text-sm transition-colors duration-200">
           Blog
         </Link>

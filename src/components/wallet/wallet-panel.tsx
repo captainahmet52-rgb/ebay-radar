@@ -131,10 +131,10 @@ export function WalletPanel() {
                   <LifeBuoy className="h-4 w-4" /> Destekle iletişime geç
                 </Button>
                 <a
-                  href={`mailto:${LEGAL.email}?subject=${encodeURIComponent("Bakiye yükleme")}`}
+                  href={`mailto:${LEGAL.supportEmail}?subject=${encodeURIComponent("Bakiye yükleme")}`}
                   className="text-xs text-slate-300 hover:text-white underline"
                 >
-                  {LEGAL.email}
+                  {LEGAL.supportEmail}
                 </a>
               </div>
             </div>

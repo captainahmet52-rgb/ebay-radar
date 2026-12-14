@@ -3,21 +3,11 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { PRO_PLUS_PLANS } from "@/lib/plans";
+import { EBAY_STATIC_FEATURES } from "@/lib/plan-features";
 import { PlanCheckoutButton } from "@/components/pricing/plan-checkout-button";
 
 // Pro+ kartında gösterilen özellikler (ana paketlerle aynı dürüst set; limit/yükleme dinamik).
-const PRO_PLUS_FEATURES = [
-  "1 eBay mağazası",
-  "Toplu ASIN yükleme + ASIN Grabber (Chrome)",
-  "15 dk'ya kadar stok & fiyat takibi",
-  "Otomatik repricer (hep %20 kâr)",
-  "Sipariş-anı canlı doğrulama",
-  "Oversell (fazla satış) koruması",
-  "Sınırsız takip kodu",
-  "Sipariş + ürün yöneticisi",
-  "US + UK + Almanya pazarları",
-  "Canlı destek",
-] as const;
+const PRO_PLUS_FEATURES = ["1 eBay mağazası", ...EBAY_STATIC_FEATURES];
 
 /**
  * Yüksek hacimli satıcılar için "eBay Pro+" kartı. Ana 5 paketin ALTINDA, ayrı tek kart.
