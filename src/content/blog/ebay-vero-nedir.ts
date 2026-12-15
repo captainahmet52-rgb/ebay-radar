@@ -9,6 +9,7 @@ export const EBAY_VERO_POST: BlogPost = {
   category: "Hesap Güvenliği",
   landingPath: "/ebay-dropshipping-otomasyonu",
   landingLabel: "eBay dropshipping otomasyonu",
+  related: ["ebay-hesabi-askiya-alindi", "ebay-satis-limiti", "ebay-dropshipping-nasil-yapilir", "ebayde-satan-urun-bulma"],
   intro:
     "eBay satıcılarının en sık yaşadığı sorunlardan biri, bir sabah ilanının marka sahibinin şikayeti nedeniyle kaldırıldığını görmektir. Bu yazı VeRO programının ne olduğunu, hangi durumlarda şikayet geldiğini ve hesabını nasıl koruyabileceğini anlatıyor.",
   sections: [

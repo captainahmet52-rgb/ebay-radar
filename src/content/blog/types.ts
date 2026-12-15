@@ -12,6 +12,12 @@ export interface BlogSection {
   steps?: string[];
 }
 
+export interface BlogTool {
+  /** Mutlak yol, ör. "/ebay-kar-hesaplama" */
+  path: string;
+  label: string;
+}
+
 export interface BlogPost {
   slug: string;
   /** H1 + <title> — en fazla 60 karakter (marka eki yok) */
@@ -28,4 +34,8 @@ export interface BlogPost {
   /** Girişte gösterilen özet paragraf */
   intro: string;
   sections: BlogSection[];
+  /** Konuyla ilgili diğer yazıların slug'ları (öncelik sırasıyla); kalan yer diğer yazılarla doldurulur */
+  related?: string[];
+  /** Yazının sonunda önerilen ücretsiz araç sayfası (varsa) */
+  tool?: BlogTool;
 }

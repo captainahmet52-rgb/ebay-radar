@@ -9,6 +9,8 @@ export const AMAZON_TO_EBAY_POST: BlogPost = {
   category: "Süreç",
   landingPath: "/ebay-dropshipping-otomasyonu",
   landingLabel: "eBay dropshipping otomasyonu",
+  related: ["ebay-dropshipping-nasil-yapilir", "ebayde-satan-urun-bulma", "ebay-vero-nedir", "ebay-satis-limiti"],
+  tool: { path: "/ebay-kar-hesaplama", label: "eBay kâr hesaplama aracı" },
   intro:
     "Amazon'dan eBay'e dropshipping, ürünü Amazon'da bulup eBay'de satma fikrine dayanır. Fikir basit; asıl iş, süreci hatasız ve sürdürülebilir biçimde yürütmektir. Bu yazıda sürecin her adımını ve her adımda dikkat etmen gereken noktaları sırayla anlatıyoruz.",
   sections: [

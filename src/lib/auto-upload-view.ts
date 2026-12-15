@@ -5,7 +5,7 @@
 //    (lib/auto-upload-schedule.ts, worker/scheduler.ts);
 //  - örnek fiyat: listeleme fiyatı repricer ile AYNI formülden çıkar (ebayPriceForAmazon).
 
-import { resolveEbayMarketplace } from "@/lib/ebay-markets";
+import { DEFAULT_EBAY_FEE_RATE, resolveEbayMarketplace } from "@/lib/ebay-markets";
 import { resolveExtraCosts, type IntlCostSettings } from "@/lib/cross-market";
 import { isNearSellingLimit } from "@/lib/ebay/upload-plan";
 import { ebayPriceForAmazon, type PricingParams } from "@/lib/ebay/upload-strategy";
@@ -114,7 +114,7 @@ const SOURCE_MARKET_CURRENCY: Record<string, string> = { US: "USD", UK: "GBP", D
 // ─── Örnek fiyat satırı ──────────────────────────────────────────────────────
 
 /** poll-product / upload-candidates ile aynı varsayılanlar (ürün başı komisyon bilinmediğinde). */
-const EXAMPLE_COMMISSION = 0.136;
+const EXAMPLE_COMMISSION = DEFAULT_EBAY_FEE_RATE;
 const EXAMPLE_FALLBACK_MARGIN = 0.2;
 const DEFAULT_EXAMPLE_COST = 20;
 

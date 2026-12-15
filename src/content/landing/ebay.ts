@@ -126,5 +126,10 @@ export const EBAY_LANDING: LandingPageContent = {
       a: "Mağazanı bağladığında 7 gün boyunca 50 ürüne kadar ücretsiz kullanabilirsin. Deneme için kredi kartı gerekmez.",
     },
   ],
-  relatedPosts: ["ebay-dropshipping-nasil-yapilir", "amazondan-ebaye-dropshipping", "ebay-vero-nedir"],
+  relatedPosts: ["ebay-dropshipping-nasil-yapilir", "turkiyeden-ebayde-satis", "ebayde-satan-urun-bulma", "ebay-satis-limiti", "ebay-hesabi-askiya-alindi", "ebay-vero-nedir", "amazondan-ebaye-dropshipping"],
+  tool: {
+    path: "/ebay-kar-hesaplama",
+    label: "eBay Kâr Hesaplama Aracı",
+    description: "Maliyet, satış fiyatı ve komisyon oranıyla net kârını ve başabaş fiyatı hesapla.",
+  },
 };

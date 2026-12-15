@@ -53,7 +53,7 @@ export default async function BlogPostPage({ params }: PageProps) {
     author: { "@type": "Organization", name: SITE.name, url: SITE.url },
     publisher: { "@id": `${SITE.url}/#organization` },
   };
-  const more = relatedPosts(post.slug, 3);
+  const more = relatedPosts(post.slug, 4);
 
   return (
     <div className="min-h-screen text-white overflow-x-hidden" style={{ background: "#050508" }}>
@@ -162,6 +162,15 @@ export default async function BlogPostPage({ params }: PageProps) {
             </Link>{" "}
             sayfasında neler yaptığını görebilirsin.
           </p>
+          {post.tool && (
+            <p className="text-slate-300 mt-3 max-w-[56ch] leading-relaxed">
+              Rakamları kendin denemek istersen{" "}
+              <Link href={post.tool.path} className="text-white font-semibold underline underline-offset-4 decoration-white/40 hover:decoration-white">
+                {post.tool.label}
+              </Link>{" "}
+              ücretsiz ve kayıt gerektirmez.
+            </p>
+          )}
           <Link
             href="/register"
             className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl font-bold text-white mt-6 transition-transform hover:scale-[1.03]"

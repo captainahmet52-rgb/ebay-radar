@@ -57,6 +57,13 @@ export const EBAY_MARKETPLACES: Record<string, EbayMarketplace> = {
 
 export const DEFAULT_EBAY_MARKETPLACE = "EBAY_US";
 
+/**
+ * Ürün başına komisyon (DepotProduct.ebayFeeRate) bilinmediğinde platformun kullandığı varsayılan
+ * eBay satış komisyonu oranı (0–1). Fiyat motoru, yükleme adayları, örnek fiyat ve herkese açık
+ * kâr hesaplama aracı bu TEK değeri kullanır.
+ */
+export const DEFAULT_EBAY_FEE_RATE = 0.136;
+
 /** Site anahtarından pazar nesnesi (bilinmiyorsa US). */
 export function resolveEbayMarketplace(site?: string | null): EbayMarketplace {
   if (site && EBAY_MARKETPLACES[site]) return EBAY_MARKETPLACES[site];

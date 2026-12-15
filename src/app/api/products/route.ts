@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { fetchAmazonProduct } from "@/lib/scraper";
 import { calculateEbayPriceForMarket } from "@/lib/repricer";
 import { resolveExtraCosts } from "@/lib/cross-market";
+import { DEFAULT_EBAY_FEE_RATE } from "@/lib/ebay-markets";
 
 const ASIN_REGEX = /^[A-Z0-9]{10}$/;
 const MIN_PRICE = 15;
@@ -146,7 +147,7 @@ export const POST = requireAuth(async (req, { userId }) => {
       scraperResult.price,
       amazonMarket,
       previewEbaySite,
-      0.136,
+      DEFAULT_EBAY_FEE_RATE,
       previewMargin,
       resolveExtraCosts(user, amazonMarket, previewEbaySite)
     );

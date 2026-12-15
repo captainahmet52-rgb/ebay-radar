@@ -110,5 +110,5 @@ export const AMAZON_LANDING: LandingPageContent = {
       a: "Evet. Mağazanı bağladığında 7 gün boyunca 50 ürüne kadar ücretsiz kullanabilirsin; deneme için kredi kartı gerekmez.",
     },
   ],
-  relatedPosts: ["amazondan-ebaye-dropshipping", "ebay-dropshipping-nasil-yapilir"],
+  relatedPosts: ["amazondan-ebaye-dropshipping", "ebay-dropshipping-nasil-yapilir", "ebayde-satan-urun-bulma", "turkiyeden-ebayde-satis"],
 };

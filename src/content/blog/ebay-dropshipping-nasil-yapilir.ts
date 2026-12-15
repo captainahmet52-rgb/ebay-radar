@@ -9,6 +9,8 @@ export const EBAY_DROPSHIPPING_POST: BlogPost = {
   category: "Başlangıç",
   landingPath: "/ebay-dropshipping-otomasyonu",
   landingLabel: "eBay dropshipping otomasyonu",
+  related: ["amazondan-ebaye-dropshipping", "turkiyeden-ebayde-satis", "ebayde-satan-urun-bulma", "ebay-satis-limiti"],
+  tool: { path: "/ebay-kar-hesaplama", label: "eBay kâr hesaplama aracı" },
   intro:
     "eBay'de dropshipping, elinde stok tutmadan satış yapmanın en bilinen yollarından biridir. Ama kâğıt üzerinde basit görünen model, uygulamada fiyat hesabı, stok takibi ve hesap sağlığı gibi birçok ayrıntı barındırır. Bu rehber, ilk ilanını açmadan önce bilmen gereken adımları sıraya koyuyor.",
   sections: [

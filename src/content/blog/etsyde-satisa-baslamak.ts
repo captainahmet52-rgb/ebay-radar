@@ -9,6 +9,7 @@ export const ETSY_START_POST: BlogPost = {
   category: "Başlangıç",
   landingPath: "/etsy-otomasyonu",
   landingLabel: "Etsy otomasyonu",
+  related: ["etsy-print-on-demand", "turkiyeden-shopify-dropshipping", "turkiyeden-ebayde-satis"],
   intro:
     "Etsy, el yapımı, özgün tasarım ve derleme ürünler satmak isteyenler için kurulmuş bir pazar yeridir. Mağaza açmak kolaydır; asıl fark, ilk ürünleri nasıl hazırladığında ortaya çıkar. Bu rehber, mağaza kurulumundan ilk ilanlara kadar sırayla ne yapman gerektiğini anlatıyor.",
   sections: [

@@ -15,7 +15,7 @@ import { MIN_SOLD_COUNT } from "@/lib/depot-intake";
 import { applyStoreCap, loadStoreUse, maxStoresPerProduct } from "@/lib/ebay/store-cap";
 import { convertSourceToEbayCurrency } from "@/lib/repricer";
 import { resolveExtraCosts, type IntlCostSettings } from "@/lib/cross-market";
-import { resolveEbayMarketplace } from "@/lib/ebay-markets";
+import { DEFAULT_EBAY_FEE_RATE, resolveEbayMarketplace } from "@/lib/ebay-markets";
 import { AMAZON_OWN_BRAND_PHRASES } from "@/lib/ebay/vero";
 import { variantFamilyKey } from "@/lib/ebay/variant-family";
 import {
@@ -38,7 +38,7 @@ const SCAN_MULTIPLIER = 12;
 const MIN_SCAN = 600;
 const MS_PER_DAY = 24 * 3600 * 1000;
 /** DepotProduct.ebayFeeRate varsayılanı ve poll-product'taki varsayılan marj. */
-const DEFAULT_COMMISSION = 0.136;
+const DEFAULT_COMMISSION = DEFAULT_EBAY_FEE_RATE;
 const DEFAULT_MARGIN = 0.2;
 /**
  * Mağazanın canlı ilan başlıkları (varyant ailesi için) bu kadarıyla sınırlı: 100K ürünlü mağazada bile

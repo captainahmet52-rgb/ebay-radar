@@ -2,8 +2,9 @@ import { describe, test, expect } from "vitest";
 import sitemap from "@/app/sitemap";
 import robots from "@/app/robots";
 import { APP_ROUTE_DISALLOW } from "@/lib/robots-rules";
-import { BLOG_POSTS, getPost } from "@/content/blog";
+import { BLOG_POSTS, getPost, relatedPosts } from "@/content/blog";
 import { LANDING_PAGES } from "@/content/landing";
+import { EBAY_PROFIT_PAGE } from "@/content/tools/ebay-profit";
 import { countPostWords, formatPostDate, slugifyHeading } from "@/lib/blog-utils";
 import { buildPageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
@@ -57,6 +58,12 @@ describe("sitemap", () => {
     }
   });
 
+  test("eBay kâr hesaplama aracı 0.8 öncelikle yer alır", () => {
+    const entry = entries.find((e) => e.url === `${SITE.url}/ebay-kar-hesaplama`);
+    expect(entry).toBeDefined();
+    expect(entry?.priority).toBe(0.8);
+  });
+
   test("URL'ler benzersizdir", () => {
     expect(new Set(urls).size).toBe(urls.length);
   });
@@ -91,6 +98,7 @@ describe("robots", () => {
       "/blog",
       ...LANDING_PAGES.map((p) => p.path),
       ...BLOG_POSTS.map((p) => `/blog/${p.slug}`),
+      EBAY_PROFIT_PAGE.path,
     ];
     for (const path of publicPaths) {
       for (const pattern of disallow) {
@@ -182,8 +190,8 @@ describe("açılış sayfaları", () => {
 });
 
 describe("blog yazıları", () => {
-  test("4 başlangıç yazısı vardır", () => {
-    expect(BLOG_POSTS).toHaveLength(4);
+  test("10 rehber yazısı vardır", () => {
+    expect(BLOG_POSTS).toHaveLength(10);
   });
 
   test("slug'lar benzersiz ve URL güvenlidir", () => {
@@ -223,6 +231,27 @@ describe("blog yazıları", () => {
         for (const id of ids) expect(id.length).toBeGreaterThan(0);
       });
 
+      test("related slug'ları var olan başka yazılara işaret eder", () => {
+        for (const slug of post.related ?? []) {
+          expect(getPost(slug), slug).toBeDefined();
+          expect(slug).not.toBe(post.slug);
+        }
+        expect(new Set(post.related ?? []).size).toBe((post.related ?? []).length);
+      });
+
+      test("rakip adı, ödeme sağlayıcı ve uydurma rakam içermez", () => {
+        const all = JSON.stringify(post).toLocaleLowerCase("tr-TR");
+        for (const banned of [/listflow/, /\bikas\b/, /ideasoft/, /yengec/, /lemon ?squeezy/, /stripe/, /paypal/, /autods/, /dsers/]) {
+          expect(all, String(banned)).not.toMatch(banned);
+        }
+        // yüzde veya para tutarı iddiası (ör. %15, 20$, $5) bulunmaz
+        expect(all).not.toMatch(/%\s?\d|\d\s?%|\$\s?\d|\d\s?\$|\d\s?(usd|dolar|tl)\b/);
+      });
+
+      test("tool bağlantısı verilmişse kâr hesaplama sayfasını gösterir", () => {
+        if (post.tool) expect(post.tool.path).toBe(EBAY_PROFIT_PAGE.path);
+      });
+
       test("ilgili açılış sayfasına bağlanır", () => {
         expect(LANDING_PAGES.map((p) => p.path)).toContain(post.landingPath);
         expect(post.landingLabel.length).toBeGreaterThan(0);
@@ -235,5 +264,84 @@ describe("slugifyHeading", () => {
   test("Türkçe karakterleri sadeleştirir", () => {
     expect(slugifyHeading("Şikayetler Neden Gelir?")).toBe("sikayetler-neden-gelir");
     expect(slugifyHeading("1. Adım: Ürün Seç")).toBe("1-adim-urun-sec");
+  });
+});
+
+describe("relatedPosts", () => {
+  test("yazının related listesi önce, listedeki sırayla gelir", () => {
+    const post = getPost("ebay-satis-limiti");
+    expect(post?.related?.length).toBeGreaterThan(0);
+    const result = relatedPosts("ebay-satis-limiti", 4).map((p) => p.slug);
+    expect(result).toEqual((post?.related ?? []).slice(0, 4));
+  });
+
+  test("kendisini içermez ve limiti aşmaz", () => {
+    for (const post of BLOG_POSTS) {
+      const slugs = relatedPosts(post.slug, 5).map((p) => p.slug);
+      expect(slugs).not.toContain(post.slug);
+      expect(slugs.length).toBeLessThanOrEqual(5);
+      expect(new Set(slugs).size).toBe(slugs.length);
+    }
+  });
+
+  test("related yetmezse diğer yazılarla doldurur", () => {
+    const result = relatedPosts("turkiyeden-shopify-dropshipping", 6).map((p) => p.slug);
+    const related = getPost("turkiyeden-shopify-dropshipping")?.related ?? [];
+    expect(result.slice(0, related.length)).toEqual(related);
+    expect(result).toHaveLength(6);
+  });
+
+  test("bilinmeyen slug ve limit 0 güvenle çalışır", () => {
+    expect(relatedPosts("yok-boyle-bir-yazi", 3)).toHaveLength(3);
+    expect(relatedPosts("ebay-vero-nedir", 0)).toEqual([]);
+  });
+
+  test("olmayan related slug'ı atlanır", () => {
+    const post = getPost("ebay-vero-nedir");
+    expect(post).toBeDefined();
+    const original = post?.related;
+    try {
+      (post as { related?: string[] }).related = ["yok-boyle-bir-yazi", "ebay-satis-limiti"];
+      const slugs = relatedPosts("ebay-vero-nedir", 2).map((p) => p.slug);
+      expect(slugs[0]).toBe("ebay-satis-limiti");
+      expect(slugs).not.toContain("yok-boyle-bir-yazi");
+    } finally {
+      (post as { related?: string[] }).related = original;
+    }
+  });
+});
+
+describe("açılış sayfası ilgili yazıları", () => {
+  test("eBay sayfası yeni eBay rehberlerinin tamamına bağlanır", () => {
+    const ebay = LANDING_PAGES.find((p) => p.key === "ebay");
+    for (const slug of ["turkiyeden-ebayde-satis", "ebay-satis-limiti", "ebay-hesabi-askiya-alindi", "ebayde-satan-urun-bulma"]) {
+      expect(ebay?.relatedPosts, slug).toContain(slug);
+    }
+    expect(ebay?.tool?.path).toBe(EBAY_PROFIT_PAGE.path);
+  });
+
+  test("Etsy ve Shopify sayfaları kendi rehberlerine bağlanır", () => {
+    expect(LANDING_PAGES.find((p) => p.key === "etsy")?.relatedPosts).toContain("etsy-print-on-demand");
+    expect(LANDING_PAGES.find((p) => p.key === "shopify")?.relatedPosts).toContain("turkiyeden-shopify-dropshipping");
+  });
+});
+
+describe("eBay kâr hesaplama sayfası", () => {
+  test("title ≤ 60, description ≤ 155", () => {
+    expect(EBAY_PROFIT_PAGE.metaTitle.length).toBeLessThanOrEqual(60);
+    expect(EBAY_PROFIT_PAGE.metaDescription.length).toBeLessThanOrEqual(155);
+    expect(EBAY_PROFIT_PAGE.metaDescription.length).toBeGreaterThan(80);
+  });
+
+  test("buildPageMetadata: mutlak title ve canonical", () => {
+    const meta = buildPageMetadata({ path: EBAY_PROFIT_PAGE.path, title: EBAY_PROFIT_PAGE.metaTitle, description: EBAY_PROFIT_PAGE.metaDescription });
+    expect(meta.title).toEqual({ absolute: EBAY_PROFIT_PAGE.metaTitle });
+    expect(meta.alternates?.canonical).toBe("/ebay-kar-hesaplama");
+  });
+
+  test("SSS 3–5 soru, rehber slug'ları var", () => {
+    expect(EBAY_PROFIT_PAGE.faq.length).toBeGreaterThanOrEqual(3);
+    expect(EBAY_PROFIT_PAGE.faq.length).toBeLessThanOrEqual(5);
+    for (const slug of EBAY_PROFIT_PAGE.guideSlugs) expect(getPost(slug), slug).toBeDefined();
   });
 });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/logo";
 import { LANDING_PAGES } from "@/content/landing";
+import { EBAY_PROFIT_PAGE } from "@/content/tools/ebay-profit";
 import { LEGAL } from "@/lib/site";
 
 const linkClass = "text-slate-500 hover:text-white transition-colors";
@@ -21,6 +22,9 @@ export function SiteFooter() {
                 {p.navLabel}
               </Link>
             ))}
+            <Link href={EBAY_PROFIT_PAGE.path} className={linkClass}>
+              {EBAY_PROFIT_PAGE.navLabel}
+            </Link>
             <Link href="/fiyatlar" className={linkClass}>
               Fiyatlar
             </Link>

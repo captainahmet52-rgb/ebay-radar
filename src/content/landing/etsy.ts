@@ -95,5 +95,5 @@ export const ETSY_LANDING: LandingPageContent = {
       a: "Evet. Etsy'de neyin satılabileceği ve üretim ortaklarının nasıl belirtileceği Etsy'nin politikalarına bağlıdır; mağaza sahibi olarak bunlardan sen sorumlusun. Başlamadan önce Etsy'nin resmi satıcı politikalarını okumanı öneririz.",
     },
   ],
-  relatedPosts: ["etsyde-satisa-baslamak"],
+  relatedPosts: ["etsyde-satisa-baslamak", "etsy-print-on-demand"],
 };

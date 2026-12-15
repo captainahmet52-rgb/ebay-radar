@@ -4,6 +4,7 @@ import type { Product } from "@prisma/client";
 import { convertCurrency, MARKET_CURRENCY } from "@/lib/exchange-rate";
 import type { ExtraCosts } from "@/lib/cross-market";
 import {
+  DEFAULT_EBAY_FEE_RATE,
   EBAY_MARKETPLACES,
   resolveEbayMarketplace,
   type EbayMarketplace,
@@ -20,7 +21,7 @@ import {
  */
 export function calculateEbayPrice(
   amazonPriceInEbayCurrency: number,
-  commission: number = 0.136,
+  commission: number = DEFAULT_EBAY_FEE_RATE,
   margin: number = 0.20,
   marketplace: EbayMarketplace = EBAY_MARKETPLACES.EBAY_US,
   extraRate: number = 0
@@ -72,7 +73,7 @@ export async function calculateEbayPriceForMarket(
   amazonPrice: number,
   amazonMarket: string,
   ebaySite: string,
-  commission = 0.136,
+  commission = DEFAULT_EBAY_FEE_RATE,
   margin = 0.20,
   extras?: ExtraCosts
 ): Promise<RepricerResult> {

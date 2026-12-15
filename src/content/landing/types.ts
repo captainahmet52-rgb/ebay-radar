@@ -21,6 +21,14 @@ export interface LandingSection {
   subsections?: LandingSubsection[];
 }
 
+export interface LandingToolLink {
+  /** Mutlak yol, ör. "/ebay-kar-hesaplama" */
+  path: string;
+  label: string;
+  /** Bağlantının altındaki tek cümlelik açıklama */
+  description: string;
+}
+
 export type MarketplaceKey = "ebay" | "amazon" | "etsy" | "shopify";
 
 export interface LandingPageContent {
@@ -44,4 +52,6 @@ export interface LandingPageContent {
   faq: LandingFaqItem[];
   /** İlgili blog yazılarının slug'ları */
   relatedPosts: string[];
+  /** İlgili ücretsiz araç sayfası (varsa) */
+  tool?: LandingToolLink;
 }

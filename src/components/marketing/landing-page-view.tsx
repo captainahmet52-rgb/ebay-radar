@@ -216,6 +216,18 @@ export function LandingPageView({ page }: { page: LandingPageContent }) {
             </>
           )}
 
+          {page.tool && (
+            <>
+              <h2 className="font-display display-wide text-xl md:text-2xl font-extrabold leading-tight mt-12">Ücretsiz araç</h2>
+              <p className="mt-5">
+                <Link href={page.tool.path} className="text-slate-300 hover:text-white underline underline-offset-4 decoration-white/20 hover:decoration-white/60 transition-colors">
+                  {page.tool.label}
+                </Link>
+              </p>
+              <p className="mt-1.5 text-sm text-slate-400">{page.tool.description}</p>
+            </>
+          )}
+
           <p className="mt-10 text-sm text-slate-500">
             Tüm özellikleri ve sık sorulan soruları <Link href="/" className="text-slate-300 hover:text-white underline underline-offset-4">ana sayfada</Link> bulabilirsin.
           </p>

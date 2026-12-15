@@ -116,5 +116,5 @@ export const SHOPIFY_LANDING: LandingPageContent = {
       a: "Evet. Mağazanı bağladığında 7 gün boyunca 50 ürüne kadar ücretsiz kullanabilirsin; deneme için kredi kartı gerekmez.",
     },
   ],
-  relatedPosts: ["ebay-dropshipping-nasil-yapilir"],
+  relatedPosts: ["turkiyeden-shopify-dropshipping", "ebay-dropshipping-nasil-yapilir"],
 };

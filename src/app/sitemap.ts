@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { BLOG_POSTS } from "@/content/blog";
 import { LANDING_PAGES } from "@/content/landing";
+import { EBAY_PROFIT_PAGE } from "@/content/tools/ebay-profit";
 import { SITE } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -25,6 +26,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: now,
       changeFrequency: "monthly",
       priority: 0.9,
+    },
+    // Ücretsiz araç sayfası (herkese açık, statik)
+    {
+      url: `${SITE.url}${EBAY_PROFIT_PAGE.path}`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.8,
     },
     {
       url: `${SITE.url}/blog`,
