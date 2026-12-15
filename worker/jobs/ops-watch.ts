@@ -1,18 +1,16 @@
 // ops-watch worker — "watch" (10 dk): bot/eklenti nöbeti + bilgi bildirimleri;
 // "summary" (her akşam): sahibe günün özeti; "limits" (her gün): eBay satış limiti yenileme;
 // "setup-retry" (30 dk): eksik mağaza kurulumunu (politika/konum) tamamlama;
-// "depot-seed" (saatlik): eklenti aramalarından depoyu otomatik doldurma (src/lib/depot-auto-seed.ts).
-// Worker concurrency=1 → iki "depot-seed" çalıştırması asla üst üste binmez. Ayrıntı: src/lib/ops/watch.ts
+// Depoyu yalnız Radar besler (POST /api/depot/intake); depot-seed işi kaldırıldı. Ayrıntı: src/lib/ops/watch.ts
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { runOpsWatch, sendDailySummary } from "@/lib/ops/watch";
 import { refreshAllAccountLimits } from "@/lib/ebay/selling-limits";
 import { retryIncompleteSellerSetups, syncAllReturnPolicies } from "@/lib/ebay/setup-retry";
 import { cleanupOldListingEvents } from "@/lib/listing-events";
-import { runDepotAutoSeed } from "@/lib/depot-auto-seed";
 import type { OpsWatchJobData } from "@/lib/queues";
 
-async function processOpsWatch(job: Job<OpsWatchJobData>): Promise<void> {
+export async function processOpsWatch(job: Job<OpsWatchJobData>): Promise<void> {
   if (job.name === "summary") {
     await sendDailySummary();
     return;
@@ -37,9 +35,7 @@ async function processOpsWatch(job: Job<OpsWatchJobData>): Promise<void> {
     return;
   }
   if (job.name === "depot-seed") {
-    // Saatlik: admin düğmesindeki AYNI seed mantığı; yalnız depoda olmayan ASIN'ler eklenir
-    const r = await runDepotAutoSeed();
-    await job.log(r.message);
+    await job.log("depot-seed kaldırıldı: depoya yalnız Radar ürün ekler (/api/depot/intake)");
     return;
   }
   if (job.name === "setup-retry") {
