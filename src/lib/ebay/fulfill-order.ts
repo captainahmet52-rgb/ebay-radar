@@ -1,7 +1,7 @@
 /**
  * eBay sipariş kargolama akışı — İKİ AŞAMA.
  *
- * 1) claimTrackingForOrder: cüzdandan $0.43 rezerve → TrackCaptain'dan GEÇERLİ takip
+ * 1) claimTrackingForOrder: cüzdandan $0.43 rezerve → çevirme sağlayıcısından GEÇERLİ takip
  *    no al → kaydet + kullanıcıya göster (REVEAL). eBay'e HENÜZ yüklemez.
  *    Hata olursa cüzdan iade edilir.
  * 2) pushTrackingToEbay: kullanıcı "eBay'e Gönder" deyince kayıtlı numarayı
@@ -9,7 +9,9 @@
  *
  * fulfillEbayOrder = ikisini arka arkaya çağırır (eski otomatik akış / verify-order için).
  *
- * Sahibin TrackCaptain kredisi biterse veya müşteri cüzdanı yetersizse admin'e bildirim.
+ * Müşteri cüzdanı yetersizse admin'e bildirim. Çevirme sağlayıcısı şu an yok (kapalı):
+ * claimTrackingForOrder ücret almadan TrackingConversionDisabledError fırlatır; takip
+ * numarası setOrderTracking ile elle / eklentiden girilir.
  * Token/secret loglanmaz.
  */
 
@@ -22,8 +24,8 @@ import {
 } from "@/lib/tracking";
 import { findCarrier, guessCarrierFromNumber, isPlausibleTrackingNumber } from "@/lib/carriers";
 import { createShippingFulfillment } from "@/lib/ebay/fulfillment";
-import { TrackCaptainOutOfCreditsError } from "@/lib/trackcaptain";
-import { notifyInsufficientBalance, notifyTrackCaptainOutOfCredits } from "@/lib/admin-notify";
+import { notifyInsufficientBalance } from "@/lib/admin-notify";
+import { notifyCustomerLowBalance } from "@/lib/customer-notify";
 
 /** Müşteri cüzdanı kargolama ücretine yetmiyor. */
 export class InsufficientWalletError extends Error {
@@ -49,10 +51,10 @@ export interface FulfillResult {
 }
 
 /**
- * 1. AŞAMA — Takip numarası üret (TrackCaptain) + cüzdandan $0.43 düş + kaydet.
+ * 1. AŞAMA — Takip numarası üret (çevirme sağlayıcısı) + cüzdandan $0.43 düş + kaydet.
  * eBay'e YÜKLEMEZ; numarayı döndürür (kullanıcı ekranında gösterilir).
  * Idempotent: numara zaten üretilmişse tekrar ücret almaz, mevcut numarayı döndürür.
- * @throws InsufficientWalletError | TrackCaptainOutOfCreditsError | Error
+ * @throws InsufficientWalletError | TrackingConversionDisabledError | Error
  */
 export async function claimTrackingForOrder(orderId: string): Promise<ClaimResult> {
   const order = await prisma.order.findUnique({ where: { id: orderId } });
@@ -65,7 +67,7 @@ export async function claimTrackingForOrder(orderId: string): Promise<ClaimResul
   if (!order.ebayOrderId || !order.ebayLineItemId) {
     throw new Error("eBay sipariş/satır bilgisi eksik — takip oluşturulamaz");
   }
-  // Çevirme kapalıysa (TrackCaptain kapatıldı) ÜCRET ALMADAN dur
+  // Çevirme kapalıysa ÜCRET ALMADAN dur (bu kapı cüzdan rezervasyonundan ÖNCE kalmalı)
   if (!isTrackingConversionEnabled()) throw new TrackingConversionDisabledError();
 
   const FEE = TRACKING_CONVERSION_FEE_USD;
@@ -87,6 +89,7 @@ export async function claimTrackingForOrder(orderId: string): Promise<ClaimResul
   });
   if (!reserved) {
     await notifyInsufficientBalance(order.userId, "takip kodu oluşturma").catch(() => {});
+    await notifyCustomerLowBalance(order.userId, "takip kodu oluşturma", FEE).catch(() => {});
     throw new InsufficientWalletError();
   }
 
@@ -120,9 +123,6 @@ export async function claimTrackingForOrder(orderId: string): Promise<ClaimResul
       }),
     ]);
 
-    if (err instanceof TrackCaptainOutOfCreditsError) {
-      await notifyTrackCaptainOutOfCredits(err.creditBalance).catch(() => {});
-    }
     throw err;
   }
 }
@@ -208,7 +208,7 @@ export type ManagedTrackingResult = "pushed" | "not_ready" | "unknown_carrier";
 /**
  * "Siparişi biz verelim" ($1 hizmet) akışı: kullanıcı ödemiş + admin Amazon takip
  * numarasını girmişse numarayı ÜCRETSİZ kaydedip eBay'e yükler. Takip çevirme
- * (TrackCaptain) açıksa dokunmaz — o akışta kullanıcı ücretli takip adımını kullanır.
+ * açıksa dokunmaz — o akışta kullanıcı ücretli takip adımını kullanır.
  * Hangi sırayla gelirse gelsin (önce ödeme ya da önce takip) iki uçtan da çağrılır.
  * @throws Error eBay yükleme hatası
  */
@@ -239,7 +239,7 @@ export async function deliverManagedTracking(orderId: string): Promise<ManagedTr
 /**
  * Tek seferde kargola (eski otomatik akış / verify-order auto-fulfill için):
  * takip no üret → eBay'e yükle.
- * @throws InsufficientWalletError | TrackCaptainOutOfCreditsError | Error
+ * @throws InsufficientWalletError | TrackingConversionDisabledError | Error
  */
 export async function fulfillEbayOrder(orderId: string): Promise<FulfillResult> {
   await claimTrackingForOrder(orderId);

@@ -7,6 +7,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { notifyOwner } from "@/lib/ops/notify";
 
 /** Bu eşiğin altına düşen bakiye için "düşük bakiye" uyarısı üretilir (USD). */
 export const LOW_BALANCE_THRESHOLD_USD = 2;
@@ -15,7 +16,7 @@ export const LOW_BALANCE_THRESHOLD_USD = 2;
  * Aynı kullanıcı + tip için OKUNMAMIŞ bir bildirim varsa tekrar oluşturmaz
  * (admin paneli spam'lenmesin). Yeni bildirim oluşturduysa true döner.
  */
-async function createIfNotDuplicate(params: {
+export async function createIfNotDuplicate(params: {
   type: string;
   title: string;
   message: string;
@@ -37,7 +38,28 @@ async function createIfNotDuplicate(params: {
       userEmail: params.userEmail ?? null,
     },
   });
+  // Yalnız YENİ oluşan satır sahibe Telegram'a gider (tekilleştirilen gitmez). Hata akışı bozmaz.
+  await notifyOwner(ownerLevelFor(params.type), `${params.title}\n${params.message}`).catch((err) =>
+    console.warn("[admin-notify] sahip bildirimi gönderilemedi:", err instanceof Error ? err.message : "hata")
+  );
   return true;
+}
+
+/** Bu tipler sahibe "acil" gider (para/sipariş/mağaza riski); kalanı "bilgi". */
+const URGENT_TYPES = new Set([
+  "balance_empty",
+  "scraper_credits",
+  "scraper_failing",
+  "exchange_rate_stale",
+  "shopify_stock_refund_failed",
+  "shopify_stock_manual_required",
+  "shopify_auto_fulfill_failed",
+  "shopify_auto_fulfill_charge_missing",
+  "ebay_store_disconnected",
+]);
+
+export function ownerLevelFor(type: string): "urgent" | "info" {
+  return URGENT_TYPES.has(type) ? "urgent" : "info";
 }
 
 /**
@@ -67,18 +89,6 @@ export async function notifyInsufficientBalance(
     message: `${user?.email ?? userId} kullanıcısının bakiyesi yetersiz ($${(user?.creditBalanceUsd ?? 0).toFixed(2)}). "${context}" yapılamadı. Bakiye yüklenmeli.`,
     userId,
     userEmail: user?.email ?? null,
-  });
-}
-
-/**
- * Sahibin TrackCaptain kredisi bitti → admin paneline KRİTİK uyarı.
- * Bu kredi biterse HİÇBİR müşteri geçerli takip numarası alamaz → toplu eBay riski.
- */
-export async function notifyTrackCaptainOutOfCredits(creditBalance = 0): Promise<void> {
-  await createIfNotDuplicate({
-    type: "trackcaptain_credits",
-    title: "TrackCaptain kredisi BİTTİ (sahibin hesabı)",
-    message: `TrackCaptain kredisi tükendi (kalan: ${creditBalance}). HİÇBİR müşteri takip numarası alamaz → eBay hesap riski. ACİL kredi yükle: trackcaptain.com`,
   });
 }
 

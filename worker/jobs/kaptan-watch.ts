@@ -7,7 +7,7 @@ import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { prisma } from "@/lib/prisma";
 import { getOps, setOps } from "@/lib/ops/settings";
-import { notifyOperators } from "@/lib/ops/notify";
+import { notifyOperators, notifyOwner } from "@/lib/ops/notify";
 import { isTelegramConfigured, sendTelegram } from "@/lib/telegram";
 import { istanbulDay, istanbulHour, telegramSlotFor, type TelegramSlot } from "@/lib/kaptan/day";
 import { kaptanCounts } from "@/lib/kaptan/orders";
@@ -48,7 +48,9 @@ async function sendMorning(now: Date): Promise<void> {
     `• Elle bekleyen sipariş: ${counts.attention}`,
     sales ? `• Bugünkü arama hedefi: ${sales.dailyCallTarget} (havuzda ${sales.poolNew} yeni numara)` : null,
   ].filter((l): l is string => Boolean(l));
-  await notifyOperators(lines.join("\n"), { dedupeKey: `morning.${istanbulDay(now)}`, dedupeMs: 20 * 3600_000 });
+  const opts = { dedupeKey: `morning.${istanbulDay(now)}`, dedupeMs: 20 * 3600_000 };
+  await notifyOperators(lines.join("\n"), opts);
+  await notifyOwner("info", lines.join("\n"), opts);
 }
 
 async function sendEvening(now: Date, day: string): Promise<void> {
@@ -61,12 +63,12 @@ async function sendEvening(now: Date, day: string): Promise<void> {
     if (!submitted.has(op.id)) parts.push("• Günün raporunu henüz göndermedin");
     if (tasks.open > 0) parts.push(`• ${tasks.open} açık iş var${tasks.urgent > 0 ? ` (${tasks.urgent} acil)` : ""}`);
     if (parts.length === 0) continue;
-    await sendTelegram(op.telegramChatId, `🌙 Akşam kontrolü, Kaptan:\n${parts.join("\n")}\nPanel: Bugün sekmesi.`);
+    await sendTelegram(op.telegramChatId, `🌙 Akşam kontrolü, Kaptan:\n${parts.join("\n")}\nPanel: Bugün sekmesi.`, "ops");
   }
 }
 
 async function runTelegramSchedule(now: Date): Promise<string | null> {
-  if (!isTelegramConfigured()) return null;
+  if (!isTelegramConfigured("ops")) return null;
   const slot = telegramSlotFor(istanbulHour(now));
   if (!slot) return null;
   const day = istanbulDay(now);

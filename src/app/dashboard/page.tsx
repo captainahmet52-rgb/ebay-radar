@@ -20,6 +20,7 @@ const ProfitChart = dynamic(
   }
 );
 import { OnboardingCard } from "@/components/dashboard/onboarding-card";
+import { TelegramPromptCard } from "@/components/dashboard/telegram-prompt-card";
 import { Button } from "@/components/ui/button";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
@@ -74,6 +75,9 @@ export default function DashboardPage() {
 
       {/* Başlarken rehberi — hesap boşken görünür, adımlar bitince kaybolur */}
       <OnboardingCard status={stats?.onboarding} />
+
+      {/* Telegram daveti — mağaza bağlı + Telegram bağlı değil + bot kurulu iken */}
+      <TelegramPromptCard hasEbayAccount={Boolean(stats?.onboarding?.hasEbayAccount)} />
 
       {/* Stats grid */}
       <motion.div

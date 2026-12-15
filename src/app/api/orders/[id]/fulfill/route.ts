@@ -3,11 +3,11 @@ import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { fulfillEbayOrder, InsufficientWalletError } from "@/lib/ebay/fulfill-order";
 import { TrackingConversionDisabledError } from "@/lib/tracking";
-import { TrackCaptainOutOfCreditsError } from "@/lib/trackcaptain";
 
 /**
  * POST /api/orders/[id]/fulfill
- * Siparişi kargolar: TrackCaptain'dan geçerli takip no al → eBay'e yükle → cüzdandan $0.43.
+ * Siparişi kargolar: çevirme sağlayıcısından geçerli takip no al → eBay'e yükle → cüzdandan $0.43.
+ * Çevirme şu an KAPALI: 410 döner, ücret alınmaz. Takip numarası POST /api/orders/[id]/tracking ile girilir.
  */
 export const POST = requireAuth(async (_req, { userId, params }) => {
   try {
@@ -24,13 +24,10 @@ export const POST = requireAuth(async (_req, { userId, params }) => {
       return NextResponse.json({ ok: true, ...result });
     } catch (err) {
       if (err instanceof TrackingConversionDisabledError) {
-        return NextResponse.json({ error: err.message, manualTracking: true }, { status: 409 });
+        return NextResponse.json({ error: err.message, manualTracking: true }, { status: 410 });
       }
       if (err instanceof InsufficientWalletError) {
         return NextResponse.json({ error: "Yetersiz bakiye — cüzdana yükle", needTopUp: true }, { status: 402 });
-      }
-      if (err instanceof TrackCaptainOutOfCreditsError) {
-        return NextResponse.json({ error: "Takip sağlayıcı kredisi bitti — admin'e bildirildi", systemIssue: true }, { status: 503 });
       }
       const msg = err instanceof Error ? err.message : "Kargolama başarısız";
       return NextResponse.json({ error: msg }, { status: 500 });

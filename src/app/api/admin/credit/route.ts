@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
+import { notifyOwnerBalanceChange } from "@/lib/ops/owner-events";
 import { z } from "zod";
 
 const schema = z.object({
@@ -62,6 +63,8 @@ export const POST = requireAdmin(async (req) => {
       );
     }
 
+    // Sahibe Telegram (ekip botu): bildirim hatası işlemi bozmaz
+    await notifyOwnerBalanceChange(email, amountUsd, result.creditBalanceUsd).catch(() => {});
     return NextResponse.json({ ok: true, balanceUsd: result.creditBalanceUsd });
   } catch (err) {
     console.error("[admin/credit POST]", err);

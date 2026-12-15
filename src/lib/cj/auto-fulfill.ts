@@ -33,6 +33,7 @@ import { SHOPIFY_PRICING } from "@/lib/shopify/pricing";
 import { fetchOrderForFulfillment, fulfillOrderWithTracking } from "@/lib/shopify/fulfillment";
 import type { OrderForFulfillment } from "@/lib/shopify/fulfillment";
 import { notifyAutoFulfillAttention, notifyAutoFulfillFailed, notifyInsufficientBalance } from "@/lib/admin-notify";
+import { notifyCustomerLowBalance } from "@/lib/customer-notify";
 
 type Log = (msg: string) => void;
 
@@ -376,6 +377,7 @@ export async function placeAutoFulfillOrder(orderId: string, log: Log): Promise<
   if ((user?.creditBalanceUsd ?? 0) < fulfillmentChargeUsd(Math.max(estimatedCostUsd, 0.01), FEE_PCT)) {
     await setStatus(order.id, "awaiting_balance", "Bakiye yetersiz — yükleme bekleniyor");
     await notifyInsufficientBalance(order.userId, "Shopify otomatik sipariş").catch(() => {});
+    await notifyCustomerLowBalance(order.userId, "Shopify otomatik sipariş").catch(() => {});
     return "awaiting_balance";
   }
 
@@ -463,6 +465,7 @@ export async function placeAutoFulfillOrder(orderId: string, log: Log): Promise<
     await abandonCjOrder(order.id, cjOrderId, log);
     await setStatus(order.id, "awaiting_balance", "Bakiye yetersiz — yükleme bekleniyor");
     await notifyInsufficientBalance(order.userId, "Shopify otomatik sipariş").catch(() => {});
+    await notifyCustomerLowBalance(order.userId, "Shopify otomatik sipariş").catch(() => {});
     return "awaiting_balance";
   }
 

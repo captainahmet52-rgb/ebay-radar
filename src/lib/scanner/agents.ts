@@ -97,10 +97,9 @@ export async function reportCaptcha(agent: ScannerAgentRow) {
     await notifyOperators(text, { dedupeKey: `captcha.${agent.id}`, dedupeMs: 3600_000 });
     await notifyOwner("urgent", text, { dedupeKey: `captcha.${agent.id}`, dedupeMs: 3600_000 });
   } else {
-    await notifyOperators(`CAPTCHA: ${who} Amazon doğrulaması istedi; 30 dk dinleniyor, işini diğer eklentiler alıyor. VDS'e RDP ile bağlanıp elle geçebilirsin.`, {
-      dedupeKey: `captcha1.${agent.id}`,
-      dedupeMs: 3600_000,
-    });
+    const opts = { dedupeKey: `captcha1.${agent.id}`, dedupeMs: 3600_000 };
+    await notifyOperators(`CAPTCHA: ${who} Amazon doğrulaması istedi; 30 dk dinleniyor, işini diğer eklentiler alıyor. VDS'e RDP ile bağlanıp elle geçebilirsin.`, opts);
+    await notifyOwner("info", `CAPTCHA: ${who} Amazon doğrulaması istedi; 30 dk dinleniyor.`, opts);
   }
   return { status: repeated ? "captcha" : "resting", restUntil: repeated ? null : restUntil };
 }

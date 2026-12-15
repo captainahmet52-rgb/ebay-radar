@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { chunk } from "@/lib/batch";
-import { notifyOperators } from "@/lib/ops/notify";
+import { notifyOperators, notifyOwner } from "@/lib/ops/notify";
 import { agentLiveness } from "./agent-status";
 import { getAgentCapacity } from "./capacity";
 import { attentionOrderAges } from "./orders";
@@ -162,7 +162,9 @@ export async function runTaskWatch(now: Date = new Date()): Promise<WatchResult>
 
   let notified = 0;
   for (const p of plan.toOpen.filter((x) => x.priority === "urgent")) {
-    await notifyOperators(`🚨 Acil iş: ${p.title}\nPanelde Görevler sekmesinde adım adım anlatım var.`, { dedupeKey: `task.${p.dedupeKey}`, dedupeMs: 12 * 3600_000 });
+    const opts = { dedupeKey: `task.${p.dedupeKey}`, dedupeMs: 12 * 3600_000 };
+    await notifyOperators(`🚨 Acil iş: ${p.title}\nPanelde Görevler sekmesinde adım adım anlatım var.`, opts);
+    await notifyOwner("urgent", `Kaptan'a acil iş açıldı: ${p.title}`, opts);
     notified += 1;
   }
   return { opened: plan.toOpen.length, resolved: plan.toResolve.length, updated: plan.toUpdate.length, notified };

@@ -1,10 +1,10 @@
 "use client";
 
 // Telegram bildirimi + eBay alıcı mesajlarına otomatik cevap ayarı.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import useSWR from "swr";
-import { Bell, MessageSquare, Send } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Bell, MessageSquare } from "lucide-react";
+import { TelegramConnect } from "@/components/telegram-connect";
 import { Card } from "@/components/ui/card";
 
 interface RecentMessage {
@@ -39,16 +39,10 @@ const fetcher = (url: string) => fetch(url).then((r) => r.json());
 export function NotificationsCard() {
   const { data, mutate } = useSWR<{ data?: NotificationSettings }>("/api/settings/notifications", fetcher);
   const s = data?.data;
-  const [chatId, setChatId] = useState("");
   const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
 
-  useEffect(() => {
-    if (s) setChatId(s.telegramChatId);
-  }, [s]);
-
-  const save = async (patch: Partial<Pick<NotificationSettings, "telegramChatId" | "ebayAutoReplyEnabled">>) => {
+  const save = async (patch: Partial<Pick<NotificationSettings, "ebayAutoReplyEnabled">>) => {
     setSaving(true);
     setMsg(null);
     try {
@@ -62,18 +56,6 @@ export function NotificationsCard() {
       await mutate();
     } finally {
       setSaving(false);
-    }
-  };
-
-  const test = async () => {
-    setTesting(true);
-    setMsg(null);
-    try {
-      const res = await fetch("/api/settings/notifications/test", { method: "POST" });
-      const j = await res.json().catch(() => ({}));
-      setMsg(res.ok ? { text: "Test mesajı gönderildi — Telegram'a bak", ok: true } : { text: j.error ?? "Gönderilemedi", ok: false });
-    } finally {
-      setTesting(false);
     }
   };
 
@@ -106,29 +88,7 @@ export function NotificationsCard() {
 
         <div className="p-3 sm:p-4 bg-slate-800/50 border border-slate-700/30 rounded-xl space-y-3">
           <p className="text-sm font-medium text-white">Telegram</p>
-          {s && !s.telegramBotReady ? (
-            <p className="text-xs text-amber-400">Telegram botu henüz kurulmadı — yakında aktif.</p>
-          ) : (
-            <p className="text-xs text-slate-400">
-              1) Telegram&apos;da {s?.telegramBotUsername ? <b className="text-slate-200">@{s.telegramBotUsername}</b> : "botumuzu"} aç
-              ve <b className="text-slate-200">/start</b> yaz. 2) Bot sana bir sayı (sohbet ID) söyler, aşağıya yapıştır.
-            </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <input
-              value={chatId}
-              onChange={(e) => setChatId(e.target.value.trim())}
-              placeholder="Sohbet ID (ör. 123456789)"
-              inputMode="numeric"
-              className="flex-1 basis-full sm:basis-0 min-w-0 rounded-lg bg-slate-900/60 border border-slate-700 px-3 py-2.5 sm:py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-violet-500"
-            />
-            <Button size="sm" className="flex-1 sm:flex-none min-h-10 sm:min-h-0" loading={saving} onClick={() => save({ telegramChatId: chatId })}>
-              Kaydet
-            </Button>
-            <Button size="sm" variant="secondary" className="flex-1 sm:flex-none min-h-10 sm:min-h-0" loading={testing} disabled={!s?.telegramChatId} onClick={test}>
-              <Send className="h-4 w-4" /> Test
-            </Button>
-          </div>
+          <TelegramConnect bot="customer" onChange={() => void mutate()} />
         </div>
 
         {msg && <p className={`text-sm ${msg.ok ? "text-emerald-400" : "text-red-400"}`}>{msg.text}</p>}

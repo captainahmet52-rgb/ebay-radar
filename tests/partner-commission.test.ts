@@ -10,7 +10,7 @@ const db = vi.hoisted(() => {
   d.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(d));
   return d;
 });
-const tg = vi.hoisted(() => ({ notifyUserTelegram: vi.fn() }));
+const tg = vi.hoisted(() => ({ notifyOpsTelegram: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/lib/telegram", () => tg);
 // access.ts next-auth içe aktarır; testte yalnız sabit gerekli.
@@ -45,7 +45,7 @@ beforeEach(() => {
   db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
   db.partnerCommission.count.mockResolvedValue(0);
   db.partnerCommission.create.mockResolvedValue({});
-  tg.notifyUserTelegram.mockResolvedValue(true);
+  tg.notifyOpsTelegram.mockResolvedValue(true);
 });
 
 describe("computeCommissionUsd / defaultPaymentUsd", () => {
@@ -77,7 +77,7 @@ describe("recordStorePaymentCommission", () => {
     const r = await recordStorePaymentCommission(input);
     expect(r).toMatchObject({ created: true, kind: "first", commissionUsd: 20 });
     expect(db.partnerCommission.create.mock.calls[0][0].data).toMatchObject({ partnerId: "p1", kind: "first", ratePct: 20, commissionUsd: 20, paymentUsd: 100 });
-    const text = tg.notifyUserTelegram.mock.calls[0][1] as string;
+    const text = tg.notifyOpsTelegram.mock.calls[0][1] as string;
     expect(text).toContain("$20.00");
     expect(text).toContain("mystore");
     expect(text).not.toContain("@");
@@ -118,10 +118,10 @@ describe("recordStorePaymentCommission", () => {
   it("bildirim tercihi kapalıysa Telegram gitmez; Telegram hatası fırlatmaz", async () => {
     db.user.findUnique.mockResolvedValue({ referredBy: referrer({ partnerNotifyPrefs: { commission: false } }) });
     await recordStorePaymentCommission(input);
-    expect(tg.notifyUserTelegram).not.toHaveBeenCalled();
+    expect(tg.notifyOpsTelegram).not.toHaveBeenCalled();
 
     db.user.findUnique.mockResolvedValue({ referredBy: referrer() });
-    tg.notifyUserTelegram.mockRejectedValue(new Error("ağ"));
+    tg.notifyOpsTelegram.mockRejectedValue(new Error("ağ"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(recordStorePaymentCommission(input)).resolves.toMatchObject({ created: true });
   });
@@ -204,12 +204,12 @@ describe("decidePayout", () => {
     await decidePayout("po1", "paid", undefined, now);
     expect(db.partnerPayout.update.mock.calls[0][0].data).toMatchObject({ status: "paid", decidedAt: now });
     expect(db.partnerCommission.updateMany.mock.calls[0][0]).toEqual({ where: { payoutId: "po1" }, data: { status: "paid" } });
-    expect(tg.notifyUserTelegram.mock.calls[0][1]).toContain("$55.50");
+    expect(tg.notifyOpsTelegram.mock.calls[0][1]).toContain("$55.50");
   });
   it("rejected: komisyonlar serbest kalır (payoutId null), neden iletilir", async () => {
     await decidePayout("po1", "rejected", "IBAN hatalı", now);
     expect(db.partnerCommission.updateMany.mock.calls[0][0]).toEqual({ where: { payoutId: "po1" }, data: { payoutId: null } });
-    expect(tg.notifyUserTelegram.mock.calls[0][1]).toContain("IBAN hatalı");
+    expect(tg.notifyOpsTelegram.mock.calls[0][1]).toContain("IBAN hatalı");
   });
   it("karara bağlanmış talep tekrar işlenmez; yoksa 404", async () => {
     db.partnerPayout.findUnique.mockResolvedValue({ id: "po1", partnerId: "p1", amountUsd: 1, status: "paid" });
@@ -220,7 +220,7 @@ describe("decidePayout", () => {
   it("payout bildirimi kapalıysa Telegram gitmez", async () => {
     db.user.findUnique.mockResolvedValue({ partnerNotifyPrefs: { payout: false } });
     await decidePayout("po1", "paid", undefined, now);
-    expect(tg.notifyUserTelegram).not.toHaveBeenCalled();
+    expect(tg.notifyOpsTelegram).not.toHaveBeenCalled();
   });
 });
 

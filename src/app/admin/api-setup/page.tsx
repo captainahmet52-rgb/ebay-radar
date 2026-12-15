@@ -1,6 +1,8 @@
 // API Kurulum rehberi + canlı env durumu (admin). Sunucu bileşeni — env'i doğrudan okur.
 // Değerler ASLA gösterilmez; sadece "dolu/eksik" durumu.
 
+import { TelegramAdminPanel } from "./telegram-admin-panel";
+
 export const dynamic = "force-dynamic";
 
 function isSet(name: string): boolean {
@@ -95,6 +97,25 @@ const INTEGRATIONS: Integration[] = [
     vars: [{ name: "KEEPA_API_KEY", required: false }],
   },
   {
+    title: "Telegram botları (müşteri + ekip)",
+    desc: "İKİ ayrı bot: müşteri botu müşterilere, ekip botu Kaptan / partner / sahibe (hata ve olay uyarıları) yazar.",
+    steps: [
+      "Telegram'da @BotFather → /newbot ile iki bot aç (biri müşteri, biri ekip). Her birinin token'ını ve kullanıcı adını (@ olmadan) al.",
+      "Her bot için rastgele bir webhook gizli kelimesi uydur (harf/rakam, 32+ karakter).",
+      "Altı değişkeni Coolify > Environment Variables'a gir, Redeploy et.",
+      "Bu sayfadaki iki 'webhook'unu kur' butonuna bas; sonra kendi hesabını ekip botuna bağla (yukarıdaki Telegram'ı bağla butonu).",
+    ],
+    vars: [
+      { name: "TELEGRAM_BOT_TOKEN", required: true, note: "Müşteri botu" },
+      { name: "TELEGRAM_BOT_USERNAME", required: true, note: "Müşteri botu kullanıcı adı (@ olmadan)" },
+      { name: "TELEGRAM_WEBHOOK_SECRET", required: true, note: "Müşteri botu webhook gizli kelimesi" },
+      { name: "TELEGRAM_OPS_BOT_TOKEN", required: true, note: "Ekip botu" },
+      { name: "TELEGRAM_OPS_BOT_USERNAME", required: true, note: "Ekip botu kullanıcı adı (@ olmadan)" },
+      { name: "TELEGRAM_OPS_WEBHOOK_SECRET", required: true, note: "Ekip botu webhook gizli kelimesi" },
+      { name: "TELEGRAM_OWNER_CHAT_ID", required: false, note: "Sahip sohbet ID (hesap bağlıysa gerekmez)" },
+    ],
+  },
+  {
     title: "eBay Sell API",
     desc: "eBayBot için mağaza bağlama + listeleme.",
     steps: ["developer.ebay.com → uygulama → Client ID/Secret + Redirect URI (RuName)."],
@@ -114,6 +135,8 @@ export default function ApiSetupPage() {
         Her entegrasyonun adımları + .env durumu. Yeşil = dolu, kırmızı = eksik. Değerler güvenlik için gösterilmez.
         Anahtarları VPS’te <code>/opt/ebay/.env</code> içine girip <code>docker compose up -d</code> ile uygula.
       </p>
+
+      <TelegramAdminPanel />
 
       {INTEGRATIONS.map((it) => {
         const missing = it.vars.filter((v) => v.required && !isSatisfied(v)).length;

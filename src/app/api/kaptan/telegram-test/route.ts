@@ -8,9 +8,9 @@ const MIN_GAP_MS = 60_000;
 const lastSent = new Map<string, number>();
 
 export const POST = requireKaptan(async (_req, { userId }) => {
-  if (!isTelegramConfigured()) return NextResponse.json({ error: "Telegram bu sistemde kurulu değil" }, { status: 503 });
+  if (!isTelegramConfigured("ops")) return NextResponse.json({ error: "Telegram bu sistemde kurulu değil" }, { status: 503 });
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { telegramChatId: true } });
-  if (!user?.telegramChatId) return NextResponse.json({ error: "Telegram bağlı değil — Ayarlar → Bildirimler" }, { status: 400 });
+  if (!user?.telegramChatId) return NextResponse.json({ error: "Telegram bağlı değil — Ayarlar sekmesinden \"Telegram'ı bağla\" butonuna bas" }, { status: 400 });
 
   const now = Date.now();
   const prev = lastSent.get(userId) ?? 0;
@@ -23,7 +23,7 @@ export const POST = requireKaptan(async (_req, { userId }) => {
     for (const [k, t] of lastSent) if (now - t > MIN_GAP_MS) lastSent.delete(k);
   }
 
-  const ok = await sendTelegram(user.telegramChatId, "⚓ Kaptan Paneli deneme mesajı — Telegram bağlantın çalışıyor. Sabah 09:00 özet, akşam 19:00 kontrol, acil işler anında gelecek.");
+  const ok = await sendTelegram(user.telegramChatId, "⚓ Kaptan Paneli deneme mesajı — Telegram bağlantın çalışıyor. Sabah 09:00 özet, akşam 19:00 kontrol, acil işler anında gelecek.", "ops");
   if (!ok) return NextResponse.json({ error: "Mesaj gönderilemedi — sohbet kimliğini kontrol et" }, { status: 502 });
   return NextResponse.json({ ok: true });
 });

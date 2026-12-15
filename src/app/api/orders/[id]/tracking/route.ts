@@ -1,5 +1,5 @@
 // POST /api/orders/[id]/tracking — takip numarasını ELLE gir (ücretsiz) ve istenirse
-// hemen eBay'e yükle. TrackCaptain kapatıldığı için (2026-12-03) kargo yükleme yolu bu.
+// hemen eBay'e yükle. Takip çevirme kapalı olduğu için kargo yükleme yolu bu.
 // Body: { trackingNumber, carrier, push?: boolean (varsayılan true) }
 import { NextResponse } from "next/server";
 import { z } from "zod";

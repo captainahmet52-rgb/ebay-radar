@@ -1,29 +1,31 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { convertTracking, isTrackingConversionEnabled, TRACKING_CONVERSION_FEE_USD } from "@/lib/tracking";
-import { TrackCaptainOutOfCreditsError } from "@/lib/trackcaptain";
+import {
+  convertTracking,
+  isTrackingConversionEnabled,
+  TRACKING_CONVERSION_FEE_USD,
+  TrackingConversionDisabledError,
+} from "@/lib/tracking";
 import {
   notifyInsufficientBalance,
   notifyLowBalanceIfNeeded,
-  notifyTrackCaptainOutOfCredits,
 } from "@/lib/admin-notify";
+import { notifyCustomerLowBalance } from "@/lib/customer-notify";
 
 /**
  * POST /api/amazon/orders/[id]/convert-tracking
  * "Oluştur": AliExpress numarasını geçerli son-mil numaraya çevirir.
- * Akış: ücreti REZERVE et (bakiyeden düş) → çevir → başarılıysa kaydet, başarısızsa İADE et.
+ * Çevirme şu an KAPALI: 410 döner, ücret alınmaz (Aquiline bağlanınca açılacak).
+ * Açıkken akış: ücreti REZERVE et (bakiyeden düş) → çevir → başarılıysa kaydet, başarısızsa İADE et.
  */
 export const POST = requireAuth(async (_req, { userId, params }) => {
   const { id } = await params;
   const FEE = TRACKING_CONVERSION_FEE_USD;
 
-  // TrackCaptain kapatıldı (2026-12-03): ÜCRET ALMADAN reddet
+  // Çevirme kapalı: ÜCRET ALMADAN reddet (bu kapı rezervasyondan ÖNCE kalmalı)
   if (!isTrackingConversionEnabled()) {
-    return NextResponse.json(
-      { error: "Takip numarası çevirme şu an kapalı — geçerli numarayı elle gir", manualTracking: true },
-      { status: 409 }
-    );
+    return NextResponse.json({ error: new TrackingConversionDisabledError().message, manualTracking: true }, { status: 410 });
   }
 
   const order = await prisma.amazonOrder.findFirst({ where: { id, userId } });
@@ -76,6 +78,7 @@ export const POST = requireAuth(async (_req, { userId, params }) => {
   if (gateOutcome === "insufficient") {
     // Bakiye yetersiz → admin panele KRİTİK bildirim düş (sipariş kargosuz kalmasın)
     await notifyInsufficientBalance(userId, "takip kodu çevirme").catch(() => {});
+    await notifyCustomerLowBalance(userId, "takip kodu çevirme", FEE).catch(() => {});
     return NextResponse.json(
       { error: "Yetersiz bakiye", needTopUp: true, feeUsd: FEE },
       { status: 402 }
@@ -114,11 +117,6 @@ export const POST = requireAuth(async (_req, { userId, params }) => {
       }),
       prisma.amazonOrder.update({ where: { id }, data: { trackingStatus: "failed" } }),
     ]);
-
-    // Sahibin TrackCaptain kredisi bittiyse → admin panele KRİTİK bildirim
-    if (err instanceof TrackCaptainOutOfCreditsError) {
-      await notifyTrackCaptainOutOfCredits(err.creditBalance).catch(() => {});
-    }
 
     const msg = err instanceof Error ? err.message : "Çevirme başarısız";
     return NextResponse.json({ error: msg, refunded: true }, { status: 502 });

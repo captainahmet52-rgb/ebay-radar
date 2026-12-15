@@ -46,6 +46,7 @@ import { createEbayAdsWorker } from "./jobs/ebay-ads";
 import { createListingHealthWorker } from "./jobs/listing-health";
 import { createImportAsinSearchWorker } from "./jobs/import-asin-search";
 import { createEtsyPhotoProductWorker } from "./jobs/etsy-photo-product";
+import { attachFailureAlert } from "@/lib/ops/failure-alerts";
 import { setupScheduler } from "./scheduler";
 
 // ─── Worker'ları başlat ────────────────────────────────────────────────────────
@@ -93,6 +94,9 @@ const workers: Worker[] = [
   createImportAsinSearchWorker(connection),
   createEtsyPhotoProductWorker(connection),
 ];
+
+// Kalıcı başarısız her iş sahibe Telegram'dan (ekip botu) gider; aynı hata 30 dk'da bir.
+for (const w of workers) attachFailureAlert(w);
 
 console.log(`[worker] ${workers.length} worker aktif:`);
 console.log("  → poll-product           (concurrency: 4)");

@@ -3,12 +3,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { isTelegramConfigured, isValidChatId } from "@/lib/telegram";
+import { botUsername, isTelegramConfigured, isValidChatId } from "@/lib/telegram";
 
 export const GET = requireAuth(async (_req, { userId }) => {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { telegramChatId: true, ebayAutoReplyEnabled: true },
+    select: { telegramChatId: true, ebayAutoReplyEnabled: true, telegramLinkTokenHash: true, telegramLinkExpiresAt: true },
   });
   const recent = await prisma.ebayBuyerMessage.findMany({
     where: { ebayAccount: { userId } },
@@ -21,7 +21,11 @@ export const GET = requireAuth(async (_req, { userId }) => {
       telegramChatId: user?.telegramChatId ?? "",
       ebayAutoReplyEnabled: user?.ebayAutoReplyEnabled ?? true,
       telegramBotReady: isTelegramConfigured(),
-      telegramBotUsername: process.env.TELEGRAM_BOT_USERNAME ?? null,
+      telegramBotUsername: botUsername("customer") ?? null,
+      telegramOpsBotReady: isTelegramConfigured("ops"),
+      telegramOpsBotUsername: botUsername("ops") ?? null,
+      // Bağlama bağlantısı üretildi ve henüz kullanılmadı (hash hiçbir zaman dışarı verilmez)
+      telegramLinkPending: Boolean(user?.telegramLinkTokenHash && user.telegramLinkExpiresAt && user.telegramLinkExpiresAt > new Date()),
       recentMessages: recent,
     },
   });

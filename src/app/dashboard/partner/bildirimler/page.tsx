@@ -2,10 +2,11 @@
 
 // Partner → Bildirimler: Telegram bağlantısı + hangi bildirimler gelsin.
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Loader2, Send, XCircle } from "lucide-react";
+import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { TelegramConnect } from "@/components/telegram-connect";
 import { cn } from "@/lib/utils";
 import { PARTNER_PREF_KEYS, isPrefEnabled, type PartnerPrefKey } from "@/lib/partner/notify-pref";
-import { CARD, GHOST_BTN, GRADIENT_BTN, INPUT } from "../_components/ui";
+import { CARD } from "../_components/ui";
 import { errText, requestJson } from "../_components/client";
 
 interface TelegramInfo {
@@ -29,30 +30,7 @@ function allOn(raw: unknown): Prefs {
 }
 
 function TelegramCard({ info, onSaved }: { info: TelegramInfo; onSaved: () => void }) {
-  const [chatId, setChatId] = useState(info.telegramChatId);
-  const [busy, setBusy] = useState<"save" | "test" | null>(null);
-  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const connected = Boolean(info.telegramChatId);
-
-  async function run(kind: "save" | "test") {
-    setBusy(kind);
-    setMsg(null);
-    try {
-      if (kind === "save") {
-        await requestJson("/api/settings/notifications", "PUT", { telegramChatId: chatId.trim() });
-        onSaved();
-        setMsg({ text: "Kaydedildi", ok: true });
-      } else {
-        await requestJson("/api/partner/telegram-test", "POST");
-        setMsg({ text: "Deneme mesajı gönderildi — Telegram'a bak", ok: true });
-      }
-    } catch (e) {
-      setMsg({ text: errText(e), ok: false });
-    } finally {
-      setBusy(null);
-    }
-  }
-
   return (
     <section className={cn(CARD, "space-y-3")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -62,34 +40,8 @@ function TelegramCard({ info, onSaved }: { info: TelegramInfo; onSaved: () => vo
           {connected ? "Bağlı" : "Bağlı değil"}
         </span>
       </div>
-      {!info.telegramBotReady ? (
-        <p className="text-xs text-amber-300">Telegram botu henüz kurulmadı — yakında aktif olacak.</p>
-      ) : (
-        <ol className="text-sm text-slate-300 list-decimal pl-5 space-y-1">
-          <li>
-            Telegram&apos;da {info.telegramBotUsername ? <b className="text-white">@{info.telegramBotUsername}</b> : "botumuzu"} aç ve <b className="text-white">/start</b> yaz.
-          </li>
-          <li>Bot sana bir sayı (sohbet ID) söyler. Aşağıya yapıştırıp Kaydet&apos;e bas.</li>
-          <li>&quot;Deneme mesajı gönder&quot; ile bağlantıyı dene.</li>
-        </ol>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <input
-          value={chatId}
-          onChange={(e) => setChatId(e.target.value.trim())}
-          placeholder="Sohbet ID (ör. 123456789)"
-          inputMode="numeric"
-          aria-label="Telegram sohbet ID"
-          className={cn(INPUT, "flex-1 min-w-[180px]")}
-        />
-        <button onClick={() => void run("save")} disabled={busy !== null} className={GRADIENT_BTN}>
-          {busy === "save" ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Kaydet
-        </button>
-        <button onClick={() => void run("test")} disabled={busy !== null || !connected} className={GHOST_BTN}>
-          {busy === "test" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Deneme mesajı gönder
-        </button>
-      </div>
-      {msg && <p className={cn("text-sm", msg.ok ? "text-emerald-300" : "text-rose-300")}>{msg.text}</p>}
+      <p className="text-sm text-slate-300">Butona bas, Telegram açılınca Başlat&apos;a dokun. Hatırlatmalar ve raporlar ekip botundan gelir.</p>
+      <TelegramConnect bot="ops" testEndpoint="/api/partner/telegram-test" onChange={onSaved} />
     </section>
   );
 }

@@ -190,7 +190,7 @@ export async function sendReminderNow(userId: string, id: string): Promise<void>
   ]);
   if (!reminder) throw new ReminderError("Hatırlatma bulunamadı", 404);
   if (!user?.telegramChatId) throw new ReminderError("Telegram bağlı değil — Bildirimler sekmesinden bağla");
-  const ok = await sendTelegram(user.telegramChatId, reminderText(reminder.title, reminder.message));
+  const ok = await sendTelegram(user.telegramChatId, reminderText(reminder.title, reminder.message), "ops");
   if (!ok) throw new ReminderError("Mesaj gönderilemedi — Telegram bağlantını kontrol et", 502);
 }
 
@@ -233,7 +233,7 @@ async function claimAndSend(r: ReminderRow, now: Date, recipients: Map<string, R
     out.skipped++;
     return;
   }
-  const ok = await sendTelegram(who.telegramChatId, reminderText(r.title, r.message));
+  const ok = await sendTelegram(who.telegramChatId, reminderText(r.title, r.message), "ops");
   if (ok) out.sent++;
   else out.skipped++;
 }

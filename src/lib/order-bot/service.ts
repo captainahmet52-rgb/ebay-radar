@@ -18,6 +18,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { notifyInsufficientBalance } from "@/lib/admin-notify";
+import { notifyCustomerLowBalance } from "@/lib/customer-notify";
 import { findCarrier, guessCarrierFromNumber, isPlausibleTrackingNumber } from "@/lib/carriers";
 import { pushTrackingToEbay } from "@/lib/ebay/fulfill-order";
 import { convertCurrency, MARKET_CURRENCY } from "@/lib/exchange-rate";
@@ -170,6 +171,7 @@ export async function claimNextBotOrder(): Promise<BotTask | null> {
       });
       if (o.autoOrderStatus !== "no_balance") {
         await notifyInsufficientBalance(o.userId, "sipariş botu").catch(() => {});
+        await notifyCustomerLowBalance(o.userId, "otomatik sipariş verme", estimateUsd).catch(() => {});
         await notifyOwner("urgent", `Bakiye bitti: #${o.ebayOrderId ?? shortId(o.id)} siparişi bekliyor (gereken ~$${estimateUsd.toFixed(2)}).`, {
           dedupeKey: `nobal.${o.userId}`,
         });
@@ -343,6 +345,7 @@ export async function chargeBotOrder(orderId: string, totalLocal: number, zipUse
       data: { managedStatus: "awaiting_admin", autoOrderStatus: "no_balance", autoOrderError: `Bakiye yetersiz — $${decision.chargeUsd.toFixed(2)} gerekli` },
     });
     await notifyInsufficientBalance(order.userId, "sipariş botu").catch(() => {});
+    await notifyCustomerLowBalance(order.userId, "otomatik sipariş verme", decision.chargeUsd).catch(() => {});
     await notifyOwner("urgent", `Bakiye bitti: ${tag} ödeme anında yetmedi ($${decision.chargeUsd.toFixed(2)} gerekli).`, { dedupeKey: `nobal.${order.userId}` });
     return { allow: false, reason: "Bakiye yetersiz" };
   }
@@ -436,7 +439,7 @@ export async function markBotOrderPlaced(
         ? await chargeLate(tx, { orderId: order.id, userId: order.userId, chargeUsd: charge.chargeUsd, note: "Auto order (sonradan tahsil): Amazon tutarı + $1" })
         : null;
       const chargeUsd = charge?.chargeUsd ?? 0;
-      return { ok: true as const, finalChargeUsd: outcome === "paid" ? chargeUsd : 0, uncharged: true, tag, outcome, chargeUsd };
+      return { ok: true as const, finalChargeUsd: outcome === "paid" ? chargeUsd : 0, uncharged: true, tag, outcome, chargeUsd, userId: order.userId };
     }
     if (!legacy) return { ok: true as const, finalChargeUsd: reserved, uncharged: false, tag, outcome: null, chargeUsd: reserved };
 
@@ -464,6 +467,7 @@ export async function markBotOrderPlaced(
   if (!result.ok) return { ok: false };
   if (result.uncharged) {
     await notifyOwner("urgent", unchargedAlert(result.tag, plan, result.outcome, result.chargeUsd));
+    if (result.outcome === "due") await notifyCustomerLowBalance(result.userId, "sipariş ücretinin tahsili", result.chargeUsd).catch(() => {});
   } else {
     await notifyOwner("info", `Auto order verildi: #${result.tag} · ${amazonOrderId} · müşteriden $${(result.finalChargeUsd ?? 0).toFixed(2)}`);
   }

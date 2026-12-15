@@ -52,7 +52,7 @@ describe("runDueReminders", () => {
     mocks.findMany.mockResolvedValueOnce([row()]);
     const res = await runDueReminders(NOW);
     expect(res).toEqual({ claimed: 1, sent: 1, skipped: 0 });
-    expect(mocks.sendTelegram).toHaveBeenCalledWith("12345", "⏰ Ali'yi ara");
+    expect(mocks.sendTelegram).toHaveBeenCalledWith("12345", "⏰ Ali'yi ara", "ops");
     const call = mocks.updateMany.mock.calls[0][0];
     expect(call.where).toMatchObject({ id: "r1", nextRunAt: tr("2026-12-14", "10:00"), active: true });
     expect(call.data.nextRunAt).toEqual(tr("2026-12-15", "10:00"));
@@ -67,7 +67,7 @@ describe("runDueReminders", () => {
   test("mesaj varsa başlığın altına eklenir", async () => {
     mocks.findMany.mockResolvedValueOnce([row({ message: "Fiyatı konuş" })]);
     await runDueReminders(NOW);
-    expect(mocks.sendTelegram).toHaveBeenCalledWith("12345", "⏰ Ali'yi ara\nFiyatı konuş");
+    expect(mocks.sendTelegram).toHaveBeenCalledWith("12345", "⏰ Ali'yi ara\nFiyatı konuş", "ops");
   });
 
   test("başka koşu aynı kaydı aldıysa (güncelleme 0 satır) ÇİFT GÖNDERİM olmaz", async () => {

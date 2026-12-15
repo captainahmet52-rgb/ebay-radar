@@ -3,7 +3,7 @@
 // Kaptan Paneli → Ayarlar: auto order posta kodu listeleri (US/UK), Telegram bağlama ipucu.
 // Yalnız admin: eklentiler ana kaynak (ScrapingBee yedek) anahtarı + Kaptan hesapları.
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { TelegramConnect } from "@/components/telegram-connect";
 import { Loader2, MapPin, Send, UserMinus, UserPlus, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -213,9 +213,9 @@ export function SettingsTab({ isAdmin }: { isAdmin: boolean }) {
           <Send className="w-4 h-4 text-sky-400" /> Telegram bildirimleri
         </p>
         <p className="text-xs text-slate-400">
-          Takılan sipariş, CAPTCHA&apos;ya düşen eklenti, kapanan bot gibi durumlarda Telegram&apos;dan haber alırsın.{" "}
-          <Link href="/dashboard/settings" className="text-cyan-300 hover:text-white font-semibold">Ayarlar → Bildirimler</Link>&apos;den Telegram&apos;ı bağla.
+          Takılan sipariş, CAPTCHA&apos;ya düşen eklenti, kapanan bot gibi durumlarda Telegram&apos;dan haber alırsın.
         </p>
+        <TelegramConnect bot="ops" testEndpoint="/api/kaptan/telegram-test" />
       </div>
 
       {isAdmin && <ScannerSwitch value={scannerPrimary} onSaved={setScannerPrimary} />}

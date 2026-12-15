@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { notifyInsufficientBalance } from "@/lib/admin-notify";
+import { notifyCustomerLowBalance } from "@/lib/customer-notify";
 import { deliverManagedTracking } from "@/lib/ebay/fulfill-order";
 
 /**
@@ -68,6 +69,7 @@ export const POST = requireAuth(async (_req, { userId, params }) => {
     }
     if (outcome === "insufficient") {
       await notifyInsufficientBalance(userId, "managed sipariş ödemesi").catch(() => {});
+      await notifyCustomerLowBalance(userId, "sipariş ödemesi", total).catch(() => {});
       return NextResponse.json({ error: "Yetersiz bakiye — cüzdana yükle", needTopUp: true, amount: total }, { status: 402 });
     }
 

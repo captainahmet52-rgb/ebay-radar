@@ -99,7 +99,7 @@ export default function OrdersPage() {
   const payOrder = (id: string) => post(id, "pay-order", "Ödeme alındı — takip numarası gelince eBay'e kendiliğinden yüklenir.");
   const pushTracking = (id: string) => post(id, "push-tracking", "Takip kodu eBay'e gönderildi ✓");
 
-  // TrackCaptain kapalı: takip numarası elle girilir (Amazon kargo no ya da Aquiline no)
+  // Takip çevirme kapalı: takip numarası elle girilir (Amazon kargo no ya da Aquiline no)
   async function enterTracking(id: string) {
     const trackingNumber = window.prompt("Takip numarası:")?.trim();
     if (!trackingNumber) return;

@@ -58,28 +58,6 @@ export default function AmazonOrdersPage() {
     }
   }
 
-  async function convert(orderId: string) {
-    setBusy(orderId);
-    setMsg(null);
-    try {
-      const r = await fetch(`/api/amazon/orders/${orderId}/convert-tracking`, { method: "POST" });
-      const j = await r.json();
-      if (!r.ok) {
-        if (j.needTopUp) setMsg("Yetersiz bakiye — Siparişler sayfasındaki Cüzdan bölümünden bakiye yükle.");
-        else setMsg(j.error ?? "Çevirme başarısız");
-        return;
-      }
-      setMsg("Geçerli takip numarası oluşturuldu ✓");
-      await load();
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Hata");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  const fee = data?.conversionFeeUsd ?? 0.43;
-
   return (
     <>
       <PageHeader title="Siparişler" subtitle="Amazon siparişleri + AliExpress takip kodunu geçerli numaraya çevir." />
@@ -99,7 +77,7 @@ export default function AmazonOrdersPage() {
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <p className="text-xs text-slate-500">
-                Her çevirme: <b style={{ color: AMZ_ACCENT }}>${fee.toFixed(2)}</b>
+                Takip numarası çevirme şu an kapalı — takip numarasını elle ya da eklentiden gir
               </p>
               <Link href="/dashboard/orders#cuzdan" className="text-xs font-semibold hover:underline" style={{ color: AMZ_ACCENT }}>
                 Bakiye yükle (Cüzdan)
@@ -160,15 +138,9 @@ export default function AmazonOrdersPage() {
                     >
                       Kaydet
                     </button>
-                    <button
-                      onClick={() => convert(o.id)}
-                      disabled={busy === o.id || !o.aliTrackingNo}
-                      title={!o.aliTrackingNo ? "Önce AliExpress numarasını kaydet" : `Çevir ($${fee.toFixed(2)})`}
-                      className="rounded-lg px-4 py-2.5 sm:py-1.5 text-sm font-semibold text-black disabled:opacity-50"
-                      style={{ background: AMZ_ACCENT }}
-                    >
-                      {busy === o.id ? "..." : `Oluştur ($${fee.toFixed(2)})`}
-                    </button>
+                    <Link href="/dashboard/orders" className="text-xs font-semibold hover:underline" style={{ color: AMZ_ACCENT }}>
+                      Takip numarasını elle gir
+                    </Link>
                   </div>
                 )}
               </div>

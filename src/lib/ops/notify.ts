@@ -7,8 +7,9 @@ import { prisma } from "@/lib/prisma";
 import { isTelegramConfigured, sendTelegram } from "@/lib/telegram";
 import { getOps, setOps } from "@/lib/ops/settings";
 
-export type OwnerLevel = "urgent" | "info" | "summary";
-const PREFIX: Record<OwnerLevel, string> = { urgent: "🔴 ACİL", info: "🟡 Bilgi", summary: "📊 Günün özeti" };
+// "event": iş olayı (yeni satış, bakiye hareketi) — kendi emoji'siyle başlar, ek başlık yok.
+export type OwnerLevel = "urgent" | "info" | "summary" | "event";
+const PREFIX: Record<OwnerLevel, string> = { urgent: "🔴 ACİL", info: "🟡 Bilgi", summary: "📊 Günün özeti", event: "" };
 
 function adminEmails(): string[] {
   return (process.env.ADMIN_EMAIL ?? "").split(",").map((e) => e.trim()).filter(Boolean);
@@ -55,24 +56,25 @@ export interface NotifyOptions {
 }
 
 export async function notifyOwner(level: OwnerLevel, text: string, opts: NotifyOptions = {}): Promise<void> {
-  if (!isTelegramConfigured()) return;
+  if (!isTelegramConfigured("ops")) return;
   try {
     if (!(await shouldSend(opts.dedupeKey, opts.dedupeMs ?? 6 * 3600_000))) return;
     const ids = await ownerChatIds();
-    await Promise.all(ids.map((id) => sendTelegram(id, `${PREFIX[level]}\n${text}`)));
+    const body = PREFIX[level] ? `${PREFIX[level]}\n${text}` : text;
+    await Promise.all(ids.map((id) => sendTelegram(id, body, "ops")));
   } catch (err) {
-    console.error("[ops-notify] sahip bildirimi gönderilemedi:", err instanceof Error ? err.message : err);
+    console.warn("[ops-notify] sahip bildirimi gönderilemedi:", err instanceof Error ? err.message : "hata");
   }
 }
 
 export async function notifyOperators(text: string, opts: NotifyOptions = {}): Promise<void> {
-  if (!isTelegramConfigured()) return;
+  if (!isTelegramConfigured("ops")) return;
   try {
     if (!(await shouldSend(opts.dedupeKey ? `op.${opts.dedupeKey}` : undefined, opts.dedupeMs ?? 6 * 3600_000))) return;
     const ids = await operatorChatIds();
-    await Promise.all(ids.map((id) => sendTelegram(id, `⚓ Kaptan\n${text}`)));
+    await Promise.all(ids.map((id) => sendTelegram(id, `⚓ Kaptan\n${text}`, "ops")));
   } catch (err) {
-    console.error("[ops-notify] kaptan bildirimi gönderilemedi:", err instanceof Error ? err.message : err);
+    console.warn("[ops-notify] kaptan bildirimi gönderilemedi:", err instanceof Error ? err.message : "hata");
   }
 }
 

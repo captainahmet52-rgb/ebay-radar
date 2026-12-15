@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { convertCurrency, MARKET_CURRENCY } from "@/lib/exchange-rate";
 import { decideCharge, needsHighTotalConfirm, ORDER_BOT_FEE_USD } from "@/lib/order-bot/pricing";
 import { chargeLate } from "@/lib/order-bot/late-charge";
+import { notifyCustomerLowBalance } from "@/lib/customer-notify";
 import { BOT_DOMAINS, CHARGE_CLEARED, LIVE_ORDER, markBotOrderPlaced } from "@/lib/order-bot/service";
 import { notifyOwner } from "@/lib/ops/notify";
 
@@ -322,6 +323,7 @@ export async function operatorPlaceOrder(
   const charged = outcome !== "due";
 
   if (!charged) {
+    await notifyCustomerLowBalance(order.userId, "sipariş ücretinin tahsili", decision.chargeUsd).catch(() => {});
     await notifyOwner(
       "urgent",
       `${tag} Kaptan tarafından verildi ama satıcının bakiyesi yetmedi — $${decision.chargeUsd.toFixed(2)} tahsile bekliyor (bakiye yüklenince otomatik çekilir).`

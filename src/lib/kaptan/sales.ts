@@ -2,16 +2,17 @@
 // Gizlilik: telefon/e-posta loglanmaz; havuzda maskeli döner; tam hali yalnız üstlenene gider.
 
 import { prisma } from "@/lib/prisma";
-import { notifyOwner } from "@/lib/ops/notify";
+import { notifyOwnerSale } from "@/lib/ops/owner-events";
 import {
   LEAD_MARKETS,
+  MARKET_LABEL,
   MAX_OPEN_LEADS,
   applyOutcome,
   canClaimMore,
+  istanbulDayStart,
   maskEmail,
   maskPhone,
   normalizePhone,
-  saleMessage,
   sourceText,
   type LeadMarket,
   type LeadStatus,
@@ -224,7 +225,7 @@ export interface OutcomeArgs {
 export async function reportOutcome(userId: string, leadId: string, args: OutcomeArgs, now: Date = new Date()): Promise<void> {
   const lead = await prisma.salesLead.findFirst({
     where: { id: leadId, claimedById: userId },
-    select: { id: true, status: true, round: true, market: true },
+    select: { id: true, status: true, round: true, market: true, name: true, phone: true, email: true },
   });
   if (!lead) throw new SalesError("Bu numara sende değil", 404);
 
@@ -248,9 +249,20 @@ export async function reportOutcome(userId: string, leadId: string, args: Outcom
     await tx.salesCallLog.create({ data: { leadId: lead.id, userId, outcome: args.outcome, note: args.note || null } });
   });
 
-  if (result.notifySale) {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
-    await notifyOwner("info", saleMessage(user?.email ?? "bir Kaptan", lead.market));
+  // Yalnız "satıldı"ya GEÇİŞTE (zaten satılmış kayıt tekrar kaydedilince gitmez) — yalnız sahibe
+  if (result.notifySale && lead.status !== "sold") {
+    const [user, soldToday] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { email: true } }),
+      prisma.salesCallLog.count({ where: { outcome: "sold", createdAt: { gte: istanbulDayStart(now) } } }),
+    ]);
+    await notifyOwnerSale({
+      name: lead.name,
+      phone: lead.phone,
+      email: lead.email,
+      marketLabel: MARKET_LABEL[lead.market as LeadMarket] ?? lead.market,
+      sellerEmail: user?.email ?? null,
+      soldToday,
+    }).catch((err) => console.warn("[sales] satış bildirimi gönderilemedi:", err instanceof Error ? err.message : "hata"));
   }
 }
 

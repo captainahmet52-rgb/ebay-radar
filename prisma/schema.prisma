@@ -51,6 +51,13 @@ model User {
 
   // Telegram bildirimi (alıcı mesajı / şikâyet) — kullanıcının kendi sohbet ID'si
   telegramChatId               String?
+  // Tek tıkla Telegram bağlama: yalnız jetonun sha256'sı saklanır, 15 dk geçerli
+  telegramLinkTokenHash        String?              @unique
+  telegramLinkExpiresAt        DateTime?
+  // Jetonun hangi bot için üretildiği: customer | ops (yalnız o botun webhook'u tüketebilir)
+  telegramLinkBot              String?
+  // Bakiye yetersiz Telegram uyarısı için kullanıcı başına 6 saatlik susturma
+  lowBalanceNotifiedAt         DateTime?
   // eBay alıcı sorularına otomatik cevap (iade/şikâyet her zaman insana gider)
   ebayAutoReplyEnabled         Boolean              @default(true)
   // Sipariş botu: eBay siparişini VDS'teki bot verir (Amazon tutarı + $1 cüzdandan)
@@ -97,7 +104,7 @@ model User {
   uploadProfitMarginPct Float   @default(30)
   uploadQuantity        Int     @default(1)
   uploadAutoPublish     Boolean @default(true)
-  // eBay sipariş gelince otomatik takip al (TrackCaptain) + eBay'e yükle (cüzdandan $0.43)
+  // eBay sipariş gelince otomatik takip al + eBay'e yükle (cüzdandan $0.43; çevirme kapalıyken işlem yapmaz)
   ebayAutoFulfill       Boolean @default(false)
 
   // ─── Uluslararası / çapraz pazar maliyetleri (src/lib/cross-market.ts) ─────
@@ -469,7 +476,7 @@ model Order {
   ebayFulfillmentId  String?
   // eBay sipariş satır kalemi (kargo bildirimi için gerekli — poll-orders'ta kaydedilir)
   ebayLineItemId     String?
-  // TrackCaptain'dan alınıp eBay'e yüklenen geçerli takip
+  // eBay'e yüklenen geçerli takip (elle / eklentiden girilen ya da çevirmeyle alınan)
   trackingNumber     String?
   carrierCode        String? // usps | fedex
   shippedAt          DateTime?

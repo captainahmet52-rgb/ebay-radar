@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { notifyUserTelegram } from "@/lib/telegram";
 import { verifyOrderQueue } from "@/lib/queues";
 import {
   verifyEbayNotificationSignature,
@@ -173,6 +174,13 @@ export async function POST(req: NextRequest) {
         attempts: 2,
       }
     );
+
+    // Telegram: yeni satış bildirimi (müşteri botu). Webhook siparişi ilk yaratan olduğunda
+    // poll-orders aynı siparişi "mevcut" sayıp bildirmez → çift mesaj olmaz. Hata akışı durdurmaz; PII yok.
+    await notifyUserTelegram(
+      listing.userId,
+      `🛒 Yeni eBay satışı\nSipariş: ${ebayOrderId}\nPanelden Amazon siparişini ver (eklenti → Oto Sipariş).`
+    ).catch(() => false);
 
     // Webhook'a hızlı 200 dön (timeout < 3sn)
     return NextResponse.json({ received: true, orderId: order.id });

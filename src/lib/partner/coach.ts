@@ -148,7 +148,7 @@ async function processPartner(p: PartnerRow, day: string, now: Date, existing: M
     out.skipped++;
     return;
   }
-  const ok = await sendTelegram(p.telegramChatId, reportMessage(day, report.text));
+  const ok = await sendTelegram(p.telegramChatId, reportMessage(day, report.text), "ops");
   if (!ok) {
     out.skipped++;
     return;

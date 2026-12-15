@@ -6,7 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import { chunk, runBatched, DB_CHUNK, DB_CONCURRENCY } from "@/lib/batch";
 import { notifyOwner } from "@/lib/ops/notify";
-import { notifyUserTelegram } from "@/lib/telegram";
+import { notifyOpsTelegram } from "@/lib/telegram";
 import { STALE_CLAIM_HOURS } from "@/lib/kaptan/sales-core";
 
 const SIGNUP_WINDOW_DAYS = 14;
@@ -96,7 +96,7 @@ export async function sendAppointmentReminders(now: Date): Promise<number> {
     const mark = await prisma.salesLead.updateMany({ where: { id: lead.id, remindedAt: null, status: "appointment" }, data: { remindedAt: now } });
     if (mark.count === 0 || !lead.claimedById) return;
     const who = lead.name?.trim() || "bir müşteri";
-    await notifyUserTelegram(lead.claimedById, `📞 Randevu vakti: ${who} — şimdi ara`);
+    await notifyOpsTelegram(lead.claimedById, `📞 Randevu vakti: ${who} — şimdi ara`);
     await notifyOwner("info", `📞 Randevu vakti geldi: ${who}`);
     sent++;
   });

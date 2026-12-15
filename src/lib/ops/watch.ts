@@ -52,10 +52,9 @@ async function checkAgents(now: Date) {
 async function remindKaptan() {
   const c = await kaptanCounts();
   if (c.attention > 0) {
-    await notifyOperators(`Bekleyen iş: ${c.attention} sipariş elle verilmeyi / kontrol edilmeyi bekliyor → Kaptan Paneli.`, {
-      dedupeKey: "kaptan.reminder",
-      dedupeMs: 2 * 3600_000,
-    });
+    const text = `Bekleyen iş: ${c.attention} sipariş elle verilmeyi / kontrol edilmeyi bekliyor → Kaptan Paneli.`;
+    await notifyOperators(text, { dedupeKey: "kaptan.reminder", dedupeMs: 2 * 3600_000 });
+    await notifyOwner("info", text, { dedupeKey: "kaptan.reminder", dedupeMs: 2 * 3600_000 });
   }
 }
 
@@ -87,18 +86,13 @@ export async function collectDueCharges(): Promise<number> {
 }
 
 async function infoSince(since: Date) {
-  const [orders, users, topups] = await Promise.all([
+  const [orders, users] = await Promise.all([
     prisma.order.findMany({
       where: { createdAt: { gt: since } },
       select: { soldPrice: true, user: { select: { botAutoOrder: true } } },
       take: 500,
     }),
     prisma.user.findMany({ where: { createdAt: { gt: since } }, select: { email: true }, take: 20 }),
-    prisma.creditTransaction.findMany({
-      where: { type: "topup", createdAt: { gt: since } },
-      select: { amountUsd: true, user: { select: { email: true } } },
-      take: 50,
-    }),
   ]);
   if (orders.length) {
     const total = orders.reduce((s, o) => s + (o.soldPrice ?? 0), 0);
@@ -106,7 +100,7 @@ async function infoSince(since: Date) {
     await notifyOwner("info", `Yeni satış: ${orders.length} sipariş · ${fmt(total)}${auto ? ` · ${auto} tanesi auto order` : ""}`);
   }
   for (const u of users) await notifyOwner("info", `Yeni kullanıcı kaydoldu: ${u.email}`);
-  for (const t of topups) await notifyOwner("info", `Bakiye yüklendi: ${t.user.email} · ${fmt(t.amountUsd)}`);
+  // Bakiye yüklemeleri artık admin/credit rotasından anında bildirilir (owner-events) — burada tekrar yok
 }
 
 export async function runOpsWatch(now = new Date()) {
@@ -134,7 +128,7 @@ export async function runOpsWatch(now = new Date()) {
 
 export async function sendDailySummary(now = new Date()) {
   const dayStart = new Date(now.getTime() - 24 * 3600_000);
-  const [sales, autoPlaced, absorbedToday, counts, scanners, hb, month] = await Promise.all([
+  const [sales, autoPlaced, absorbedToday, counts, scanners, hb, month, leadSales, topups] = await Promise.all([
     prisma.order.aggregate({ where: { createdAt: { gte: dayStart } }, _count: { _all: true }, _sum: { soldPrice: true } }),
     prisma.order.groupBy({
       by: ["placedBy"],
@@ -146,12 +140,15 @@ export async function sendDailySummary(now = new Date()) {
     scannerSummary(),
     getOps<BotHeartbeat | null>(OPS_KEYS.botHeartbeat, null),
     absorbedThisMonth(now),
+    prisma.salesCallLog.count({ where: { outcome: "sold", createdAt: { gte: dayStart } } }),
+    prisma.creditTransaction.aggregate({ where: { type: "topup", createdAt: { gte: dayStart } }, _sum: { amountUsd: true }, _count: { _all: true } }),
   ]);
   const byBot = autoPlaced.find((r) => r.placedBy === "bot")?._count._all ?? 0;
   const byOp = autoPlaced.find((r) => r.placedBy === "operator")?._count._all ?? 0;
   const botOnline = hb?.at ? now.getTime() - new Date(hb.at).getTime() < BOT_DOWN_MS : false;
   const lines = [
     `Satış: ${sales._count._all} sipariş · ${fmt(sales._sum.soldPrice ?? 0)}`,
+    `Kaptan satışı: ${leadSales} müşteri kazanıldı · Bakiye yüklemeleri: ${fmt(topups._sum.amountUsd ?? 0)} (${topups._count._all} işlem)`,
     `Auto order: bot ${byBot} · Kaptan ${byOp} · bekleyen iş ${counts.attention} · sırada ${counts.queue}`,
     `Stok kontrol hatası farkı: bugün ${fmt(absorbedToday._sum.botAbsorbedUsd ?? 0)} · bu ay ${fmt(month.totalUsd)} (${month.orders} sipariş)`,
     `Bot: ${botOnline ? "çalışıyor ✅" : "SES YOK ❌"}`,
