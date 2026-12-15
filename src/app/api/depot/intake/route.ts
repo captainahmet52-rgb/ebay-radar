@@ -10,7 +10,7 @@ import { z } from "zod";
 import { requireCron } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { chunk, runBatched, DB_CHUNK, DB_CONCURRENCY } from "@/lib/batch";
-import { IntakeProductSchema, buildDepotData, type IntakeProduct } from "@/lib/depot-intake";
+import { IntakeProductSchema, buildDepotData, isSaleProven, type IntakeProduct } from "@/lib/depot-intake";
 
 // Gövde zarfı gevşek doğrulanır; ürünler TEK TEK doğrulanır — 500 ürünlük
 // partide tek bozuk kayıt (ör. geçersiz imageUrl) tüm partiyi düşürmesin.
@@ -29,15 +29,24 @@ export const POST = requireCron(async (req) => {
 
   const products: IntakeProduct[] = [];
   let skipped = 0;
+  let unproven = 0;
   for (const raw of parsed.data.products) {
     const item = IntakeProductSchema.safeParse(raw);
-    if (item.success) products.push(item.data);
-    else {
+    if (item.success) {
+      // Depo yalnız SATIŞI KANITLI ürün tutar (soldCount >= 1): kanıtsız ürün ne yeni oluşur ne mevcut güncellenir.
+      if (isSaleProven(item.data)) products.push(item.data);
+      else unproven++;
+    } else {
       skipped++;
       console.warn("[depot/intake] geçersiz ürün atlandı:", JSON.stringify(item.error.flatten().fieldErrors));
     }
   }
+  if (unproven > 0) {
+    console.warn(`[depot/intake] satış kanıtı olmayan ${unproven} ürün atlandı (soldCount < 1)`);
+  }
   if (products.length === 0) {
+    // Kanıtsız ürün istemci hatası DEĞİL: 200 döner, Radar yeniden denemesin.
+    if (unproven > 0) return NextResponse.json({ ok: true, created: 0, updated: 0, skipped, unproven });
     return NextResponse.json(
       { error: "Partideki hiçbir ürün şemayı geçemedi", skipped },
       { status: 400 }
@@ -70,5 +79,5 @@ export const POST = requireCron(async (req) => {
     );
   }
 
-  return NextResponse.json({ ok: true, created: newProducts.length, updated: updateProducts.length, skipped });
+  return NextResponse.json({ ok: true, created: newProducts.length, updated: updateProducts.length, skipped, unproven });
 });

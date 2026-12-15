@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EBAY_MARKETPLACES } from "@/lib/ebay-markets";
+import { MIN_SOLD_COUNT } from "@/lib/depot-intake";
 import type { PricingParams } from "@/lib/ebay/upload-strategy";
 
 const depotFindMany = vi.fn();
@@ -58,6 +59,24 @@ beforeEach(() => {
   listingFindMany.mockReset();
   listingFindMany.mockResolvedValue([]);
   delete process.env.DEPOT_MAX_STORES_PER_PRODUCT;
+});
+
+describe("buildCandidateWhere: satış kanıtı kapısı", () => {
+  it("her zaman soldCount >= MIN_SOLD_COUNT süzgeci içerir (anahtar kelimeli/kelimesiz, son-X-gün olsun olmasın)", () => {
+    const plain = buildCandidateWhere(baseProfile, ctx, null) as { soldCount?: unknown };
+    const keyword = buildCandidateWhere(baseProfile, ctx, "Christmas") as { soldCount?: unknown };
+    const recent = buildCandidateWhere(baseProfile, { ...ctx, soldWithinDays: 30 }, null) as { soldCount?: unknown; lastSoldAt?: unknown };
+    for (const w of [plain, keyword, recent]) expect(w.soldCount).toEqual({ gte: MIN_SOLD_COUNT });
+    expect(recent.lastSoldAt).toBeDefined();
+  });
+
+  it("fetchStoreCandidates depoya giden sorguda soldCount süzgecini taşır", async () => {
+    depotFindMany.mockResolvedValue([]);
+    await fetchStoreCandidates({ profile: baseProfile, ctx, need: 2, exclude: new Set(), storeId: "me" });
+    expect(depotFindMany).toHaveBeenCalled();
+    const where = depotFindMany.mock.calls[0][0].where as { soldCount?: unknown };
+    expect(where.soldCount).toEqual({ gte: MIN_SOLD_COUNT });
+  });
 });
 
 describe("buildCandidateWhere", () => {

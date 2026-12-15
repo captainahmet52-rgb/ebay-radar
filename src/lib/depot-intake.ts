@@ -98,3 +98,11 @@ export function buildDepotData(p: IntakeProduct) {
     rankScore,
   };
 }
+
+/** Depoya girmek için en az satış adedi: depo yalnız SATIŞI KANITLI ürün tutar. */
+export const MIN_SOLD_COUNT = 1;
+
+/** Satış kanıtlı mı? Yalnız soldCount sayı ve >= MIN_SOLD_COUNT ise true (null/undefined/0/NaN → false). */
+export function isSaleProven(p: { soldCount?: number | null }): boolean {
+  return typeof p.soldCount === "number" && p.soldCount >= MIN_SOLD_COUNT;
+}

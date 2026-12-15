@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { IntakeProductSchema, buildDepotData, normalizeCompetitorAspects } from "@/lib/depot-intake";
+import { IntakeProductSchema, MIN_SOLD_COUNT, buildDepotData, isSaleProven, normalizeCompetitorAspects } from "@/lib/depot-intake";
 
 const base = { asin: "B0TESTASIN1" };
 
@@ -87,5 +87,28 @@ describe("depot intake: rakip ilan alanları (hepsi isteğe bağlı)", () => {
     const data = buildDepotData(r.data) as Record<string, unknown>;
     expect(data.rankScore).toBeCloseTo(10 * Math.log2(8));
     expect(data).not.toHaveProperty("sourceKeyword");
+  });
+});
+
+describe("isSaleProven: depoya yalnız satışı kanıtlı ürün girer", () => {
+  it("MIN_SOLD_COUNT 1'dir", () => {
+    expect(MIN_SOLD_COUNT).toBe(1);
+  });
+  it.each([
+    [null, false],
+    [undefined, false],
+    [0, false],
+    [1, true],
+    [500, true],
+  ])("soldCount=%s → %s", (soldCount, expected) => {
+    expect(isSaleProven({ soldCount })).toBe(expected);
+  });
+  it("soldCount alanı hiç yoksa false", () => {
+    expect(isSaleProven({})).toBe(false);
+  });
+  it("sayı olmayan / NaN / negatif değer false", () => {
+    expect(isSaleProven({ soldCount: Number.NaN })).toBe(false);
+    expect(isSaleProven({ soldCount: -3 })).toBe(false);
+    expect(isSaleProven({ soldCount: "5" as unknown as number })).toBe(false);
   });
 });

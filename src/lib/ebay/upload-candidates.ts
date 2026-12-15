@@ -11,6 +11,7 @@
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { MIN_SOLD_COUNT } from "@/lib/depot-intake";
 import { applyStoreCap, loadStoreUse, maxStoresPerProduct } from "@/lib/ebay/store-cap";
 import { convertSourceToEbayCurrency } from "@/lib/repricer";
 import { resolveExtraCosts, type IntlCostSettings } from "@/lib/cross-market";
@@ -129,6 +130,8 @@ export function buildCandidateWhere(
   const soldCutoff = ctx.soldWithinDays ? new Date(now.getTime() - ctx.soldWithinDays * MS_PER_DAY) : null;
   return {
     status: "active",
+    // Depo yalnız satışı kanıtlı ürün tutar; eski kanıtsız satırlar da asla otomatik yüklenmez.
+    soldCount: { gte: MIN_SOLD_COUNT },
     amazonStockStatus: "in_stock",
     amazonMarket: ctx.market,
     amazonPrice: { not: null, gte, lte },

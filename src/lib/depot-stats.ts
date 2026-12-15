@@ -78,6 +78,8 @@ const notAtStoreCap = (): Prisma.Sql => Prisma.sql`(
 export function readyConditions(f: ReadyFilter, now: Date = new Date()): Prisma.Sql[] {
   const c: Prisma.Sql[] = [
     Prisma.sql`d.status = 'active'`,
+    // Yalnız satışı kanıtlı ürün yüklenir (upload-candidates ile aynı kural)
+    Prisma.sql`d."soldCount" >= 1`,
     Prisma.sql`d."amazonStockStatus" = 'in_stock'`,
     Prisma.sql`d."amazonMarket" = ${f.market}`,
     Prisma.sql`d."amazonPrice" IS NOT NULL`,

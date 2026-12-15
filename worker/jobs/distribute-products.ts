@@ -3,6 +3,7 @@ import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { prisma } from "@/lib/prisma";
 import { chunk, DB_CHUNK } from "@/lib/batch";
+import { MIN_SOLD_COUNT } from "@/lib/depot-intake";
 import type { DistributeProductsJobData } from "@/lib/queues";
 
 async function processDistributeProducts(
@@ -38,6 +39,7 @@ async function processDistributeProducts(
     const availableProducts = await prisma.depotProduct.findMany({
       where: {
         status: "active",
+        soldCount: { gte: MIN_SOLD_COUNT }, // yalnız satışı kanıtlı ürün dağıtılır
         amazonPrice: { not: null, gte: 15 },
         distributions: {
           none: {},
