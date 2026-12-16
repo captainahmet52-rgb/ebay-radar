@@ -1,4 +1,5 @@
 import { normalizeTags, type EtsyCopy } from "@/lib/etsy/photo-core";
+import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
 
 type Concept = { subject: string; details: string; copy: EtsyCopy };
 
@@ -98,6 +99,8 @@ export function fallbackEtsyConcept(category: string, subCategory: string, runId
     ? `A four-piece punch needle brooch set inspired by ${theme.name.toLowerCase()}. Each flat motif follows the same ${theme.detail} color story, with ${variant.detail}. The group brings texture and color to jackets, bags or gift wrapping, with visible looped yarn details in every piece.`
     : `A ${product} inspired by ${theme.name.toLowerCase()}. The design features ${theme.detail}, ${variant.detail}, and ${MATERIAL[category]}. Its color palette gives this made-to-order piece a distinctive look for everyday use or gifting.`;
   const tags = normalizeTags([
+    ...(brooch ? ["punch needle brooch", "embroidered pins"] : []),
+    ...etsyProductPrompt(category, subCategory).seo.split(",").map((term) => term.trim()),
     product, ...CATEGORY_TAGS[category], theme.tag,
     "made to order", "gift idea", "unique design", "creative gift", "colorful gift",
     "artisan style", "small batch", "thoughtful gift", "birthday gift", "modern style",
