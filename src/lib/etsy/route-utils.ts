@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { getOrCreateEtsyProfileId, isEtsyflowConfigured } from "@/lib/etsyflow";
+import { getOrCreateEtsyProfileId } from "@/lib/etsy/identity";
 import { SupplierFlowError } from "@/lib/etsy/supplier-orders";
 
 /** İş kuralı hatasını kullanıcıya, beklenmeyeni loga. */
@@ -16,7 +16,6 @@ export type SellerContext = { userId: string; profileId: string };
 export async function sellerContext(): Promise<SellerContext | NextResponse> {
   const session = await auth();
   if (!session?.user?.id || !session.user.email) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
-  if (!isEtsyflowConfigured()) return NextResponse.json({ error: "Etsy bağlantısı yapılandırılmadı" }, { status: 503 });
   const profileId = await getOrCreateEtsyProfileId(session.user.email);
   return { userId: session.user.id, profileId };
 }

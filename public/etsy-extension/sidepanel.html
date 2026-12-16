@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>EtsyFlow</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --gold:       #f5c518;
+      --gold-2:     #ffd700;
+      --gold-dim:   #c9a000;
+      --gold-glow:  rgba(245,197,24,.4);
+      --gold-soft:  rgba(245,197,24,.1);
+      --gold-mid:   rgba(245,197,24,.18);
+      --bg:         #080808;
+      --card:       #101010;
+      --card2:      #141414;
+      --border:     #1e1e1e;
+      --border2:    #2a2a2a;
+      --t1:         #f0f0f0;
+      --t2:         #888888;
+      --t3:         #3a3a3a;
+      --green:      #22c55e;
+      --red:        #ef4444;
+      --green-soft: rgba(34,197,94,.12);
+      --red-soft:   rgba(239,68,68,.12);
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--t1);
+      font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ═══════════════════════════════
+       SPLASH SCREEN
+    ═══════════════════════════════ */
+    #splash {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      animation: splashHide .5s ease 5s forwards;
+    }
+
+    .sp-ring {
+      position: relative;
+      width: 130px;
+      height: 130px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: spDrop .65s cubic-bezier(.34,1.56,.64,1) both;
+    }
+    .sp-ring::before {
+      content: '';
+      position: absolute;
+      inset: -7px;
+      border-radius: 50%;
+      border: 1.5px solid transparent;
+      background: conic-gradient(var(--gold) 0deg, transparent 120deg, var(--gold-dim) 240deg, transparent 360deg) border-box;
+      -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: destination-out;
+      mask-composite: exclude;
+      animation: ringRot 3s linear infinite;
+    }
+    .sp-ring::after {
+      content: '';
+      position: absolute;
+      inset: -26px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--gold-glow) 0%, transparent 70%);
+      animation: glowPulse 2s ease-in-out infinite;
+    }
+    .sp-ring img {
+      width: 94px; height: 94px;
+      position: relative; z-index: 2;
+      filter: drop-shadow(0 0 16px var(--gold)) drop-shadow(0 0 32px rgba(245,197,24,.25));
+      animation: logoBreath 2.2s ease-in-out infinite alternate;
+    }
+
+    .sp-particles { position: absolute; inset: 0; pointer-events: none; }
+    .sp-particles span {
+      position: absolute; width: 3px; height: 3px;
+      background: var(--gold); border-radius: 50%; opacity: 0;
+      animation: dotFloat 2.5s ease-in-out infinite;
+    }
+    .sp-particles span:nth-child(1){ left:10%; top:22%; animation-delay:.1s; }
+    .sp-particles span:nth-child(2){ left:84%; top:18%; animation-delay:.4s; }
+    .sp-particles span:nth-child(3){ left:16%; top:76%; animation-delay:.7s; }
+    .sp-particles span:nth-child(4){ left:80%; top:72%; animation-delay:.2s; }
+    .sp-particles span:nth-child(5){ left:48%; top:8%;  animation-delay:.5s; }
+    .sp-particles span:nth-child(6){ left:64%; top:86%; animation-delay:.9s; }
+
+    .sp-brand { margin-top: 28px; text-align: center; animation: spFadeUp .5s ease .28s both; }
+    .sp-name {
+      font-size: 32px; font-weight: 800; letter-spacing: .07em;
+      color: var(--gold);
+      text-shadow: 0 0 28px var(--gold-glow), 0 0 56px rgba(245,197,24,.15);
+    }
+    .sp-sub {
+      font-size: 11px; letter-spacing: .3em; color: var(--t2);
+      text-transform: uppercase; margin-top: 6px;
+    }
+    .sp-bar {
+      width: 160px; height: 1.5px; background: var(--border);
+      border-radius: 2px; margin-top: 36px; overflow: hidden;
+      animation: spFadeUp .5s ease .45s both;
+    }
+    .sp-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      animation: barSweep 1.4s ease .55s both;
+    }
+
+    /* ═══════════════════════════════
+       MAIN APP
+    ═══════════════════════════════ */
+    #main {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      opacity: 0;
+      animation: mainShow .5s ease 5s forwards;
+    }
+
+    /* ── HEADER ── */
+    .hdr {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 18px 20px 16px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #0d0d0d 0%, var(--bg) 100%);
+      position: relative;
+      flex-shrink: 0;
+    }
+    .hdr::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 20px; right: 20px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold-dim), transparent);
+    }
+    .hdr-logo {
+      width: 38px; height: 38px;
+      filter: drop-shadow(0 0 8px rgba(245,197,24,.5));
+      flex-shrink: 0;
+      transition: transform .3s ease, filter .3s ease;
+    }
+    .hdr-logo:hover {
+      transform: rotate(15deg) scale(1.12);
+      filter: drop-shadow(0 0 14px rgba(245,197,24,.7));
+    }
+    .hdr-text { flex: 1; }
+    .hdr-title {
+      font-size: 18px; font-weight: 800; letter-spacing: .05em;
+      background: linear-gradient(135deg, var(--gold), var(--gold-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+    .hdr-sub {
+      font-size: 10px; letter-spacing: .2em; color: var(--t2);
+      text-transform: uppercase; margin-top: 4px;
+    }
+    .hdr-badge {
+      font-size: 11px; font-weight: 700; letter-spacing: .04em;
+      color: var(--gold); background: var(--gold-soft);
+      border: 1px solid var(--gold-mid); padding: 4px 10px; border-radius: 20px;
+    }
+
+    /* ── BODY ── */
+    .body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color .2s ease;
+    }
+    .card:hover { border-color: var(--border2); }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(245,197,24,.15), transparent);
+    }
+
+    .field-label {
+      font-size: 10px; font-weight: 700; color: var(--t2);
+      text-transform: uppercase; letter-spacing: .12em; margin-bottom: 9px;
+    }
+
+    .input-row { display: flex; gap: 8px; }
+
+    input[type="text"] {
+      flex: 1; padding: 10px 14px; font-size: 13px;
+      border: 1.5px solid var(--border2); border-radius: 10px;
+      outline: none; color: var(--t1); background: var(--card2);
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    input[type="text"]::placeholder { color: var(--t3); font-family: system-ui; }
+    input[type="text"]:focus {
+      border-color: var(--gold-dim);
+      box-shadow: 0 0 0 3px rgba(245,197,24,.08);
+    }
+
+    .btn-save {
+      padding: 10px 16px; border: 1px solid var(--border2); border-radius: 10px;
+      font-size: 12.5px; font-weight: 700; cursor: pointer;
+      background: var(--card2); color: var(--t2);
+      transition: all .2s ease; white-space: nowrap;
+    }
+    .btn-save:hover {
+      border-color: var(--gold-dim); color: var(--gold); background: var(--gold-soft);
+    }
+    .btn-save:active { transform: scale(.97); }
+
+    /* ── TOGGLE ── */
+    .toggle-row {
+      display: flex; align-items: center;
+      justify-content: space-between; gap: 8px;
+    }
+    .toggle-title { font-size: 14px; font-weight: 700; color: var(--t1); }
+    .toggle-desc  { font-size: 11px; color: var(--t3); margin-top: 3px; }
+
+    .switch { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+    .switch input { display: none; }
+    .slider {
+      position: absolute; inset: 0;
+      background: var(--card2); border: 1.5px solid var(--border2);
+      border-radius: 999px; cursor: pointer; transition: .25s ease;
+    }
+    .slider::before {
+      content: ''; position: absolute;
+      width: 18px; height: 18px; left: 2px; top: 2px;
+      background: var(--t3); border-radius: 50%; transition: .25s ease;
+    }
+    .switch input:checked + .slider {
+      background: rgba(245,197,24,.15);
+      border-color: var(--gold-dim);
+      box-shadow: 0 0 10px rgba(245,197,24,.15);
+    }
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+      background: var(--gold);
+      box-shadow: 0 0 6px var(--gold-glow);
+    }
+
+    /* ── RUN BUTTON ── */
+    .btn-run {
+      width: 100%; padding: 14px;
+      border: 1px solid var(--gold-dim); border-radius: 14px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+      background: linear-gradient(135deg, #1a1200, #221800);
+      color: var(--gold);
+      box-shadow: 0 4px 20px rgba(245,197,24,.1), inset 0 1px 0 rgba(245,197,24,.08);
+      transition: all .2s ease;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      overflow: hidden; position: relative;
+    }
+    .btn-run::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, transparent 40%, rgba(245,197,24,.06) 50%, transparent 60%);
+      transform: translateX(-100%); transition: transform .6s;
+    }
+    .btn-run:hover::before { transform: translateX(100%); }
+    .btn-run:hover {
+      border-color: var(--gold);
+      background: linear-gradient(135deg, #221800, #2a2000);
+      box-shadow: 0 8px 28px rgba(245,197,24,.18);
+      transform: translateY(-1px);
+    }
+    .btn-run:active { transform: scale(.98); }
+    .btn-run:disabled, .btn-run.loading {
+      opacity: .65; cursor: not-allowed; transform: none; box-shadow: none;
+    }
+    .run-icon { font-size: 17px; }
+
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(245,197,24,.25);
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin .65s linear infinite;
+      flex-shrink: 0;
+    }
+
+    /* ── STATUS BOX ── */
+    .status-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden;
+    }
+    .status-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 11px 16px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--t3); flex-shrink: 0; transition: all .3s;
+    }
+    .status-dot.green  { background: var(--green); box-shadow: 0 0 8px rgba(34,197,94,.6); }
+    .status-dot.red    { background: var(--red);   box-shadow: 0 0 8px rgba(239,68,68,.5); }
+    .status-dot.yellow {
+      background: var(--gold); box-shadow: 0 0 8px var(--gold-glow);
+      animation: dotPulse 1s ease-in-out infinite;
+    }
+    .status-label {
+      font-size: 10px; font-weight: 700; color: var(--t2);
+      text-transform: uppercase; letter-spacing: .12em;
+    }
+    .status-body { padding: 12px 16px; }
+    .status-line {
+      font-size: 12.5px; color: var(--t2);
+      line-height: 1.7; white-space: pre-wrap;
+    }
+    .status-line b { color: var(--t1); font-weight: 600; }
+    .ok   { color: var(--green); }
+    .err  { color: var(--red); }
+    .warn { color: var(--gold); }
+
+    /* ── ACTIVE PRODUCT ── */
+    .active-product {
+      background: var(--card);
+      border: 1px solid rgba(245,197,24,.2);
+      border-radius: 14px; overflow: hidden; display: none;
+      animation: cardUp .3s ease;
+    }
+    .active-product.visible { display: block; }
+    .active-product-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 11px 16px 10px;
+      border-bottom: 1px solid rgba(245,197,24,.08);
+      background: rgba(245,197,24,.04);
+    }
+    .active-product-label {
+      font-size: 10px; font-weight: 700;
+      color: rgba(245,197,24,.7);
+      text-transform: uppercase; letter-spacing: .12em; flex: 1;
+    }
+    .active-product-body {
+      padding: 14px 16px; display: flex; gap: 14px; align-items: center;
+    }
+    .active-product-thumb {
+      width: 56px; height: 56px;
+      min-width: 56px; max-width: 56px;
+      min-height: 56px; max-height: 56px;
+      border-radius: 10px;
+      object-fit: cover;
+      object-position: center;
+      border: 1px solid var(--border2);
+      flex-shrink: 0;
+      display: block;
+    }
+    .active-product-placeholder {
+      width: 56px; height: 56px; border-radius: 10px;
+      background: var(--gold-soft); border: 1px solid var(--gold-mid);
+      flex-shrink: 0; display: flex; align-items: center;
+      justify-content: center; font-size: 26px;
+    }
+    .active-product-title {
+      font-size: 13px; font-weight: 600; color: var(--t1);
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical; overflow: hidden;
+    }
+
+    /* ── FOOTER ── */
+    .footer {
+      padding: 10px 20px 14px;
+      text-align: center; font-size: 10px; color: var(--t3);
+      letter-spacing: .05em; border-top: 1px solid var(--border); flex-shrink: 0;
+    }
+
+    /* ═══ KEYFRAMES ═══ */
+    @keyframes splashHide {
+      0%   { opacity: 1; pointer-events: auto; visibility: visible; }
+      100% { opacity: 0; pointer-events: none; visibility: hidden; }
+    }
+    @keyframes mainShow {
+      0%   { opacity: 0; transform: translateY(10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes spDrop {
+      0%   { opacity: 0; transform: scale(.5) translateY(-18px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes spFadeUp {
+      0%   { opacity: 0; transform: translateY(10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes barSweep {
+      0%   { width: 0%;   margin-left: 0; }
+      50%  { width: 100%; margin-left: 0; }
+      100% { width: 0%;   margin-left: 100%; }
+    }
+    @keyframes ringRot {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    @keyframes glowPulse {
+      0%, 100% { opacity: .4; transform: scale(1); }
+      50%      { opacity: .9; transform: scale(1.1); }
+    }
+    @keyframes logoBreath {
+      from { filter: drop-shadow(0 0 12px var(--gold)) drop-shadow(0 0 24px rgba(245,197,24,.2)); }
+      to   { filter: drop-shadow(0 0 24px var(--gold)) drop-shadow(0 0 48px rgba(245,197,24,.4)); }
+    }
+    @keyframes dotFloat {
+      0%   { opacity: 0; transform: translateY(0) scale(0); }
+      30%  { opacity: .8; transform: translateY(-14px) scale(1); }
+      100% { opacity: 0; transform: translateY(-38px) scale(.3); }
+    }
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: .3; }
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes cardUp {
+      0%   { opacity: 0; transform: translateY(12px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ═══ SPLASH ═══ -->
+  <div id="splash">
+    <div class="sp-particles">
+      <span></span><span></span><span></span>
+      <span></span><span></span><span></span>
+    </div>
+    <div class="sp-ring">
+      <img src="assets/logo.svg" alt="EtsyFlow">
+    </div>
+    <div class="sp-brand">
+      <div class="sp-name">EtsyFlow</div>
+      <div class="sp-sub">Auto Publisher</div>
+    </div>
+    <div class="sp-bar">
+      <div class="sp-bar-fill"></div>
+    </div>
+  </div>
+
+  <!-- ═══ MAIN ═══ -->
+  <div id="main">
+
+    <div class="hdr">
+      <img class="hdr-logo" src="assets/logo.svg" alt="EtsyFlow">
+      <div class="hdr-text">
+        <div class="hdr-title">EtsyFlow</div>
+        <div class="hdr-sub">Otomatik Etsy Yükleme</div>
+      </div>
+      <div class="hdr-badge">v3.0</div>
+    </div>
+
+    <div class="body">
+
+      <div class="card">
+        <div class="field-label">Mağaza Client ID</div>
+        <div class="input-row">
+          <input id="clientId" type="text" placeholder="örn: ahmet_anahtarlik_shop" />
+          <button id="saveClientId" class="btn-save">Kaydet</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="field-label">Lean anahtarı</div>
+        <div class="input-row">
+          <input id="leanKey" type="password" placeholder="lak_..." autocomplete="off" />
+          <button id="saveLeanKey" class="btn-save">Kaydet</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-title">Auto Mode</div>
+            <div class="toggle-desc">Her dakika bekleyen ürün arar ve yükler</div>
+          </div>
+          <label class="switch">
+            <input id="enabledToggle" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <button id="runNow" class="btn-run">
+        <span class="run-icon">▶</span>
+        <span id="runLabel">Şimdi Çalıştır</span>
+      </button>
+
+      <div class="status-box">
+        <div class="status-header">
+          <div id="statusDot" class="status-dot"></div>
+          <div class="status-label">Durum</div>
+        </div>
+        <div class="status-body">
+          <div id="status" class="status-line">Yükleniyor...</div>
+        </div>
+      </div>
+
+      <div id="activeProduct" class="active-product">
+        <div class="active-product-header">
+          <span style="font-size:14px">⏳</span>
+          <span class="active-product-label">Şu an yükleniyor</span>
+        </div>
+        <div class="active-product-body">
+          <div id="activeProductThumb" class="active-product-placeholder">🛍</div>
+          <div id="activeProductTitle" class="active-product-title"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="footer">Lean Automation · Etsy</div>
+  </div>
+
+  <script src="splash.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

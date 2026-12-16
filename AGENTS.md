@@ -265,3 +265,15 @@ canlı ilan) fiyatını günceller; `AmazonOrder` (onaylanmış sipariş) hiçbi
 worker tarafından yeniden fiyatlandırılmaz, SP-API zaten bunu API düzeyinde
 desteklemez. Yeni bir repricing/oto-fiyat özelliği eklenirken bu ayrımı
 BOZMAMAK kritik — asla `AmazonOrder.soldPrice` üzerinden yazma yapılmamalı.
+
+Etsy kararı (2026-12-16): Etsy paneli, mağazalar, ürünler, eklenti anahtarları,
+siparişler ve otomasyon ana uygulamanın PostgreSQL/Prisma veritabanını kullanır.
+Etsy için ayrı Supabase servisi veya ayrı JS otomasyon servisi çalıştırılmaz.
+Ürün üretimi TypeScript BullMQ worker'ında yürür; görseller SharkAPI ile üretilir,
+kalıcı görseller VPS'teki paylaşılan Etsy medya hacminde tutulur. Bu hacim günlük
+veritabanı yedeğiyle birlikte yedeklenir. Mağaza eklemek ödeme sayılmaz; admin
+paketi manuel olarak `paid` durumuna alınca otomasyon açılabilir. Katalog
+fiyatı admin tarafından tanımlanır; fiyatı olmayan ürün kuyruğa girmez. Chrome
+eklentisi sadece Lean API'ye, satıcıya verilen ve sunucuda özeti tutulan eklenti
+anahtarıyla bağlanır. Eski EtsyFlow verileri otomatik taşınmaz. İlk port edilen
+üretim hattı fiziksel ürünlerdir; dijital ürün üretimi ayrıca uygulanacaktır.

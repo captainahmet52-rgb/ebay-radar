@@ -65,6 +65,9 @@ model User {
   extensionTokens              ExtensionToken[]
   ebayVariationGroups          EbayVariationGroup[]
   etsyPhotoProducts            EtsyPhotoProduct[]
+  etsyStores                   EtsyStore[]
+  etsyProducts                 EtsyProduct[]
+  etsyProfileId                String?             @unique
   etsySupplierOrdersAsSeller   EtsySupplierOrder[]  @relation("EtsySupplierSeller")
   etsySupplierOrdersAsSupplier EtsySupplierOrder[]  @relation("EtsySupplierSupplier")
 
@@ -1481,9 +1484,73 @@ model DeliveryPhoto {
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 }
 
+// Etsy mağazası ve üretilen ürünler ana PostgreSQL'de tutulur. EtsyFlow bağı yoktur.
+model EtsyStore {
+  id               String        @id @default(uuid()) @db.Uuid
+  userId           String
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  category         String
+  subCategory      String
+  currency         String        @default("TRY")
+  status           String        @default("active")
+  clientId         String        @unique
+  paymentStatus    String        @default("pending")
+  plan             String        @default("starter")
+  planExpiresAt    DateTime?
+  referenceImage   String?
+  automationActive Boolean       @default(false)
+  intervalHours    Int           @default(8)
+  nextRunAt        DateTime?
+  lastRunAt        DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  products         EtsyProduct[]
+
+  @@index([automationActive, nextRunAt])
+  @@index([userId, createdAt])
+}
+
+model EtsyProduct {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeId        String    @db.Uuid
+  store          EtsyStore @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  tags           String[]  @default([])
+  price          Float?
+  currency       String    @default("TRY")
+  images         String[]  @default([])
+  status         String    @default("pending")
+  uploadStatus   String    @default("waiting")
+  etsyListingId  String?
+  category       String?
+  subCategory    String?
+  sourceUrl      String?
+  digitalFileUrl String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([storeId, uploadStatus])
+}
+
+model EtsyCatalogPrice {
+  id          String   @id @default(cuid())
+  category    String
+  subCategory String
+  priceTry    Float?
+  priceUsd    Float?
+  active      Boolean  @default(true)
+
+  @@unique([category, subCategory])
+}
+
 // Etsy: kullanıcının KENDİ ürünü tek fotoğraftan ilana — AI başlık/açıklama/13 etiket
 // (Anthropic) + aynı ürünün 3 farklı ortamda görseli (SharkAPI). Hazır olunca
-// EtsyFlow products tablosuna upload_status=waiting olarak yazılır, eklenti yükler.
+// EtsyProduct tablosuna uploadStatus=waiting olarak yazılır, eklenti yükler.
 model EtsyPhotoProduct {
   id            String   @id @default(cuid())
   userId        String

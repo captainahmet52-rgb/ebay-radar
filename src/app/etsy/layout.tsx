@@ -5,17 +5,16 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import {
-  LayoutDashboard, Grid3X3, Store, Package, ClipboardList, Home, Loader2,
-  LogOut, Camera, Server, PlayCircle,
+  LayoutDashboard, Grid3X3, Store, Package, ClipboardList, ArrowUpRight, Loader2,
+  LogOut, Camera, Server, PlayCircle, ChevronRight,
 } from "lucide-react";
-import { EtsyDataProvider, ETSY_ACCENT } from "@/components/etsy/shared";
+import { EtsyDataProvider } from "@/components/etsy/shared";
 import { LogoMark } from "@/components/logo";
 import { cn } from "@/lib/utils";
 import {
   DrawerBackdrop, HamburgerButton, closeOnLinkClick, drawerPanelClass, useMobileDrawer,
 } from "@/components/layout/mobile-drawer";
 
-/** Sayfa yapısı EtsyFlow'un kendi paneli (KODLAR/etsyflow-project/src/components/Sidebar.jsx) baz alındı; marka Lean Automation'a uyarlandı. */
 const NAV = [
   { href: "/etsy", label: "Anasayfa", icon: LayoutDashboard, exact: true },
   { href: "/etsy/kategoriler", label: "Katalog", icon: Grid3X3 },
@@ -42,7 +41,7 @@ export default function EtsyLayout({ children }: { children: React.ReactNode }) 
   if (status !== "authenticated") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0c0a09]">
-        <Loader2 className="h-8 w-8 animate-spin text-[#f1641e]" />
+        <Loader2 className="h-8 w-8 animate-spin text-orange-500" />
       </div>
     );
   }
@@ -53,30 +52,17 @@ export default function EtsyLayout({ children }: { children: React.ReactNode }) 
     item.exact ? pathname === item.href : pathname.startsWith(item.href);
 
   const sidebarContent = (
-    <div className="flex flex-col h-full">
-      {/* Logo */}
-      <Link href="/etsy" className="flex items-center gap-2.5 px-5 py-6 mb-2">
-        <LogoMark size={32} className="flex-shrink-0" />
-        <div className="leading-none">
-          <p className="text-sm font-black text-[#fafaf9] flex items-center gap-1.5">
-            Lean Automation
-            <span className="w-1.5 h-1.5 rounded-full" style={{ background: ETSY_ACCENT }} />
-          </p>
-          <p className="text-[10px] text-[#78716c] mt-1">Etsy Paneli</p>
+    <div className="flex h-full flex-col px-3 py-5">
+      <Link href="/etsy" className="mb-8 flex items-center gap-3 rounded-xl px-3 py-2 focus-visible:outline-2 focus-visible:outline-orange-400">
+        <LogoMark size={38} className="shrink-0" />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold tracking-tight text-stone-50">Lean Automation</p>
+          <p className="mt-0.5 text-xs font-medium text-orange-400">Etsy çalışma alanı</p>
         </div>
       </Link>
 
-      {/* Ana Sayfa (leanautomation.pro'ya dön) */}
-      <Link
-        href="/"
-        className="flex items-center px-5 py-2.5 text-sm font-medium text-[#78716c] hover:text-[#d6d3d1] hover:bg-[#1c1917] transition"
-      >
-        <Home className="mr-2.5 w-4 h-4" /> Ana Sayfa
-      </Link>
-
-      <div className="mx-5 my-2 border-t border-[#292524]" />
-
-      {/* Navigasyon */}
+      <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">Çalışma alanı</p>
+      <nav aria-label="Etsy paneli" className="space-y-1">
       {NAV.map((item) => {
         const Icon = item.icon;
         const active = isActive(item);
@@ -85,66 +71,61 @@ export default function EtsyLayout({ children }: { children: React.ReactNode }) 
             key={item.href}
             href={item.href}
             className={cn(
-              "flex items-center px-5 py-2.5 text-sm font-medium w-full text-left transition",
+              "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-orange-400",
               active
-                ? "bg-[#f1641e]/10 text-[#f1641e] font-semibold border-r-2 border-[#f1641e]"
-                : "text-[#a8a29e] hover:text-[#d6d3d1] hover:bg-[#1c1917]"
+                ? "bg-orange-500/15 text-orange-300"
+                : "text-stone-400 hover:bg-white/5 hover:text-stone-100"
             )}
+            aria-current={active ? "page" : undefined}
           >
-            <Icon className="mr-2.5 w-4 h-4 flex-shrink-0" />
-            {item.label}
+            <Icon className="h-4 w-4 shrink-0" />
+            <span className="flex-1">{item.label}</span>
+            {active && <ChevronRight className="h-3.5 w-3.5" />}
           </Link>
         );
       })}
+      </nav>
 
-      <div className="flex-1" />
-
-      {/* Kullanıcı + Çıkış */}
-      <div className="px-5 py-3 border-t border-[#292524]">
-        <div className="text-xs text-[#78716c] truncate mb-2">{email}</div>
+      <div className="mt-auto space-y-3 pt-8">
+        <Link href="/" className="flex items-center justify-between rounded-lg border border-white/10 px-3 py-3 text-xs font-medium text-stone-300 transition-colors hover:border-orange-500/40 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-400">
+          Ana siteye dön <ArrowUpRight className="h-4 w-4" />
+        </Link>
+        <div className="rounded-xl bg-white/5 px-3 py-3">
+          <div className="mb-2 truncate text-xs text-stone-400" title={email}>{email}</div>
         <button
           onClick={() => signOut({ callbackUrl: "/" })}
-          className="flex items-center text-sm font-medium text-red-400 hover:bg-red-400/5 -mx-2 px-2 py-1.5 rounded-lg transition w-full text-left"
+          className="flex w-full items-center rounded-md py-1.5 text-left text-xs font-medium text-stone-300 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-orange-400"
         >
-          <LogOut className="mr-2.5 w-4 h-4" /> Çıkış Yap
+          <LogOut className="mr-2.5 h-4 w-4" /> Çıkış yap
         </button>
+        </div>
       </div>
     </div>
   );
 
   return (
     <EtsyDataProvider email={email || null}>
-      <div className="min-h-screen bg-[#0c0a09] text-[#d6d3d1]">
-        {/* Mobil üst çubuk (lg altı) */}
-        <div className="lg:hidden fixed top-0 inset-x-0 h-14 z-30 flex items-center gap-2 px-2 bg-[#0c0a09]/90 backdrop-blur-xl border-b border-[#292524]">
+      <div className="min-h-screen bg-[#100e0c] text-stone-100">
+        <div className="lg:hidden fixed top-0 inset-x-0 h-16 z-30 flex items-center gap-3 px-3 bg-[#17130f]/95 backdrop-blur-xl border-b border-white/10">
           <HamburgerButton onClick={toggleMobile} open={mobileOpen} className="text-[#a8a29e]" />
-          <LogoMark size={28} className="flex-shrink-0" />
-          <p className="text-sm font-black text-[#fafaf9] flex items-center gap-1.5">
-            Lean Automation
-            <span className="w-1.5 h-1.5 rounded-full" style={{ background: ETSY_ACCENT }} />
-          </p>
+          <LogoMark size={30} className="shrink-0" />
+          <div><p className="text-sm font-semibold text-white">Lean Automation</p><p className="text-[11px] text-orange-400">Etsy paneli</p></div>
         </div>
 
         <DrawerBackdrop open={mobileOpen} onClose={closeMobile} />
 
-        {/* Sidebar: lg+ sabit, altında çekmece */}
         <aside
           onClick={closeOnLinkClick(closeMobile)}
           className={cn(
-            "w-[220px] bg-[#0c0a09] border-r border-[#292524] flex-col fixed left-0 top-0 bottom-0 z-50 lg:z-40 overflow-y-auto flex",
+            "w-64 bg-[#17130f] border-r border-white/10 flex-col fixed left-0 top-0 bottom-0 z-50 lg:z-40 overflow-y-auto flex",
             drawerPanelClass(mobileOpen)
           )}
         >
           {sidebarContent}
         </aside>
 
-        {/* İçerik */}
-        <main className="relative lg:ml-[220px] min-h-screen px-4 pb-6 pt-[4.5rem] sm:px-6 lg:p-8">
-          <div
-            className="fixed top-0 right-0 w-[45vw] h-[45vh] pointer-events-none -z-0"
-            style={{ background: `radial-gradient(ellipse at top right, ${ETSY_ACCENT}14 0%, transparent 65%)` }}
-          />
-          <div className="relative z-10">{children}</div>
+        <main className="relative min-h-screen px-4 pb-10 pt-20 sm:px-6 lg:ml-64 lg:p-8 xl:p-10">
+          <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>
     </EtsyDataProvider>

@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "None",
+    "lib": ["ES2022", "DOM"],
+    "skipLibCheck": true,
+    "outDir": "../public/etsy-extension",
+    "rootDir": "src",
+    "noEmitOnError": true
+  },
+  "include": ["src/*.ts"]
+}

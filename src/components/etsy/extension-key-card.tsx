@@ -18,7 +18,7 @@ function fmt(iso: string | null): string {
 }
 
 /**
- * Eklenti anahtarı: eklenti siparişleri bu anahtarla gönderir. Anahtar yalnız üretildiği an
+ * Eklenti anahtarı: eklenti ürün kuyruğunu bu anahtarla okur. Anahtar yalnız üretildiği an
  * gösterilir; sonra sadece son 4 karakteri görünür. Yenisi üretilince eskisi çalışmaz.
  */
 export function ExtensionKeyCard({ showGuideLink = true }: { showGuideLink?: boolean }) {
@@ -59,13 +59,13 @@ export function ExtensionKeyCard({ showGuideLink = true }: { showGuideLink?: boo
   }
 
   return (
-    <div className="bg-[#1c1917] border border-[#f1641e]/30 rounded-xl p-4 sm:p-5 mb-6">
+    <div className="mb-6 rounded-2xl border border-orange-400/20 bg-[#1b1713] p-5 sm:p-6">
       <div className="flex items-center gap-2 mb-1">
         <KeyRound className="w-4 h-4 text-[#f1641e]" />
         <h3 className="text-sm font-bold text-[#f5f5f4]">Eklenti anahtarı</h3>
       </div>
       <p className="text-xs text-[#a8a29e] mb-3 leading-relaxed">
-        Eklenti siparişlerini bu anahtarla gönderir; anahtarı olmayan kimse senin adına sipariş ekleyemez. Tüm
+        Eklenti ürün kuyruğuna bu anahtarla bağlanır; anahtarı olmayan kimse senin ürünlerini alamaz. Tüm
         mağazaların için tek anahtar yeter. Eklentide &quot;Lean anahtarı&quot; kutusuna yapıştır.
         {showGuideLink && (
           <>

@@ -39,9 +39,12 @@ import {
   ebayAdsQueue,
   listingHealthQueue,
   importAsinSearchQueue,
+  etsyProductionQueue,
 } from "@/lib/queues";
 
 export async function setupScheduler(): Promise<void> {
+  await clearRepeatableJobs(etsyProductionQueue, "etsy-production");
+  await etsyProductionQueue.add("dispatch", {}, { repeat: { every: 60_000 } });
   // ── ebay-messages: her 15 dakika (alıcı soruları → otomatik cevap / Telegram) ──
   await clearRepeatableJobs(ebayMessagesQueue, "ebay-messages");
   await ebayMessagesQueue.add("ebay-messages", {}, { repeat: { every: 15 * 60 * 1000 } });

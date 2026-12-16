@@ -1,0 +1,29 @@
+import { NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { rateLimitAsync } from "@/lib/rate-limit";
+import { etsyProductionQueue } from "@/lib/queues";
+
+type RouteCtx = { params: Promise<{ id: string }> };
+
+export async function POST(_req: Request, ctx: RouteCtx) {
+  const session = await auth();
+  if (!session?.user?.id) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
+  const { id } = await ctx.params;
+  const store = await prisma.etsyStore.findFirst({ where: { id, userId: session.user.id } });
+  if (!store) return NextResponse.json({ error: "Mağaza bulunamadı" }, { status: 404 });
+  if (store.category === "Digital") return NextResponse.json({ error: "Dijital ürün üretimi henüz hazır değil" }, { status: 409 });
+  if (store.paymentStatus !== "paid" || store.status !== "active" || (store.planExpiresAt && store.planExpiresAt < new Date())) {
+    return NextResponse.json({ error: "Aktif paket gerekli" }, { status: 403 });
+  }
+  if (!store.automationActive) return NextResponse.json({ error: "Önce mağaza otomasyonunu başlat" }, { status: 409 });
+  const limit = await rateLimitAsync(`etsy-produce:${id}`, 1, 60 * 60 * 1000);
+  if (!limit.allowed) return NextResponse.json({ error: "Bir saat sonra tekrar deneyebilirsin" }, { status: 429 });
+  try {
+    const job = await etsyProductionQueue.add("produce", { storeId: id });
+    return NextResponse.json({ queued: true, jobId: job.id }, { status: 202 });
+  } catch (err) {
+    console.error("[etsy/stores/produce]", err);
+    return NextResponse.json({ error: "Üretim sıraya alınamadı" }, { status: 500 });
+  }
+}

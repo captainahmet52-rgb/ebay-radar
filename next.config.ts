@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    cpus: 1,
     // Büyük kütüphaneleri tree-shake et → daha küçük JS bundle
     optimizePackageImports: ["lucide-react", "framer-motion", "recharts"],
   },

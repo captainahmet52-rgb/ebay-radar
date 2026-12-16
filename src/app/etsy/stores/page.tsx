@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Trash2, Copy, Check, Loader2 } from "lucide-react";
-import { EtsyReady, useEtsyData, PageHeader, Empty } from "@/components/etsy/shared";
+import { Trash2, Copy, Check, Loader2, Store, ArrowRight, Plus } from "lucide-react";
+import { EtsyReady, useEtsyData, PageHeader } from "@/components/etsy/shared";
 import { ETSY_CATALOG, ETSY_CURRENCIES, findCatalogCategory } from "@/lib/etsy-catalog";
 import type { EtsyStore } from "@/types/etsyflow";
 import { ExtensionKeyCard } from "@/components/etsy/extension-key-card";
@@ -43,7 +43,7 @@ export default function EtsyStoresPage() {
       setSubCategory("");
       setCurrency("TRY");
       setShowForm(false);
-      setMessage({ type: "success", text: `"${name.trim()}" eklendi. Otomasyon ilk denetimde üretime başlayacak.` });
+      setMessage({ type: "success", text: `"${name.trim()}" eklendi. Paket yöneticide aktifleştirildikten sonra üretim başlayacak.` });
       reload();
     } catch (e) {
       setMessage({ type: "error", text: e instanceof Error ? e.message : "Eklenemedi" });
@@ -57,8 +57,13 @@ export default function EtsyStoresPage() {
     <EtsyReady>
       {(data) => (
         <div>
-          <PageHeader title="Mağazalarım" />
-          <ExtensionKeyCard />
+          <PageHeader title="Mağazalarım" subtitle="Mağazanı ekle, paketini etkinleştir ve eklentiyle Etsy'ye ürün yükle." />
+
+          <div className="mb-6 grid gap-3 sm:grid-cols-3">
+            {["1 · Mağazanı ekle", "2 · Paket aktivasyonu", "3 · Eklentiyi bağla"].map((step) => (
+              <div key={step} className="rounded-xl border border-white/10 bg-[#1b1713] px-4 py-3 text-xs font-medium text-stone-300">{step}</div>
+            ))}
+          </div>
 
           {message && (
             <div
@@ -73,14 +78,14 @@ export default function EtsyStoresPage() {
           )}
 
           <button
-            className="bg-gradient-to-r from-[#f1641e] to-[#d65212] text-[#0c0a09] px-5 py-3 sm:py-2.5 rounded-xl text-sm font-bold mb-5 hover:opacity-90 transition"
+            className="mb-5 inline-flex items-center gap-2 rounded-lg bg-orange-500 px-5 py-3 text-sm font-semibold text-stone-950 transition-colors hover:bg-orange-400 focus-visible:outline-2 focus-visible:outline-orange-300"
             onClick={() => setShowForm((v) => !v)}
           >
-            {showForm ? "✕ Kapat" : "+ Mağaza Ekle"}
+            {showForm ? "Kapat" : <><Plus className="h-4 w-4" /> Mağaza ekle</>}
           </button>
 
           {showForm && (
-            <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-4 sm:p-5 mb-5">
+            <div className="mb-5 rounded-2xl border border-white/10 bg-[#1b1713] p-5 sm:p-6">
               <h3 className="text-sm font-bold text-[#f5f5f4] mb-4">Yeni Mağaza Ekle</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
@@ -99,7 +104,7 @@ export default function EtsyStoresPage() {
                     }}
                   >
                     <option value="">Kategori Seçin</option>
-                    {ETSY_CATALOG.map((c) => (
+                    {ETSY_CATALOG.filter((c) => c.name !== "Digital").map((c) => (
                       <option key={c.name} value={c.name}>
                         {c.icon} {c.name}
                       </option>
@@ -150,7 +155,12 @@ export default function EtsyStoresPage() {
           )}
 
           {data.stores.length === 0 ? (
-            <Empty text="Henüz mağaza yok." />
+            <div className="mb-7 rounded-2xl border border-dashed border-orange-400/25 bg-orange-500/5 px-6 py-10 text-center">
+              <Store className="mx-auto h-9 w-9 text-orange-400" />
+              <h2 className="mt-4 text-lg font-semibold text-white">İlk mağazanı ekle</h2>
+              <p className="mx-auto mt-2 max-w-md text-sm text-stone-400">Kategori ve para birimini seç. Paket onaylandıktan sonra ürün üretimini başlatabilirsin.</p>
+              <button onClick={() => setShowForm(true)} className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-orange-300 hover:text-orange-200">Mağaza formunu aç <ArrowRight className="h-4 w-4" /></button>
+            </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {data.stores.map((store) => (
@@ -163,6 +173,7 @@ export default function EtsyStoresPage() {
               ))}
             </div>
           )}
+          {data.stores.length > 0 && <ExtensionKeyCard />}
         </div>
       )}
     </EtsyReady>
@@ -185,6 +196,7 @@ function StoreCard({
   onChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [productionMessage, setProductionMessage] = useState("");
   const [copied, setCopied] = useState(false);
   const isActive = store.status === "active";
 
@@ -231,6 +243,21 @@ function StoreCard({
     setTimeout(() => setCopied(false), 2000);
   }
 
+  async function produceNow() {
+    setBusy(true);
+    setProductionMessage("");
+    try {
+      const response = await fetch(`/api/etsy/stores/${store.id}/produce`, { method: "POST" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error ?? "Üretim başlatılamadı");
+      setProductionMessage("Ürün üretimi sıraya alındı. Ürünlerim sayfasından sonucu takip et.");
+    } catch (err) {
+      setProductionMessage(err instanceof Error ? err.message : "Üretim başlatılamadı");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const icon = findCatalogCategory(store.category ?? "")?.icon ?? "🛍️";
 
   return (
@@ -257,6 +284,10 @@ function StoreCard({
       <div className="text-xs text-[#78716c] mb-3">
         {store.category ?? "—"}
         {store.sub_category ? ` · ${store.sub_category}` : ""} · {store.currency}
+      </div>
+
+      <div className="text-xs text-[#a8a29e] mb-3">
+        Paket: {store.payment_status === "paid" ? `${store.plan ?? "Aktif"} · aktif` : "Aktivasyon bekliyor"}
       </div>
 
       {store.client_id ? (
@@ -294,6 +325,13 @@ function StoreCard({
           {isActive ? "Durdur" : "Başlat"}
         </button>
       </div>
+      {store.payment_status === "paid" && (
+        <button onClick={() => void produceNow()} disabled={busy || !isActive || !store.automation_active}
+          className="mt-3 w-full rounded-lg bg-[#f1641e] px-3 py-2 text-xs font-bold text-[#0c0a09] disabled:opacity-50">
+          Şimdi bir ürün üret
+        </button>
+      )}
+      {productionMessage && <p className="mt-2 text-xs text-[#d6d3d1]">{productionMessage}</p>}
     </div>
   );
 }

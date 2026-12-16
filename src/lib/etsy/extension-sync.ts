@@ -1,10 +1,9 @@
 // Etsy eklentisinden (satıcının VDS'i) gelen sinyal ve siparişler.
-// Eklenti mağazayı client_id ile (EtsyFlow stores.client_id) seçer, kimliğini ise satıcının
+// Eklenti mağazayı client_id ile (EtsyStore.clientId) seçer, kimliğini ise satıcının
 // Lean'den aldığı eklenti anahtarıyla kanıtlar: anahtar ile mağaza aynı satıcıya ait olmalı.
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { etsyflowAdmin } from "@/lib/etsyflow";
 import { parseEtsyOrders, shapeOf } from "@/lib/etsy/order-parse";
 import {
   extensionKeyHint,
@@ -23,13 +22,9 @@ export interface StoreRef {
 }
 
 async function storeByClientId(clientId: string): Promise<StoreRef | null> {
-  const { data, error } = await etsyflowAdmin()
-    .from("stores")
-    .select("id, user_id, name")
-    .eq("client_id", clientId)
-    .maybeSingle();
-  if (error || !data) return null;
-  return { id: String(data.id), userId: String(data.user_id), name: data.name ? String(data.name) : null };
+  const store = await prisma.etsyStore.findUnique({ where: { clientId }, select: { id: true, user: { select: { etsyProfileId: true } }, name: true } });
+  if (!store?.user.etsyProfileId) return null;
+  return { id: store.id, userId: store.user.etsyProfileId, name: store.name };
 }
 
 /** Son kullanım zamanı en fazla bu sıklıkla yazılır (her sinyalde DB yazmamak için). */

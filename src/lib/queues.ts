@@ -722,6 +722,18 @@ export async function enqueuePhotoProduct(id: string, delay = 0): Promise<void> 
   await etsyPhotoProductQueue.add("etsy-photo-product", { id }, { delay, jobId: `etsy-photo-${id}-${Date.now()}` });
 }
 
+export interface EtsyProductionJobData { storeId?: string }
+
+export const etsyProductionQueue = createQueue<EtsyProductionJobData, void, string>("etsy-production", {
+  connection,
+  defaultJobOptions: {
+    attempts: 2,
+    backoff: { type: "exponential", delay: 60_000 },
+    removeOnComplete: { count: 100 },
+    removeOnFail: { count: 200 },
+  },
+});
+
 // ── ebay-cases: eBay talepleri (inquiry/iade/vaka) senkronu — her 30 dk ─────────
 export interface EbayCasesJobData {
   /** Verilmezse tüm aktif mağazalar. */

@@ -48,7 +48,7 @@ const STEPS: Step[] = [
     items: [
       "Client ID: Mağazalarım sayfasında o mağazanın kartındaki kodu gir.",
       "Lean anahtarı: bu sayfanın üstündeki anahtarı gir (tüm mağazaların için aynı anahtar).",
-      "Otomatik modu aç. Eklenti ürünleri yükler ve 10 dakikada bir siparişleri Lean Automation'a gönderir.",
+      "Otomatik modu aç. Eklenti bekleyen ürünleri Etsy'ye yükler ve bağlantı durumunu Lean Automation'a gönderir.",
     ],
   },
   {
@@ -84,9 +84,13 @@ export default function VdsGuidePage() {
     <div className="max-w-3xl">
       <PageHeader
         title="VDS Kurulum Rehberi"
-        subtitle="Eklentiyi bir sanal sunucuda (VDS) 7/24 çalıştır: bilgisayarın kapalıyken de ürünlerin yüklensin, siparişlerin Lean Automation'a gelsin."
+        subtitle="Eklentiyi bir sanal sunucuda (VDS) çalıştır: bilgisayarın kapalıyken de bekleyen ürünlerin Etsy'ye yüklenebilsin."
       />
       <ExtensionKeyCard showGuideLink={false} />
+      <a href="/etsy-extension.zip" download
+        className="mb-5 inline-flex rounded-lg bg-[#f1641e] px-4 py-2.5 text-sm font-bold text-[#0c0a09]">
+        Etsy Chrome eklentisini indir
+      </a>
       <ol className="space-y-4">
         {STEPS.map((s, i) => (
           <li key={s.title} className="bg-[#1c1917] border border-[#292524] rounded-xl p-4 sm:p-5">

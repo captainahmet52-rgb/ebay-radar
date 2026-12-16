@@ -6,6 +6,7 @@ import { ETSY_CATALOG } from "@/lib/etsy-catalog";
 import { canForward, canShip } from "@/lib/etsy/supplier-core";
 import { OrdersSection, SuppliersSection } from "./supplier-admin-sections";
 import { ExtensionPingsSection } from "./extension-pings-section";
+import { AutomationSection } from "./automation-section";
 
 /**
  * Etsy admin — ürün türleri. Sistem siparişin hangi ürün olduğunu (3D içinde anahtarlık
@@ -192,6 +193,7 @@ export default function AdminEtsyPage() {
   return (
     <div className="max-w-5xl">
       <h1 className="text-xl font-bold mb-4">Etsy Yönetimi</h1>
+      <AutomationSection />
       <OrdersSection />
       <SuppliersSection />
       <ExtensionPingsSection />

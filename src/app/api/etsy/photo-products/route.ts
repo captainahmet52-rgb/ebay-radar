@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getOrCreateEtsyProfileId, isEtsyflowConfigured } from "@/lib/etsyflow";
+import { getOrCreateEtsyProfileId } from "@/lib/etsy/identity";
 import { createPhotoProduct, isPhotoProductConfigured } from "@/lib/etsy/photo-product";
 import { DAILY_PHOTO_PRODUCT_LIMIT, NOTE_MAX, PHOTO_MAX_BYTES } from "@/lib/etsy/photo-core";
 import { enqueuePhotoProduct } from "@/lib/queues";
@@ -49,9 +49,6 @@ export async function POST(req: Request) {
   const session = await auth();
   if (!session?.user?.id || !session.user.email) {
     return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
-  }
-  if (!isEtsyflowConfigured()) {
-    return NextResponse.json({ error: "Etsy bağlantısı yapılandırılmadı" }, { status: 503 });
   }
   if (!isPhotoProductConfigured()) {
     return NextResponse.json(

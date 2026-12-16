@@ -1,5 +1,50 @@
 # Otomasyon Sistemi — Oturum Kayıtları
 
+## Codex Etsy — 2026-12-16
+
+### Kullanıcı kararı ve sınırlar
+- Yalnız Etsy tarafına odaklan. Ana Lean Automation uygulaması ve VPS kullanılacak; ayrı Supabase veya ayrı EtsyFlow JS servisi çalışmayacak.
+- Kodun tamamı TypeScript/Next.js/Prisma/PostgreSQL. Eski EtsyFlow kodunun gereken işlevleri ana uygulamaya kopyalanır; eski EtsyFlow verileri otomatik taşınmaz.
+- Görsel üretimi SharkAPI ile yapılır. Üretilen ve fotoğraftan ürün görselleri VPS'teki paylaşılan `etsy_media` hacmine yazılır, günlük yedeğe dahil edilir.
+- Mağaza açılması ödeme değildir. Admin paketi elle `paid` yapınca üretim açılabilir. Admin fiyatı tanımlanmamış katalog ürünü üretim kuyruğuna girmez.
+- Lean Automation içinde henüz gerçek Etsy mağazası yok; bu yüzden ilk örnek mağazasız Punch Needle/Broş önizlemesi olacak. Gerçek Etsy ilanı veya ücretli mağaza varmış gibi kayıt oluşturulmayacak. Dijital üretim sonraki ayrı iştir.
+- Bu kararların kısa bağlayıcı özeti `AGENTS.md` içindeki "Etsy kararı" paragrafına da yazıldı.
+
+### Sorun ve bulunan neden
+- Kullanıcının ekranında `/api/etsy/overview`, `/api/etsy/shop-orders`, `/api/etsy/extension-key` 500 dönüyor, panel "Etsy verileri alınamadı" gösteriyordu.
+- Eski Etsy paneli ayrı EtsyFlow/Supabase altyapısına bağımlıydı. Ana uygulamadaki Etsy verisi artık doğrudan Prisma/PostgreSQL'den okunacak; ayrı servis bağlantısı panelin ön koşulu olmayacak.
+- VPS `root@185.170.198.19`, Coolify proje kimliği `m9yn5bl6qmxrl07nuivqfgg1`. İnceleme sırasında eski ayrı `etsyflow-automation` durduruldu. Eski Supabase servis kimliği `e86uojya2pvofykq0uy57i11`; inceleme için geçici açılmıştı, yeni sistem doğrulanınca durdurulmalı. Eski veriler silinmemeli; orada 1 PunchIna mağazası, 46 ürün, 0 sipariş görüldü; kullanıcı bunların taşınmasını istemedi.
+- Canlı ana uygulama inceleme anında `3adc285` sürümündeydi. Aşağıdaki değişiklikler bu kayıt yazılırken yerel çalışma ağacındaydı; canlıya çıktığı ayrıca doğrulanmadan "canlıda çalışıyor" denmemeli.
+
+### Uygulanan veri ve API katmanı
+- `prisma/schema.prisma`: `User.etsyProfileId` ve yeni `EtsyStore`, `EtsyProduct`, `EtsyCatalogPrice` modelleri eklendi. Migration: `prisma/migrations/20261216000000_etsy_local/migration.sql`.
+- Etsy overview, mağaza oluşturma/güncelleme/silme, ürün güncelleme/silme ve katalog fiyatları ana Prisma verisine geçirildi. Yardımcılar: `src/lib/etsy/identity.ts`, `serialize.ts`; `extension-sync.ts`, `route-utils.ts`, `supplier-orders.ts`, `photo-product.ts` yerel veri modeliyle uyumlandı.
+- `src/lib/etsyflow.ts` ve `@supabase/supabase-js` kaldırıldı. Mevcut eklenti anahtarı, sipariş ve fotoğraf ürün tabloları ana Prisma şemasında kaldı. Yeni medya route'u `/api/etsy/media/[file]` opaque UUID dosya adlarıyla VPS görsellerini sunar.
+- Admin `/api/admin/etsy/stores`, `/stores/[id]`, `/pricing` uçları ve admin Etsy sayfasına mağaza aktivasyonu ile katalog fiyatı bölümü eklendi. Satıcı `/api/etsy/stores/[id]/produce` ile sadece ücretli, aktif mağaza için bir üretim işi başlatabilir.
+
+### Ürün üretimi ve işçi
+- `src/lib/etsy/produce-product.ts`: GPT-4o-mini metin/SEO üretimi, SharkAPI ile ana görsel ve iki sahne görseli, içerik doğrulaması, VPS'ye kayıt ve uygun mağazada Prisma ürün kaydı.
+- `worker/jobs/etsy-production.ts`, `worker/index.ts`, `worker/scheduler.ts`, `src/lib/queues.ts`: BullMQ üretim kuyruğu ve aktif/ücretli mağazaları periyodik tarama.
+- `scripts/test-etsy-product.ts` ve `npm run etsy:preview`: mağazasız Broş örneği üretir; gerçek ürün veya mağaza kaydı açmaz. Referans görsel `public/etsy/references/punch-brooch.jpg`.
+- `docker-compose.yml`: `etsy-media-init`, `etsy_media` hacmi ve günlük medya yedek işi eklendi; ayrı EtsyFlow otomasyon servisi çıkarıldı. Hem app hem worker medya hacmine yazabilir; app yazma erişimi fotoğraftan ürün yüklemesi için gereklidir.
+
+### Chrome eklentisi
+- Eski eklentinin gerekli Etsy içerik scripti ve popup akışı `etsy-extension/src` altında TypeScript kaynağına kopyalandı; derlenmiş paket `public/etsy-extension` ve indirilebilir `public/etsy-extension.zip`.
+- Eklenti yalnız Lean API'ye satıcı anahtarıyla bağlanır. Supabase `config.js`, servis rolü anahtarı veya eski API URL'si pakete alınmadı. Sunucu anahtar özetini saklar. Yeni `/api/etsy/extension/products` ve `/products/[id]` iş alma/durum bildirme uçları eklendi; dakikalık alarm ve online ping var.
+- VDS/eklenti rehberi indirilebilir pakete yönlendirildi. Popup'ta dinamik durum metni HTML olarak işlenmeden kaçırılıyor. Gerçek Etsy yüklemesi henüz mağaza ve oturum olmadığı için uçtan uca doğrulanamadı.
+
+### Panel, eklenti düzeltmeleri ve doğrulama
+- Etsy satıcı mağaza ekranında ödeme/aktivasyon durumu ve "Şimdi bir ürün üret" eylemi eklendi. Admin ekranında manuel paket aktivasyonu ve fiyat yönetimi var.
+- Satıcı panelinin kenar menüsü, ana ekranı ve mağaza ilk kurulum alanı yenilendi. Boş mağazada net başlangıç çağrısı, üç adımlı kurulum, paket/otomasyon durumu, son ürünler, yükleme kuyruğu, tekrar deneme alanı ve eklenti anahtarı mağaza oluşturulduktan sonra gösterilir. Rehberin metni ürün yükleme yeteneğini doğru anlatır.
+- Eklenti sonuç kaydı tamamlanmadan `etsyFlowListingData` siliniyordu; bu yüzden sunucuya ürün kimliğiyle durum yazılamayabiliyordu. Temizliği yalnız background başarılı/başarısız bildirimden sonra yapar. 20 dakika yanıtsız kalan iş manuel kontrol gerektiren hata durumuna geçirilir; otomatik yeniden yükleme yapılmaz.
+- Etsy yayınlama düğmesi veya onay penceresi bulunmadığında eklenti artık yanlış başarı bildirmez. Görsel indirme/yükleme başarısızlığı da hata olarak döner. Eski, kullanılmayan Listflow/n8n çağrısı ve eklenti içindeki eski marka metni çıkarıldı.
+- Eklenti başarısız durumu Prisma'da `status=error` olur; satıcı tekrar sıraya aldığında `pending` olur. İşlenmekte olan ürünü eşzamanlı değiştirme engellendi. Mağaza otomasyonu veya ödeme kapalıysa eklenti yeni ürün almaz. Elle üretim de açık otomasyon ister.
+- `npx prisma validate`, uygulama ve worker `tsc --noEmit`, `docker compose config --quiet`, Next üretim derlemesi geçti.
+- Beş Etsy test dosyasında 39 test geçti; medya türü doğrulaması için 2 yeni test dahil. Eklenti TypeScript derlemesi ve ZIP üretimi geçti. Son panel ve API değişikliklerinden sonra uygulama/worker TypeScript, Prisma ve Compose kontrolleri, ayrıca Next üretim derlemesi geçti. Canlı Etsy mağazası olmadığından gerçek ilan yüklemesi yine ayrı doğrulama gerektirir.
+- Kalan canlı doğrulama: değişiklikleri commit/push/deploy et; migration ve app/worker sağlığını kontrol et; 500'lerin düzeldiğini doğrula; SharkAPI ile mağazasız örnek üret ve görsellerin HTTP 200 döndüğünü kontrol et; eski Supabase servisini veriyi silmeden durdur. Gerçek Etsy ilan yüklemesi için ileride gerçek mağaza ve oturum gerekir.
+
+---
+
 Bu dosya, her oturumda yapılan önemli değişiklikleri ve keşfedilen sorunları kaydeder.
 Yeni bir oturum başladığında bu dosya okunmalı ve mevcut durum anlaşılmalı.
 

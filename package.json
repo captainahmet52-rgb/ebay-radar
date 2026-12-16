@@ -12,8 +12,10 @@
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
     "repricer": "tsx scripts/test-repricer.ts",
+    "etsy:preview": "tsx scripts/test-etsy-product.ts",
     "worker": "tsx worker/index.ts",
     "worker:build": "tsc -p worker/tsconfig.json",
+    "build:etsy-extension": "tsc -p etsy-extension/tsconfig.json",
     "generate-keys": "tsx scripts/generate-keys.ts",
     "test": "vitest run",
     "test:watch": "vitest"
@@ -23,7 +25,6 @@
     "@auth/prisma-adapter": "^2.4.2",
     "@fal-ai/client": "^1.10.1",
     "@prisma/client": "^5.17.0",
-    "@supabase/supabase-js": "^2.108.2",
     "@types/qrcode": "^1.5.6",
     "bcryptjs": "^2.4.3",
     "bullmq": "^5.12.0",

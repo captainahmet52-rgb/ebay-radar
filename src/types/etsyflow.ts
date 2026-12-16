@@ -1,6 +1,5 @@
 /**
- * EtsyFlow (Supabase) veri tipleri.
- * EtsyFlow'un supabase/migration.sql şemasıyla eşleşir.
+ * Lean Automation Etsy API veri tipleri.
  */
 
 export interface EtsyStore {
@@ -14,6 +13,9 @@ export interface EtsyStore {
   status: string; // active | inactive | paused
   /** Chrome eklentisine girilen eşleştirme kodu (varsa) */
   client_id: string | null;
+  payment_status?: string;
+  plan?: string;
+  automation_active?: boolean;
   created_at: string;
   updated_at: string;
 }

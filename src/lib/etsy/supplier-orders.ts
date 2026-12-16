@@ -8,7 +8,6 @@
 // Para hareketleri koşullu updateMany kapılarıyla tek sefer yapılır (çift tahsil/iade yok).
 
 import { prisma } from "@/lib/prisma";
-import { etsyflowAdmin } from "@/lib/etsyflow";
 import { convertCurrency } from "@/lib/exchange-rate";
 import { missingAddressFields, type ShippingAddress } from "@/lib/etsy/order-parse";
 import {
@@ -110,13 +109,8 @@ async function charge(
 }
 
 /** EtsyFlow sipariş durumunu eşitler (varsa; başarısız olursa akış durmaz). */
-async function mirrorEtsyStatus(receiptId: string, status: "preparing" | "shipped"): Promise<void> {
-  try {
-    const { error } = await etsyflowAdmin().from("orders").update({ status }).eq("etsy_order_id", receiptId);
-    if (error) console.warn(`[etsy-supplier] EtsyFlow durumu yazılamadı ${receiptId}: ${error.message}`);
-  } catch (err) {
-    console.warn(`[etsy-supplier] EtsyFlow durumu yazılamadı ${receiptId}: ${(err as Error).message}`);
-  }
+async function mirrorEtsyStatus(orderId: string, status: "preparing" | "shipped"): Promise<void> {
+  await prisma.etsyShopOrder.update({ where: { id: orderId }, data: { etsyStatus: status } });
 }
 
 // ── Satıcı: kargo ────────────────────────────────────────────────────────────
@@ -291,7 +285,7 @@ export async function forwardToSupplier(input: {
   const files = prepareDesigns(input.designs);
   const row = await prisma.etsySupplierOrder.findFirst({
     where: { id: input.id, sellerUserId: input.userId },
-    select: { status: true, category: true, productTypeId: true, productTitle: true, shopOrder: { select: { receiptId: true } } },
+    select: { status: true, category: true, productTypeId: true, productTitle: true, shopOrder: { select: { id: true } } },
   });
   if (!row) throw new SupplierFlowError("Sipariş bulunamadı", 404);
   if (row.status !== "label_ready") throw new SupplierFlowError("Önce kargo etiketi hazır olmalı", 409);
@@ -309,7 +303,7 @@ export async function forwardToSupplier(input: {
     await charge(tx, input.userId, costUsd, "etsy_supplier", input.id, `Etsy siparişi tedarikçiye — ${row.productTitle}`);
     if (files.length) await tx.etsySupplierFile.createMany({ data: files.map((f) => ({ ...f, orderId: input.id })) });
   });
-  await mirrorEtsyStatus(row.shopOrder.receiptId, "preparing");
+  await mirrorEtsyStatus(row.shopOrder.id, "preparing");
 }
 
 // ── Tedarikçi ────────────────────────────────────────────────────────────────
@@ -345,7 +339,7 @@ export async function supplierQueue(supplierUserId: string) {
 export async function supplierMove(supplierUserId: string, id: string, to: SupplierStatus): Promise<void> {
   const row = await prisma.etsySupplierOrder.findFirst({
     where: { id, supplierUserId },
-    select: { status: true, shopOrder: { select: { receiptId: true } } },
+    select: { status: true, shopOrder: { select: { id: true } } },
   });
   if (!row) throw new SupplierFlowError("Sipariş bulunamadı", 404);
   if (!canSupplierMove(row.status, to)) throw new SupplierFlowError("Bu adım şu an yapılamaz", 409);
@@ -354,7 +348,7 @@ export async function supplierMove(supplierUserId: string, id: string, to: Suppl
     data: to === "shipped" ? { status: to, shippedAt: new Date() } : { status: to },
   });
   if (res.count === 0) throw new SupplierFlowError("Sipariş az önce değişti, sayfayı yenile", 409);
-  if (to === "shipped") await mirrorEtsyStatus(row.shopOrder.receiptId, "shipped");
+  if (to === "shipped") await mirrorEtsyStatus(row.shopOrder.id, "shipped");
 }
 
 // ── Dosya erişimi ────────────────────────────────────────────────────────────

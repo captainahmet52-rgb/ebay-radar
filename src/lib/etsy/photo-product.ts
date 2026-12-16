@@ -1,11 +1,11 @@
 // Etsy "fotoğraftan ürün" — kullanıcının kendi ürünü tek fotoğraftan Etsy ilanına.
 //
-//  1. createPhotoProduct: fotoğraf EtsyFlow deposuna (product-images, herkese açık)
+//  1. createPhotoProduct: fotoğraf VPS Etsy medya hacmine (herkese açık URL)
 //     yüklenir, kayıt açılır, worker işi kuyruğa girer.
 //  2. advancePhotoProduct (worker, ~1 dk arayla): önce AI metin (Claude, fotoğrafa
 //     bakarak başlık + açıklama + 13 etiket), sonra 3 ortam görseli (SharkAPI).
 //  3. Hepsi hazır olunca görseller depoya kopyalanır (SharkAPI adresi kalıcı değil),
-//     ürün EtsyFlow products tablosuna upload_status=waiting yazılır → Etsy eklentisi
+//     ürün ana PostgreSQL EtsyProduct tablosuna uploadStatus=waiting yazılır → Etsy eklentisi
 //     4 fotoğrafla (orijinal + 3 ortam) yükler. Fiyat kullanıcının girdiği fiyattır.
 //
 // Yedek yok: AI metin ya da görsel üretilemezse ürün sıraya GİRMEZ, "failed" olur ve
@@ -14,7 +14,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { etsyflowAdmin } from "@/lib/etsyflow";
+import { saveEtsyImage } from "@/lib/etsy/media";
 import { createJob, getJob, isFinalStatus, isSharkApiConfigured, SharkApiError } from "@/lib/sharkapi";
 import {
   MAX_COPY_ATTEMPTS,
@@ -35,7 +35,6 @@ import {
   type SceneJob,
 } from "@/lib/etsy/photo-core";
 
-const BUCKET = "product-images";
 const MODEL = "claude-haiku-4-5";
 const SCENE_DOWNLOAD_MAX_BYTES = 15 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 60_000;
@@ -48,12 +47,11 @@ function errText(err: unknown): string {
   return (err instanceof Error ? err.message : String(err)).slice(0, 300);
 }
 
-/** EtsyFlow deposuna yükler, herkese açık adresi döner. */
+/** VPS Etsy medya hacmine yükler, herkese açık adresi döner. */
 async function uploadToStorage(path: string, bytes: Uint8Array, mime: ImageMime): Promise<string> {
-  const storage = etsyflowAdmin().storage.from(BUCKET);
-  const { error } = await storage.upload(path, bytes, { contentType: mime, upsert: true });
-  if (error) throw new Error(`Görsel depoya yüklenemedi: ${error.message}`);
-  return storage.getPublicUrl(path).data.publicUrl;
+  void path;
+  void mime;
+  return saveEtsyImage(bytes);
 }
 
 /** Görseli indirir; boyut ve gerçek tür kontrol edilir. */
@@ -90,14 +88,8 @@ export async function createPhotoProduct(input: NewPhotoProduct): Promise<Create
   const mime = sniffImageMime(input.photo);
   if (!mime) return { ok: false, error: "Yalnız JPG, PNG veya WEBP fotoğraf yüklenebilir", status: 400 };
 
-  const db = etsyflowAdmin();
-  const { data: store, error: storeErr } = await db
-    .from("stores")
-    .select("id, user_id, currency")
-    .eq("id", input.storeId)
-    .maybeSingle();
-  if (storeErr) throw new Error(storeErr.message);
-  if (!store || store.user_id !== input.etsyProfileId) {
+  const store = await prisma.etsyStore.findFirst({ where: { id: input.storeId, userId: input.userId }, select: { id: true, currency: true } });
+  if (!store) {
     return { ok: false, error: "Mağaza bulunamadı", status: 404 };
   }
 
@@ -111,7 +103,7 @@ export async function createPhotoProduct(input: NewPhotoProduct): Promise<Create
       etsyStoreId: store.id,
       note: input.note,
       price: input.price,
-      currency: typeof store.currency === "string" && store.currency ? store.currency : "USD",
+      currency: store.currency,
       originalUrl,
       sceneJobs: initialScenes() as unknown as object,
     },
@@ -199,16 +191,9 @@ async function persistScenes(folderOf: string, urls: string[]): Promise<string[]
 }
 
 /** Orijinal fotoğrafın klasörü (aynı klasöre sahne görselleri yazılır). */
-function folderFromOriginal(originalUrl: string): string {
-  const marker = `/${BUCKET}/`;
-  const path = decodeURIComponent(new URL(originalUrl).pathname);
-  const at = path.indexOf(marker);
-  if (at === -1) throw new Error("Orijinal fotoğraf adresi tanınmadı");
-  return path.slice(at + marker.length).replace(/\/[^/]+$/, "");
-}
-
 interface ReadyRow {
   id: string;
+  userId: string;
   etsyProfileId: string;
   etsyStoreId: string;
   price: number;
@@ -220,28 +205,22 @@ interface ReadyRow {
 }
 
 async function insertEtsyProduct(row: ReadyRow, images: string[]): Promise<string> {
-  const { data, error } = await etsyflowAdmin()
-    .from("products")
-    .insert({
-      user_id: row.etsyProfileId,
-      store_id: row.etsyStoreId,
+  const product = await prisma.etsyProduct.create({
+    data: {
+      userId: row.userId,
+      storeId: row.etsyStoreId,
       title: row.title,
       description: row.description,
       tags: row.tags,
       price: row.price,
-      suggested_price: row.price,
       currency: row.currency,
       images,
-      image_urls: images,
-      reference_image: row.originalUrl,
-      source: "own_photo",
+      sourceUrl: row.originalUrl,
       status: "pending",
-      upload_status: "waiting",
-    })
-    .select("id")
-    .single();
-  if (error) throw new Error(`Etsy ürünü kaydedilemedi: ${error.message}`);
-  return String(data.id);
+      uploadStatus: "waiting",
+    },
+  });
+  return product.id;
 }
 
 // ── Worker adımı ─────────────────────────────────────────────────────────────
@@ -283,7 +262,7 @@ export async function advancePhotoProduct(id: string): Promise<AdvanceResult> {
   // c) Depoya kopyala + EtsyFlow'a yaz (bir kez)
   if (row.etsyProductId) return "queued";
   try {
-    const scenes = await persistScenes(folderFromOriginal(row.originalUrl), result.urls);
+    const scenes = await persistScenes(`lean/${row.etsyProfileId}/${row.id}`, result.urls);
     const images = [row.originalUrl, ...scenes];
     const etsyProductId = await insertEtsyProduct({ ...row, title, description, tags }, images);
     await prisma.etsyPhotoProduct.update({

@@ -46,6 +46,7 @@ import { createEbayAdsWorker } from "./jobs/ebay-ads";
 import { createListingHealthWorker } from "./jobs/listing-health";
 import { createImportAsinSearchWorker } from "./jobs/import-asin-search";
 import { createEtsyPhotoProductWorker } from "./jobs/etsy-photo-product";
+import { createEtsyProductionWorker } from "./jobs/etsy-production";
 import { attachFailureAlert } from "@/lib/ops/failure-alerts";
 import { setupScheduler } from "./scheduler";
 
@@ -93,6 +94,7 @@ const workers: Worker[] = [
   createListingHealthWorker(connection),
   createImportAsinSearchWorker(connection),
   createEtsyPhotoProductWorker(connection),
+  createEtsyProductionWorker(connection),
 ];
 
 // Kalıcı başarısız her iş sahibe Telegram'dan (ekip botu) gider; aynı hata 30 dk'da bir.
