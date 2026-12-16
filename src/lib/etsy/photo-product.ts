@@ -88,9 +88,16 @@ export async function createPhotoProduct(input: NewPhotoProduct): Promise<Create
   const mime = sniffImageMime(input.photo);
   if (!mime) return { ok: false, error: "Yalnız JPG, PNG veya WEBP fotoğraf yüklenebilir", status: 400 };
 
-  const store = await prisma.etsyStore.findFirst({ where: { id: input.storeId, userId: input.userId }, select: { id: true, currency: true } });
+  const store = await prisma.etsyStore.findFirst({
+    where: { id: input.storeId, userId: input.userId },
+    select: { id: true, currency: true, status: true, paymentStatus: true, automationActive: true, planExpiresAt: true },
+  });
   if (!store) {
     return { ok: false, error: "Mağaza bulunamadı", status: 404 };
+  }
+  if (store.status !== "active" || store.paymentStatus !== "paid" || !store.automationActive ||
+      (store.planExpiresAt && store.planExpiresAt <= new Date())) {
+    return { ok: false, error: "Fotoğraftan ürün üretmek için aktif Etsy paketi ve açık otomasyon gerekli", status: 403 };
   }
 
   const folder = `lean/${input.etsyProfileId}/${randomBytes(12).toString("hex")}`;
