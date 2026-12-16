@@ -335,7 +335,7 @@ async function enableAuto() {
 
 async function disableAuto() {
   await setState({ etsyFlowEnabled: false });
-  await chrome.alarms.clear(ALARM_NAME);
+  // Alarm, elle başlatılmış işlerin zaman aşımı kurtarması için de gereklidir.
 }
 
 async function recoverStaleFlow() {
@@ -356,7 +356,10 @@ async function recoverStaleFlow() {
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM_NAME) {
-    void recoverStaleFlow().then(() => runOnce("auto")).catch((error) => {
+    void recoverStaleFlow().then(async () => {
+      const { etsyFlowEnabled } = await getState();
+      if (etsyFlowEnabled) await runOnce("auto");
+    }).catch((error) => {
       console.error("[EtsyFlow] Stale flow recovery failed:", error);
     });
   }
@@ -457,7 +460,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (message.type === 'FLOW_DONE') {
         releaseRunLock();
         await releaseStorageLock();
-        await setState({ etsyFlowActive: false, etsyFlowLastError: `Sonuç Lean'e kaydedilemedi: ${String(e.message || e)}` });
+        // Ürün kimliğini koru; sonraki alarm 20 dakika sonunda manuel kontrol
+        // durumuna geçirsin. Burada temizlersek sunucudaki "processing" kilitli kalır.
+        await setState({ etsyFlowActive: true, etsyFlowLastError: `Sonuç Lean'e kaydedilemedi: ${String(e.message || e)}` });
       }
       sendResponse({ ok: false, error: String(e.message || e) });
     }
@@ -472,18 +477,12 @@ chrome.action.onClicked.addListener((tab) => {
   chrome.sidePanel.open({ windowId: tab.windowId });
 });
 
-chrome.runtime.onInstalled.addListener(async (details) => {
+chrome.runtime.onInstalled.addListener(async () => {
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
-  const { etsyFlowEnabled } = await getState();
-  if (etsyFlowEnabled) {
-    await chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 });
-  }
+  await chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 });
 });
 
 chrome.runtime.onStartup.addListener(async () => {
-  const { etsyFlowEnabled } = await getState();
-  if (etsyFlowEnabled) {
-    await chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 });
-    console.log("[EtsyFlow] onStartup: auto poll restored");
-  }
+  await chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 });
+  console.log("[EtsyFlow] onStartup: recovery alarm restored");
 });
