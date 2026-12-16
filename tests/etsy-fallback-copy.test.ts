@@ -19,6 +19,12 @@ describe("Etsy catalog copy fallback", () => {
     expect(() => fallbackEtsyConcept("Digital", "Crochet Bag Pattern PDF", "sample")).toThrow();
   });
 
+  it("keeps the four-piece brooch title concise", () => {
+    const title = fallbackEtsyConcept("Punch Needle", "Broş", "sample").copy.title;
+    expect(title).toContain("brooches | Set of 4");
+    expect(title).not.toContain("brooch set Set of 4");
+  });
+
   it("avoids previous catalog titles across repeated production", () => {
     const previous: string[] = [];
     for (let index = 0; index < 40; index++) {

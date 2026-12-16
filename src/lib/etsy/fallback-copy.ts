@@ -86,9 +86,10 @@ function conceptFor(runId: string, product: string, previousTitles: string[]) {
 export function fallbackEtsyConcept(category: string, subCategory: string, runId: string, previousTitles: string[] = []): Concept {
   const product = PRODUCTS[category]?.[subCategory];
   if (!product) throw new Error("Desteklenmeyen fiziksel Etsy kategorisi");
-  const { theme, variant } = conceptFor(runId, product, previousTitles);
   const brooch = category === "Punch Needle" && subCategory === "Broş";
-  const subject = `${theme.name} ${variant.name} ${product}`;
+  const label = brooch ? "punch needle brooches" : product;
+  const { theme, variant } = conceptFor(runId, label, previousTitles);
+  const subject = `${theme.name} ${variant.name} ${label}`;
   const details = brooch
     ? `four distinct flat 2D brooch motifs inspired by ${theme.detail}, with ${variant.detail}; dense punch needle yarn loops; a cohesive four-piece set, not stuffed toys`
     : `one physically producible ${product} featuring ${theme.detail}, with ${variant.detail}; ${MATERIAL[category]}`;
