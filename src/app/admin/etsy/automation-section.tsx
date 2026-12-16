@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import useSWR from "swr";
+import { ETSY_PLAN_LIST, ETSY_EXTRA_IMAGES_USD, etsyMonthlyPrice, type EtsyPlanId } from "@/lib/etsy/plans";
+import { ETSY_CATALOG } from "@/lib/etsy-catalog";
 
 interface Store {
   id: string;
@@ -11,6 +13,7 @@ interface Store {
   currency: string;
   paymentStatus: string;
   plan: string;
+  extraImages: boolean;
   automationActive: boolean;
   lastRunAt: string | null;
   user: { email: string };
@@ -22,9 +25,57 @@ const fetcher = async (url: string) => {
   return response.json();
 };
 
+function CatalogPriceForm({ prices, refresh }: { prices: Price[]; refresh: () => void }) {
+  const physical = ETSY_CATALOG.filter((category) => category.name !== "Digital");
+  const [category, setCategory] = useState(physical[0]?.name ?? "");
+  const [subCategory, setSubCategory] = useState(physical[0]?.subCategories[0] ?? "");
+  const [tryValue, setTryValue] = useState("");
+  const [usdValue, setUsdValue] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const existing = prices.find((price) => price.category === category && price.subCategory === subCategory);
+
+  async function save() {
+    setBusy(true); setMessage("");
+    try {
+      const priceTry = tryValue.trim() ? Number(tryValue.replace(",", ".")) : existing?.priceTry ?? null;
+      const priceUsd = usdValue.trim() ? Number(usdValue.replace(",", ".")) : existing?.priceUsd ?? null;
+      const response = await fetch("/api/admin/etsy/pricing", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category, subCategory, priceTry, priceUsd }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Fiyat kaydedilemedi");
+      setTryValue(""); setUsdValue(""); setMessage("Katalog fiyatı kaydedildi"); refresh();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Fiyat kaydedilemedi"); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="mb-5 rounded-lg border border-slate-700 p-3 text-sm">
+    <h3 className="mb-2 font-semibold">Kategori satış fiyatları</h3>
+    <p className="mb-3 text-xs text-slate-400">Mağaza açılmadan da her ürün türünün Etsy satış fiyatını tanımlayabilirsin. TRY ve USD ayrı fiyatlardır.</p>
+    <div className="flex flex-wrap items-center gap-2">
+      <select aria-label="Etsy kategorisi" value={category} onChange={(event) => { const next = physical.find((item) => item.name === event.target.value); setCategory(event.target.value); setSubCategory(next?.subCategories[0] ?? ""); setTryValue(""); setUsdValue(""); }} className="rounded border border-slate-700 bg-slate-950 px-2 py-1">
+        {physical.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+      </select>
+      <select aria-label="Etsy ürün türü" value={subCategory} onChange={(event) => { setSubCategory(event.target.value); setTryValue(""); setUsdValue(""); }} className="rounded border border-slate-700 bg-slate-950 px-2 py-1">
+        {physical.find((item) => item.name === category)?.subCategories.map((item) => <option key={item} value={item}>{item}</option>)}
+      </select>
+      <label className="text-xs">TRY <input aria-label="TRY katalog fiyatı" value={tryValue} onChange={(event) => setTryValue(event.target.value)} placeholder={existing?.priceTry?.toString() ?? "boş"} inputMode="decimal" className="ml-1 w-24 rounded border border-slate-700 bg-slate-950 px-2 py-1" /></label>
+      <label className="text-xs">USD <input aria-label="USD katalog fiyatı" value={usdValue} onChange={(event) => setUsdValue(event.target.value)} placeholder={existing?.priceUsd?.toString() ?? "boş"} inputMode="decimal" className="ml-1 w-24 rounded border border-slate-700 bg-slate-950 px-2 py-1" /></label>
+      <button disabled={busy} onClick={() => void save()} className="rounded bg-orange-600 px-3 py-1 font-semibold disabled:opacity-50">Fiyatı kaydet</button>
+    </div>
+    {message && <p role="status" className="mt-2 text-xs text-amber-300">{message}</p>}
+  </div>;
+}
+
 function StoreAutomationRow({ store, price, refresh }: { store: Store; price?: Price; refresh: () => void }) {
   const [tryValue, setTryValue] = useState(price?.priceTry?.toString() ?? "");
   const [usdValue, setUsdValue] = useState(price?.priceUsd?.toString() ?? "");
+  const [selectedPlan, setSelectedPlan] = useState<EtsyPlanId>(
+    ETSY_PLAN_LIST.find((plan) => plan.id === store.plan)?.id ?? "atolye",
+  );
+  const [extraImages, setExtraImages] = useState(store.extraImages);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -44,17 +95,17 @@ function StoreAutomationRow({ store, price, refresh }: { store: Store; price?: P
     finally { setBusy(false); }
   }
 
-  async function setActive(active: boolean) {
+  async function setActive(active: boolean, saveOnly = false) {
     setBusy(true); setMessage("");
     try {
       const response = await fetch(`/api/admin/etsy/stores/${store.id}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paymentStatus: active ? "paid" : store.paymentStatus, plan: active ? "turbo" : store.plan,
+        body: JSON.stringify({ paymentStatus: active ? "paid" : store.paymentStatus, plan: selectedPlan, extraImages,
           automationActive: active }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Mağaza güncellenemedi");
-      setMessage(active ? "Üretim açıldı" : "Üretim durduruldu"); refresh();
+      setMessage(saveOnly ? "Paket ayarları kaydedildi" : active ? "Üretim açıldı" : "Üretim durduruldu"); refresh();
     } catch (err) { setMessage(err instanceof Error ? err.message : "Hata"); }
     finally { setBusy(false); }
   }
@@ -62,10 +113,20 @@ function StoreAutomationRow({ store, price, refresh }: { store: Store; price?: P
   return <div className="rounded-lg border border-slate-700 p-3 text-sm">
     <div className="mb-2 font-semibold">{store.name} · {store.category} / {store.subCategory}</div>
     <div className="mb-2 text-xs text-slate-400">{store.user.email} · {store.paymentStatus} · {store.plan} · {store.automationActive ? "otomasyon açık" : "otomasyon kapalı"}</div>
+    <div className="mb-3 flex flex-wrap items-center gap-3">
+      <label className="text-xs">Paket
+        <select aria-label="Etsy paketi" value={selectedPlan} onChange={(event) => setSelectedPlan(event.target.value as EtsyPlanId)} className="ml-2 rounded border border-slate-700 bg-slate-950 px-2 py-1">
+          {ETSY_PLAN_LIST.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · ${plan.priceUsd.toFixed(2)}/ay · {plan.productLimit} ürün</option>)}
+        </select>
+      </label>
+      <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={extraImages} onChange={(event) => setExtraImages(event.target.checked)} />10 görsel (+${ETSY_EXTRA_IMAGES_USD}/ay)</label>
+      <span className="text-xs font-semibold text-orange-300">Toplam ${etsyMonthlyPrice(selectedPlan, extraImages).toFixed(2)}/ay</span>
+    </div>
     <div className="flex flex-wrap items-center gap-2">
       <label className="text-xs">TRY <input aria-label="TRY satış fiyatı" value={tryValue} onChange={(e) => setTryValue(e.target.value)} inputMode="decimal" className="ml-1 w-24 rounded border border-slate-700 bg-slate-950 px-2 py-1" /></label>
       <label className="text-xs">USD <input aria-label="USD satış fiyatı" value={usdValue} onChange={(e) => setUsdValue(e.target.value)} inputMode="decimal" className="ml-1 w-24 rounded border border-slate-700 bg-slate-950 px-2 py-1" /></label>
       <button disabled={busy} onClick={() => void savePrice()} className="rounded bg-slate-700 px-2 py-1 disabled:opacity-50">Fiyatı kaydet</button>
+      <button disabled={busy} onClick={() => void setActive(store.automationActive, true)} className="rounded bg-slate-700 px-2 py-1 disabled:opacity-50">Paket ayarlarını kaydet</button>
       <button disabled={busy} onClick={() => void setActive(!store.automationActive)} className="rounded bg-pink-700 px-2 py-1 disabled:opacity-50">
         {store.automationActive ? "Otomasyonu durdur" : "Ödeme onayla ve başlat"}
       </button>
@@ -80,7 +141,11 @@ export function AutomationSection() {
   const prices = priceData?.prices ?? [];
   return <section className="mb-8 rounded-xl border border-slate-800 bg-slate-900/40 p-4">
     <h2 className="mb-1 text-lg font-bold">Ürün üretimi ve paketler</h2>
-    <p className="mb-4 text-sm text-slate-400">Önce satış fiyatını gir; ödeme onayından sonra mağaza otomatik üretime alınır.</p>
+    <p className="mb-4 text-sm text-slate-400">Paket mağaza başınadır ve 30 gün sürer. Önce kategori satış fiyatını gir; ödemeyi doğruladıktan sonra paketi ve isteğe bağlı 10 görseli etkinleştir.</p>
+    <div className="mb-5 grid gap-2 sm:grid-cols-3">
+      {ETSY_PLAN_LIST.map((plan) => <div key={plan.id} className="rounded-lg border border-orange-400/20 bg-orange-400/5 p-3 text-sm"><strong>{plan.name}</strong><p className="text-orange-300">${plan.priceUsd.toFixed(2)}/ay</p><p className="text-xs text-slate-400">{plan.productLimit} ürün · {plan.intervalHours} saatte bir · 5 görsel</p></div>)}
+    </div>
+    <CatalogPriceForm prices={prices} refresh={() => void refreshPrices()} />
     {error && <p className="text-red-400">Mağazalar alınamadı.</p>}
     <div className="space-y-3">
       {(storeData && priceData ? storeData.stores : []).map((store) => <StoreAutomationRow key={store.id} store={store}

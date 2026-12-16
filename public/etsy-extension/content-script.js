@@ -284,6 +284,11 @@ async function uploadImages(urls) {
     console.log("[EtsyFlow] URL Upload triggered. files=", files.map((f) => f.name));
     return true;
 }
+function listingImageUrls(data) {
+    if (Array.isArray(data?.image_urls) && data.image_urls.length)
+        return data.image_urls.filter(Boolean);
+    return [data?.image_1_url, data?.image_2_url, data?.image_3_url].filter(Boolean);
+}
 /* ============================================
    RADIO/WIZARD HELPERS (Eski UI için)
 ============================================ */
@@ -587,7 +592,7 @@ async function fillFinalListingForm(data) {
             }
         }
         else {
-            const imageUrls = [data?.image_1_url, data?.image_2_url, data?.image_3_url].filter(Boolean);
+            const imageUrls = listingImageUrls(data);
             if (imageUrls.length) {
                 console.log("[EtsyFlow] [OLD UI] Uploading images:", imageUrls);
                 const ok = await uploadImages(imageUrls);
@@ -811,7 +816,7 @@ async function fillNewUIListingForm(data) {
             }
         }
         else {
-            const imageUrls = [data?.image_1_url, data?.image_2_url, data?.image_3_url].filter(Boolean);
+            const imageUrls = listingImageUrls(data);
             if (imageUrls.length) {
                 console.log("[EtsyFlow] [NEW UI] Uploading images via URL:", imageUrls);
                 const ok = await uploadImages(imageUrls);
@@ -1110,7 +1115,7 @@ async function fillThirdUIListingForm(data) {
             }
         }
         else {
-            const imageUrls = [data?.image_1_url, data?.image_2_url, data?.image_3_url].filter(Boolean);
+            const imageUrls = listingImageUrls(data);
             if (imageUrls.length) {
                 console.log("[EtsyFlow] [THIRD UI] Uploading images via URL:", imageUrls);
                 const ok = await uploadImages(imageUrls);

@@ -1,22 +1,27 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { requireAdmin } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-
-const schema = z.object({
-  paymentStatus: z.enum(["paid", "pending"]),
-  plan: z.string().trim().min(1).max(40),
-  planExpiresAt: z.string().datetime().nullable().optional(),
-  automationActive: z.boolean(),
-});
+import { etsyPlan } from "@/lib/etsy/plans";
+import { EtsyStorePlanSchema } from "@/lib/schemas/etsy-plan";
 
 export const PATCH = requireAdmin(async (req, ctx) => {
-  const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 });
+  const parsed = EtsyStorePlanSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "validation", issues: parsed.error.issues }, { status: 400 });
   const { id } = await ctx.params;
   try {
     const current = await prisma.etsyStore.findUnique({ where: { id } });
     if (!current) return NextResponse.json({ error: "Mağaza bulunamadı" }, { status: 404 });
+    const plan = etsyPlan(parsed.data.plan);
+    if (!plan) return NextResponse.json({ error: "Geçersiz Etsy paketi" }, { status: 400 });
+    const now = new Date();
+    const newPeriod = parsed.data.paymentStatus === "paid" &&
+      (current.paymentStatus !== "paid" || !current.planPeriodStart || !current.planExpiresAt || current.planExpiresAt <= now);
+    const expiresAt = parsed.data.paymentStatus !== "paid" ? null
+      : parsed.data.planExpiresAt !== undefined ? (parsed.data.planExpiresAt ? new Date(parsed.data.planExpiresAt) : null)
+      : newPeriod ? new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000) : current.planExpiresAt;
+    if (parsed.data.paymentStatus === "paid" && (!expiresAt || expiresAt <= now)) {
+      return NextResponse.json({ error: "Geçerli 30 günlük paket bitiş tarihi gerekli" }, { status: 400 });
+    }
     if (parsed.data.paymentStatus === "paid" && parsed.data.automationActive) {
       if (current.category === "Digital") return NextResponse.json({ error: "Dijital ürün üretimi henüz hazır değil" }, { status: 409 });
       const pricing = await prisma.etsyCatalogPrice.findUnique({ where: { category_subCategory: { category: current.category, subCategory: current.subCategory } } });
@@ -30,11 +35,14 @@ export const PATCH = requireAdmin(async (req, ctx) => {
       data: {
         paymentStatus: parsed.data.paymentStatus,
         plan: parsed.data.plan,
-        planExpiresAt: parsed.data.planExpiresAt === undefined ? undefined : parsed.data.planExpiresAt ? new Date(parsed.data.planExpiresAt) : null,
+        extraImages: parsed.data.extraImages,
+        planPeriodStart: parsed.data.paymentStatus === "paid" ? (newPeriod ? now : current.planPeriodStart) : null,
+        planExpiresAt: expiresAt,
+        intervalHours: plan.intervalHours,
         automationActive: parsed.data.paymentStatus === "paid" && parsed.data.automationActive,
         nextRunAt: parsed.data.paymentStatus === "paid" && parsed.data.automationActive ? new Date() : null,
       },
-      select: { id: true, paymentStatus: true, plan: true, automationActive: true, nextRunAt: true },
+      select: { id: true, paymentStatus: true, plan: true, extraImages: true, planExpiresAt: true, automationActive: true, nextRunAt: true },
     });
     return NextResponse.json({ store });
   } catch (err) {

@@ -3,6 +3,9 @@ import { createJob, findJobByClientRef, getJob, isSharkApiConfigured } from "@/l
 import { parseEtsyCopy, sniffImageMime } from "@/lib/etsy/photo-core";
 import { saveEtsyImage } from "@/lib/etsy/media";
 import { fallbackEtsyConcept } from "@/lib/etsy/fallback-copy";
+import { etsyImageCount } from "@/lib/etsy/plans";
+import { etsyQuota } from "@/lib/etsy/quota";
+import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
 
 type Idea = { subject: string; details: string };
 type Copy = { title: string; description: string; tags: string[] };
@@ -62,20 +65,20 @@ export interface EtsyDraftInput {
   runId: string;
   previousTitles?: string[];
   referenceImage?: string | null;
+  imageCount?: 5 | 10;
 }
 
 export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title: string; description: string; tags: string[]; images: string[] }> {
   if (input.category === "Digital") throw new Error("Dijital ürün üretimi henüz desteklenmiyor");
   const isBrooch = input.category === "Punch Needle" && input.subCategory === "Broş";
-  const shape = isBrooch
-    ? "a cohesive 4-piece set of FLAT 2D punch needle embroidered brooches, made from dense yarn loops; four distinct motifs, never stuffed toys"
-    : `a physically producible handmade ${input.category} ${input.subCategory} product`;
+  const profile = etsyProductPrompt(input.category, input.subCategory);
+  const shape = `${profile.subject}; ${profile.detail}`;
   let idea: Idea;
   let validated: Copy;
   try {
     idea = await openaiJson<Idea>(`Invent one original Etsy product concept for ${shape}. Avoid these previous products: ${input.previousTitles?.join("; ") || "none"}. Return JSON: {"subject":"short product name","details":"specific visual description with materials, shapes and colors"}.`);
     if (!idea.subject?.trim() || !idea.details?.trim()) throw new Error("Ürün fikri eksik");
-    const copy = await openaiJson<Copy>(`Create Etsy SEO copy for ${shape}: ${idea.subject}. Details: ${idea.details}. Return JSON with title (max 140 characters), description (plain text), and exactly 13 distinct lowercase tags (each max 20 characters). Do not claim materials or features absent from the description.`);
+    const copy = await openaiJson<Copy>(`Create Etsy SEO copy for ${shape}: ${idea.subject}. Details: ${idea.details}. Include relevant search terms naturally, such as ${profile.seo}. Return JSON with title (max 140 characters), description (plain text), and exactly 13 distinct lowercase tags (each max 20 characters). Do not claim materials or features absent from the description.`);
     validated = parseEtsyCopy(JSON.stringify(copy));
   } catch (error) {
     console.warn("[etsy/produce] AI metin servisi kullanılamıyor, katalog metni seçildi:", error instanceof Error ? error.message : String(error));
@@ -89,11 +92,27 @@ export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title:
     : undefined);
   const first = await sharkImage(mainPrompt, reference, `etsy:${input.runId}:main`);
   const mainImage = await permanentImage(first);
-  const scenes = ["on a clean neutral studio backdrop", "in a warm artisan lifestyle setting"];
-  const additional = await Promise.all(scenes.map(async (scene, index) => {
-    const image = await sharkImage(`Edit this image. Keep the product completely unchanged. Only change the background and scene to ${scene}.`, mainImage, `etsy:${input.runId}:scene:${index}`);
-    return permanentImage(image);
-  }));
+  const scenes = [
+    "on a clean neutral studio backdrop",
+    "in a warm artisan lifestyle setting",
+    "on a natural wood tabletop in soft daylight",
+    "in tasteful gift packaging with the product fully visible",
+    "in a close-up that shows the material texture",
+    "being used naturally in a real home setting",
+    "against a soft contrasting color background",
+    "beside a simple scale reference without changing the product",
+    "in a seasonal yet minimal lifestyle setting",
+  ];
+  const selected = scenes.slice(0, (input.imageCount ?? 5) - 1);
+  const additional: string[] = [];
+  for (let i = 0; i < selected.length; i += 2) {
+    const pair = await Promise.all(selected.slice(i, i + 2).map(async (scene, offset) => {
+      const index = i + offset;
+      const image = await sharkImage(`Edit this image. Keep the product completely unchanged. Only change the background and scene to ${scene}.`, mainImage, `etsy:${input.runId}:scene:${index}`);
+      return permanentImage(image);
+    }));
+    additional.push(...pair);
+  }
   const images = [mainImage, ...additional];
   return { ...validated, images };
 }
@@ -102,19 +121,25 @@ export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title:
 export async function produceEtsyProduct(storeId: string, runId: string): Promise<string> {
   const store = await prisma.etsyStore.findUnique({ where: { id: storeId } });
   if (!store || store.status !== "active" || store.paymentStatus !== "paid" ||
-      (store.planExpiresAt && store.planExpiresAt < new Date())) {
+      (store.planExpiresAt && store.planExpiresAt <= new Date())) {
     throw new Error("Aktif, ödenmiş Etsy mağazası bulunamadı");
   }
   const pricing = await prisma.etsyCatalogPrice.findUnique({ where: { category_subCategory: { category: store.category, subCategory: store.subCategory } } });
   const price = store.currency === "TRY" ? pricing?.priceTry : pricing?.priceUsd;
-  if (!price || price <= 0) throw new Error("Kategori satış fiyatı tanımlı değil");
+  if (!pricing?.active || !price || price <= 0) throw new Error("Kategori satış fiyatı tanımlı değil");
+  const quota = await etsyQuota(store);
+  if (quota.remaining === 0) throw new Error("Etsy paketinin bu dönemdeki ürün hakkı doldu");
   const previous = await prisma.etsyProduct.findMany({
     where: { storeId }, orderBy: { createdAt: "desc" }, take: 40, select: { title: true },
   });
   const { title, description, tags, images } = await generateEtsyDraft({
     category: store.category, subCategory: store.subCategory, runId,
     previousTitles: previous.map((p) => p.title), referenceImage: store.referenceImage,
+    imageCount: etsyImageCount(store.extraImages),
   });
+  if ((await etsyQuota(store)).remaining === 0) {
+    throw new Error("Etsy paketinin ürün hakkı üretim sırasında doldu; görseller kontrol için saklandı");
+  }
   const product = await prisma.etsyProduct.create({
     data: {
       userId: store.userId,

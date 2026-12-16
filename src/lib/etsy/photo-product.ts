@@ -3,10 +3,10 @@
 //  1. createPhotoProduct: fotoğraf VPS Etsy medya hacmine (herkese açık URL)
 //     yüklenir, kayıt açılır, worker işi kuyruğa girer.
 //  2. advancePhotoProduct (worker, ~1 dk arayla): önce AI metin (Claude, fotoğrafa
-//     bakarak başlık + açıklama + 13 etiket), sonra 3 ortam görseli (SharkAPI).
+//     bakarak başlık + açıklama + 13 etiket), sonra pakete göre 4/9 ortam görseli.
 //  3. Hepsi hazır olunca görseller depoya kopyalanır (SharkAPI adresi kalıcı değil),
 //     ürün ana PostgreSQL EtsyProduct tablosuna uploadStatus=waiting yazılır → Etsy eklentisi
-//     4 fotoğrafla (orijinal + 3 ortam) yükler. Fiyat kullanıcının girdiği fiyattır.
+//     5/10 fotoğrafla (orijinal + ortamlar) yükler. Fiyat kullanıcının girdiği fiyattır.
 //
 // Yedek yok: AI metin ya da görsel üretilemezse ürün sıraya GİRMEZ, "failed" olur ve
 // kullanıcı panelden tekrar dener.
@@ -15,6 +15,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { saveEtsyImage } from "@/lib/etsy/media";
+import { etsyImageCount } from "@/lib/etsy/plans";
+import { etsyQuota } from "@/lib/etsy/quota";
 import { createJob, getJob, isFinalStatus, isSharkApiConfigured, SharkApiError } from "@/lib/sharkapi";
 import {
   MAX_COPY_ATTEMPTS,
@@ -90,7 +92,7 @@ export async function createPhotoProduct(input: NewPhotoProduct): Promise<Create
 
   const store = await prisma.etsyStore.findFirst({
     where: { id: input.storeId, userId: input.userId },
-    select: { id: true, currency: true, status: true, paymentStatus: true, automationActive: true, planExpiresAt: true },
+    select: { id: true, currency: true, status: true, paymentStatus: true, automationActive: true, planExpiresAt: true, plan: true, planPeriodStart: true, extraImages: true },
   });
   if (!store) {
     return { ok: false, error: "Mağaza bulunamadı", status: 404 };
@@ -99,6 +101,8 @@ export async function createPhotoProduct(input: NewPhotoProduct): Promise<Create
       (store.planExpiresAt && store.planExpiresAt <= new Date())) {
     return { ok: false, error: "Fotoğraftan ürün üretmek için aktif Etsy paketi ve açık otomasyon gerekli", status: 403 };
   }
+  const quota = await etsyQuota(store);
+  if (quota.remaining === 0) return { ok: false, error: "Etsy paketinin bu dönemdeki ürün hakkı doldu", status: 429 };
 
   const folder = `lean/${input.etsyProfileId}/${randomBytes(12).toString("hex")}`;
   const originalUrl = await uploadToStorage(`${folder}/original.${extOf(mime)}`, input.photo, mime);
@@ -112,7 +116,7 @@ export async function createPhotoProduct(input: NewPhotoProduct): Promise<Create
       price: input.price,
       currency: store.currency,
       originalUrl,
-      sceneJobs: initialScenes() as unknown as object,
+      sceneJobs: initialScenes(etsyImageCount(store.extraImages) - 1) as unknown as object,
     },
   });
   return { ok: true, id: row.id };
@@ -289,6 +293,9 @@ export async function advancePhotoProduct(id: string): Promise<AdvanceResult> {
 export async function resetPhotoProduct(id: string, userId: string): Promise<boolean> {
   const row = await prisma.etsyPhotoProduct.findFirst({ where: { id, userId, status: "failed" } });
   if (!row) return false;
+  const store = await prisma.etsyStore.findFirst({ where: { id: row.etsyStoreId, userId } });
+  if (!store || store.paymentStatus !== "paid" || store.status !== "active" || !store.automationActive ||
+      (store.planExpiresAt && store.planExpiresAt <= new Date()) || (await etsyQuota(store)).remaining === 0) return false;
   const scenesDone = readScenes(row.sceneJobs).every((j) => j.status === "done" && j.imageUrl);
   const res = await prisma.etsyPhotoProduct.updateMany({
     where: { id, userId, status: "failed" },
@@ -296,7 +303,7 @@ export async function resetPhotoProduct(id: string, userId: string): Promise<boo
       status: "processing",
       error: null,
       copyAttempts: 0,
-      ...(scenesDone ? {} : { sceneJobs: initialScenes() as unknown as object }),
+      ...(scenesDone ? {} : { sceneJobs: initialScenes(readScenes(row.sceneJobs).length) as unknown as object }),
       startedAt: new Date(),
     },
   });

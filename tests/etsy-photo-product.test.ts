@@ -94,9 +94,9 @@ describe("prompts", () => {
   });
 
   it("scene prompts keep the product identical and differ by setting", () => {
-    const prompts = [0, 1, 2].map((i) => buildScenePrompt(i, "Knit beanie"));
+    const prompts = Array.from({ length: 9 }, (_, i) => buildScenePrompt(i, "Knit beanie"));
     for (const p of prompts) expect(p).toMatch(/IDENTICAL/);
-    expect(new Set(prompts).size).toBe(3);
+    expect(new Set(prompts).size).toBe(9);
   });
 });
 
@@ -107,13 +107,20 @@ describe("scene jobs", () => {
     scene, jobId: `j${scene}`, status: "done", imageUrl: `https://img/${scene}.png`, attempts: 1, error: null,
   });
 
-  it("needs all three scenes before the product is ready", () => {
-    const jobs = [done(0), done(1), { ...done(2), status: "processing" as const, imageUrl: null }];
+  it("needs all four standard scenes before the product is ready", () => {
+    const jobs = [done(0), done(1), done(2), { ...done(3), status: "processing" as const, imageUrl: null }];
     expect(summarizeScenes(jobs, started, now)).toEqual({ state: "pending" });
-    expect(summarizeScenes([done(0), done(1), done(2)], started, now)).toEqual({
+    expect(summarizeScenes([done(0), done(1), done(2), done(3)], started, now)).toEqual({
       state: "ready",
-      urls: ["https://img/0.png", "https://img/1.png", "https://img/2.png"],
+      urls: ["https://img/0.png", "https://img/1.png", "https://img/2.png", "https://img/3.png"],
     });
+  });
+
+  it("keeps the nine-scene add-on when resuming a stored job", () => {
+    const jobs = initialScenes(9);
+    expect(readScenes(jobs)).toHaveLength(9);
+    expect(summarizeScenes(jobs.slice(0, 8).map((job) => done(job.scene)).concat(jobs[8]), started, now).state).toBe("pending");
+    expect(summarizeScenes(jobs.map((job) => done(job.scene)), started, now).state).toBe("ready");
   });
 
   it("retries a failed scene once, then gives up", () => {

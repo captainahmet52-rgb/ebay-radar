@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { rateLimitAsync } from "@/lib/rate-limit";
 import { etsyProductionQueue } from "@/lib/queues";
+import { etsyQuota } from "@/lib/etsy/quota";
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
@@ -17,6 +18,8 @@ export async function POST(_req: Request, ctx: RouteCtx) {
     return NextResponse.json({ error: "Aktif paket gerekli" }, { status: 403 });
   }
   if (!store.automationActive) return NextResponse.json({ error: "Önce mağaza otomasyonunu başlat" }, { status: 409 });
+  const quota = await etsyQuota(store);
+  if (quota.remaining === 0) return NextResponse.json({ error: "Bu ayki Etsy ürün hakkı doldu" }, { status: 429 });
   const limit = await rateLimitAsync(`etsy-produce:${id}`, 1, 60 * 60 * 1000);
   if (!limit.allowed) return NextResponse.json({ error: "Bir saat sonra tekrar deneyebilirsin" }, { status: 429 });
   try {

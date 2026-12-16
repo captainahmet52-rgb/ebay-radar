@@ -2,8 +2,8 @@
 //
 //  - Etsy metin kuralları: başlık ≤140, tam 13 etiket, etiket ≤20 karakter ve yalnız
 //    harf/rakam/boşluk/-/'; açıklama düz metin.
-//  - 3 ortam görseli (SharkAPI): ürün BİREBİR aynı kalır, yalnız ortam değişir.
-//  - Görsel işlerinin durum makinesi (eBay listing-media ile aynı mantık, 3 sahne).
+//  - Pakete göre 4 veya 9 ortam görseli (SharkAPI): ürün aynı kalır.
+//  - Görsel işlerinin durum makinesi; orijinal fotoğrafla toplam 5 veya 10 görsel.
 
 import { RISKY_CLAIMS, extractJson } from "@/lib/shopify/product-copy";
 import type { SharkJobStatus } from "@/lib/sharkapi";
@@ -17,10 +17,10 @@ export const NOTE_MAX = 300;
 /** Kullanıcı fotoğrafı: Claude görsel sınırı 5 MB. */
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const PHOTO_MIN_BYTES = 5 * 1024;
-/** Kullanıcı başına günde en fazla (her ürün AI + 3 görsel ücreti harcar). */
+/** Kullanıcı başına günlük güvenlik limiti; paket dönemi limiti ayrıca uygulanır. */
 export const DAILY_PHOTO_PRODUCT_LIMIT = 30;
 
-export const SCENE_COUNT = 3;
+export const SCENE_COUNT = 4;
 export const MAX_SCENE_ATTEMPTS = 2;
 export const SCENE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 export const MAX_COPY_ATTEMPTS = 3;
@@ -130,6 +130,12 @@ const SCENES = [
   "a warm, styled home interior that suits this product (for example on a wooden table, shelf or sofa), soft natural window light",
   "a natural lifestyle moment where the product is being used, worn or displayed the way a real customer would, realistic and inviting",
   "a bright, minimal tabletop scene with a few tasteful props that match the product (gift-ready feel), soft shadows, clean background",
+  "a neutral studio close-up that clearly shows the product's real material and texture",
+  "a simple gift presentation with the product unobstructed and accurately sized",
+  "a bright shelf or desk scene with natural daylight and minimal props",
+  "a complementary color backdrop with the actual product shape kept unchanged",
+  "a realistic in-use setting that shows the item's practical scale",
+  "a seasonal lifestyle background without changing any product detail",
 ] as const;
 
 export function buildScenePrompt(scene: number, title: string): string {
@@ -152,8 +158,9 @@ export interface SceneJob {
   error: string | null;
 }
 
-export function initialScenes(): SceneJob[] {
-  return Array.from({ length: SCENE_COUNT }, (_, scene) => ({
+export function initialScenes(count = SCENE_COUNT): SceneJob[] {
+  if (count < 3 || count > SCENES.length) throw new Error("Geçersiz Etsy görsel sayısı");
+  return Array.from({ length: count }, (_, scene) => ({
     scene,
     jobId: null,
     status: "new" as const,
@@ -168,7 +175,8 @@ const STATUSES = new Set(["new", "queued", "processing", "done", "failed", "expi
 /** DB'deki JSON'u güvenle okur; eksik sahneler sıfırdan başlar. */
 export function readScenes(raw: unknown): SceneJob[] {
   const list = Array.isArray(raw) ? raw : [];
-  return initialScenes().map((fresh) => {
+  const count = list.length >= 3 && list.length <= SCENES.length ? list.length : SCENE_COUNT;
+  return initialScenes(count).map((fresh) => {
     const r = list.find((x) => x && typeof x === "object" && (x as { scene?: unknown }).scene === fresh.scene) as
       | Record<string, unknown>
       | undefined;
@@ -194,7 +202,7 @@ export type ScenesResult =
   | { state: "pending" }
   | { state: "failed"; reason: string };
 
-/** Ürüne 4 fotoğraf gerekir: 3 sahnenin HEPSİ bitmeli; biri hakkını tüketirse ya da süre dolarsa failed. */
+/** Seçilen paketteki sahnelerin hepsi bitmeden ürün yükleme kuyruğuna girmez. */
 export function summarizeScenes(jobs: SceneJob[], startedAt: Date, now: Date): ScenesResult {
   if (jobs.every((j) => j.status === "done" && j.imageUrl)) {
     return { state: "ready", urls: jobs.map((j) => j.imageUrl as string) };

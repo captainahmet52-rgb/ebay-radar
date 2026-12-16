@@ -7,7 +7,7 @@ export const GET = requireAdmin(async () => {
     orderBy: { createdAt: "desc" }, take: 100,
     select: {
       id: true, name: true, category: true, subCategory: true, currency: true,
-      status: true, paymentStatus: true, plan: true, planExpiresAt: true,
+      status: true, paymentStatus: true, plan: true, extraImages: true, planExpiresAt: true,
       automationActive: true, nextRunAt: true, lastRunAt: true,
       user: { select: { email: true } },
     },

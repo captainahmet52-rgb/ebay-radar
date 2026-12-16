@@ -1496,7 +1496,9 @@ model EtsyStore {
   status           String        @default("active")
   clientId         String        @unique
   paymentStatus    String        @default("pending")
-  plan             String        @default("starter")
+  plan             String        @default("atolye")
+  extraImages      Boolean       @default(false)
+  planPeriodStart  DateTime?
   planExpiresAt    DateTime?
   referenceImage   String?
   automationActive Boolean       @default(false)

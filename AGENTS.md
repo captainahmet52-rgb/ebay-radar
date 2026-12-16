@@ -279,3 +279,13 @@ anahtarıyla bağlanır. Eski EtsyFlow verileri otomatik taşınmaz. İlk port e
 üretim hattı fiziksel ürünlerdir; dijital ürün üretimi ayrıca uygulanacaktır.
 Metin servisi kota/ağ hatası verirse fiziksel katalog için doğrulanmış yerel
 başlık/açıklama/13 etiket şablonu kullanılır; görseller yine SharkAPI'den gelir.
+
+Etsy paket kararı (2026-12-16): Mağaza başına 30 günlük Atölye 49,90 USD
+(60 ürün, 12 saat), Vitrin 69,90 USD (120 ürün, 6 saat), Zirve 99,90 USD
+(180 ürün, 4 saat). Ürün hakkı otomatik, elle ve fotoğraftan üretimin toplamıdır.
+Her ürün taslağında 5 görsel; admin tarafından ödeme onayıyla açılan ek 20 USD/30 gün
+seçeneğinde 10 görsel bulunur. Ana üretim hattı için mevcut her fiziksel katalog
+ürününün ayrı promptu vardır; yeni kategori/ürün eklenince promptu ve admin satış
+fiyatı da eklenir. Pinterest ana Etsy sisteminde henüz yoktur ve paketlere dahil
+gösterilmez. Etsy'de gerçek ürün fotoğrafı ve bireysel satıcı katkısı gereği,
+tamamen bot tarafından üretilmiş fiziksel ilanı uyumlu olarak pazarlama.

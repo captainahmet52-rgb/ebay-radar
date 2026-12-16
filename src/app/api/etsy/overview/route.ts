@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { etsyOrderView, etsyProductView, etsyStoreView } from "@/lib/etsy/serialize";
 import type { EtsyOverview } from "@/types/etsyflow";
+import { etsyQuota } from "@/lib/etsy/quota";
 
 /** The Etsy panel reads exclusively from the application's PostgreSQL database. */
 export async function GET() {
@@ -26,7 +27,7 @@ export async function GET() {
 
     const overview: EtsyOverview = {
       linked: true,
-      stores: stores.map(etsyStoreView),
+      stores: await Promise.all(stores.map(async (store) => ({ ...etsyStoreView(store), quota: await etsyQuota(store) }))),
       products: products.map(etsyProductView),
       orders: orders.map(etsyOrderView),
     };

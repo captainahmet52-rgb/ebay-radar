@@ -14,6 +14,7 @@ interface PhotoItem {
   originalUrl: string;
   sceneUrls: string[];
   scenesDone: number;
+  scenesTotal: number;
   status: "processing" | "queued" | "failed";
   title: string | null;
   tags: string[];
@@ -28,7 +29,7 @@ function statusLine(item: PhotoItem): { text: string; cls: string } {
   if (item.status === "queued") return { text: "Etsy yükleme sırasında", cls: "text-green-400" };
   if (item.status === "failed") return { text: "Olmadı", cls: "text-red-400" };
   if (!item.title) return { text: "AI başlık ve etiketleri yazıyor…", cls: "text-blue-400" };
-  return { text: `Ortam görselleri hazırlanıyor (${item.scenesDone}/3)…`, cls: "text-blue-400" };
+  return { text: `Ortam görselleri hazırlanıyor (${item.scenesDone}/${item.scenesTotal})…`, cls: "text-blue-400" };
 }
 
 export default function PhotoProductPage() {
@@ -93,7 +94,8 @@ export default function PhotoProductPage() {
         setMsg({ ok: false, text: data.error ?? "Olmadı, tekrar dene." });
         return;
       }
-      setMsg({ ok: true, text: "Tamam! AI başlığı yazıp 3 ortam görseli hazırlıyor. Bitince ürün kendiliğinden Etsy sırasına girer." });
+      const imageCount = stores.find((item) => item.id === store)?.extra_images ? 10 : 5;
+      setMsg({ ok: true, text: `Tamam! AI başlık ve etiketleri yazıp ${imageCount - 1} ortam görseli hazırlıyor. Gerçek fotoğrafınla birlikte ${imageCount} görsel olacak.` });
       setFile(null);
       setPreview(null);
       setNote("");
@@ -124,7 +126,7 @@ export default function PhotoProductPage() {
           <>
             <PageHeader
               title="Fotoğraftan Ürün"
-              subtitle="Kendi ürününün tek fotoğrafını yükle. AI başlık, açıklama ve 13 etiket yazar; ürünü birebir aynı tutup 3 farklı ortamda gösteren görseller üretir. Etsy'ye 4 fotoğrafla yüklenir."
+              subtitle={`Kendi ürününün gerçek fotoğrafını yükle. AI başlık, açıklama ve 13 etiket hazırlar. Seçilen pakete göre fotoğrafınla birlikte ${stores.find((store) => store.id === (storeId || stores[0]?.id))?.extra_images ? 10 : 5} görsellik ürün taslağı oluşur.`}
             />
 
             {!configured && (

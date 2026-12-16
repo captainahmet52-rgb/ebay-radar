@@ -82,8 +82,8 @@ export const ETSY_CATALOG: readonly EtsyCatalogCategory[] = [
 
 export const ETSY_CURRENCIES = ["USD", "TRY"] as const;
 
-/** Varsayılan üretim aralığı (saat) — eski EtsyFlow starter planıyla aynı. */
-export const DEFAULT_INTERVAL_HOURS = 8;
+/** Yeni mağazanın Atölye paketindeki üretim aralığı (saat). */
+export const DEFAULT_INTERVAL_HOURS = 12;
 
 export function findCatalogCategory(name: string): EtsyCatalogCategory | undefined {
   return ETSY_CATALOG.find((c) => c.name === name);

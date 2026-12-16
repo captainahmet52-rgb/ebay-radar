@@ -2,6 +2,7 @@ import { Job, Worker, type ConnectionOptions } from "bullmq";
 import { prisma } from "@/lib/prisma";
 import { etsyProductionQueue, type EtsyProductionJobData } from "@/lib/queues";
 import { produceEtsyProduct } from "@/lib/etsy/produce-product";
+import { etsyQuota } from "@/lib/etsy/quota";
 
 async function processJob(job: Job<EtsyProductionJobData>): Promise<void> {
   if (job.name === "dispatch") {
@@ -12,9 +13,14 @@ async function processJob(job: Job<EtsyProductionJobData>): Promise<void> {
         OR: [{ planExpiresAt: null }, { planExpiresAt: { gt: now } }],
         nextRunAt: { lte: now },
       },
-      select: { id: true, nextRunAt: true, intervalHours: true }, take: 100,
+      select: { id: true, nextRunAt: true, intervalHours: true, plan: true, planPeriodStart: true }, take: 100,
     });
     for (const store of stores) {
+      const quota = await etsyQuota(store);
+      if (quota.remaining === 0) {
+        await prisma.etsyStore.updateMany({ where: { id: store.id, nextRunAt: store.nextRunAt }, data: { nextRunAt: null } });
+        continue;
+      }
       const claimed = await prisma.etsyStore.updateMany({
         where: { id: store.id, nextRunAt: store.nextRunAt, automationActive: true, paymentStatus: "paid" },
         data: { nextRunAt: new Date(Date.now() + Math.max(1, store.intervalHours) * 3_600_000) },
@@ -30,7 +36,7 @@ async function processJob(job: Job<EtsyProductionJobData>): Promise<void> {
 }
 
 export function createEtsyProductionWorker(connection: ConnectionOptions): Worker {
-  const worker = new Worker<EtsyProductionJobData>("etsy-production", processJob, { connection, concurrency: 2 });
+  const worker = new Worker<EtsyProductionJobData>("etsy-production", processJob, { connection, concurrency: 1 });
   worker.on("failed", (job, err) => console.error(`[etsy-production] ${job?.id}: ${err.message}`));
   worker.on("error", (err) => console.error("[etsy-production] worker error:", err));
   return worker;

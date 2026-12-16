@@ -15,6 +15,9 @@ export interface EtsyStore {
   client_id: string | null;
   payment_status?: string;
   plan?: string;
+  extra_images?: boolean;
+  plan_expires_at?: string | null;
+  quota?: { used: number; limit: number; remaining: number };
   automation_active?: boolean;
   created_at: string;
   updated_at: string;

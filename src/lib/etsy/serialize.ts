@@ -14,6 +14,8 @@ export function etsyStoreView(store: EtsyStore): EtsyStoreView {
     client_id: store.clientId,
     payment_status: store.paymentStatus,
     plan: store.plan,
+    extra_images: store.extraImages,
+    plan_expires_at: store.planExpiresAt?.toISOString() ?? null,
     automation_active: store.automationActive,
     created_at: store.createdAt.toISOString(),
     updated_at: store.updatedAt.toISOString(),

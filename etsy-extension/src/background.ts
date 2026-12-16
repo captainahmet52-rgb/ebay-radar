@@ -193,6 +193,7 @@ async function markProductStatus(productId, status, listingId) {
 }
 async function toListingData(product) {
   const images = product.images || [];
+  if (![5, 10].includes(images.length)) throw new Error('Ürün görsel sayısı 5 veya 10 olmalı.');
   const tags = Array.isArray(product.tags)
     ? product.tags.join(', ')
     : (product.tags || '');
@@ -210,6 +211,7 @@ async function toListingData(product) {
     tags,
     category: product.category || '',
     sub_category: product.sub_category || '',
+    image_urls: images,
     image_1_url: images[0] || null,
     image_2_url: images[1] || null,
     image_3_url: images[2] || null,

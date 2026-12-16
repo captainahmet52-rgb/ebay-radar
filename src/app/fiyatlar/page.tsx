@@ -8,12 +8,13 @@ import { AMAZON_PLAN_LIST, AMAZON_PRO_PLUS_PLANS, PLAN_LIST, PRO_PLUS_PLANS, TRI
 import { amazonPlanFeatures, ebayPlanFeatures, type PlanLimits } from "@/lib/plan-features";
 import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 import { LEGAL } from "@/lib/site";
+import { ETSY_PLAN_LIST, ETSY_EXTRA_IMAGES_USD } from "@/lib/etsy/plans";
 
 export const metadata: Metadata = buildPageMetadata({
   path: "/fiyatlar",
   title: "Fiyatlar — Lean Automation",
   description:
-    "Lean Automation eBay ve Amazon paketleri: aylık USD fiyatlar, ürün ve günlük yükleme limitleri. 7 gün ücretsiz dene, istediğin zaman iptal et.",
+    "Lean Automation eBay, Amazon ve Etsy paketleri: mağaza başına USD fiyatlar, ürün limitleri ve Etsy 5/10 görsel seçenekleri.",
 });
 
 interface PublicPlan extends PlanLimits {
@@ -178,6 +179,19 @@ export default function PricingPublicPage() {
           <ProPlusRow title="AmazonBot Pro+" plans={AMAZON_PRO_PLUS_PLANS} />
         </section>
 
+        <section aria-labelledby="etsy-paketleri" className="space-y-5">
+          <div><h2 id="etsy-paketleri" className="text-2xl font-bold">Etsy paketleri</h2><p className="mt-2 text-sm text-slate-400">Mağaza başına 30 gün. Ödeme canlı destek üzerinden doğrulanır; Etsy için ücretsiz deneme bulunmaz.</p></div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {ETSY_PLAN_LIST.map((plan) => <div key={plan.id} className="rounded-2xl border border-orange-400/25 bg-orange-400/5 p-5">
+              <h3 className="text-lg font-bold">{plan.name}</h3>
+              <p className="mt-2 text-3xl font-extrabold text-orange-300">${plan.priceUsd.toFixed(2)}<span className="ml-1 text-sm font-normal text-slate-400">/ 30 gün</span></p>
+              <p className="mt-4 text-sm text-slate-200">{plan.productLimit} ürün taslağı · {plan.intervalHours} saatte bir üretim</p>
+              <p className="mt-1 text-sm text-slate-400">SEO başlık, açıklama, 13 etiket ve ürün başına 5 görsel</p>
+            </div>)}
+          </div>
+          <p className="text-sm text-slate-300">Ürün başına 10 görsel seçeneği <strong>+${ETSY_EXTRA_IMAGES_USD.toFixed(2)} / 30 gün</strong>. Fotoğraftan ürünler aynı paket hakkını kullanır. Satın alma için {mail}.</p>
+        </section>
+
         <section
           aria-labelledby="notlar"
           className="rounded-2xl p-6 md:p-8 space-y-3 text-sm text-slate-300"
@@ -193,7 +207,7 @@ export default function PricingPublicPage() {
             <li>Fiyatlar USD ve aylıktır; istediğin zaman iptal edebilirsin. Ayrıntılar için{" "}
               <Link href="/terms#abonelik-iptal" className="text-violet-300 hover:text-white underline">Kullanım Şartları</Link>.
             </li>
-            <li>Etsy ve Shopify paketleri için bize yaz: {mail}</li>
+            <li>Shopify paketleri ve Etsy aktivasyonu için bize yaz: {mail}</li>
             <li>Sorular ve destek için: {mail}</li>
           </ul>
         </section>

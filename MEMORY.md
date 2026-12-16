@@ -2,6 +2,14 @@
 
 ## Codex Etsy — 2026-12-16
 
+### Paketler, 5/10 görsel ve katalog genişlemesi (2026-12-16, sonraki oturum)
+- Kullanıcı Atölye 49,90 USD / 60 ürün / 12 saat, Vitrin 69,90 USD / 120 ürün / 6 saat, Zirve 99,90 USD / 180 ürün / 4 saat fiyatlarını uygun buldu. Her mağaza 30 gün ücretli dönem kullanır. Paket başına ürün hakkı otomatik, elle ve fotoğraftan üretimde ortaktır. Ödeme sağlayıcısı yok; admin aktivasyonu devam eder.
+- Her katalog ürününde 5 SharkAPI görseli, adminin açtığı +20 USD / 30 gün seçeneğinde 10 görsel. Fotoğraftan ürün yolunda satıcının orijinal gerçek fotoğrafı toplam görsel sayısına dahildir; buna 4 veya 9 ortam görseli eklenir. Eklentinin üç URL sınırı kaldırıldı.
+- `src/lib/etsy/product-prompts.ts` mevcut fiziksel katalogdaki her kategori–alt kategori için ayrı üretim ve SEO yönlendirmesi tutar. Yeni kategori/ürün eklenince katalog, prompt ve admin satış fiyatı birlikte eklenmelidir. Dijital ürün üretimi hâlâ kapalıdır. Pinterest yalnız durdurulmuş eski EtsyFlow kodunda vardır; ana sistemde yoktur, paket özelliği değildir.
+- Etsy'nin 2026-10-22 politikası fiziksel ilanda gerçek, düzenlenmemiş ürün fotoğrafı ve her ilan için insan katkısı ister; tamamen bot üretimi ilanları yasaklar. Kaynak: https://www.etsy.com/seller-handbook/article/1522733284810 . Ana katalog hattının AI görselleri tek başına bu gerekliliği karşılamaz. Canlı Etsy yayını uyumluluk ve gerçek mağaza testi olmadan doğrulanmış sayılmamalı.
+- Uygulama: `src/lib/etsy/plans.ts` tek fiyat kaynağı; Prisma migration `20261217000000_etsy_packages` ek görsel ve dönem başlangıcını saklar. Admin ücretli aktivasyonda seçilen paket hızını ve 30 günlük bitişi ayarlar. Worker, elle üretim ve fotoğraftan üretim ortak kotayı kontrol eder; satıcı mağaza kartında dönem kullanımını görür. `/fiyatlar`, satıcı mağaza ve admin ekranları aynı fiyatları gösterir. Katalog ürün fiyatı admin tarafından mağaza olmadan da girilebilir; rastgele satış fiyatı atanmadı.
+- Doğrulama: Prisma şeması, uygulama ve worker TypeScript kontrolleri, Compose yapılandırması ve 47 Etsy testi geçti. Eklenti tekrar derlenip 5/10 görsel listesi ZIP'e alındı. Canlı dağıtım ve gerçek 5/10 görsel önizlemesi ayrıca doğrulanmalıdır.
+
 ### Kullanıcı kararı ve sınırlar
 - Yalnız Etsy tarafına odaklan. Ana Lean Automation uygulaması ve VPS kullanılacak; ayrı Supabase veya ayrı EtsyFlow JS servisi çalışmayacak.
 - Kodun tamamı TypeScript/Next.js/Prisma/PostgreSQL. Eski EtsyFlow kodunun gereken işlevleri ana uygulamaya kopyalanır; eski EtsyFlow verileri otomatik taşınmaz.

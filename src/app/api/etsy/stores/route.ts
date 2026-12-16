@@ -4,7 +4,8 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { etsyStoreView } from "@/lib/etsy/serialize";
-import { ETSY_CURRENCIES, DEFAULT_INTERVAL_HOURS, isValidCatalogPair } from "@/lib/etsy-catalog";
+import { ETSY_CURRENCIES, isValidCatalogPair } from "@/lib/etsy-catalog";
+import { ETSY_PLANS } from "@/lib/etsy/plans";
 
 const CreateStoreSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -32,7 +33,8 @@ export async function POST(req: Request) {
         subCategory: input.sub_category,
         currency: input.currency,
         clientId: `etsy_${randomBytes(12).toString("hex")}`,
-        intervalHours: DEFAULT_INTERVAL_HOURS,
+        plan: ETSY_PLANS.atolye.id,
+        intervalHours: ETSY_PLANS.atolye.intervalHours,
       },
     });
     return NextResponse.json({ store: etsyStoreView(store) }, { status: 201 });

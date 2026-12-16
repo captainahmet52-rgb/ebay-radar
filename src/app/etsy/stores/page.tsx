@@ -6,6 +6,7 @@ import { EtsyReady, useEtsyData, PageHeader } from "@/components/etsy/shared";
 import { ETSY_CATALOG, ETSY_CURRENCIES, findCatalogCategory } from "@/lib/etsy-catalog";
 import type { EtsyStore } from "@/types/etsyflow";
 import { ExtensionKeyCard } from "@/components/etsy/extension-key-card";
+import { ETSY_PLAN_LIST, ETSY_EXTRA_IMAGES_USD, etsyPlan } from "@/lib/etsy/plans";
 
 /** EtsyFlow'un kendi Stores.jsx'i (KODLAR/etsyflow-project) baz alındı — ödeme/Pinterest/özel ürün modalları hariç. */
 export default function EtsyStoresPage() {
@@ -64,6 +65,17 @@ export default function EtsyStoresPage() {
               <div key={step} className="rounded-xl border border-white/10 bg-[#1b1713] px-4 py-3 text-xs font-medium text-stone-300">{step}</div>
             ))}
           </div>
+          <section aria-label="Etsy paketleri" className="mb-7">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-2"><h2 className="text-lg font-bold text-white">Mağaza paketleri</h2><p className="text-xs text-stone-400">Mağaza başına · 30 gün · USD</p></div>
+            <div className="grid gap-3 md:grid-cols-3">
+              {ETSY_PLAN_LIST.map((plan) => <div key={plan.id} className="rounded-xl border border-orange-300/20 bg-[#1b1713] p-4">
+                <div className="flex items-baseline justify-between gap-2"><h3 className="font-bold text-white">{plan.name}</h3><span className="text-xl font-black text-orange-300">${plan.priceUsd.toFixed(2)}</span></div>
+                <p className="mt-2 text-sm text-stone-300">{plan.productLimit} ürün / dönem</p>
+                <p className="mt-1 text-xs text-stone-400">{plan.intervalHours} saatte bir üretim · ürün başına 5 görsel</p>
+              </div>)}
+            </div>
+            <p className="mt-3 text-xs text-stone-400">10 görsel seçeneği: +${ETSY_EXTRA_IMAGES_USD.toFixed(2)}/ay. Otomatik ve fotoğraftan üretim aynı ürün hakkından düşer. Paket ödemesi canlı destek üzerinden doğrulanıp yönetici tarafından açılır.</p>
+          </section>
 
           {message && (
             <div
@@ -287,8 +299,10 @@ function StoreCard({
       </div>
 
       <div className="text-xs text-[#a8a29e] mb-3">
-        Paket: {store.payment_status === "paid" ? `${store.plan ?? "Aktif"} · aktif` : "Aktivasyon bekliyor"}
+        Paket: {store.payment_status === "paid" ? `${etsyPlan(store.plan ?? "")?.name ?? "Aktif"} · ${store.extra_images ? "10" : "5"} görsel · aktif` : "Aktivasyon bekliyor"}
+        {store.plan_expires_at && <span className="ml-2">· Bitiş: {new Date(store.plan_expires_at).toLocaleDateString("tr-TR")}</span>}
       </div>
+      {store.payment_status === "paid" && store.quota && <p className="mb-3 text-xs text-orange-200">Bu dönem {store.quota.used}/{store.quota.limit} ürün hakkı kullanıldı · {store.quota.remaining} kaldı</p>}
 
       {store.client_id ? (
         <div className="bg-[#0c0a09] border border-[#f1641e]/20 rounded-xl p-3 mb-3">

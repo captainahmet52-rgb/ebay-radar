@@ -40,6 +40,7 @@ export async function GET() {
       scenesDone: Array.isArray(sceneJobs)
         ? sceneJobs.filter((j) => (j as { status?: string })?.status === "done").length
         : 0,
+      scenesTotal: Array.isArray(sceneJobs) ? sceneJobs.length : 0,
     })),
   });
 }
