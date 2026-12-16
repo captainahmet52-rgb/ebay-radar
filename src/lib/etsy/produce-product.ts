@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { createJob, findJobByClientRef, getJob, isSharkApiConfigured } from "@/lib/sharkapi";
 import { parseEtsyCopy, sniffImageMime } from "@/lib/etsy/photo-core";
 import { saveEtsyImage } from "@/lib/etsy/media";
+import { fallbackEtsyConcept } from "@/lib/etsy/fallback-copy";
 
 type Idea = { subject: string; details: string };
 type Copy = { title: string; description: string; tags: string[] };
@@ -69,10 +70,19 @@ export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title:
   const shape = isBrooch
     ? "a cohesive 4-piece set of FLAT 2D punch needle embroidered brooches, made from dense yarn loops; four distinct motifs, never stuffed toys"
     : `a physically producible handmade ${input.category} ${input.subCategory} product`;
-  const idea = await openaiJson<Idea>(`Invent one original Etsy product concept for ${shape}. Avoid these previous products: ${input.previousTitles?.join("; ") || "none"}. Return JSON: {"subject":"short product name","details":"specific visual description with materials, shapes and colors"}.`);
-  if (!idea.subject?.trim() || !idea.details?.trim()) throw new Error("Ürün fikri eksik");
-  const copy = await openaiJson<Copy>(`Create Etsy SEO copy for ${shape}: ${idea.subject}. Details: ${idea.details}. Return JSON with title (max 140 characters), description (plain text), and exactly 13 distinct lowercase tags (each max 20 characters). Do not claim materials or features absent from the description.`);
-  const validated = parseEtsyCopy(JSON.stringify(copy));
+  let idea: Idea;
+  let validated: Copy;
+  try {
+    idea = await openaiJson<Idea>(`Invent one original Etsy product concept for ${shape}. Avoid these previous products: ${input.previousTitles?.join("; ") || "none"}. Return JSON: {"subject":"short product name","details":"specific visual description with materials, shapes and colors"}.`);
+    if (!idea.subject?.trim() || !idea.details?.trim()) throw new Error("Ürün fikri eksik");
+    const copy = await openaiJson<Copy>(`Create Etsy SEO copy for ${shape}: ${idea.subject}. Details: ${idea.details}. Return JSON with title (max 140 characters), description (plain text), and exactly 13 distinct lowercase tags (each max 20 characters). Do not claim materials or features absent from the description.`);
+    validated = parseEtsyCopy(JSON.stringify(copy));
+  } catch (error) {
+    console.warn("[etsy/produce] AI metin servisi kullanılamıyor, katalog metni seçildi:", error instanceof Error ? error.message : String(error));
+    const fallback = fallbackEtsyConcept(input.category, input.subCategory, input.runId, input.previousTitles);
+    idea = { subject: fallback.subject, details: fallback.details };
+    validated = parseEtsyCopy(JSON.stringify(fallback.copy));
+  }
   const mainPrompt = `Professional realistic Etsy product photograph of ${shape}. Theme: ${idea.details}. Handmade textile/material details, clean composition, soft natural light, no text, no watermark.`;
   const reference = input.referenceImage || (isBrooch
     ? "https://leanautomation.pro/etsy/references/punch-brooch.jpg"

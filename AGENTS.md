@@ -277,3 +277,5 @@ fiyatı admin tarafından tanımlanır; fiyatı olmayan ürün kuyruğa girmez. 
 eklentisi sadece Lean API'ye, satıcıya verilen ve sunucuda özeti tutulan eklenti
 anahtarıyla bağlanır. Eski EtsyFlow verileri otomatik taşınmaz. İlk port edilen
 üretim hattı fiziksel ürünlerdir; dijital ürün üretimi ayrıca uygulanacaktır.
+Metin servisi kota/ağ hatası verirse fiziksel katalog için doğrulanmış yerel
+başlık/açıklama/13 etiket şablonu kullanılır; görseller yine SharkAPI'den gelir.

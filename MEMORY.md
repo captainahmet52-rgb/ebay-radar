@@ -26,6 +26,7 @@
 - `src/lib/etsy/produce-product.ts`: GPT-4o-mini metin/SEO üretimi, SharkAPI ile ana görsel ve iki sahne görseli, içerik doğrulaması, VPS'ye kayıt ve uygun mağazada Prisma ürün kaydı.
 - `worker/jobs/etsy-production.ts`, `worker/index.ts`, `worker/scheduler.ts`, `src/lib/queues.ts`: BullMQ üretim kuyruğu ve aktif/ücretli mağazaları periyodik tarama.
 - `scripts/test-etsy-product.ts` ve `npm run etsy:preview`: mağazasız Broş örneği üretir; gerçek ürün veya mağaza kaydı açmaz. Referans görsel `public/etsy/references/punch-brooch.jpg`.
+- Canlı VPS'de ilk örnek denemesi OpenAI metin çağrısında HTTP 429 ile durdu; SharkAPI çağrısına henüz geçemedi. Bunun için `src/lib/etsy/fallback-copy.ts` eklendi: fiziksel katalogdaki her kategori/alt kategori için hazır İngilizce ürün konsepti, başlık, açıklama ve 13 geçerli etiket üretir. Metin servisi hata verirse worker bu yedeği kullanır; görsel üretimi yine SharkAPI ile yapılır. Önceki başlıklar dikkate alınır; 50 tema/varyant birleşiminden tekrar etmeyen konsept seçilir. `tests/etsy-fallback-copy.test.ts` fiziksel 20 çifti, dijital reddini ve 40 ardışık Broş başlığının benzersizliğini doğruladı (22 test).
 - `docker-compose.yml`: `etsy-media-init`, `etsy_media` hacmi ve günlük medya yedek işi eklendi; ayrı EtsyFlow otomasyon servisi çıkarıldı. Hem app hem worker medya hacmine yazabilir; app yazma erişimi fotoğraftan ürün yüklemesi için gereklidir.
 
 ### Chrome eklentisi
@@ -42,7 +43,8 @@
 - Fotoğraftan ürün oluşturma yolu da aynı ücretli/aktif mağaza ve açık otomasyon koşullarını doğrular; bu koşullar yoksa görsel kaydı ve iş kuyruğu açılmaz.
 - `npx prisma validate`, uygulama ve worker `tsc --noEmit`, `docker compose config --quiet`, Next üretim derlemesi geçti.
 - Beş Etsy test dosyasında 39 test geçti; medya türü doğrulaması için 2 yeni test dahil. Eklenti TypeScript derlemesi ve ZIP üretimi geçti. Son panel ve API değişikliklerinden sonra uygulama/worker TypeScript, Prisma ve Compose kontrolleri, ayrıca Next üretim derlemesi geçti. Canlı Etsy mağazası olmadığından gerçek ilan yüklemesi yine ayrı doğrulama gerektirir.
-- Kalan canlı doğrulama: değişiklikleri commit/push/deploy et; migration ve app/worker sağlığını kontrol et; 500'lerin düzeldiğini doğrula; SharkAPI ile mağazasız örnek üret ve görsellerin HTTP 200 döndüğünü kontrol et; eski Supabase servisini veriyi silmeden durdur. Gerçek Etsy ilan yüklemesi için ileride gerçek mağaza ve oturum gerekir.
+- İlk commit `58826b1` ve fotoğraftan ürün paket kapısı düzeltmesi `89d7649` main'e gönderildi; ikisinin Coolify dağıtımı tamamlandı. App/worker yeni konteyner, migration uygulandı; `/api/healthz` 200, oturumsuz üç Etsy API'si 401 (500 değil), eklenti ZIP'i ve referans görsel 200. Yeni Etsy tablolarında 0 mağaza/ürün/fiyat var; eski veri taşınmadı. Metin yedeği henüz dağıtılmadı.
+- Kalan canlı doğrulama: metin yedeğini commit/push/deploy et; SharkAPI ile mağazasız örnek üret ve görsellerin HTTP 200 döndüğünü kontrol et; eski Supabase servisini veriyi silmeden durdur. Gerçek Etsy ilan yüklemesi için ileride gerçek mağaza ve oturum gerekir.
 
 ---
 
