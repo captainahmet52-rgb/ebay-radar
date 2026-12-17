@@ -1,9 +1,15 @@
 import { etsy3dImagePrompts } from "@/lib/etsy/3d-image-prompts";
 import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
+import { ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
 
 /** Her fiziksel katalog türünün beş veya on ayrı görseli için Lean önerileri. */
 export function suggestEtsyImagePrompts(category: string, subCategory: string, count: 5 | 10): string[] {
-  if (category === "3D") return etsy3dImagePrompts(subCategory, count);
+  if (category === "3D") {
+    const resolved = subCategory === ETSY_MIXED_SUBCATEGORY
+      ? findCatalogCategory(category)?.subCategories[0]
+      : subCategory;
+    return etsy3dImagePrompts(resolved ?? subCategory, count);
+  }
   const product = etsyProductPrompt(category, subCategory);
   const identity = `Photograph the same ${product.subject}. Keep ${product.detail}. Do not invent another item, brand, material claim or included accessory. No text or watermark.`;
   const scenes = [

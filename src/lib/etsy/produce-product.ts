@@ -10,11 +10,32 @@ import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
 import { etsy3dProductionPrompts } from "@/lib/etsy/3d-image-prompts";
 import { EtsyImagePromptsSchema } from "@/lib/schemas/etsy-image-prompts";
 import { resolveEtsyImagePrompts } from "@/lib/etsy/image-prompts";
+import { ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
 
 export type EtsyIdea = { subject: string; details: string };
 type Copy = { title: string; description: string; tags: string[] };
 type GeneratedConcept = { idea: EtsyIdea; copy: Copy };
 type ReservedIdea = GeneratedConcept & { id: string };
+
+async function resolveProductionType(store: { category: string; subCategory: string; currency: string }, runId: string): Promise<string> {
+  if (store.subCategory !== ETSY_MIXED_SUBCATEGORY) return store.subCategory;
+  const types = findCatalogCategory(store.category)?.subCategories ?? [];
+  const eligible = await prisma.etsyCatalogPrice.findMany({
+    where: {
+      category: store.category,
+      subCategory: { in: [...types] },
+      active: true,
+      referenceImage: { not: null },
+      OR: store.currency === "TRY" ? [{ priceTry: { gt: 0 } }] : [{ priceUsd: { gt: 0 } }],
+    },
+    select: { subCategory: true },
+    orderBy: { subCategory: "asc" },
+  });
+  if (!eligible.length) throw new Error("Bu kategoride fiyatı ve referans görseli hazır aktif ürün yok");
+  // Stable per run, so retries do not silently switch product type.
+  const index = Number.parseInt(createHash("sha256").update(`${store.category}:${store.subCategory}:${runId}`).digest("hex").slice(0, 8), 16) % eligible.length;
+  return eligible[index].subCategory;
+}
 
 function required(name: string, fallback?: string): string {
   const value = process.env[name] || fallback;
@@ -46,13 +67,24 @@ async function openaiJson<T>(prompt: string): Promise<T> {
 
 async function sharkImage(prompt: string, referenceUrl: string | undefined, ref: string): Promise<string> {
   if (!isSharkApiConfigured()) throw new Error("SHARKAPI_KEY eksik");
-  let job = await findJobByClientRef(ref).catch(() => null);
-  if (!job) job = await createJob({ prompt, imageUrl: referenceUrl, clientRef: ref });
-  for (let poll = 0; poll < 90; poll++) {
-    if (job.status === "done" && job.image_url?.startsWith("https://")) return job.image_url;
-    if (job.status === "failed" || job.status === "expired") throw new Error(`SharkAPI görsel işi ${job.status}: ${job.error ?? "bilinmeyen hata"}`);
-    await new Promise((resolve) => setTimeout(resolve, 10_000));
-    job = await getJob(job.id);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const clientRef = attempt === 0 ? ref : `${ref}:retry:${attempt}`;
+    let job = await findJobByClientRef(clientRef).catch(() => null);
+    if (!job) job = await createJob({ prompt, imageUrl: referenceUrl, clientRef });
+    for (let poll = 0; poll < 90; poll++) {
+      if (job.status === "done" && job.image_url?.startsWith("https://")) return job.image_url;
+      if (job.status === "failed" || job.status === "expired") {
+        const reason = job.error ?? "bilinmeyen hata";
+        // SharkAPI occasionally reports a transient downloader 503 or an
+        // internal 5xx even when the public media URL is healthy. Retry with a
+        // new client reference so a failed job is not returned forever.
+        if (attempt < 2 && (/image_download_failed|internal_error|503|temporar/i.test(reason))) break;
+        throw new Error(`SharkAPI görsel işi ${job.status}: ${reason}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10_000));
+      job = await getJob(job.id);
+    }
+    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 2_000));
   }
   throw new Error("SharkAPI görsel işi zaman aşımına uğradı");
 }
@@ -180,28 +212,29 @@ export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title:
 export async function produceEtsyProduct(storeId: string, runId: string): Promise<string> {
   const store = await prisma.etsyStore.findUnique({ where: { id: storeId } });
   if (!store || store.status !== "active" || store.paymentStatus !== "paid" || (store.planExpiresAt && store.planExpiresAt <= new Date())) throw new Error("Aktif, ödenmiş Etsy mağazası bulunamadı");
-  const pricing = await prisma.etsyCatalogPrice.findUnique({ where: { category_subCategory: { category: store.category, subCategory: store.subCategory } } });
+  const productionSubCategory = await resolveProductionType(store, runId);
+  const pricing = await prisma.etsyCatalogPrice.findUnique({ where: { category_subCategory: { category: store.category, subCategory: productionSubCategory } } });
   const price = store.currency === "TRY" ? pricing?.priceTry : pricing?.priceUsd;
   if (!pricing?.active || !price || price <= 0) throw new Error("Kategori satış fiyatı tanımlı değil");
   if (store.category === "3D" && !pricing.referenceImage) throw new Error("3D katalog ürünü için onaylı referans görsel gerekli");
   const quota = await etsyQuota(store);
   if (quota.remaining === 0) throw new Error("Etsy paketinin bu dönemdeki ürün hakkı doldu");
   const previous = await prisma.etsyProduct.findMany({ where: { storeId }, orderBy: { createdAt: "desc" }, take: 40, select: { title: true } });
-  const reserved = await reserveEtsyIdea({ category: store.category, subCategory: store.subCategory, runId, previousTitles: previous.map((product) => product.title) });
+  const reserved = await reserveEtsyIdea({ category: store.category, subCategory: productionSubCategory, runId, previousTitles: previous.map((product) => product.title) });
   const { title, description, tags, images } = await generateEtsyDraft({
     category: store.category,
-    subCategory: store.subCategory,
+    subCategory: productionSubCategory,
     runId,
     concept: reserved,
     referenceImage: store.category === "3D" ? pricing.referenceImage : store.referenceImage,
     imageCount: etsyImageCount(store.extraImages),
-    imagePrompts: resolveEtsyImagePrompts(store.category, store.subCategory, store.imagePrompts, etsyImageCount(store.extraImages)),
+    imagePrompts: resolveEtsyImagePrompts(store.category, productionSubCategory, store.imagePrompts, etsyImageCount(store.extraImages)),
   });
   if ((await etsyQuota(store)).remaining === 0) throw new Error("Etsy paketinin ürün hakkı üretim sırasında doldu; görseller kontrol için saklandı");
   const product = await prisma.etsyProduct.create({
     data: {
       userId: store.userId, storeId: store.id, ideaId: reserved.id, title, description, tags, price, currency: store.currency, images,
-      category: store.category, subCategory: store.subCategory, status: "pending", uploadStatus: "waiting",
+      category: store.category, subCategory: productionSubCategory, status: "pending", uploadStatus: "waiting",
     },
   });
   return product.id;

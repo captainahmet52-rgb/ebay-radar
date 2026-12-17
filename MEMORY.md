@@ -301,3 +301,13 @@ bu commit'te silindi. Tek compose dosyası kaldı.
 - `EtsyProduct.ideaId` tekil ilişkiyle fikri tek ürüne bağlar. Fikir, SharkAPI çağrısından önce kaydedilir; görsel işi başarısız olsa bile yeniden kullanılmaz.
 - 3D katalog görseli yalnızca ilk görselin referansıdır. Sonraki 4/9 görsel, VPS'te saklanan ilk görseli referans alır ve farklı sahne/ışık/açı üretir.
 - `Fabrika` Etsy paketi eklendi: 360 ürün / 2 saat / 30 gün / varsayılan 159,90 USD.
+
+Etsy ödeme-kapısı ve karışık yükleme (2026-12-18): Müşteri panelinde manuel
+"Üretimi durdur/başlat" kontrolü yoktur. Admin "Ödeme onayla ve mağazayı aç"
+dediğinde sunucu `paymentStatus=paid`, `automationActive=true` ve `nextRunAt=now`
+yazar; ödeme beklemeye alındığında üretim otomatik durur. Geçici SharkAPI görsel
+indirme/5xx hataları yeni client reference ile üç denemeye kadar yeniden denenir;
+son hata mağazayı uzun paket aralığı boyunca kilitlemez, beş dakika sonraki cron
+kontrolüne bırakır. 3D mağaza seçiminde `__MIXED__` ("Karışık ürün yükle")
+seçilebilir; yalnız fiyatı ve onaylı referans görseli hazır alt kategorilerden
+her üretimde biri seçilir.

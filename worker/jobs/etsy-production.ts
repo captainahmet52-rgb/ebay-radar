@@ -30,9 +30,20 @@ async function processJob(job: Job<EtsyProductionJobData>): Promise<void> {
     return;
   }
   if (!job.data.storeId) throw new Error("storeId gerekli");
-  const productId = await produceEtsyProduct(job.data.storeId, String(job.id));
-  await prisma.etsyStore.update({ where: { id: job.data.storeId }, data: { lastRunAt: new Date() } });
-  await job.log(`Etsy product created: ${productId}`);
+  try {
+    const productId = await produceEtsyProduct(job.data.storeId, String(job.id));
+    await prisma.etsyStore.update({ where: { id: job.data.storeId }, data: { lastRunAt: new Date() } });
+    await job.log(`Etsy product created: ${productId}`);
+  } catch (error) {
+    // A failed image/API attempt must not strand the paid store until its next
+    // long plan interval. Keep the cron gate intact and retry on the next
+    // short dispatch cycle.
+    await prisma.etsyStore.updateMany({
+      where: { id: job.data.storeId, paymentStatus: "paid", automationActive: true },
+      data: { nextRunAt: new Date(Date.now() + 5 * 60 * 1000) },
+    });
+    throw error;
+  }
 }
 
 export function createEtsyProductionWorker(connection: ConnectionOptions): Worker {

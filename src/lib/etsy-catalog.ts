@@ -9,6 +9,10 @@ export interface EtsyCatalogCategory {
   subCategories: readonly string[];
 }
 
+/** A store can rotate through every approved product type in a category. */
+export const ETSY_MIXED_SUBCATEGORY = "__MIXED__";
+export const ETSY_MIXED_LABEL = "Karışık ürün yükle";
+
 export const ETSY_CATALOG: readonly EtsyCatalogCategory[] = [
   {
     name: "Punch Needle",
@@ -75,5 +79,7 @@ export function findCatalogCategory(name: string): EtsyCatalogCategory | undefin
 
 /** Kategori + alt kategori ikilisi katalogda birebir var mı? */
 export function isValidCatalogPair(category: string, subCategory: string): boolean {
-  return (findCatalogCategory(category)?.subCategories ?? []).includes(subCategory);
+  return subCategory === ETSY_MIXED_SUBCATEGORY
+    ? category === "3D" && Boolean(findCatalogCategory(category)?.subCategories.length)
+    : (findCatalogCategory(category)?.subCategories ?? []).includes(subCategory);
 }

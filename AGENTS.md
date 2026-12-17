@@ -351,3 +351,13 @@ oranlar korunur; yalnızca promptta seçilen sahne/ışık/açı değişir.
 Etsy paket ek kararı (2026-12-18): `Fabrika` paketi 30 günde 360 ürün, 2 saatte
 bir otomatik üretim ve varsayılan 159,90 USD olarak eklendi. Fiyat admin panelinde
 değiştirilebilir; ödeme sağlayıcısı/otomatik tahsilat açılmış sayılmaz.
+
+Etsy üretim kontrolü (2026-12-18): Müşteri panelinde manuel "Üretimi durdur/başlat"
+kontrolü yoktur. Üretim kapısı yalnızca adminin doğruladığı `paymentStatus=paid`
+durumudur; sunucu bunu `automationActive` ve `nextRunAt` alanlarına yansıtır.
+Ödeme kapanınca cron otomatik durur, tekrar onaylanınca hemen kontrol kuyruğuna
+girer. Geçici SharkAPI görsel indirme/5xx hataları yeni client reference ile üç
+denemeye kadar yeniden denenir; son hata beş dakika sonraki cron kontrolüne
+bırakılır. 3D mağaza açılışında `__MIXED__` (arayüzde "Karışık ürün yükle")
+seçilebilir; fiyatı ve onaylı referansı hazır alt kategorilerden her üretimde
+birini seçer.

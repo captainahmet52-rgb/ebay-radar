@@ -40,6 +40,7 @@ export function EtsyImagePromptEditor({ store, onSaved }: { store: EtsyStore; on
       if (!response.ok) throw new Error(result.error === "validation" ? result.issues?.[0]?.message : result.error);
       setMessage(`${count} görsel promptu kaydedildi.`);
       onSaved();
+      setOpen(false);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Promptlar kaydedilemedi");
     } finally {

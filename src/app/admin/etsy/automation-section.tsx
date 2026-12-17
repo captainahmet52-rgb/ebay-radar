@@ -141,17 +141,18 @@ function StoreAutomationRow({ store, price, refresh }: { store: Store; price?: P
     finally { setBusy(false); }
   }
 
-  async function setActive(active: boolean, saveOnly = false) {
+  async function savePlan(paymentStatus: "paid" | "pending") {
     setBusy(true); setMessage("");
     try {
       const response = await fetch(`/api/admin/etsy/stores/${store.id}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paymentStatus: active ? "paid" : store.paymentStatus, plan: selectedPlan, extraImages,
-          automationActive: active }),
+        body: JSON.stringify({ paymentStatus, plan: selectedPlan, extraImages,
+          // Kept for older API clients; the server derives this from paymentStatus.
+          automationActive: paymentStatus === "paid" }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Mağaza güncellenemedi");
-      setMessage(saveOnly ? "Paket ayarları kaydedildi" : active ? "Üretim açıldı" : "Üretim durduruldu"); refresh();
+      setMessage(paymentStatus === "paid" ? "Ödeme onaylandı · mağaza açıldı ve cron üretimi başladı" : "Ödeme beklemeye alındı · cron üretimi durdu"); refresh();
     } catch (err) { setMessage(err instanceof Error ? err.message : "Hata"); }
     finally { setBusy(false); }
   }
@@ -174,9 +175,9 @@ function StoreAutomationRow({ store, price, refresh }: { store: Store; price?: P
       <label className="text-xs">TRY <input aria-label="TRY satış fiyatı" value={tryValue} onChange={(e) => setTryValue(e.target.value)} inputMode="decimal" className="ml-1 w-24 rounded border border-slate-700 bg-slate-950 px-2 py-1" /></label>
       <label className="text-xs">USD <input aria-label="USD satış fiyatı" value={usdValue} onChange={(e) => setUsdValue(e.target.value)} inputMode="decimal" className="ml-1 w-24 rounded border border-slate-700 bg-slate-950 px-2 py-1" /></label>
       <button disabled={busy} onClick={() => void savePrice()} className="rounded bg-slate-700 px-2 py-1 disabled:opacity-50">Fiyatı kaydet</button>
-      <button disabled={busy} onClick={() => void setActive(store.automationActive, true)} className="rounded bg-slate-700 px-2 py-1 disabled:opacity-50">Paket ayarlarını kaydet</button>
-      <button disabled={busy} onClick={() => void setActive(!store.automationActive)} className="rounded bg-pink-700 px-2 py-1 disabled:opacity-50">
-        {store.automationActive ? "Otomasyonu durdur" : "Ödeme onayla ve başlat"}
+      <button disabled={busy} onClick={() => void savePlan(store.paymentStatus === "paid" ? "paid" : "pending")} className="rounded bg-slate-700 px-2 py-1 disabled:opacity-50">Paket ayarlarını kaydet</button>
+      <button disabled={busy} onClick={() => void savePlan(store.paymentStatus === "paid" ? "pending" : "paid")} className="rounded bg-pink-700 px-2 py-1 disabled:opacity-50">
+        {store.paymentStatus === "paid" ? "Ödemeyi beklemeye al" : "Ödeme onayla ve mağazayı aç"}
       </button>
     </div>
     {message && <p role="status" className="mt-2 text-xs text-amber-300">{message}</p>}
@@ -192,7 +193,7 @@ export function AutomationSection() {
   return <section className="mb-8 rounded-xl border border-slate-800 bg-slate-900/40 p-4">
     <h2 className="mb-1 text-lg font-bold">Ürün üretimi ve paketler</h2>
     <p className="mb-4 text-sm text-slate-400">Paket mağaza başınadır ve 30 gün sürer. Önce kategori satış fiyatını gir; ödemeyi doğruladıktan sonra paketi ve isteğe bağlı 10 görseli etkinleştir.</p>
-    <div className="mb-5 grid gap-2 sm:grid-cols-3">
+    <div className="mb-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {ETSY_PLAN_LIST.map((plan) => <div key={plan.id} className="rounded-lg border border-orange-400/20 bg-orange-400/5 p-3 text-sm"><strong>{plan.name}</strong><p className="text-orange-300">${plan.priceUsd.toFixed(2)}/ay</p><p className="text-xs text-slate-400">{plan.productLimit} ürün · {plan.intervalHours} saatte bir · 5 görsel</p></div>)}
     </div>
     <CatalogPriceForm prices={prices} refresh={() => void refreshPrices()} />

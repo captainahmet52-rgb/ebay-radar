@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { etsyPlan } from "@/lib/etsy/plans";
 import { EtsyStorePlanSchema } from "@/lib/schemas/etsy-plan";
 import { resolveEtsyImagePrompts } from "@/lib/etsy/image-prompts";
+import { ETSY_MIXED_SUBCATEGORY } from "@/lib/etsy-catalog";
 
 export const PATCH = requireAdmin(async (req, ctx) => {
   const parsed = EtsyStorePlanSchema.safeParse(await req.json().catch(() => null));
@@ -23,15 +24,22 @@ export const PATCH = requireAdmin(async (req, ctx) => {
     if (parsed.data.paymentStatus === "paid" && (!expiresAt || expiresAt <= now)) {
       return NextResponse.json({ error: "Geçerli 30 günlük paket bitiş tarihi gerekli" }, { status: 400 });
     }
-    if (parsed.data.paymentStatus === "paid" && parsed.data.automationActive) {
+    // Payment is the single source of truth for production. The legacy
+    // automationActive field is accepted for old admin clients, but it is not
+    // allowed to keep a paid store stopped (or an unpaid store running).
+    if (parsed.data.paymentStatus === "paid") {
       if (current.category === "Digital") return NextResponse.json({ error: "Dijital ürün üretimi henüz hazır değil" }, { status: 409 });
-      const pricing = await prisma.etsyCatalogPrice.findUnique({ where: { category_subCategory: { category: current.category, subCategory: current.subCategory } } });
-      const price = current.currency === "TRY" ? pricing?.priceTry : pricing?.priceUsd;
-      if (!pricing?.active || !price || price <= 0) {
-        return NextResponse.json({ error: "Önce bu kategori için satış fiyatı gir" }, { status: 409 });
-      }
-      if (current.category === "3D" && !pricing.referenceImage) {
-        return NextResponse.json({ error: "Önce bu 3D ürünün referans görselini yükle" }, { status: 409 });
+      if (current.subCategory === ETSY_MIXED_SUBCATEGORY) {
+        const ready = await prisma.etsyCatalogPrice.count({ where: {
+          category: current.category, active: true, referenceImage: { not: null },
+          ...(current.currency === "TRY" ? { priceTry: { gt: 0 } } : { priceUsd: { gt: 0 } }),
+        } });
+        if (!ready) return NextResponse.json({ error: "Karışık üretim için en az bir fiyatı ve referans görseli hazır ürün gerekli" }, { status: 409 });
+      } else {
+        const pricing = await prisma.etsyCatalogPrice.findUnique({ where: { category_subCategory: { category: current.category, subCategory: current.subCategory } } });
+        const price = current.currency === "TRY" ? pricing?.priceTry : pricing?.priceUsd;
+        if (!pricing?.active || !price || price <= 0) return NextResponse.json({ error: "Önce bu kategori için satış fiyatı gir" }, { status: 409 });
+        if (current.category === "3D" && !pricing.referenceImage) return NextResponse.json({ error: "Önce bu 3D ürünün referans görselini yükle" }, { status: 409 });
       }
     }
     const store = await prisma.etsyStore.update({
@@ -44,8 +52,8 @@ export const PATCH = requireAdmin(async (req, ctx) => {
         planPeriodStart: parsed.data.paymentStatus === "paid" ? (newPeriod ? now : current.planPeriodStart) : null,
         planExpiresAt: expiresAt,
         intervalHours: plan.intervalHours,
-        automationActive: parsed.data.paymentStatus === "paid" && parsed.data.automationActive,
-        nextRunAt: parsed.data.paymentStatus === "paid" && parsed.data.automationActive ? new Date() : null,
+        automationActive: parsed.data.paymentStatus === "paid",
+        nextRunAt: parsed.data.paymentStatus === "paid" ? new Date() : null,
       },
       select: { id: true, paymentStatus: true, plan: true, extraImages: true, planExpiresAt: true, automationActive: true, nextRunAt: true },
     });
