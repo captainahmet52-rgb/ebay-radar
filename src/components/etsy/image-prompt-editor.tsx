@@ -5,7 +5,7 @@ import { Check, ChevronDown, ImagePlus, Info, Sparkles, WandSparkles } from "luc
 import { resolveEtsyImagePrompts, suggestEtsyImagePrompts } from "@/lib/etsy/image-prompts";
 import type { EtsyStore } from "@/types/etsyflow";
 
-export function EtsyImagePromptEditor({ store, onSaved }: { store: EtsyStore; onSaved: () => void }) {
+export function EtsyImagePromptEditor({ store }: { store: EtsyStore }) {
   const [open, setOpen] = useState(true);
   const [showTen, setShowTen] = useState(Boolean(store.extra_images || store.image_prompts?.length === 10));
   const [prompts, setPrompts] = useState<string[]>(() =>
@@ -13,9 +13,9 @@ export function EtsyImagePromptEditor({ store, onSaved }: { store: EtsyStore; on
   );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [savedCount, setSavedCount] = useState(store.image_prompts?.length ?? 0);
   const count: 5 | 10 = showTen || store.extra_images ? 10 : 5;
   const ready = prompts.slice(0, count).every((prompt) => prompt.trim().length >= 12);
-  const savedCount = store.image_prompts?.length ?? 0;
 
   function suggest() {
     const suggestions = suggestEtsyImagePrompts(store.category ?? "", store.sub_category ?? "", count);
@@ -41,8 +41,8 @@ export function EtsyImagePromptEditor({ store, onSaved }: { store: EtsyStore; on
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error === "validation" ? result.issues?.[0]?.message : result.error);
+      setSavedCount(count);
       setMessage(`${count} görsel promptu kaydedildi.`);
-      onSaved();
     } catch (error) {
       setOpen(true);
       setMessage(error instanceof Error ? error.message : "Promptlar kaydedilemedi");
