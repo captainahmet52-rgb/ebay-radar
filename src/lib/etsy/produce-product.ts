@@ -7,7 +7,6 @@ import { fallbackEtsyConcept } from "@/lib/etsy/fallback-copy";
 import { etsyImageCount } from "@/lib/etsy/plans";
 import { etsyQuota } from "@/lib/etsy/quota";
 import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
-import { etsy3dProductionPrompts } from "@/lib/etsy/3d-image-prompts";
 import { EtsyImagePromptsSchema } from "@/lib/schemas/etsy-image-prompts";
 import { resolveEtsyImagePrompts } from "@/lib/etsy/image-prompts";
 import { ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
@@ -187,8 +186,9 @@ export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title:
   const concept = input.concept ?? await generateConcept({ category: input.category, subCategory: input.subCategory, runId: input.runId, previousTitles: input.previousTitles });
   const { idea, copy } = concept;
   const reference = input.referenceImage || (isBrooch ? "https://leanautomation.pro/etsy/references/punch-brooch.jpg" : undefined);
-  const threeDPrompts = input.category === "3D" ? etsy3dProductionPrompts(input.subCategory, imagePrompts, imageCount) : null;
-  const firstPrompt = threeDPrompts?.[0] ?? `Professional realistic Etsy product photograph of ${shape}. Theme: ${idea.details}. Photo direction: ${imagePrompts[0]}. Preserve the item's identity and actual physical features. No text or watermark.`;
+  const firstPrompt = input.category === "3D"
+    ? `Image 1 of ${imageCount}. Create an original, physically printable variation of the exact 3D product type shown in the attached approved reference. Use the reference for the product category, scale, material and functional structure only; do not copy its decorative design or colorway. Apply this reserved product idea as the visual design: ${idea.subject}. ${idea.details}. Seller photo direction: ${imagePrompts[0]}. The result must clearly express the reserved idea while remaining the same product type, with plausible geometry and a complete product visible. No extra products, logos, text or watermark. EXACT product type, original idea variation.`
+    : `Professional realistic Etsy product photograph of ${shape}. Theme: ${idea.details}. Photo direction: ${imagePrompts[0]}. Preserve the item's identity and actual physical features. No text or watermark.`;
   const firstRef = input.category === "3D" ? `etsy:${input.runId}:3d:0` : `etsy:${input.runId}:main`;
   const first = await sharkImage(firstPrompt, reference, firstRef);
   const mainImage = await permanentImage(first);

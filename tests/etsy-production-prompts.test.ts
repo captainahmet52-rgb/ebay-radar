@@ -53,6 +53,8 @@ describe("Etsy image prompt production", () => {
     });
     expect(result.images).toHaveLength(10);
     expect(mocks.createJob).toHaveBeenCalledTimes(10);
+    expect(mocks.createJob.mock.calls[0][0].prompt).toContain("realistic product");
+    expect(mocks.createJob.mock.calls[0][0].prompt).toContain("original idea variation");
     mocks.createJob.mock.calls.forEach(([input], index) => {
       expect(input.prompt).toContain(prompts[index]);
       expect(input.prompt).toContain("EXACT");
