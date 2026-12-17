@@ -20,6 +20,8 @@ export interface EtsyStore {
   plan_expires_at?: string | null;
   quota?: { used: number; limit: number; remaining: number };
   automation_active?: boolean;
+  interval_hours?: number;
+  next_run_at?: string | null;
   created_at: string;
   updated_at: string;
 }

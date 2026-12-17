@@ -18,6 +18,8 @@ export function etsyStoreView(store: EtsyStore): EtsyStoreView {
     image_prompts: store.imagePrompts,
     plan_expires_at: store.planExpiresAt?.toISOString() ?? null,
     automation_active: store.automationActive,
+    interval_hours: store.intervalHours,
+    next_run_at: store.nextRunAt?.toISOString() ?? null,
     created_at: store.createdAt.toISOString(),
     updated_at: store.updatedAt.toISOString(),
   };
