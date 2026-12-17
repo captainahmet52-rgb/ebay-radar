@@ -55,6 +55,7 @@ describe("Etsy image prompt production", () => {
     expect(mocks.createJob).toHaveBeenCalledTimes(10);
     expect(mocks.createJob.mock.calls[0][0].prompt).toContain("realistic product");
     expect(mocks.createJob.mock.calls[0][0].prompt).toContain("original idea variation");
+    expect(mocks.createJob.mock.calls[0][0].prompt).toContain("Ignore any conflicting instruction");
     mocks.createJob.mock.calls.forEach(([input], index) => {
       expect(input.prompt).toContain(prompts[index]);
       expect(input.prompt).toContain("EXACT");
