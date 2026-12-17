@@ -311,3 +311,11 @@ son hata mağazayı uzun paket aralığı boyunca kilitlemez, beş dakika sonrak
 kontrolüne bırakır. 3D mağaza seçiminde `__MIXED__` ("Karışık ürün yükle")
 seçilebilir; yalnız fiyatı ve onaylı referans görseli hazır alt kategorilerden
 her üretimde biri seçilir.
+
+Admin üretim kontrolü (2026-12-18): Kullanıcı mağaza kartındaki tek seferlik
+"Şimdi üret" kaldırıldı. Üretim artık yalnız admin Etsy otomasyon panelindeki
+"Şimdi üret" düğmesinden kuyruğa alınabilir; ödeme onaylı mağazalar cron ile
+otomatik çalışmaya devam eder. Prompt editörü kayda basıldığında hemen kapanır;
+istek başarısız olursa düzeltme için yeniden açılır. 10 görsellik `gfgsfg`
+mağaza testi 23:05:48–23:12:46 UTC arasında tamamlandı (6 dakika 58 saniye);
+10 görselli ürün `pending / waiting` durumunda Chrome eklentisi yüklemesini bekliyor.
