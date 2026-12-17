@@ -6,8 +6,7 @@ import { ETSY_CATALOG } from "@/lib/etsy-catalog";
 import { cn } from "@/lib/utils";
 import type { EtsyProduct } from "@/types/etsyflow";
 import type { CatalogPricingResponse } from "@/app/api/etsy/catalog-pricing/route";
-
-const ETSY_FEE_RATE = 0.15;
+import { estimateEtsyCatalogProfit } from "@/lib/etsy/catalog-profit";
 
 // Referans görseller — henüz gerçek ürün üretilmemişken fallback (etsyflow-project/Categories.jsx'ten)
 const REF: Record<string, string> = {
@@ -29,17 +28,21 @@ export default function EtsyKategorilerPage() {
   const [activeName, setActiveName] = useState(ETSY_CATALOG[0].name);
   const [productQuery, setProductQuery] = useState("");
   const [pricing, setPricing] = useState<CatalogPricingResponse | null>(null);
+  const [pricingError, setPricingError] = useState(false);
   const activeCategory = ETSY_CATALOG.find((c) => c.name === activeName) ?? ETSY_CATALOG[0];
-  const activeCount = activeCategory.subCategories.filter((name) => !!pricing?.prices[`${activeCategory.name}:${name}`]).length;
+  const activeCount = activeCategory.subCategories.filter((name) => {
+    const entry = pricing?.prices[`${activeCategory.name}:${name}`];
+    return (entry?.priceTry ?? 0) > 0 || (entry?.priceUsd ?? 0) > 0;
+  }).length;
   const visibleProducts = activeCategory.subCategories.filter((name) =>
     name.toLocaleLowerCase("tr-TR").includes(productQuery.trim().toLocaleLowerCase("tr-TR"))
   );
 
   useEffect(() => {
     fetch("/api/etsy/catalog-pricing")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setPricing(d))
-      .catch(() => setPricing(null));
+      .then((r) => { if (!r.ok) throw new Error("Katalog fiyatları alınamadı"); return r.json(); })
+      .then((d: CatalogPricingResponse) => setPricing(d))
+      .catch(() => setPricingError(true));
   }, []);
 
   return (
@@ -98,13 +101,20 @@ export default function EtsyKategorilerPage() {
                 </span>
               </div>
 
+              {pricingError && <p role="alert" className="mb-4 rounded-xl border border-orange-700/50 bg-orange-950/30 px-4 py-3 text-sm text-orange-200">Katalog fiyatları şu anda alınamıyor. Aktif ürün durumunu görmek için sayfayı yenile.</p>}
+
               {activeCategory.subCategories.length > 20 && <div className="mb-4">
                 <label htmlFor="etsy-catalog-search" className="sr-only">Ürün tipi ara</label>
                 <input id="etsy-catalog-search" value={productQuery} onChange={(event) => setProductQuery(event.target.value)} placeholder="3D ürün ara..." className="w-full max-w-sm rounded-lg border border-[#292524] bg-[#1c1917] px-3 py-2 text-sm text-stone-100 outline-none focus:border-orange-500" />
                 <p className="mt-1 text-xs text-stone-500">{visibleProducts.length} ürün gösteriliyor</p>
               </div>}
 
-              <div key={activeName} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              <p className="mb-4 rounded-xl border border-[#44403c] bg-[#1c1917] px-4 py-3 text-xs leading-relaxed text-stone-300">
+                ABD kargo tutarları ürün bazında tahmindir. Kazanç hesabı Listflow’daki %15 Etsy kesintisi varsayımıyla yapılır; ödeme işleme, kur çevrimi, ilan ücreti, vergi ve ek giderler gerçek kazancı değiştirebilir.
+              </p>
+
+              {!pricing && !pricingError && <p role="status" className="mb-4 text-sm text-stone-400">Katalog fiyatları yükleniyor…</p>}
+              {pricing && <div key={activeName} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 {visibleProducts.map((sub) => (
                   <ProductCard
                     key={sub}
@@ -114,7 +124,7 @@ export default function EtsyKategorilerPage() {
                     pricing={pricing}
                   />
                 ))}
-              </div>
+              </div>}
               {visibleProducts.length === 0 && <p className="rounded-xl border border-dashed border-[#44403c] p-6 text-sm text-stone-400">Aramana uygun ürün bulunamadı.</p>}
             </div>
           </div>
@@ -142,19 +152,20 @@ function ProductCard({
 
   const entry = pricing?.prices[key];
   const hasSalePrice = typeof entry?.priceTry === "number" || typeof entry?.priceUsd === "number";
-  const hasCost = typeof entry?.cost === "number";
-  const salePrice = entry?.priceTry ?? entry?.priceUsd ?? 0;
-  const saleCurrency = entry?.priceTry ? "₺" : "$";
-  const cost = entry?.cost ?? 0;
-  const etsyFee = +(salePrice * ETSY_FEE_RATE).toFixed(2);
-  const netProfit = +(salePrice - cost - etsyFee).toFixed(2);
+  const salePrice = entry?.priceUsd ?? entry?.priceTry ?? 0;
+  const saleCurrency = entry?.priceUsd ? "$" : "₺";
+  const estimate = estimateEtsyCatalogProfit({
+    salePriceUsd: entry?.priceUsd,
+    costUsd: entry?.costUsd,
+    shippingUsd: entry?.shippingUsd,
+  });
 
   return (
     <div className="bg-[#1c1917] border border-[#292524] rounded-2xl overflow-hidden flex flex-col hover:border-[#44403c] transition-colors">
       {/* Görseller */}
       <div className="relative grid grid-cols-2 h-44">
-        <ImageSlot src={img1} label={category === "3D" ? "Referans" : "Satış"} />
-        <ImageSlot src={img2} label={category === "3D" ? "Üretilen" : "Üretim"} />
+        <ImageSlot src={img1} label="Satış" />
+        <ImageSlot src={img2} label="Üretim" />
         {products.length > 0 && (
           <div className="absolute bottom-0 left-0 right-0 bg-[#0c0a09]/85 backdrop-blur-sm py-1.5 px-3 flex items-center gap-1.5">
             <span className="text-[#d65212] text-xs">◈</span>
@@ -178,9 +189,9 @@ function ProductCard({
         {hasSalePrice ? (
           <div className="bg-[#0c0a09] rounded-xl p-3 space-y-1.5">
             <PriceRow label="Satış Fiyatı" value={`${saleCurrency}${salePrice.toFixed(2)}`} bold />
-            <PriceRow label="Maliyet" value={hasCost ? `${saleCurrency}${cost.toFixed(2)}` : "Girilmedi"} muted={!hasCost} />
-            <PriceRow label="Kargo" value="Hedefe göre değişir" muted italic />
-            <PriceRow label={`Etsy (${(ETSY_FEE_RATE * 100).toFixed(0)}%)`} value={`${saleCurrency}${etsyFee.toFixed(2)}`} />
+            <PriceRow label="Tedarikçi" value={entry?.costUsd != null ? `$${entry.costUsd.toFixed(2)}` : "Girilmedi"} muted={entry?.costUsd == null} />
+            <PriceRow label="ABD kargo tahmini" value={entry?.shippingUsd != null ? `$${entry.shippingUsd.toFixed(2)}` : "Girilmedi"} muted={entry?.shippingUsd == null} />
+            <PriceRow label="Etsy (%15 tahmini)" value={estimate ? `$${estimate.feeUsd.toFixed(2)}` : "—"} muted={!estimate} />
           </div>
         ) : (
           <div className="bg-[#0c0a09] rounded-xl p-3 text-xs text-[#78716c] text-center py-4">
@@ -189,13 +200,13 @@ function ProductCard({
         )}
 
         {/* Net Kazanç */}
-        {hasSalePrice && hasCost && (
-          <div className="mt-auto bg-emerald-950/40 border border-emerald-900/40 rounded-xl px-4 py-3 flex items-center justify-between">
+        {hasSalePrice && (
+          <div className={cn("mt-auto rounded-xl border px-4 py-3 flex items-center justify-between", estimate ? estimate.profitUsd >= 0 ? "bg-emerald-950/40 border-emerald-900/40" : "bg-red-950/40 border-red-900/40" : "bg-stone-900 border-stone-700")}>
             <div className="flex items-center gap-2">
-              <span className="text-emerald-400 text-sm font-bold">↗</span>
-              <span className="text-[11px] font-bold text-emerald-500 uppercase tracking-wide">Net Kazanç</span>
+              <span className={cn("text-sm font-bold", estimate && estimate.profitUsd < 0 ? "text-red-400" : "text-emerald-400")}>↗</span>
+              <span className={cn("text-[11px] font-bold uppercase tracking-wide", estimate && estimate.profitUsd < 0 ? "text-red-400" : "text-emerald-500")}>Tahmini kalan</span>
             </div>
-            <span className="text-emerald-400 text-base font-extrabold">{saleCurrency}{netProfit.toFixed(2)}</span>
+            <span className={cn("text-base font-extrabold", estimate && estimate.profitUsd < 0 ? "text-red-400" : "text-emerald-400")}>{estimate ? `$${estimate.profitUsd.toFixed(2)}` : "Hesaplanamadı"}</span>
           </div>
         )}
       </div>

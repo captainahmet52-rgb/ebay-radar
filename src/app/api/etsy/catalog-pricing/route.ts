@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-export interface CatalogPriceEntry { cost?: number; salePrice?: number; priceTry?: number; priceUsd?: number; referenceImage?: string }
+export interface CatalogPriceEntry { priceTry?: number; priceUsd?: number; costUsd?: number; shippingUsd?: number; referenceImage?: string }
 export interface CatalogPricingResponse {
   usdRate: number;
   prices: Record<string, CatalogPriceEntry>;
@@ -12,13 +12,14 @@ export async function GET() {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
   try {
-    const rows = await prisma.etsyCatalogPrice.findMany({ where: { active: true, OR: [{ priceTry: { gt: 0 } }, { priceUsd: { gt: 0 } }] } });
+    const rows = await prisma.etsyCatalogPrice.findMany();
     const prices: Record<string, CatalogPriceEntry> = {};
     for (const row of rows) {
       prices[`${row.category}:${row.subCategory}`] = {
-        ...(row.priceTry ? { salePrice: row.priceTry } : {}),
         ...(row.priceTry ? { priceTry: row.priceTry } : {}),
         ...(row.priceUsd ? { priceUsd: row.priceUsd } : {}),
+        ...(row.costUsd != null ? { costUsd: row.costUsd } : {}),
+        ...(row.shippingUsd != null ? { shippingUsd: row.shippingUsd } : {}),
         ...(row.referenceImage ? { referenceImage: row.referenceImage } : {}),
       };
     }

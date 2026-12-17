@@ -1546,6 +1546,8 @@ model EtsyCatalogPrice {
   subCategory String
   priceTry    Float?
   priceUsd    Float?
+  costUsd     Float?
+  shippingUsd Float?
   referenceImage String?
   active      Boolean  @default(false)
 

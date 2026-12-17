@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { ETSY_PLAN_LIST, ETSY_EXTRA_IMAGES_USD, etsyMonthlyPrice, type EtsyPlanId } from "@/lib/etsy/plans";
 import { ETSY_CATALOG } from "@/lib/etsy-catalog";
+import { estimateEtsyCatalogProfit } from "@/lib/etsy/catalog-profit";
 
 interface Store {
   id: string;
@@ -18,7 +19,7 @@ interface Store {
   lastRunAt: string | null;
   user: { email: string };
 }
-interface Price { category: string; subCategory: string; priceTry: number | null; priceUsd: number | null; referenceImage: string | null }
+interface Price { category: string; subCategory: string; priceTry: number | null; priceUsd: number | null; costUsd: number | null; shippingUsd: number | null; referenceImage: string | null }
 const fetcher = async (url: string) => {
   const response = await fetch(url);
   if (!response.ok) throw new Error("Veri alınamadı");
@@ -31,24 +32,35 @@ function CatalogPriceForm({ prices, refresh }: { prices: Price[]; refresh: () =>
   const [subCategory, setSubCategory] = useState(physical[0]?.subCategories[0] ?? "");
   const [tryValue, setTryValue] = useState("");
   const [usdValue, setUsdValue] = useState("");
+  const [costValue, setCostValue] = useState("");
+  const [shippingValue, setShippingValue] = useState("");
   const [referenceFile, setReferenceFile] = useState<File | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const existing = prices.find((price) => price.category === category && price.subCategory === subCategory);
+  const estimate = estimateEtsyCatalogProfit({
+    salePriceUsd: usdValue.trim() ? Number(usdValue.replace(",", ".")) : null,
+    costUsd: costValue.trim() ? Number(costValue.replace(",", ".")) : null,
+    shippingUsd: shippingValue.trim() ? Number(shippingValue.replace(",", ".")) : null,
+  });
 
   useEffect(() => {
     setTryValue(existing?.priceTry?.toString() ?? "");
     setUsdValue(existing?.priceUsd?.toString() ?? "");
-  }, [category, subCategory, existing?.priceTry, existing?.priceUsd]);
+    setCostValue(existing?.costUsd?.toString() ?? "");
+    setShippingValue(existing?.shippingUsd?.toString() ?? "");
+  }, [category, subCategory, existing?.priceTry, existing?.priceUsd, existing?.costUsd, existing?.shippingUsd]);
 
   async function save() {
     setBusy(true); setMessage("");
     try {
       const priceTry = tryValue.trim() ? Number(tryValue.replace(",", ".")) : null;
       const priceUsd = usdValue.trim() ? Number(usdValue.replace(",", ".")) : null;
+      const costUsd = costValue.trim() ? Number(costValue.replace(",", ".")) : null;
+      const shippingUsd = shippingValue.trim() ? Number(shippingValue.replace(",", ".")) : null;
       const response = await fetch("/api/admin/etsy/pricing", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category, subCategory, priceTry, priceUsd }),
+        body: JSON.stringify({ category, subCategory, priceTry, priceUsd, costUsd, shippingUsd }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Fiyat kaydedilemedi");
@@ -84,9 +96,12 @@ function CatalogPriceForm({ prices, refresh }: { prices: Price[]; refresh: () =>
         {physical.find((item) => item.name === category)?.subCategories.map((item) => <option key={item} value={item}>{item}</option>)}
       </select>
       <label className="text-xs">TRY <input aria-label="TRY katalog fiyatı" value={tryValue} onChange={(event) => setTryValue(event.target.value)} placeholder={existing?.priceTry?.toString() ?? "boş"} inputMode="decimal" className="ml-1 w-24 rounded border border-slate-700 bg-slate-950 px-2 py-1" /></label>
-      <label className="text-xs">USD <input aria-label="USD katalog fiyatı" value={usdValue} onChange={(event) => setUsdValue(event.target.value)} placeholder={existing?.priceUsd?.toString() ?? "boş"} inputMode="decimal" className="ml-1 w-24 rounded border border-slate-700 bg-slate-950 px-2 py-1" /></label>
+      <label className="text-xs">USD satış <input aria-label="USD katalog fiyatı" value={usdValue} onChange={(event) => setUsdValue(event.target.value)} placeholder={existing?.priceUsd?.toString() ?? "boş"} inputMode="decimal" className="ml-1 w-24 rounded border border-slate-700 bg-slate-950 px-2 py-1" /></label>
+      <label className="text-xs">USD tedarikçi <input aria-label="USD tedarikçi maliyeti" value={costValue} onChange={(event) => setCostValue(event.target.value)} placeholder="boş" inputMode="decimal" className="ml-1 w-24 rounded border border-slate-700 bg-slate-950 px-2 py-1" /></label>
+      <label className="text-xs">USD ABD kargo <input aria-label="USD ABD kargo tahmini" value={shippingValue} onChange={(event) => setShippingValue(event.target.value)} placeholder="boş" inputMode="decimal" className="ml-1 w-24 rounded border border-slate-700 bg-slate-950 px-2 py-1" /></label>
       <button disabled={busy} onClick={() => void save()} className="rounded bg-orange-600 px-3 py-1 font-semibold disabled:opacity-50">Fiyatı kaydet</button>
     </div>
+    <p className="mt-2 text-xs text-slate-400">{estimate ? `Listflow %15 kesinti varsayımıyla tahmini kalan: $${estimate.profitUsd.toFixed(2)}. Gerçek Etsy ücretleri ve kargo değişebilir.` : "USD satış, tedarikçi ve ABD kargosu girilince tahmini kalan gösterilir."}</p>
     {category === "3D" && <div className="mt-3 flex flex-wrap items-center gap-2 rounded border border-slate-700 bg-slate-950/60 p-2">
       {existing?.referenceImage ? (
         // Sunucu medya URL'si dinamik; admin küçük resmi optimize proxy'sinden geçmez.

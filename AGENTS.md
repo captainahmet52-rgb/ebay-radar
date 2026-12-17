@@ -322,3 +322,17 @@ aktif durumu otomatik güncellenir; fiyatı kaldırılan para birimindeki açık
 otomasyon durur. Mağaza ekleme, ödeme ve fiyat onayından ayrı bir hazırlık
 adımı olarak açık kalır. 2026-12-17 kontrolünde canlı 3D kataloğundaki 130
 ürünün hiçbirine satış fiyatı girilmemişti; varsayılanları pasiftir.
+
+Etsy 3D başlangıç fiyatları (2026-12-17): Kullanıcı Listflow benzeri kategori
+kartlarında satış fiyatı, tedarikçi maliyeti, ABD kargosu ve tahmini kalan tutarı
+görmek istedi; önceki uygun fiyat önerilerini kataloğa yazmayı onayladı.
+Yalnız şu 10 ürünün USD satış/tedarikçi/ABD kargo tahmini yazılır:
+Kalemlik 34,90/6/15; 3D 4'lü bardak altlığı 25/4/10;
+Figür 50/10/11; 3D anahtarlık 24,90/4/10;
+3D Telefon Standı 25/5/10; 3D şekerlik 60/15/9;
+3D Sabunluk 21,90/2,50/9; 3D çanta 90/25/10;
+Kulaklık standı 25/5/10; Saksı 24,90/3/10 (USD).
+Diğer 120 ürün ve adı verilmemiş 2 USD maliyetli ürün pasif kalır.
+Katalogdaki %15 Etsy kesintisi ve kargo Listflow'un kaba varsayımıdır;
+gösterilen bakiye kesin net kâr olarak sunulmaz. 4'lü bardak altlığının
+4 USD tedarikçi maliyetinin setin tamamına ait olduğu teyit edilmelidir.
