@@ -284,3 +284,13 @@ Sonuç: deploy 112 `finished`, konteynerler yenilendi, site 200.
 ### Sonuç
 `compose.yaml` gereksizmiş (Coolify `/docker-compose.yml` okuyor, DB'den doğrulandı),
 bu commit'te silindi. Tek compose dosyası kaldı.
+
+---
+
+## 2026-12-17 — Etsy mağaza ve prompt çalışma alanı
+
+- `29325bf` ile Etsy mağazalarım ekranı yeniden tasarlandı: mağaza kartı tam genişlikli, üretim durumu ve Chrome eklentisi ayrı panellerde, prompt alanı açık ve yönlendirmeli.
+- Her fiziksel ürün için prompt alanları 1–5/1–10 olarak numaralı; satıcı kendi promptunu yazabilir veya `Lean önerilerini doldur` ile hazır önerileri seçebilir.
+- Panel, mağazanın otomatik üretim aralığını ve varsa sıradaki kontrol zamanını gösteriyor. Veriler `interval_hours` ve `next_run_at` olarak API’den geliyor.
+- Etsy zamanlayıcısı ayrı bir Next.js cron değil: BullMQ `etsy-production` repeatable job’ı worker başlarken her 60 saniyede bir kurulur. Worker `nextRunAt` gelen, `active + paid + automationActive` mağazayı paket aralığına göre üretim kuyruğuna atar (Atölye 12 saat, Vitrin 6 saat, Zirve 4 saat).
+- Canlı kontrol: Coolify deployment tamamlandı, `app` ve `worker` sağlıklı, `/api/healthz` HTTP 200.
