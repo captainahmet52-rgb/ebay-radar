@@ -3,6 +3,7 @@ export const ETSY_PLANS = {
   atolye: { id: "atolye", name: "Atölye", priceUsd: 49.9, productLimit: 60, intervalHours: 12 },
   vitrin: { id: "vitrin", name: "Vitrin", priceUsd: 69.9, productLimit: 120, intervalHours: 6 },
   zirve: { id: "zirve", name: "Zirve", priceUsd: 99.9, productLimit: 180, intervalHours: 4 },
+  fabrika: { id: "fabrika", name: "Fabrika", priceUsd: 159.9, productLimit: 360, intervalHours: 2 },
 } as const;
 
 export type EtsyPlanId = keyof typeof ETSY_PLANS;

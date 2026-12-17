@@ -1514,6 +1514,21 @@ model EtsyStore {
   @@index([userId, createdAt])
 }
 
+// Etsy üretim fikirleri global hafızadır: aynı fikir ikinci mağazaya veya yeni ürüne atanmaz.
+model EtsyIdea {
+  id          String       @id @default(uuid()) @db.Uuid
+  category    String
+  subCategory String
+  subject     String
+  details     String
+  ideaKey     String       @unique
+  runId       String?
+  createdAt   DateTime     @default(now())
+  product     EtsyProduct?
+
+  @@index([category, subCategory, createdAt])
+}
+
 model EtsyProduct {
   id             String    @id @default(uuid()) @db.Uuid
   userId         String
@@ -1533,6 +1548,8 @@ model EtsyProduct {
   subCategory    String?
   sourceUrl      String?
   digitalFileUrl String?
+  ideaId         String?   @unique @db.Uuid
+  idea           EtsyIdea? @relation(fields: [ideaId], references: [id], onDelete: SetNull)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

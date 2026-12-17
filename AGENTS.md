@@ -336,3 +336,18 @@ Diğer 120 ürün ve adı verilmemiş 2 USD maliyetli ürün pasif kalır.
 Katalogdaki %15 Etsy kesintisi ve kargo Listflow'un kaba varsayımıdır;
 gösterilen bakiye kesin net kâr olarak sunulmaz. 4'lü bardak altlığının
 4 USD tedarikçi maliyeti setin tamamına aittir.
+
+Etsy fikir hafızası ve görsel zinciri (2026-12-18): Üretim başlamadan önce fikir
+PostgreSQL'deki global `EtsyIdea` tablosuna benzersiz anahtarla ayrılır. Aynı
+kategori/alt kategori fikri ikinci kez üretilemez ve başka mağazaya atanamaz.
+Fikir kaydı görsel üretiminden ÖNCE oluşturulur; SharkAPI başarısız olsa bile
+aynı fikir tekrar kullanılmaz. EtsyProduct, fikrine tekil `ideaId` ile bağlanır.
+3D ürünlerde adminin kategoriye yüklediği `EtsyCatalogPrice.referenceImage`
+ilk görselin referansıdır. İlk görsel VPS medya hacmine kaydedildikten sonra
+2–5/10. görseller yalnızca bu ilk görseli referans alır; katalog referansı her
+görselde yeniden kullanılmaz. Ürün şekli, parça sayısı, açıklıklar, renk ve
+oranlar korunur; yalnızca promptta seçilen sahne/ışık/açı değişir.
+
+Etsy paket ek kararı (2026-12-18): `Fabrika` paketi 30 günde 360 ürün, 2 saatte
+bir otomatik üretim ve varsayılan 159,90 USD olarak eklendi. Fiyat admin panelinde
+değiştirilebilir; ödeme sağlayıcısı/otomatik tahsilat açılmış sayılmaz.

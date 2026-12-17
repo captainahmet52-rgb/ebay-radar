@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { createJob, findJobByClientRef, getJob, isSharkApiConfigured } from "@/lib/sharkapi";
 import { parseEtsyCopy, sniffImageMime } from "@/lib/etsy/photo-core";
@@ -10,8 +11,10 @@ import { etsy3dProductionPrompts } from "@/lib/etsy/3d-image-prompts";
 import { EtsyImagePromptsSchema } from "@/lib/schemas/etsy-image-prompts";
 import { resolveEtsyImagePrompts } from "@/lib/etsy/image-prompts";
 
-type Idea = { subject: string; details: string };
+export type EtsyIdea = { subject: string; details: string };
 type Copy = { title: string; description: string; tags: string[] };
+type GeneratedConcept = { idea: EtsyIdea; copy: Copy };
+type ReservedIdea = GeneratedConcept & { id: string };
 
 function required(name: string, fallback?: string): string {
   const value = process.env[name] || fallback;
@@ -62,6 +65,73 @@ async function permanentImage(url: string): Promise<string> {
   return saveEtsyImage(bytes);
 }
 
+function normalizeIdea(value: string): string {
+  return value.normalize("NFKC").toLocaleLowerCase("tr-TR").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+}
+
+/** Same category + same concept subject always maps to the same global memory key. */
+export function etsyIdeaKey(category: string, subCategory: string, subject: string): string {
+  return createHash("sha256").update(`${normalizeIdea(category)}|${normalizeIdea(subCategory)}|${normalizeIdea(subject)}`).digest("hex");
+}
+
+async function generateConcept(input: {
+  category: string;
+  subCategory: string;
+  runId: string;
+  previousTitles?: string[];
+}): Promise<GeneratedConcept> {
+  const profile = etsyProductPrompt(input.category, input.subCategory);
+  const shape = `${profile.subject}; ${profile.detail}`;
+  try {
+    const idea = await openaiJson<EtsyIdea>(`Invent one original Etsy product concept for ${shape}. Avoid these ideas and product names: ${input.previousTitles?.join("; ") || "none"}. Return JSON: {"subject":"short unique product name","details":"specific visual description with materials, shapes and colors"}. The subject must be materially different from every item in the avoid list.`);
+    if (!idea.subject?.trim() || !idea.details?.trim()) throw new Error("Ürün fikri eksik");
+    const copy = await openaiJson<Copy>(`Create Etsy SEO copy for ${shape}: ${idea.subject}. Details: ${idea.details}. Include relevant search terms naturally, such as ${profile.seo}. Return JSON with title (max 140 characters), description (plain text), and exactly 13 distinct lowercase tags (each max 20 characters). Do not claim materials or features absent from the description.`);
+    return { idea: { subject: idea.subject.trim(), details: idea.details.trim() }, copy: parseEtsyCopy(JSON.stringify(copy)) };
+  } catch (error) {
+    console.warn("[etsy/produce] AI metin servisi kullanılamıyor, katalog metni seçildi:", error instanceof Error ? error.message : String(error));
+    const fallback = fallbackEtsyConcept(input.category, input.subCategory, input.runId, input.previousTitles);
+    return { idea: { subject: fallback.subject, details: fallback.details }, copy: parseEtsyCopy(JSON.stringify(fallback.copy)) };
+  }
+}
+
+/** Reserve the idea before any paid image generation starts. Unique DB key prevents cross-store reuse. */
+async function reserveEtsyIdea(input: {
+  category: string;
+  subCategory: string;
+  runId: string;
+  previousTitles: string[];
+}): Promise<ReservedIdea> {
+  const remembered = await prisma.etsyIdea.findMany({
+    where: { category: input.category, subCategory: input.subCategory },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    select: { subject: true },
+  });
+  const previous = [...input.previousTitles, ...remembered.map((item) => item.subject)];
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const concept = await generateConcept({ ...input, previousTitles: previous });
+    const ideaKey = etsyIdeaKey(input.category, input.subCategory, concept.idea.subject);
+    try {
+      const row = await prisma.etsyIdea.create({
+        data: {
+          category: input.category,
+          subCategory: input.subCategory,
+          subject: concept.idea.subject,
+          details: concept.idea.details,
+          ideaKey,
+          runId: input.runId,
+        },
+        select: { id: true },
+      });
+      return { ...concept, id: row.id };
+    } catch (error) {
+      if (!(error && typeof error === "object" && "code" in error && error.code === "P2002")) throw error;
+      previous.push(concept.idea.subject);
+    }
+  }
+  throw new Error("Yeni ve benzersiz Etsy fikri üretilemedi");
+}
+
 export interface EtsyDraftInput {
   category: string;
   subCategory: string;
@@ -70,105 +140,68 @@ export interface EtsyDraftInput {
   referenceImage?: string | null;
   imageCount?: 5 | 10;
   imagePrompts?: string[];
+  concept?: GeneratedConcept;
 }
 
 export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title: string; description: string; tags: string[]; images: string[] }> {
   if (input.category === "Digital") throw new Error("Dijital ürün üretimi henüz desteklenmiyor");
   if (input.category === "3D" && !input.referenceImage) throw new Error("3D katalog ürünü için onaylı referans görsel gerekli");
   const imageCount = input.imageCount ?? 5;
-  if (!EtsyImagePromptsSchema.safeParse({ prompts: input.imagePrompts }).success ||
-    (input.imagePrompts?.length ?? 0) < imageCount) throw new Error(`${imageCount} görsel promptu gerekli`);
+  if (!EtsyImagePromptsSchema.safeParse({ prompts: input.imagePrompts }).success || (input.imagePrompts?.length ?? 0) < imageCount) throw new Error(`${imageCount} görsel promptu gerekli`);
   const imagePrompts = input.imagePrompts as string[];
   const isBrooch = input.category === "Punch Needle" && input.subCategory === "Broş";
   const profile = etsyProductPrompt(input.category, input.subCategory);
   const shape = `${profile.subject}; ${profile.detail}`;
-  let idea: Idea;
-  let validated: Copy;
-  try {
-    idea = await openaiJson<Idea>(`Invent one original Etsy product concept for ${shape}. Avoid these previous products: ${input.previousTitles?.join("; ") || "none"}. Return JSON: {"subject":"short product name","details":"specific visual description with materials, shapes and colors"}.`);
-    if (!idea.subject?.trim() || !idea.details?.trim()) throw new Error("Ürün fikri eksik");
-    const copy = await openaiJson<Copy>(`Create Etsy SEO copy for ${shape}: ${idea.subject}. Details: ${idea.details}. Include relevant search terms naturally, such as ${profile.seo}. Return JSON with title (max 140 characters), description (plain text), and exactly 13 distinct lowercase tags (each max 20 characters). Do not claim materials or features absent from the description.`);
-    validated = parseEtsyCopy(JSON.stringify(copy));
-  } catch (error) {
-    console.warn("[etsy/produce] AI metin servisi kullanılamıyor, katalog metni seçildi:", error instanceof Error ? error.message : String(error));
-    const fallback = fallbackEtsyConcept(input.category, input.subCategory, input.runId, input.previousTitles);
-    idea = { subject: fallback.subject, details: fallback.details };
-    validated = parseEtsyCopy(JSON.stringify(fallback.copy));
-  }
-  const mainPrompt = input.category === "3D"
-    ? `Edit the approved reference image into a realistic Etsy product photograph of ${profile.subject}. Preserve the exact product shape, part count, functional openings, proportions, colors and visible surface from the reference. ${profile.detail} Change only the backdrop, lighting and camera composition. Do not invent accessories, materials or features. No text, logo or watermark.`
-    : `Professional realistic Etsy product photograph of ${shape}. Theme: ${idea.details}. Photo direction: ${imagePrompts[0]}. Preserve the item's identity and actual physical features. No text or watermark.`;
-  const reference = input.referenceImage || (isBrooch
-    ? "https://leanautomation.pro/etsy/references/punch-brooch.jpg"
-    : undefined);
-  if (input.category === "3D") {
-    const prompts = etsy3dProductionPrompts(input.subCategory, imagePrompts, imageCount);
-    const images: string[] = [];
-    for (let index = 0; index < prompts.length; index += 2) {
-      const batch = await Promise.all(prompts.slice(index, index + 2).map(async (prompt, offset) => {
-        const image = await sharkImage(prompt, reference, `etsy:${input.runId}:3d:${index + offset}`);
-        return permanentImage(image);
-      }));
-      images.push(...batch);
-    }
-    return { ...validated, images };
-  }
-  const first = await sharkImage(mainPrompt, reference, `etsy:${input.runId}:main`);
+  const concept = input.concept ?? await generateConcept({ category: input.category, subCategory: input.subCategory, runId: input.runId, previousTitles: input.previousTitles });
+  const { idea, copy } = concept;
+  const reference = input.referenceImage || (isBrooch ? "https://leanautomation.pro/etsy/references/punch-brooch.jpg" : undefined);
+  const threeDPrompts = input.category === "3D" ? etsy3dProductionPrompts(input.subCategory, imagePrompts, imageCount) : null;
+  const firstPrompt = threeDPrompts?.[0] ?? `Professional realistic Etsy product photograph of ${shape}. Theme: ${idea.details}. Photo direction: ${imagePrompts[0]}. Preserve the item's identity and actual physical features. No text or watermark.`;
+  const firstRef = input.category === "3D" ? `etsy:${input.runId}:3d:0` : `etsy:${input.runId}:main`;
+  const first = await sharkImage(firstPrompt, reference, firstRef);
   const mainImage = await permanentImage(first);
   const selected = imagePrompts.slice(1, imageCount);
   const additional: string[] = [];
   for (let i = 0; i < selected.length; i += 2) {
     const pair = await Promise.all(selected.slice(i, i + 2).map(async (scene, offset) => {
       const index = i + offset;
-      const image = await sharkImage(`Edit this image of ${profile.subject}. Keep the product and its physical features completely unchanged. Photo direction: ${scene}. Change only the camera view, lighting and surroundings. No text or watermark.`, mainImage, `etsy:${input.runId}:scene:${index}`);
+      const editPrompt = input.category === "3D"
+        ? `Edit the first generated product image of ${profile.subject}. Use that first image as the sole product reference. Keep the EXACT shape, part count, openings, colors, proportions and visible surface unchanged. Photo direction: ${scene}. Change only the camera view, lighting and surroundings. No redesign, extra parts, text or watermark.`
+        : `Edit this first generated image of ${profile.subject}. Keep the product and its physical features completely unchanged. Photo direction: ${scene}. Change only the camera view, lighting and surroundings. No text or watermark.`;
+      const image = await sharkImage(editPrompt, mainImage, input.category === "3D" ? `etsy:${input.runId}:3d:${index + 1}` : `etsy:${input.runId}:scene:${index}`);
       return permanentImage(image);
     }));
     additional.push(...pair);
   }
-  const images = [mainImage, ...additional];
-  return { ...validated, images };
+  return { ...copy, images: [mainImage, ...additional] };
 }
 
-/** One product per call; caller handles scheduling and payment gating. */
+/** One product per call; the idea is globally reserved before SharkAPI is called. */
 export async function produceEtsyProduct(storeId: string, runId: string): Promise<string> {
   const store = await prisma.etsyStore.findUnique({ where: { id: storeId } });
-  if (!store || store.status !== "active" || store.paymentStatus !== "paid" ||
-      (store.planExpiresAt && store.planExpiresAt <= new Date())) {
-    throw new Error("Aktif, ödenmiş Etsy mağazası bulunamadı");
-  }
+  if (!store || store.status !== "active" || store.paymentStatus !== "paid" || (store.planExpiresAt && store.planExpiresAt <= new Date())) throw new Error("Aktif, ödenmiş Etsy mağazası bulunamadı");
   const pricing = await prisma.etsyCatalogPrice.findUnique({ where: { category_subCategory: { category: store.category, subCategory: store.subCategory } } });
   const price = store.currency === "TRY" ? pricing?.priceTry : pricing?.priceUsd;
   if (!pricing?.active || !price || price <= 0) throw new Error("Kategori satış fiyatı tanımlı değil");
   if (store.category === "3D" && !pricing.referenceImage) throw new Error("3D katalog ürünü için onaylı referans görsel gerekli");
   const quota = await etsyQuota(store);
   if (quota.remaining === 0) throw new Error("Etsy paketinin bu dönemdeki ürün hakkı doldu");
-  const previous = await prisma.etsyProduct.findMany({
-    where: { storeId }, orderBy: { createdAt: "desc" }, take: 40, select: { title: true },
-  });
+  const previous = await prisma.etsyProduct.findMany({ where: { storeId }, orderBy: { createdAt: "desc" }, take: 40, select: { title: true } });
+  const reserved = await reserveEtsyIdea({ category: store.category, subCategory: store.subCategory, runId, previousTitles: previous.map((product) => product.title) });
   const { title, description, tags, images } = await generateEtsyDraft({
-    category: store.category, subCategory: store.subCategory, runId,
-    previousTitles: previous.map((p) => p.title),
+    category: store.category,
+    subCategory: store.subCategory,
+    runId,
+    concept: reserved,
     referenceImage: store.category === "3D" ? pricing.referenceImage : store.referenceImage,
     imageCount: etsyImageCount(store.extraImages),
     imagePrompts: resolveEtsyImagePrompts(store.category, store.subCategory, store.imagePrompts, etsyImageCount(store.extraImages)),
   });
-  if ((await etsyQuota(store)).remaining === 0) {
-    throw new Error("Etsy paketinin ürün hakkı üretim sırasında doldu; görseller kontrol için saklandı");
-  }
+  if ((await etsyQuota(store)).remaining === 0) throw new Error("Etsy paketinin ürün hakkı üretim sırasında doldu; görseller kontrol için saklandı");
   const product = await prisma.etsyProduct.create({
     data: {
-      userId: store.userId,
-      storeId: store.id,
-      title,
-      description,
-      tags,
-      price,
-      currency: store.currency,
-      images,
-      category: store.category,
-      subCategory: store.subCategory,
-      status: "pending",
-      uploadStatus: "waiting",
+      userId: store.userId, storeId: store.id, ideaId: reserved.id, title, description, tags, price, currency: store.currency, images,
+      category: store.category, subCategory: store.subCategory, status: "pending", uploadStatus: "waiting",
     },
   });
   return product.id;

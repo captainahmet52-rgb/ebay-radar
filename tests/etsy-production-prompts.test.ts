@@ -45,7 +45,7 @@ describe("Etsy image prompt production", () => {
     });
   });
 
-  it("sends the same approved reference with all ten custom 3D directions", async () => {
+  it("uses the approved 3D reference once, then chains every scene from the first generated image", async () => {
     const reference = "https://leanautomation.pro/api/etsy/media/reference.png";
     const result = await generateEtsyDraft({
       category: "3D", subCategory: "Kalemlik", runId: "3d-1", referenceImage: reference,
@@ -56,7 +56,8 @@ describe("Etsy image prompt production", () => {
     mocks.createJob.mock.calls.forEach(([input], index) => {
       expect(input.prompt).toContain(prompts[index]);
       expect(input.prompt).toContain("EXACT");
-      expect(input.imageUrl).toBe(reference);
+      if (index === 0) expect(input.imageUrl).toBe(reference);
+      else expect(input.imageUrl).toContain("leanautomation.pro/api/etsy/media/image-1.png");
     });
   });
 });

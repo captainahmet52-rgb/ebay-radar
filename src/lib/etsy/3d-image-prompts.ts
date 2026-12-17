@@ -28,7 +28,7 @@ function sceneContext(name: string): SceneContext {
   return { setting: "a restrained home desk or shelf", use: "in its normal display or storage position" };
 }
 
-/** Onaylı ürün referansından 5 (opsiyonel 10) ayrı, ürün kimliğini koruyan SharkAPI promptu. */
+/** Onaylı ürün referansından ilk görseli ve devamındaki sahne yönlerini üretmek için promptlar. */
 export function etsy3dImagePrompts(name: string, count: 5 | 10): string[] {
   if (!(name in ETSY_3D_PRODUCT_PROMPTS)) throw new Error(`3D görsel promptu eksik: ${name}`);
   const profile = ETSY_3D_PRODUCT_PROMPTS[name as keyof typeof ETSY_3D_PRODUCT_PROMPTS];

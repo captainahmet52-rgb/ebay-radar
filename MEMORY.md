@@ -294,3 +294,10 @@ bu commit'te silindi. Tek compose dosyası kaldı.
 - Panel, mağazanın otomatik üretim aralığını ve varsa sıradaki kontrol zamanını gösteriyor. Veriler `interval_hours` ve `next_run_at` olarak API’den geliyor.
 - Etsy zamanlayıcısı ayrı bir Next.js cron değil: BullMQ `etsy-production` repeatable job’ı worker başlarken her 60 saniyede bir kurulur. Worker `nextRunAt` gelen, `active + paid + automationActive` mağazayı paket aralığına göre üretim kuyruğuna atar (Atölye 12 saat, Vitrin 6 saat, Zirve 4 saat).
 - Canlı kontrol: Coolify deployment tamamlandı, `app` ve `worker` sağlıklı, `/api/healthz` HTTP 200.
+
+## 2026-12-18 — Etsy fikir hafızası ve referans görsel zinciri
+
+- `EtsyIdea` global PostgreSQL tablosu eklendi. Üretimden önce fikir ayrılır; `ideaKey` benzersizliği aynı kategori/alt kategoride aynı fikrin başka ürün veya mağazaya gitmesini engeller.
+- `EtsyProduct.ideaId` tekil ilişkiyle fikri tek ürüne bağlar. Fikir, SharkAPI çağrısından önce kaydedilir; görsel işi başarısız olsa bile yeniden kullanılmaz.
+- 3D katalog görseli yalnızca ilk görselin referansıdır. Sonraki 4/9 görsel, VPS'te saklanan ilk görseli referans alır ve farklı sahne/ışık/açı üretir.
+- `Fabrika` Etsy paketi eklendi: 360 ürün / 2 saat / 30 gün / varsayılan 159,90 USD.

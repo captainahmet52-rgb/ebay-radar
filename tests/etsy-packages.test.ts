@@ -10,6 +10,7 @@ describe("Etsy paketleri ve katalog promptları", () => {
       ["Atölye", 49.9, 60, 12],
       ["Vitrin", 69.9, 120, 6],
       ["Zirve", 99.9, 180, 4],
+      ["Fabrika", 159.9, 360, 2],
     ]);
     expect(etsyImageCount(false)).toBe(5);
     expect(etsyImageCount(true)).toBe(10);
