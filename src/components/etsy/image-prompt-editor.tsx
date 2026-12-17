@@ -30,6 +30,9 @@ export function EtsyImagePromptEditor({ store, onSaved }: { store: EtsyStore; on
     }
     setBusy(true);
     setMessage("");
+    // Close immediately on a deliberate save. If the request fails, reopen the
+    // editor so the user can correct the prompts without losing context.
+    setOpen(false);
     try {
       const response = await fetch(`/api/etsy/stores/${store.id}/image-prompts`, {
         method: "PUT",
@@ -40,8 +43,8 @@ export function EtsyImagePromptEditor({ store, onSaved }: { store: EtsyStore; on
       if (!response.ok) throw new Error(result.error === "validation" ? result.issues?.[0]?.message : result.error);
       setMessage(`${count} görsel promptu kaydedildi.`);
       onSaved();
-      setOpen(false);
     } catch (error) {
+      setOpen(true);
       setMessage(error instanceof Error ? error.message : "Promptlar kaydedilemedi");
     } finally {
       setBusy(false);
