@@ -2,6 +2,11 @@
 
 ## Codex Etsy — 2026-12-16
 
+### Ödeme sağlayıcısı durumu (2026-12-17)
+- Kullanıcının henüz Türkiye'de veya ABD'de şirketi ve Stripe hesabı yok. New Mexico'da LLC açmayı planlıyor; şirketin kurulduğu veya Stripe'ın onay verdiği varsayılmayacak.
+- Stripe ile Etsy paket tahsilatı ancak tüzel kişi, gerekli vergi/kimlik ve banka doğrulaması tamamlandıktan sonra canlıya alınabilir. Bugün başlanan taslak Stripe paket/şema değişiklikleri kullanıcının düzeltmesi üzerine tamamen geri alındı; canlı ödeme kodu, anahtar veya tahsilat yok. Mevcut manuel admin aktivasyonu geçerli.
+- 30 günlük Etsy paketleri için ödeme akışı kararı şirket ve hesap hazır olunca yeniden ele alınacak. ABD ve Türkiye vergi yükümlülükleri sadece yıllık Stripe vergisine indirgenemez; ABD ve Türkiye uzmanlarıyla teyit edilmeli.
+
 ### Paketler, 5/10 görsel ve katalog genişlemesi (2026-12-16, sonraki oturum)
 - Kullanıcı Atölye 49,90 USD / 60 ürün / 12 saat, Vitrin 69,90 USD / 120 ürün / 6 saat, Zirve 99,90 USD / 180 ürün / 4 saat fiyatlarını uygun buldu. Her mağaza 30 gün ücretli dönem kullanır. Paket başına ürün hakkı otomatik, elle ve fotoğraftan üretimde ortaktır. Ödeme sağlayıcısı yok; admin aktivasyonu devam eder.
 - Her katalog ürününde 5 SharkAPI görseli, adminin açtığı +20 USD / 30 gün seçeneğinde 10 görsel. Fotoğraftan ürün yolunda satıcının orijinal gerçek fotoğrafı toplam görsel sayısına dahildir; buna 4 veya 9 ortam görseli eklenir. Eklentinin üç URL sınırı kaldırıldı.

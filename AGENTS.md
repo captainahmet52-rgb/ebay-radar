@@ -289,3 +289,10 @@ seçeneğinde 10 görsel bulunur. Ana üretim hattı için mevcut her fiziksel k
 fiyatı da eklenir. Pinterest ana Etsy sisteminde henüz yoktur ve paketlere dahil
 gösterilmez. Etsy'de gerçek ürün fotoğrafı ve bireysel satıcı katkısı gereği,
 tamamen bot tarafından üretilmiş fiziksel ilanı uyumlu olarak pazarlama.
+
+Etsy ödeme durumu (2026-12-17): Kullanıcının henüz şirketi veya Stripe hesabı yok;
+New Mexico LLC açmayı planlıyor. Şirket ve Stripe onayı gerçekleşmiş sayılmaz.
+Etsy paketlerinde canlı tahsilat hâlâ kapalı, admin manuel aktivasyonu geçerli.
+Stripe için başlanan taslak kod kullanıcının düzeltmesi üzerine geri alındı.
+ABD ve Türkiye vergi yükümlülükleri, şirket ve hesap açılışı öncesi uzmanla
+doğrulanmalıdır.
