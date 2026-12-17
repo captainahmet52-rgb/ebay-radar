@@ -20,7 +20,7 @@ function Dashboard({ data }: { data: EtsyOverview }) {
     <div className="space-y-6 pb-8">
       <PageHeader title="Etsy çalışma alanı" subtitle="Mağazanı, ürün üretimini ve yükleme sürecini tek yerden yönet." />
 
-      <section aria-label="Başlangıç" className="relative overflow-hidden rounded-3xl border border-orange-400/20 bg-gradient-to-br from-[#302013] via-[#261b14] to-[#17130f] p-6 sm:p-8">
+      <section aria-label="Başlangıç" className="relative overflow-hidden rounded-3xl border border-orange-400/20 bg-gradient-to-br from-[#20252b] via-[#171c22] to-[#101419] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.24)] sm:p-8">
         <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-orange-500/10 blur-3xl" />
         <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-end">
           <div>

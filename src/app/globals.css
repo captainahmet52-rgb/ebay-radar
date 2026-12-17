@@ -78,6 +78,19 @@ html { scroll-behavior: smooth; }
 /* Sidebar transition */
 .sidebar-transition { transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
 
+/* Etsy çalışma alanı: sıcak kahverengi yüzeyleri tek bir gece stüdyosu diliyle
+   birleştirir; turuncu yalnızca aksiyon ve durum vurgusu olarak kalır. */
+.etsy-shell {
+  background-image:
+    radial-gradient(circle at 78% -10%, rgba(241, 100, 30, 0.08), transparent 31rem),
+    linear-gradient(180deg, #0d1014 0%, #0b0e12 100%);
+}
+.etsy-shell [class~="bg-[#17130f]"] { background-color: #101419 !important; }
+.etsy-shell [class~="bg-[#100e0c]"] { background-color: #0d1014 !important; }
+.etsy-shell [class~="bg-[#1b1713]"] { background-color: #151a20 !important; }
+.etsy-shell [class~="bg-[#1c1917]"] { background-color: #151a20 !important; }
+.etsy-shell [class~="bg-[#0c0a09]"] { background-color: #0e1217 !important; }
+
 /* Chart tooltip */
 .recharts-tooltip-wrapper { outline: none !important; }
 

@@ -88,15 +88,15 @@ export function EtsyReady({ children }: { children: (data: EtsyOverview) => Reac
 export function PageHeader({ title, subtitle, onRefresh }: { title: string; subtitle?: string; onRefresh?: () => void }) {
   const { reload } = useEtsyData();
   return (
-    <div className="mb-6 flex items-start justify-between gap-4 sm:mb-8">
+    <div className="mb-7 flex items-start justify-between gap-4 sm:mb-9">
       <div className="min-w-0">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-orange-400">Lean Automation / Etsy</p>
-        <h1 className="break-words text-2xl font-semibold tracking-tight text-white sm:text-3xl">{title}</h1>
-        {subtitle && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-stone-400">{subtitle}</p>}
+        <div className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-orange-300"><span className="h-1.5 w-1.5 rounded-full bg-orange-400 shadow-[0_0_10px_rgba(241,100,30,0.8)]" /> Lean Automation / Etsy</div>
+        <h1 className="break-words text-[28px] font-semibold tracking-[-0.03em] text-white sm:text-[34px]">{title}</h1>
+        {subtitle && <p className="mt-2 max-w-2xl text-[14px] leading-6 text-stone-400">{subtitle}</p>}
       </div>
       <button
         onClick={onRefresh ?? reload}
-        className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-stone-300 transition-colors hover:border-orange-400/40 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-400"
+        className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.045] px-3.5 py-2 text-xs font-semibold text-stone-300 transition-all hover:border-orange-400/40 hover:bg-orange-400/8 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-400"
       >
         <RefreshCw className="h-4 w-4" /> Yenile
       </button>
@@ -109,10 +109,9 @@ export function Stat({
 }: { icon: React.ElementType; label: string; value: number; sub?: string }) {
   return (
     <div
-      className="relative rounded-2xl p-4 sm:p-5 overflow-hidden"
+      className="relative rounded-2xl p-4 sm:p-5 overflow-hidden border border-white/[0.08] bg-[#151a20] shadow-[0_12px_32px_rgba(0,0,0,0.18)]"
       style={{
-        background: "linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.015) 100%)",
-        border: "1px solid rgba(255,255,255,0.07)",
+        background: "linear-gradient(145deg, rgba(255,255,255,0.055), rgba(255,255,255,0.012))",
       }}
     >
       <div
@@ -126,8 +125,8 @@ export function Stat({
         >
           <Icon className="h-5 w-5" style={{ color: ETSY_ACCENT }} />
         </div>
-        <p className="text-3xl font-black leading-none">{value}</p>
-        <p className="text-xs text-stone-400 mt-1.5">
+        <p className="text-3xl font-semibold leading-none tracking-tight text-white">{value}</p>
+        <p className="mt-2 text-xs font-medium text-stone-400">
           {label}{sub ? <span className="text-stone-500"> · {sub}</span> : null}
         </p>
       </div>
@@ -138,7 +137,7 @@ export function Stat({
 export function Card({ children, pad = "p-4" }: { children: ReactNode; pad?: string }) {
   return (
     <div
-      className={`rounded-2xl ${pad} border border-white/10 bg-[#1b1713] transition-colors hover:border-white/20`}
+      className={`rounded-2xl ${pad} border border-white/[0.08] bg-[#151a20] shadow-[0_10px_30px_rgba(0,0,0,0.14)] transition-all hover:border-white/[0.14]`}
     >
       {children}
     </div>
@@ -147,7 +146,7 @@ export function Card({ children, pad = "p-4" }: { children: ReactNode; pad?: str
 
 export function Empty({ text }: { text: string }) {
   return (
-    <p className="rounded-xl border border-dashed border-white/15 bg-white/[0.02] py-10 text-center text-sm text-stone-400">
+    <p className="rounded-2xl border border-dashed border-white/15 bg-white/[0.025] px-5 py-12 text-center text-sm text-stone-400">
       {text}
     </p>
   );
@@ -156,7 +155,7 @@ export function Empty({ text }: { text: string }) {
 export function InfoCard({ title, text }: { title: string; text: string }) {
   const { reload } = useEtsyData();
   return (
-    <div className="max-w-xl rounded-2xl border border-orange-400/20 bg-orange-500/5 p-5 sm:p-6">
+    <div className="max-w-xl rounded-2xl border border-orange-400/20 bg-gradient-to-br from-orange-500/10 to-white/[0.02] p-5 shadow-[0_12px_35px_rgba(0,0,0,0.16)] sm:p-6">
       <div className="flex items-start gap-3 min-w-0">
         <AlertCircle className="h-5 w-5 flex-shrink-0 mt-0.5 text-orange-400" />
         <div>
