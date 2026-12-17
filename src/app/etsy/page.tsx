@@ -7,11 +7,11 @@ import { EtsyReady, PageHeader } from "@/components/etsy/shared";
 import type { EtsyOverview } from "@/types/etsyflow";
 
 function Dashboard({ data }: { data: EtsyOverview }) {
-  const waiting = data.products.filter((product) => product.upload_status === "waiting").length;
-  const uploaded = data.products.filter((product) => product.upload_status === "uploaded").length;
+  const waiting = data.summary.waitingProducts;
+  const uploaded = data.summary.uploadedProducts;
   const paid = data.stores.filter((store) => store.payment_status === "paid").length;
   const hasStore = data.stores.length > 0;
-  const hasProduct = data.products.length > 0;
+  const hasProduct = data.summary.totalProducts > 0;
   const nextLabel = !hasStore ? "Mağaza ekle" : paid === 0 ? "Mağazanı yönet" : !hasProduct ? "İlk ürününü üret" : "Ürünleri incele";
   const nextHref = hasProduct ? "/etsy/products" : "/etsy/stores";
   const firstStore = data.stores[0];
@@ -58,7 +58,7 @@ function Dashboard({ data }: { data: EtsyOverview }) {
       <section aria-label="Etsy istatistikleri" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: "Mağazalar", value: data.stores.length, icon: Store, hint: paid + " paket aktif" },
-          { label: "Ürünler", value: data.products.length, icon: Package, hint: "Toplam hazırlanan" },
+          { label: "Ürünler", value: data.summary.totalProducts, icon: Package, hint: "Toplam hazırlanan" },
           { label: "Yükleme kuyruğu", value: waiting, icon: Clock3, hint: "Eklentiyi bekliyor" },
           { label: "Etsy'ye yüklendi", value: uploaded, icon: ShoppingBag, hint: "Yayına gönderilen" },
         ].map(({ label, value, icon: Icon, hint }) => (
@@ -111,7 +111,7 @@ function Dashboard({ data }: { data: EtsyOverview }) {
           ) : (
             <div className="mt-5 rounded-xl border border-dashed border-white/15 p-5"><p className="text-sm text-stone-300">Bağlı mağaza bulunmuyor.</p><Link href="/etsy/stores" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-orange-300 hover:text-orange-200"><Plus className="h-4 w-4" /> Mağaza ekle</Link></div>
           )}
-          <div className="mt-6 border-t border-white/10 pt-5"><p className="text-xs font-medium text-stone-400">Siparişler</p><p className="mt-1 text-2xl font-semibold text-white">{data.orders.length}</p><Link href="/etsy/orders" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-orange-300 hover:text-orange-200">Siparişleri gör <ArrowRight className="h-3.5 w-3.5" /></Link></div>
+          <div className="mt-6 border-t border-white/10 pt-5"><p className="text-xs font-medium text-stone-400">Siparişler</p><p className="mt-1 text-2xl font-semibold text-white">{data.summary.totalOrders}</p><Link href="/etsy/orders" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-orange-300 hover:text-orange-200">Siparişleri gör <ArrowRight className="h-3.5 w-3.5" /></Link></div>
         </section>
       </div>
     </div>

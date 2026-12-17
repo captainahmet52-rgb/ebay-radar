@@ -63,6 +63,13 @@ export interface EtsyOrder {
 export interface EtsyOverview {
   /** Lean Automation e-postası EtsyFlow'da bir profile eşleşti mi? */
   linked: boolean;
+  summary: {
+    totalProducts: number;
+    waitingProducts: number;
+    uploadedProducts: number;
+    failedProducts: number;
+    totalOrders: number;
+  };
   stores: EtsyStore[];
   products: EtsyProduct[];
   orders: EtsyOrder[];

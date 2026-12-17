@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, RotateCcw, X, Loader2, ImageOff } from "lucide-react";
 import { EtsyReady, useEtsyData, PageHeader, Empty } from "@/components/etsy/shared";
 import { cn } from "@/lib/utils";
@@ -20,34 +20,72 @@ type FilterKey = "all" | "waiting" | "uploaded" | "failed";
 export default function EtsyProductsPage() {
   const { reload } = useEtsyData();
   const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(24);
+  const [total, setTotal] = useState(0);
+  const [products, setProducts] = useState<EtsyProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [selected, setSelected] = useState<EtsyProduct | null>(null);
+  const requestId = useRef(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setPage(1);
+      setSearch(query.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  const loadProducts = useCallback(async () => {
+    const currentRequest = ++requestId.current;
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({ page: String(page), filter, query: search });
+      const response = await fetch(`/api/etsy/products?${params}`, { cache: "no-store" });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body?.data) throw new Error(body?.error ?? "Ürünler yüklenemedi");
+      if (currentRequest !== requestId.current) return;
+      const result = body.data as { products: EtsyProduct[]; total: number; pageSize: number };
+      const lastPage = Math.max(1, Math.ceil(result.total / result.pageSize));
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
+      setProducts(result.products);
+      setTotal(result.total);
+      setPageSize(result.pageSize);
+      setError("");
+    } catch (cause) {
+      if (currentRequest === requestId.current) setError(cause instanceof Error ? cause.message : "Ürünler yüklenemedi");
+    } finally {
+      if (currentRequest === requestId.current) setLoading(false);
+    }
+  }, [filter, page, search]);
+
+  useEffect(() => { void loadProducts(); }, [loadProducts]);
+
+  const onChanged = () => {
+    void loadProducts();
+    reload();
+  };
+
+  const changeFilter = (next: FilterKey) => {
+    setFilter(next);
+    setPage(1);
+  };
 
   return (
     <EtsyReady>
       {(data) => {
         const storeOf = (id: string) => data.stores.find((s) => s.id === id);
-        const failedCount = data.products.filter((p) => p.status === "error").length;
-
-        const filtered = data.products.filter((p) => {
-          const isFailed = p.status === "error";
-          const isUploaded = p.upload_status === "uploaded" && !isFailed;
-          const isWaiting = !isFailed && !isUploaded;
-          const matchesFilter =
-            filter === "all" ||
-            (filter === "waiting" && isWaiting) ||
-            (filter === "uploaded" && isUploaded) ||
-            (filter === "failed" && isFailed);
-          if (!matchesFilter) return false;
-          const q = query.trim().toLowerCase();
-          if (!q) return true;
-          const store = storeOf(p.store_id);
-          return `${p.title} ${store?.name ?? ""}`.toLowerCase().includes(q);
-        });
+        const failedCount = data.summary.failedProducts;
 
         return (
           <div>
-            <PageHeader title="Ürünlerim" />
+            <PageHeader title="Ürünlerim" onRefresh={onChanged} />
 
             {failedCount > 0 && (
               <div className="mb-4 flex flex-wrap items-center gap-3 px-4 py-3 bg-red-500/8 border border-red-500/25 rounded-xl">
@@ -57,7 +95,7 @@ export default function EtsyProductsPage() {
                   <span className="text-red-400/70 ml-1">&quot;Hatalı&quot; filtresinden bulup tekrar deneyebilirsin.</span>
                 </div>
                 <button
-                  onClick={() => setFilter("failed")}
+                  onClick={() => changeFilter("failed")}
                   className="text-xs font-bold text-red-400 border border-red-400/30 px-3 py-1.5 rounded-lg hover:bg-red-400/10 transition"
                 >
                   Göster
@@ -87,7 +125,7 @@ export default function EtsyProductsPage() {
                 ).map(([id, label]) => (
                   <button
                     key={id}
-                    onClick={() => setFilter(id)}
+                    onClick={() => changeFilter(id)}
                     className={cn(
                       "px-3 py-2.5 sm:py-2 rounded-lg text-xs font-semibold border transition",
                       filter === id
@@ -104,25 +142,40 @@ export default function EtsyProductsPage() {
             </div>
 
             {/* Ürün Listesi */}
+            <div className="mb-3 flex items-center justify-between text-xs text-stone-400">
+              <span>{total.toLocaleString("tr-TR")} ürün</span>
+              {loading && <span className="inline-flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Yükleniyor</span>}
+            </div>
+            {error && <p role="alert" className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
             <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-3 sm:p-4">
-              {data.products.length === 0 ? (
+              {loading ? (
+                <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-orange-400" /></div>
+              ) : error ? null : total === 0 && filter === "all" && !search ? (
                 <Empty text="Henüz ürün yok." />
-              ) : filtered.length === 0 ? (
+              ) : products.length === 0 ? (
                 <Empty text="Filtreye uygun ürün bulunamadı." />
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {filtered.map((p) => (
+                  {products.map((p) => (
                     <ProductCard
                       key={p.id}
                       product={p}
                       store={storeOf(p.store_id)}
                       onOpen={() => setSelected(p)}
-                      onChanged={reload}
+                      onChanged={onChanged}
                     />
                   ))}
                 </div>
               )}
             </div>
+
+            {total > pageSize && (
+              <nav aria-label="Ürün sayfaları" className="mt-5 flex items-center justify-between gap-3">
+                <button onClick={() => setPage((value) => value - 1)} disabled={page === 1 || loading} className="rounded-lg border border-white/15 px-3 py-2 text-sm text-stone-200 disabled:opacity-40">Önceki</button>
+                <span className="text-sm text-stone-400">{page} / {Math.ceil(total / pageSize)}</span>
+                <button onClick={() => setPage((value) => value + 1)} disabled={page >= Math.ceil(total / pageSize) || loading} className="rounded-lg border border-white/15 px-3 py-2 text-sm text-stone-200 disabled:opacity-40">Sonraki</button>
+              </nav>
+            )}
 
             {selected && (
               <ProductDetailModal
@@ -130,7 +183,7 @@ export default function EtsyProductsPage() {
                 store={storeOf(selected.store_id)}
                 onClose={() => setSelected(null)}
                 onChanged={() => {
-                  reload();
+                  onChanged();
                   setSelected(null);
                 }}
               />

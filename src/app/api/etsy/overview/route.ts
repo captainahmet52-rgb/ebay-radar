@@ -17,16 +17,24 @@ export async function GET() {
       where: { id: session.user.id },
       select: { etsyProfileId: true },
     });
-    const [stores, products, orders] = await Promise.all([
+    const [stores, products, orders, totalProducts, waitingProducts, uploadedProducts, failedProducts, totalOrders] = await Promise.all([
       prisma.etsyStore.findMany({ where: { userId: session.user.id }, orderBy: { createdAt: "desc" } }),
       prisma.etsyProduct.findMany({ where: { userId: session.user.id }, orderBy: { createdAt: "desc" }, take: 100 }),
       user?.etsyProfileId
         ? prisma.etsyShopOrder.findMany({ where: { etsyProfileId: user.etsyProfileId }, orderBy: { createdAt: "desc" }, take: 100 })
         : Promise.resolve([]),
+      prisma.etsyProduct.count({ where: { userId: session.user.id } }),
+      prisma.etsyProduct.count({ where: { userId: session.user.id, status: { not: "error" }, uploadStatus: "waiting" } }),
+      prisma.etsyProduct.count({ where: { userId: session.user.id, status: { not: "error" }, uploadStatus: "uploaded" } }),
+      prisma.etsyProduct.count({ where: { userId: session.user.id, status: "error" } }),
+      user?.etsyProfileId
+        ? prisma.etsyShopOrder.count({ where: { etsyProfileId: user.etsyProfileId } })
+        : Promise.resolve(0),
     ]);
 
     const overview: EtsyOverview = {
       linked: true,
+      summary: { totalProducts, waitingProducts, uploadedProducts, failedProducts, totalOrders },
       stores: await Promise.all(stores.map(async (store) => ({ ...etsyStoreView(store), quota: await etsyQuota(store) }))),
       products: products.map(etsyProductView),
       orders: orders.map(etsyOrderView),

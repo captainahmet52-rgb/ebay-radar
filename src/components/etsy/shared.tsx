@@ -85,7 +85,7 @@ export function EtsyReady({ children }: { children: (data: EtsyOverview) => Reac
 
 // ─── Ortak UI ───────────────────────────────────────────────────────────────
 
-export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+export function PageHeader({ title, subtitle, onRefresh }: { title: string; subtitle?: string; onRefresh?: () => void }) {
   const { reload } = useEtsyData();
   return (
     <div className="mb-6 flex items-start justify-between gap-4 sm:mb-8">
@@ -95,7 +95,7 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle?: stri
         {subtitle && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-stone-400">{subtitle}</p>}
       </div>
       <button
-        onClick={reload}
+        onClick={onRefresh ?? reload}
         className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-stone-300 transition-colors hover:border-orange-400/40 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-400"
       >
         <RefreshCw className="h-4 w-4" /> Yenile

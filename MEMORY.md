@@ -2,6 +2,12 @@
 
 ## Codex Etsy — 2026-12-16
 
+### Ürün listesi sayfalama düzeltmesi (2026-12-17)
+- `/api/etsy/overview` ürün ve sipariş önizlemelerini ilk 100 kayıtla sınırlıyordu. Satıcı `Ürünlerim` ekranı bu önizleme dizisini tam liste gibi kullandığı için eski ürünler görünmüyor, arama/filtre ilk 100 kaydın dışına çıkmıyor ve ana ekran sayaçları en fazla 100 gösteriyordu.
+- Kimlik doğrulamalı `/api/etsy/products` uç noktası eklendi. Prisma sorgusu yalnız oturum sahibinin ürünlerini 24'lük sayfalarda, sabit sırayla ve sunucu tarafında başlık/mağaza adına göre arama ve durum filtresiyle döndürür. İstek parametreleri Zod ile doğrulanır.
+- `Ürünlerim` artık bu uç noktadan sayfalı liste çeker; ileri/geri sayfa, toplam sayı, yükleniyor/hata ve yenileme durumları eklendi. Overview özetindeki ürün, kuyruk, yüklenmiş, hatalı ve sipariş sayaçları gerçek veritabanı sayımlarını kullanır. Overview'in 100 kayıtlık dizisi yalnız önizleme için kaldı.
+- Kimlik sınırı, arama/filtre/sayfa sorgusu ve geçersiz sayfa için yeni API testleri eklendi. İlgili 5 test, TypeScript kontrolü ve Next üretim derlemesi geçti. Canlıda gerçek Etsy mağazası olmadığı için satıcı oturumunda 100'den fazla gerçek ürünle görsel doğrulama yapılamadı. Dağıtım sonucu ayrıca doğrulanmalı.
+
 ### Ödeme sağlayıcısı durumu (2026-12-17)
 - Kullanıcının henüz Türkiye'de veya ABD'de şirketi ve Stripe hesabı yok. New Mexico'da LLC açmayı planlıyor; şirketin kurulduğu veya Stripe'ın onay verdiği varsayılmayacak.
 - Stripe ile Etsy paket tahsilatı ancak tüzel kişi, gerekli vergi/kimlik ve banka doğrulaması tamamlandıktan sonra canlıya alınabilir. Bugün başlanan taslak Stripe paket/şema değişiklikleri kullanıcının düzeltmesi üzerine tamamen geri alındı; canlı ödeme kodu, anahtar veya tahsilat yok. Mevcut manuel admin aktivasyonu geçerli.
