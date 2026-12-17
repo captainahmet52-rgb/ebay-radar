@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { etsyPlan } from "@/lib/etsy/plans";
 import { EtsyStorePlanSchema } from "@/lib/schemas/etsy-plan";
+import { resolveEtsyImagePrompts } from "@/lib/etsy/image-prompts";
 
 export const PATCH = requireAdmin(async (req, ctx) => {
   const parsed = EtsyStorePlanSchema.safeParse(await req.json().catch(() => null));
@@ -29,6 +30,9 @@ export const PATCH = requireAdmin(async (req, ctx) => {
       if (!pricing?.active || !price || price <= 0) {
         return NextResponse.json({ error: "Önce bu kategori için satış fiyatı gir" }, { status: 409 });
       }
+      if (current.category === "3D" && !pricing.referenceImage) {
+        return NextResponse.json({ error: "Önce bu 3D ürünün referans görselini yükle" }, { status: 409 });
+      }
     }
     const store = await prisma.etsyStore.update({
       where: { id },
@@ -36,6 +40,7 @@ export const PATCH = requireAdmin(async (req, ctx) => {
         paymentStatus: parsed.data.paymentStatus,
         plan: parsed.data.plan,
         extraImages: parsed.data.extraImages,
+        imagePrompts: current.category === "Digital" ? current.imagePrompts : resolveEtsyImagePrompts(current.category, current.subCategory, current.imagePrompts, 10),
         planPeriodStart: parsed.data.paymentStatus === "paid" ? (newPeriod ? now : current.planPeriodStart) : null,
         planExpiresAt: expiresAt,
         intervalHours: plan.intervalHours,

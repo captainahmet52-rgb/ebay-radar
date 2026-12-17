@@ -6,6 +6,9 @@ import { fallbackEtsyConcept } from "@/lib/etsy/fallback-copy";
 import { etsyImageCount } from "@/lib/etsy/plans";
 import { etsyQuota } from "@/lib/etsy/quota";
 import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
+import { etsy3dProductionPrompts } from "@/lib/etsy/3d-image-prompts";
+import { EtsyImagePromptsSchema } from "@/lib/schemas/etsy-image-prompts";
+import { resolveEtsyImagePrompts } from "@/lib/etsy/image-prompts";
 
 type Idea = { subject: string; details: string };
 type Copy = { title: string; description: string; tags: string[] };
@@ -66,10 +69,16 @@ export interface EtsyDraftInput {
   previousTitles?: string[];
   referenceImage?: string | null;
   imageCount?: 5 | 10;
+  imagePrompts?: string[];
 }
 
 export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title: string; description: string; tags: string[]; images: string[] }> {
   if (input.category === "Digital") throw new Error("Dijital ürün üretimi henüz desteklenmiyor");
+  if (input.category === "3D" && !input.referenceImage) throw new Error("3D katalog ürünü için onaylı referans görsel gerekli");
+  const imageCount = input.imageCount ?? 5;
+  if (!EtsyImagePromptsSchema.safeParse({ prompts: input.imagePrompts }).success ||
+    (input.imagePrompts?.length ?? 0) < imageCount) throw new Error(`${imageCount} görsel promptu gerekli`);
+  const imagePrompts = input.imagePrompts as string[];
   const isBrooch = input.category === "Punch Needle" && input.subCategory === "Broş";
   const profile = etsyProductPrompt(input.category, input.subCategory);
   const shape = `${profile.subject}; ${profile.detail}`;
@@ -86,29 +95,32 @@ export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title:
     idea = { subject: fallback.subject, details: fallback.details };
     validated = parseEtsyCopy(JSON.stringify(fallback.copy));
   }
-  const mainPrompt = `Professional realistic Etsy product photograph of ${shape}. Theme: ${idea.details}. Handmade textile/material details, clean composition, soft natural light, no text, no watermark.`;
+  const mainPrompt = input.category === "3D"
+    ? `Edit the approved reference image into a realistic Etsy product photograph of ${profile.subject}. Preserve the exact product shape, part count, functional openings, proportions, colors and visible surface from the reference. ${profile.detail} Change only the backdrop, lighting and camera composition. Do not invent accessories, materials or features. No text, logo or watermark.`
+    : `Professional realistic Etsy product photograph of ${shape}. Theme: ${idea.details}. Photo direction: ${imagePrompts[0]}. Preserve the item's identity and actual physical features. No text or watermark.`;
   const reference = input.referenceImage || (isBrooch
     ? "https://leanautomation.pro/etsy/references/punch-brooch.jpg"
     : undefined);
+  if (input.category === "3D") {
+    const prompts = etsy3dProductionPrompts(input.subCategory, imagePrompts, imageCount);
+    const images: string[] = [];
+    for (let index = 0; index < prompts.length; index += 2) {
+      const batch = await Promise.all(prompts.slice(index, index + 2).map(async (prompt, offset) => {
+        const image = await sharkImage(prompt, reference, `etsy:${input.runId}:3d:${index + offset}`);
+        return permanentImage(image);
+      }));
+      images.push(...batch);
+    }
+    return { ...validated, images };
+  }
   const first = await sharkImage(mainPrompt, reference, `etsy:${input.runId}:main`);
   const mainImage = await permanentImage(first);
-  const scenes = [
-    "on a clean neutral studio backdrop",
-    "in a warm artisan lifestyle setting",
-    "on a natural wood tabletop in soft daylight",
-    "in tasteful gift packaging with the product fully visible",
-    "in a close-up that shows the material texture",
-    "being used naturally in a real home setting",
-    "against a soft contrasting color background",
-    "beside a simple scale reference without changing the product",
-    "in a seasonal yet minimal lifestyle setting",
-  ];
-  const selected = scenes.slice(0, (input.imageCount ?? 5) - 1);
+  const selected = imagePrompts.slice(1, imageCount);
   const additional: string[] = [];
   for (let i = 0; i < selected.length; i += 2) {
     const pair = await Promise.all(selected.slice(i, i + 2).map(async (scene, offset) => {
       const index = i + offset;
-      const image = await sharkImage(`Edit this image. Keep the product completely unchanged. Only change the background and scene to ${scene}.`, mainImage, `etsy:${input.runId}:scene:${index}`);
+      const image = await sharkImage(`Edit this image of ${profile.subject}. Keep the product and its physical features completely unchanged. Photo direction: ${scene}. Change only the camera view, lighting and surroundings. No text or watermark.`, mainImage, `etsy:${input.runId}:scene:${index}`);
       return permanentImage(image);
     }));
     additional.push(...pair);
@@ -127,6 +139,7 @@ export async function produceEtsyProduct(storeId: string, runId: string): Promis
   const pricing = await prisma.etsyCatalogPrice.findUnique({ where: { category_subCategory: { category: store.category, subCategory: store.subCategory } } });
   const price = store.currency === "TRY" ? pricing?.priceTry : pricing?.priceUsd;
   if (!pricing?.active || !price || price <= 0) throw new Error("Kategori satış fiyatı tanımlı değil");
+  if (store.category === "3D" && !pricing.referenceImage) throw new Error("3D katalog ürünü için onaylı referans görsel gerekli");
   const quota = await etsyQuota(store);
   if (quota.remaining === 0) throw new Error("Etsy paketinin bu dönemdeki ürün hakkı doldu");
   const previous = await prisma.etsyProduct.findMany({
@@ -134,8 +147,10 @@ export async function produceEtsyProduct(storeId: string, runId: string): Promis
   });
   const { title, description, tags, images } = await generateEtsyDraft({
     category: store.category, subCategory: store.subCategory, runId,
-    previousTitles: previous.map((p) => p.title), referenceImage: store.referenceImage,
+    previousTitles: previous.map((p) => p.title),
+    referenceImage: store.category === "3D" ? pricing.referenceImage : store.referenceImage,
     imageCount: etsyImageCount(store.extraImages),
+    imagePrompts: resolveEtsyImagePrompts(store.category, store.subCategory, store.imagePrompts, etsyImageCount(store.extraImages)),
   });
   if ((await etsyQuota(store)).remaining === 0) {
     throw new Error("Etsy paketinin ürün hakkı üretim sırasında doldu; görseller kontrol için saklandı");

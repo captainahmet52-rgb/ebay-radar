@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-export interface CatalogPriceEntry { cost?: number; salePrice?: number }
+export interface CatalogPriceEntry { cost?: number; salePrice?: number; referenceImage?: string }
 export interface CatalogPricingResponse {
   usdRate: number;
   prices: Record<string, CatalogPriceEntry>;
@@ -15,7 +15,10 @@ export async function GET() {
     const rows = await prisma.etsyCatalogPrice.findMany({ where: { active: true } });
     const prices: Record<string, CatalogPriceEntry> = {};
     for (const row of rows) {
-      prices[`${row.category}:${row.subCategory}`] = row.priceTry ? { salePrice: row.priceTry } : {};
+      prices[`${row.category}:${row.subCategory}`] = {
+        ...(row.priceTry ? { salePrice: row.priceTry } : {}),
+        ...(row.referenceImage ? { referenceImage: row.referenceImage } : {}),
+      };
     }
     const response: CatalogPricingResponse = { usdRate: 0, prices };
     return NextResponse.json(response);

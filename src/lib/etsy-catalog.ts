@@ -1,14 +1,8 @@
-/**
- * EtsyFlow üretim kataloğu — kategori → alt kategori (üretim hattı) listesi.
- *
- * KRİTİK KURAL: Bu liste etsyflow-automation/index.js'teki AUTOMATION_MAP ile
- * birebir aynı olmalı. Panel mağaza formunu SADECE buradan doldurur; haritada
- * karşılığı olmayan bir alt kategori burada da olmamalı — aksi halde o mağaza
- * için üretim sessizce atlanır ("Mum tutucu" vakası, denetim 2026-08-06).
- */
+/** Etsy üretim kataloğu — kategori → ürün türü listesi. */
+
+import { ETSY_3D_PRODUCTS } from "@/lib/etsy/3d-products";
 
 export interface EtsyCatalogCategory {
-  /** AUTOMATION_MAP anahtarıyla birebir aynı olmak zorunda */
   name: string;
   icon: string;
   description: string;
@@ -38,17 +32,7 @@ export const ETSY_CATALOG: readonly EtsyCatalogCategory[] = [
     name: "3D",
     icon: "🖨️",
     description: "3D baskı dekoratif ve fonksiyonel ürünler",
-    subCategories: [
-      "Anahtarlık",
-      "Figure",
-      "Kalemlik",
-      "Saksı",
-      "Diş fırçalığı",
-      "Telefon standı",
-      "Masa organizeri",
-      "Mum tutucu",
-      "Araba parfümü",
-    ],
+    subCategories: ETSY_3D_PRODUCTS,
   },
   {
     name: "Tshirt",

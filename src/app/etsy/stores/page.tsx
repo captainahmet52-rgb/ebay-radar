@@ -6,6 +6,7 @@ import { EtsyReady, useEtsyData, PageHeader } from "@/components/etsy/shared";
 import { ETSY_CATALOG, ETSY_CURRENCIES, findCatalogCategory } from "@/lib/etsy-catalog";
 import type { EtsyStore } from "@/types/etsyflow";
 import { ExtensionKeyCard } from "@/components/etsy/extension-key-card";
+import { EtsyImagePromptEditor } from "@/components/etsy/image-prompt-editor";
 import { ETSY_PLAN_LIST, ETSY_EXTRA_IMAGES_USD, etsyPlan } from "@/lib/etsy/plans";
 
 /** EtsyFlow'un kendi Stores.jsx'i (KODLAR/etsyflow-project) baz alındı — ödeme/Pinterest/özel ürün modalları hariç. */
@@ -303,6 +304,8 @@ function StoreCard({
         {store.plan_expires_at && <span className="ml-2">· Bitiş: {new Date(store.plan_expires_at).toLocaleDateString("tr-TR")}</span>}
       </div>
       {store.payment_status === "paid" && store.quota && <p className="mb-3 text-xs text-orange-200">Bu dönem {store.quota.used}/{store.quota.limit} ürün hakkı kullanıldı · {store.quota.remaining} kaldı</p>}
+
+      {store.category !== "Digital" && <EtsyImagePromptEditor store={store} onSaved={onChanged} />}
 
       {store.client_id ? (
         <div className="bg-[#0c0a09] border border-[#f1641e]/20 rounded-xl p-3 mb-3">

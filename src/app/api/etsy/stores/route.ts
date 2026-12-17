@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { etsyStoreView } from "@/lib/etsy/serialize";
 import { ETSY_CURRENCIES, isValidCatalogPair } from "@/lib/etsy-catalog";
 import { ETSY_PLANS } from "@/lib/etsy/plans";
+import { suggestEtsyImagePrompts } from "@/lib/etsy/image-prompts";
 
 const CreateStoreSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
         clientId: `etsy_${randomBytes(12).toString("hex")}`,
         plan: ETSY_PLANS.atolye.id,
         intervalHours: ETSY_PLANS.atolye.intervalHours,
+        imagePrompts: suggestEtsyImagePrompts(input.category, input.sub_category, 10),
       },
     });
     return NextResponse.json({ store: etsyStoreView(store) }, { status: 201 });

@@ -19,13 +19,6 @@ const REF: Record<string, string> = {
   "Punch Needle:Bardak altlığı": "https://i.imgur.com/jlSdh1P.jpeg",
   "Punch Needle:Mousepad": "https://i.imgur.com/ksxNcs6.jpeg",
   "Punch Needle:Yastık kılıfı": "https://i.imgur.com/U8xprZx.jpeg",
-  "3D:Figure": "https://i.imgur.com/W6wWsmS.png",
-  "3D:Anahtarlık": "https://i.imgur.com/gximM00.jpeg",
-  "3D:Kalemlik": "https://i.imgur.com/sBDDfOy.png",
-  "3D:Saksı": "https://i.imgur.com/WxPvkv3.png",
-  "3D:Diş fırçalığı": "https://i.imgur.com/5j2BqFX.png",
-  "3D:Telefon standı": "https://i.imgur.com/AXITfpc.png",
-  "3D:Araba parfümü": "https://i.imgur.com/5cQEEh0.png",
   "Tshirt:POD tasarımları": "https://i.imgur.com/I8XJvng.png",
   "Cam Saat:Farklı temalı iç tasarımlar": "https://i.imgur.com/VeEmrsh.jpeg",
   "Metal Wall Art:Metal Pano": "https://i.imgur.com/RHuivHX.jpeg",
@@ -34,8 +27,12 @@ const REF: Record<string, string> = {
 /** EtsyFlow'un kendi Katalog sayfası (KODLAR/etsyflow-project/src/pages/dashboard/Categories.jsx) baz alındı. */
 export default function EtsyKategorilerPage() {
   const [activeName, setActiveName] = useState(ETSY_CATALOG[0].name);
+  const [productQuery, setProductQuery] = useState("");
   const [pricing, setPricing] = useState<CatalogPricingResponse | null>(null);
   const activeCategory = ETSY_CATALOG.find((c) => c.name === activeName) ?? ETSY_CATALOG[0];
+  const visibleProducts = activeCategory.subCategories.filter((name) =>
+    name.toLocaleLowerCase("tr-TR").includes(productQuery.trim().toLocaleLowerCase("tr-TR"))
+  );
 
   useEffect(() => {
     fetch("/api/etsy/catalog-pricing")
@@ -62,7 +59,7 @@ export default function EtsyKategorilerPage() {
                 return (
                   <button
                     key={cat.name}
-                    onClick={() => setActiveName(cat.name)}
+                    onClick={() => { setActiveName(cat.name); setProductQuery(""); }}
                     className={cn(
                       "flex items-center justify-between flex-shrink-0 whitespace-nowrap lg:whitespace-normal lg:w-full px-3 py-2.5 rounded-lg text-sm font-medium transition lg:mb-0.5 text-left",
                       active
@@ -100,8 +97,14 @@ export default function EtsyKategorilerPage() {
                 </span>
               </div>
 
+              {activeCategory.subCategories.length > 20 && <div className="mb-4">
+                <label htmlFor="etsy-catalog-search" className="sr-only">Ürün tipi ara</label>
+                <input id="etsy-catalog-search" value={productQuery} onChange={(event) => setProductQuery(event.target.value)} placeholder="3D ürün ara..." className="w-full max-w-sm rounded-lg border border-[#292524] bg-[#1c1917] px-3 py-2 text-sm text-stone-100 outline-none focus:border-orange-500" />
+                <p className="mt-1 text-xs text-stone-500">{visibleProducts.length} ürün gösteriliyor</p>
+              </div>}
+
               <div key={activeName} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                {activeCategory.subCategories.map((sub) => (
+                {visibleProducts.map((sub) => (
                   <ProductCard
                     key={sub}
                     category={activeCategory.name}
@@ -111,6 +114,7 @@ export default function EtsyKategorilerPage() {
                   />
                 ))}
               </div>
+              {visibleProducts.length === 0 && <p className="rounded-xl border border-dashed border-[#44403c] p-6 text-sm text-stone-400">Aramana uygun ürün bulunamadı.</p>}
             </div>
           </div>
         );
@@ -131,9 +135,9 @@ function ProductCard({
   pricing: CatalogPricingResponse | null;
 }) {
   const key = `${category}:${sub}`;
-  const refImg = REF[key] ?? null;
-  const img1 = products[0]?.images?.[0] ?? refImg;
-  const img2 = products[1]?.images?.[0] ?? refImg;
+  const refImg = pricing?.prices[key]?.referenceImage ?? REF[key] ?? null;
+  const img1 = category === "3D" ? refImg : products[0]?.images?.[0] ?? refImg;
+  const img2 = category === "3D" ? products[0]?.images?.[0] ?? null : products[1]?.images?.[0] ?? refImg;
 
   const entry = pricing?.prices[key];
   const hasSalePrice = typeof entry?.salePrice === "number";
@@ -147,8 +151,8 @@ function ProductCard({
     <div className="bg-[#1c1917] border border-[#292524] rounded-2xl overflow-hidden flex flex-col hover:border-[#44403c] transition-colors">
       {/* Görseller */}
       <div className="relative grid grid-cols-2 h-44">
-        <ImageSlot src={img1} label="Satış" />
-        <ImageSlot src={img2} label="Üretim" />
+        <ImageSlot src={img1} label={category === "3D" ? "Referans" : "Satış"} />
+        <ImageSlot src={img2} label={category === "3D" ? "Üretilen" : "Üretim"} />
         {products.length > 0 && (
           <div className="absolute bottom-0 left-0 right-0 bg-[#0c0a09]/85 backdrop-blur-sm py-1.5 px-3 flex items-center gap-1.5">
             <span className="text-[#d65212] text-xs">◈</span>

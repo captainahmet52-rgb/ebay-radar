@@ -1,5 +1,6 @@
 import { normalizeTags, type EtsyCopy } from "@/lib/etsy/photo-core";
 import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
+import { ETSY_3D_PRODUCT_PROMPTS } from "@/lib/etsy/3d-product-prompts";
 
 type Concept = { subject: string; details: string; copy: EtsyCopy };
 
@@ -16,17 +17,7 @@ const PRODUCTS: Record<string, Record<string, string>> = {
     Amigurumi: "crochet amigurumi figure",
     Dönence: "crochet nursery mobile",
   },
-  "3D": {
-    Anahtarlık: "3d printed keychain",
-    Figure: "3d printed figure",
-    Kalemlik: "3d printed pencil holder",
-    Saksı: "3d printed plant pot",
-    "Diş fırçalığı": "3d printed toothbrush holder",
-    "Telefon standı": "3d printed phone stand",
-    "Masa organizeri": "3d printed desk organizer",
-    "Mum tutucu": "3d printed candle holder",
-    "Araba parfümü": "3d printed car diffuser holder",
-  },
+  "3D": Object.fromEntries(Object.entries(ETSY_3D_PRODUCT_PROMPTS).map(([name, prompt]) => [name, prompt.subject])),
   Tshirt: { "POD tasarımları": "graphic t-shirt" },
   "Cam Saat": { "Farklı temalı iç tasarımlar": "glass wall clock" },
   "Metal Wall Art": { "Metal Pano": "metal wall art panel" },
@@ -93,6 +84,8 @@ export function fallbackEtsyConcept(category: string, subCategory: string, runId
   const subject = `${theme.name} ${variant.name} ${label}`;
   const details = brooch
     ? `four distinct flat 2D brooch motifs inspired by ${theme.detail}, with ${variant.detail}; dense punch needle yarn loops; a cohesive four-piece set, not stuffed toys`
+    : category === "3D"
+    ? `${etsyProductPrompt(category, subCategory).detail} Design theme: ${theme.detail}; ${variant.detail}; ${MATERIAL[category]}`
     : `one physically producible ${product} featuring ${theme.detail}, with ${variant.detail}; ${MATERIAL[category]}`;
   const title = `${subject} | ${brooch ? "Set of 4 Embroidered Pins" : "Made to Order Design"}`;
   const description = brooch

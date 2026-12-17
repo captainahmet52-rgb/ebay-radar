@@ -296,3 +296,20 @@ Etsy paketlerinde canlı tahsilat hâlâ kapalı, admin manuel aktivasyonu geçe
 Stripe için başlanan taslak kod kullanıcının düzeltmesi üzerine geri alındı.
 ABD ve Türkiye vergi yükümlülükleri, şirket ve hesap açılışı öncesi uzmanla
 doğrulanmalıdır.
+
+Etsy 3D katalog kararı (2026-12-17): Kullanıcının verdiği 130 ürün adı 3D
+kategorisinin ürün türleridir; sıralı tek kaynak `src/lib/etsy/3d-products.ts`.
+Referans görseller Listflow kategori CSV'sindeki birebir ürün eşleşmesiyle
+indirilip Lean'in kendi VPS Etsy medya hacmine kaydedilir. Lean çalışma anında
+Listflow veya Supabase'e bağlanmaz. Her 3D ürünün ayrı onaylı referansı ve
+adminin tanımladığı satış fiyatı olmadan üretim/otomasyon başlatılamaz.
+Listflow'daki görseli başka ürün için yeniden kullanma. 3D mağazanın tek ürün
+türünde mi kalacağı, yoksa 130 tür arasında mı gezeceği ayrıca kararlaştırılır.
+Etsy görsel prompt kararı (2026-12-17): 3D, Crochet, Punch Needle ve diğer
+fiziksel katalog ürünlerinin her biri için 5 ayrı Lean önerisi vardır. 10 görsel
+seçeneği açılacaksa 10 ayrı prompt hazırlanır. Satıcı mağazasında her görselin
+promptunu kendisi yazabilir veya "Lean önerilerini kullan" ile hazır önerileri
+seçer. Müşteri hiç prompt yazmazsa Lean önerileri otomatik kullanılır; ek 10
+görsel açılırsa 6–10. öneriler de hazırdır. Üretimde seçili promptlar SharkAPI'ye
+gönderilir; 3D ürününde her görsel
+aynı onaylı referansla üretilir ve ürün kimliği korunur.

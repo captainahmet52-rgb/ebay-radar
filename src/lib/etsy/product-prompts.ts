@@ -1,4 +1,5 @@
 /** Her fiziksel katalog ürünü için ayrı üretim ve SEO yönlendirmesi. */
+import { ETSY_3D_PRODUCT_PROMPTS } from "@/lib/etsy/3d-product-prompts";
 export const ETSY_PRODUCT_PROMPTS: Record<string, Record<string, { subject: string; detail: string; seo: string }>> = {
   "Punch Needle": {
     "Tek Taraflı Anahtarlık": { subject: "flat single-sided punch needle keychain", detail: "one embroidered face, a neat finished back and a secure metal key ring; visible dense yarn loops", seo: "punch needle keychain, embroidered keyring" },
@@ -12,17 +13,7 @@ export const ETSY_PRODUCT_PROMPTS: Record<string, Record<string, { subject: stri
     Amigurumi: { subject: "crochet amigurumi figure", detail: "one small three-dimensional soft figure with consistent stitches, simple sewn features and balanced proportions", seo: "amigurumi figure, crochet toy" },
     "Dönence": { subject: "crochet nursery mobile", detail: "several lightweight crochet shapes suspended from a balanced frame, shown safely away from a baby's reach", seo: "crochet nursery mobile, baby room decor" },
   },
-  "3D": {
-    "Anahtarlık": { subject: "3D printed keychain", detail: "one compact, durable printed shape with a clean surface and a securely fitted key ring", seo: "3d printed keychain, custom keyring" },
-    Figure: { subject: "3D printed decorative figure", detail: "one freestanding display figure with visible printable geometry, stable base and clean surface detail", seo: "3d printed figure, shelf decor" },
-    Kalemlik: { subject: "3D printed pencil holder", detail: "a stable desk cup with realistic wall thickness and enough opening for pens", seo: "3d printed pen holder, desk organizer" },
-    Saksı: { subject: "3D printed plant pot", detail: "a stable planter with realistic wall thickness; do not claim drainage holes unless clearly visible", seo: "3d printed planter, plant pot" },
-    "Diş fırçalığı": { subject: "3D printed toothbrush holder", detail: "a stable bathroom holder with practical toothbrush slots, washable-looking geometry and no unverified hygiene claims", seo: "toothbrush holder, bathroom organizer" },
-    "Telefon standı": { subject: "3D printed phone stand", detail: "stable inclined support with a visible phone rest and an unobstructed charging opening", seo: "3d printed phone stand, desk phone holder" },
-    "Masa organizeri": { subject: "3D printed desk organizer", detail: "several practical compartments of different sizes, stable base and clear printable geometry", seo: "desk organizer, 3d printed storage" },
-    "Mum tutucu": { subject: "3D printed decorative candle holder", detail: "a decorative holder shown with an unlit LED candle only; never imply heat-safe plastic or use with open flame", seo: "led candle holder, 3d printed decor" },
-    "Araba parfümü": { subject: "3D printed car diffuser holder", detail: "compact vent-mount holder with realistic clip geometry; no invented fragrance cartridge or chemical claims", seo: "car diffuser holder, 3d printed car accessory" },
-  },
+  "3D": ETSY_3D_PRODUCT_PROMPTS,
   Tshirt: {
     "POD tasarımları": { subject: "original graphic t-shirt design", detail: "one original printable graphic on a plain shirt, shown without brand marks or copyrighted characters", seo: "graphic t shirt, original wearable art" },
   },

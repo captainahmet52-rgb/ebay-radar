@@ -18,6 +18,13 @@ export async function POST(_req: Request, ctx: RouteCtx) {
     return NextResponse.json({ error: "Aktif paket gerekli" }, { status: 403 });
   }
   if (!store.automationActive) return NextResponse.json({ error: "Önce mağaza otomasyonunu başlat" }, { status: 409 });
+  if (store.category === "3D") {
+    const catalog = await prisma.etsyCatalogPrice.findUnique({
+      where: { category_subCategory: { category: store.category, subCategory: store.subCategory } },
+      select: { referenceImage: true },
+    });
+    if (!catalog?.referenceImage) return NextResponse.json({ error: "Bu 3D ürün için referans görseli henüz hazır değil" }, { status: 409 });
+  }
   const quota = await etsyQuota(store);
   if (quota.remaining === 0) return NextResponse.json({ error: "Bu ayki Etsy ürün hakkı doldu" }, { status: 429 });
   const limit = await rateLimitAsync(`etsy-produce:${id}`, 1, 60 * 60 * 1000);
