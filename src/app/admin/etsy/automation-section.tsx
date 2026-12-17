@@ -141,6 +141,17 @@ function StoreAutomationRow({ store, price, refresh }: { store: Store; price?: P
     finally { setBusy(false); }
   }
 
+  async function produceNow() {
+    setBusy(true); setMessage("");
+    try {
+      const response = await fetch(`/api/admin/etsy/stores/${store.id}/produce`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Üretim kuyruğa alınamadı");
+      setMessage("Üretim admin kuyruğuna alındı");
+    } catch (err) { setMessage(err instanceof Error ? err.message : "Üretim kuyruğa alınamadı"); }
+    finally { setBusy(false); }
+  }
+
   async function savePlan(paymentStatus: "paid" | "pending") {
     setBusy(true); setMessage("");
     try {
@@ -179,6 +190,7 @@ function StoreAutomationRow({ store, price, refresh }: { store: Store; price?: P
       <button disabled={busy} onClick={() => void savePlan(store.paymentStatus === "paid" ? "pending" : "paid")} className="rounded bg-pink-700 px-2 py-1 disabled:opacity-50">
         {store.paymentStatus === "paid" ? "Ödemeyi beklemeye al" : "Ödeme onayla ve mağazayı aç"}
       </button>
+      {store.paymentStatus === "paid" && <button disabled={busy} onClick={() => void produceNow()} className="rounded bg-orange-600 px-2 py-1 font-semibold disabled:opacity-50">Şimdi üret</button>}
     </div>
     {message && <p role="status" className="mt-2 text-xs text-amber-300">{message}</p>}
   </div>;
