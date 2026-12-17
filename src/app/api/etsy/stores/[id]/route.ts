@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { etsyStoreView } from "@/lib/etsy/serialize";
 import { ETSY_CURRENCIES, isValidCatalogPair } from "@/lib/etsy-catalog";
 import { suggestEtsyImagePrompts } from "@/lib/etsy/image-prompts";
+import { hasEtsyCatalogPrice } from "@/lib/etsy/catalog-availability";
 
 const PatchStoreSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
@@ -38,8 +39,7 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
       const pricing = await prisma.etsyCatalogPrice.findUnique({ where: { category_subCategory: {
         category: input.category ?? store.category, subCategory: input.sub_category ?? store.subCategory,
       } } });
-      const price = (input.currency ?? store.currency) === "TRY" ? pricing?.priceTry : pricing?.priceUsd;
-      if (!price || price <= 0) return NextResponse.json({ error: "Önce kategori satış fiyatı tanımlanmalı" }, { status: 409 });
+      if (!pricing?.active || !hasEtsyCatalogPrice(pricing, input.currency ?? store.currency)) return NextResponse.json({ error: "Önce kategori satış fiyatı tanımlanmalı" }, { status: 409 });
       if ((input.category ?? store.category) === "3D" && !pricing?.referenceImage) {
         return NextResponse.json({ error: "Önce bu 3D ürünün referans görseli yüklenmeli" }, { status: 409 });
       }

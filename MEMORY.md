@@ -2,6 +2,12 @@
 
 ## Codex Etsy — 2026-12-16
 
+### Fiyatı olmayan Etsy katalog ürünleri (2026-12-17)
+- Kullanıcı fiyatları kendisi daha sonra girecek. Canlı PostgreSQL sorgusunda 130 Etsy katalog kaydı, 0 fiyatlı kayıt, 130 fiyatı olmadığı halde `active=true` kayıt bulundu. Hiçbir ürüne tahmini fiyat yazılmadı.
+- `EtsyCatalogPrice.active` varsayılanı `false` yapıldı; migration mevcut kayıtlarda aktifliği pozitif TRY veya USD fiyatına göre yeniden hesaplar ve seçili para biriminde fiyatı bulunmayan mağazaların otomasyonunu durdurur. Admin fiyat kaydedince aktiflik otomatik güncellenir; fiyat kaldırılırsa ilgili mağaza otomasyonu durur.
+- Satıcı kataloğunda ürün başına Aktif/Pasif durumu ve kategori aktif sayısı görünür. Üretim kuyruğu, mağazanın para biriminde pozitif fiyat yoksa ürünü reddeder. Mağaza oluşturma açık kalır; fiyat ve manuel paket aktivasyonu üretim için ayrıca gereklidir.
+- Yerel TypeScript kontrolü, worker derlemesi, Prisma doğrulaması, ilgili 11 test ve Next üretim derlemesi geçti. Canlı dağıtım ve migration doğrulaması bu kaydın ardından yapılacak.
+
 ### 3D ürün kataloğu, Listflow referansları ve görsel promptları (2026-12-17)
 - Kullanıcı 3D kategorisi için sıralı 130 ürün adı verdi. İsimler `src/lib/etsy/3d-products.ts` içinde tek kaynak olarak tutuluyor; katalog, üretim/SEO promptları ve metin yedeği bu listeden besleniyor. 3D katalog ekranına arama eklendi.
 - Kullanıcı referans görselleri Listflow'un `https://listflow.pro/tr/categories` sayfasından indirip Lean sunucusunda kullanmamızı istedi. Oturumsuz HTTP istekleri `/tr/login?redirectedFrom=%2Ftr%2Fcategories` adresine yönleniyor; tarayıcı erişim hostu kullanılamadı. Daha sonra kullanıcı ürün–görsel CSV'sini verdi; 130 bağlantı doğrulandı, örnekler yerel geçici klasöre indirildi ve 2026-12-17'de VPS Etsy medya hacmine aktarıldı. Başka ürünün görseli geçici olarak eşleştirilmedi.

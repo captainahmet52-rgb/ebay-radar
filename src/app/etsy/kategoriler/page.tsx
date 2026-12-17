@@ -30,6 +30,7 @@ export default function EtsyKategorilerPage() {
   const [productQuery, setProductQuery] = useState("");
   const [pricing, setPricing] = useState<CatalogPricingResponse | null>(null);
   const activeCategory = ETSY_CATALOG.find((c) => c.name === activeName) ?? ETSY_CATALOG[0];
+  const activeCount = activeCategory.subCategories.filter((name) => !!pricing?.prices[`${activeCategory.name}:${name}`]).length;
   const visibleProducts = activeCategory.subCategories.filter((name) =>
     name.toLocaleLowerCase("tr-TR").includes(productQuery.trim().toLocaleLowerCase("tr-TR"))
   );
@@ -93,7 +94,7 @@ export default function EtsyKategorilerPage() {
                   <span className="font-semibold text-[#f5f5f4]">{activeCategory.name}</span>
                 </div>
                 <span className="text-xs text-[#78716c] bg-[#1c1917] border border-[#292524] px-3 py-1 rounded-full">
-                  {activeCategory.subCategories.length} ürün tipi
+                  {activeCount} aktif / {activeCategory.subCategories.length} ürün tipi
                 </span>
               </div>
 
@@ -140,9 +141,10 @@ function ProductCard({
   const img2 = category === "3D" ? products[0]?.images?.[0] ?? null : products[1]?.images?.[0] ?? refImg;
 
   const entry = pricing?.prices[key];
-  const hasSalePrice = typeof entry?.salePrice === "number";
+  const hasSalePrice = typeof entry?.priceTry === "number" || typeof entry?.priceUsd === "number";
   const hasCost = typeof entry?.cost === "number";
-  const salePrice = entry?.salePrice ?? 0;
+  const salePrice = entry?.priceTry ?? entry?.priceUsd ?? 0;
+  const saleCurrency = entry?.priceTry ? "₺" : "$";
   const cost = entry?.cost ?? 0;
   const etsyFee = +(salePrice * ETSY_FEE_RATE).toFixed(2);
   const netProfit = +(salePrice - cost - etsyFee).toFixed(2);
@@ -165,7 +167,7 @@ function ProductCard({
       {/* Bilgi */}
       <div className="p-4 flex flex-col gap-3 flex-1">
         <div>
-          <p className="text-sm font-bold text-[#fafaf9] leading-snug">{sub}</p>
+          <div className="flex items-start justify-between gap-2"><p className="text-sm font-bold text-[#fafaf9] leading-snug">{sub}</p><span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold", hasSalePrice ? "bg-emerald-500/15 text-emerald-300" : "bg-stone-700/50 text-stone-400")}>{hasSalePrice ? "Aktif" : "Pasif"}</span></div>
           <p className="text-[11px] text-[#78716c] mt-0.5 flex items-center gap-1">
             <span className="text-[#d65212] text-[9px]">◆</span>
             {category}
@@ -175,14 +177,14 @@ function ProductCard({
         {/* Fiyat tablosu */}
         {hasSalePrice ? (
           <div className="bg-[#0c0a09] rounded-xl p-3 space-y-1.5">
-            <PriceRow label="Satış Fiyatı" value={`₺${salePrice.toFixed(2)}`} bold />
-            <PriceRow label="Maliyet" value={hasCost ? `₺${cost.toFixed(2)}` : "Girilmedi"} muted={!hasCost} />
+            <PriceRow label="Satış Fiyatı" value={`${saleCurrency}${salePrice.toFixed(2)}`} bold />
+            <PriceRow label="Maliyet" value={hasCost ? `${saleCurrency}${cost.toFixed(2)}` : "Girilmedi"} muted={!hasCost} />
             <PriceRow label="Kargo" value="Hedefe göre değişir" muted italic />
-            <PriceRow label={`Etsy (${(ETSY_FEE_RATE * 100).toFixed(0)}%)`} value={`₺${etsyFee.toFixed(2)}`} />
+            <PriceRow label={`Etsy (${(ETSY_FEE_RATE * 100).toFixed(0)}%)`} value={`${saleCurrency}${etsyFee.toFixed(2)}`} />
           </div>
         ) : (
           <div className="bg-[#0c0a09] rounded-xl p-3 text-xs text-[#78716c] text-center py-4">
-            Fiyat henüz admin panelden girilmedi.
+            Fiyat henüz girilmedi · ürün pasif.
           </div>
         )}
 
@@ -193,7 +195,7 @@ function ProductCard({
               <span className="text-emerald-400 text-sm font-bold">↗</span>
               <span className="text-[11px] font-bold text-emerald-500 uppercase tracking-wide">Net Kazanç</span>
             </div>
-            <span className="text-emerald-400 text-base font-extrabold">₺{netProfit.toFixed(2)}</span>
+            <span className="text-emerald-400 text-base font-extrabold">{saleCurrency}{netProfit.toFixed(2)}</span>
           </div>
         )}
       </div>

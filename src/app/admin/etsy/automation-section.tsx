@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { ETSY_PLAN_LIST, ETSY_EXTRA_IMAGES_USD, etsyMonthlyPrice, type EtsyPlanId } from "@/lib/etsy/plans";
 import { ETSY_CATALOG } from "@/lib/etsy-catalog";
@@ -36,18 +36,23 @@ function CatalogPriceForm({ prices, refresh }: { prices: Price[]; refresh: () =>
   const [busy, setBusy] = useState(false);
   const existing = prices.find((price) => price.category === category && price.subCategory === subCategory);
 
+  useEffect(() => {
+    setTryValue(existing?.priceTry?.toString() ?? "");
+    setUsdValue(existing?.priceUsd?.toString() ?? "");
+  }, [category, subCategory, existing?.priceTry, existing?.priceUsd]);
+
   async function save() {
     setBusy(true); setMessage("");
     try {
-      const priceTry = tryValue.trim() ? Number(tryValue.replace(",", ".")) : existing?.priceTry ?? null;
-      const priceUsd = usdValue.trim() ? Number(usdValue.replace(",", ".")) : existing?.priceUsd ?? null;
+      const priceTry = tryValue.trim() ? Number(tryValue.replace(",", ".")) : null;
+      const priceUsd = usdValue.trim() ? Number(usdValue.replace(",", ".")) : null;
       const response = await fetch("/api/admin/etsy/pricing", {
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ category, subCategory, priceTry, priceUsd }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Fiyat kaydedilemedi");
-      setTryValue(""); setUsdValue(""); setMessage("Katalog fiyatı kaydedildi"); refresh();
+      setMessage(priceTry || priceUsd ? "Katalog fiyatı kaydedildi · ürün aktif" : "Fiyat kaldırıldı · ürün pasif"); refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Fiyat kaydedilemedi"); }
     finally { setBusy(false); }
   }
@@ -70,7 +75,7 @@ function CatalogPriceForm({ prices, refresh }: { prices: Price[]; refresh: () =>
 
   return <div className="mb-5 rounded-lg border border-slate-700 p-3 text-sm">
     <h3 className="mb-2 font-semibold">Kategori satış fiyatları</h3>
-    <p className="mb-3 text-xs text-slate-400">Mağaza açılmadan da her ürün türünün Etsy satış fiyatını tanımlayabilirsin. TRY ve USD ayrı fiyatlardır.</p>
+    <p className="mb-3 text-xs text-slate-400">Mağaza açılmadan da her ürün türünün Etsy satış fiyatını tanımlayabilirsin. TRY ve USD ayrı fiyatlardır. İki fiyat da boşsa ürün pasiftir; boş bırakarak fiyatı kaldırabilirsin.</p>
     <div className="flex flex-wrap items-center gap-2">
       <select aria-label="Etsy kategorisi" value={category} onChange={(event) => { const next = physical.find((item) => item.name === event.target.value); setCategory(event.target.value); setSubCategory(next?.subCategories[0] ?? ""); setTryValue(""); setUsdValue(""); setReferenceFile(null); }} className="rounded border border-slate-700 bg-slate-950 px-2 py-1">
         {physical.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
@@ -140,6 +145,7 @@ function StoreAutomationRow({ store, price, refresh }: { store: Store; price?: P
     <div className="mb-2 font-semibold">{store.name} · {store.category} / {store.subCategory}</div>
     <div className="mb-2 text-xs text-slate-400">{store.user.email} · {store.paymentStatus} · {store.plan} · {store.automationActive ? "otomasyon açık" : "otomasyon kapalı"}</div>
     {store.category === "3D" && !price?.referenceImage && <p className="mb-2 text-xs text-amber-300">Bu ürünün referans görseli eksik. Üretim açılamaz.</p>}
+    {!(store.currency === "TRY" ? price?.priceTry : price?.priceUsd) && <p className="mb-2 text-xs text-amber-300">{store.currency} satış fiyatı eksik. Bu ürün pasif; otomasyon açılamaz.</p>}
     <div className="mb-3 flex flex-wrap items-center gap-3">
       <label className="text-xs">Paket
         <select aria-label="Etsy paketi" value={selectedPlan} onChange={(event) => setSelectedPlan(event.target.value as EtsyPlanId)} className="ml-2 rounded border border-slate-700 bg-slate-950 px-2 py-1">
@@ -167,7 +173,7 @@ export function AutomationSection() {
   const { data: priceData, mutate: refreshPrices } = useSWR<{ prices: Price[] }>("/api/admin/etsy/pricing", fetcher);
   const prices = priceData?.prices ?? [];
   const threeDProducts = ETSY_CATALOG.find((category) => category.name === "3D")?.subCategories ?? [];
-  const ready3D = prices.filter((price) => price.category === "3D" && price.referenceImage && threeDProducts.includes(price.subCategory)).length;
+  const ready3D = prices.filter((price) => price.category === "3D" && price.referenceImage && (price.priceTry || price.priceUsd) && threeDProducts.includes(price.subCategory)).length;
   return <section className="mb-8 rounded-xl border border-slate-800 bg-slate-900/40 p-4">
     <h2 className="mb-1 text-lg font-bold">Ürün üretimi ve paketler</h2>
     <p className="mb-4 text-sm text-slate-400">Paket mağaza başınadır ve 30 gün sürer. Önce kategori satış fiyatını gir; ödemeyi doğruladıktan sonra paketi ve isteğe bağlı 10 görseli etkinleştir.</p>
@@ -175,7 +181,7 @@ export function AutomationSection() {
       {ETSY_PLAN_LIST.map((plan) => <div key={plan.id} className="rounded-lg border border-orange-400/20 bg-orange-400/5 p-3 text-sm"><strong>{plan.name}</strong><p className="text-orange-300">${plan.priceUsd.toFixed(2)}/ay</p><p className="text-xs text-slate-400">{plan.productLimit} ürün · {plan.intervalHours} saatte bir · 5 görsel</p></div>)}
     </div>
     <CatalogPriceForm prices={prices} refresh={() => void refreshPrices()} />
-    <p className="mb-4 text-xs text-slate-400">3D referansları: {ready3D} / {threeDProducts.length} ürün hazır. Her ürünün görseli ve satış fiyatı ayrı tanımlanır.</p>
+    <p className="mb-4 text-xs text-slate-400">3D aktif ürünler: {ready3D} / {threeDProducts.length}. Aktif olması için referans görsel ve en az bir satış fiyatı gerekir.</p>
     {error && <p className="text-red-400">Mağazalar alınamadı.</p>}
     <div className="space-y-3">
       {(storeData && priceData ? storeData.stores : []).map((store) => <StoreAutomationRow key={store.id} store={store}

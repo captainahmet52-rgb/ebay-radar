@@ -313,3 +313,12 @@ seçer. Müşteri hiç prompt yazmazsa Lean önerileri otomatik kullanılır; ek
 görsel açılırsa 6–10. öneriler de hazırdır. Üretimde seçili promptlar SharkAPI'ye
 gönderilir; 3D ürününde her görsel
 aynı onaylı referansla üretilir ve ürün kimliği korunur.
+
+Etsy katalog fiyatı kararı (2026-12-17): Ürün türünde TRY veya USD satış fiyatı
+tanımlı değilse katalog ürünü pasiftir. Fiyatı olan ürün aktif kalır; satış
+yalnız mağazanın seçtiği para biriminde pozitif fiyat varsa ve 3D ürününde
+onaylı referans görsel bulunuyorsa üretilebilir. Admin fiyatı kaydedince ürünün
+aktif durumu otomatik güncellenir; fiyatı kaldırılan para birimindeki açık
+otomasyon durur. Mağaza ekleme, ödeme ve fiyat onayından ayrı bir hazırlık
+adımı olarak açık kalır. 2026-12-17 kontrolünde canlı 3D kataloğundaki 130
+ürünün hiçbirine satış fiyatı girilmemişti; varsayılanları pasiftir.

@@ -1547,7 +1547,7 @@ model EtsyCatalogPrice {
   priceTry    Float?
   priceUsd    Float?
   referenceImage String?
-  active      Boolean  @default(true)
+  active      Boolean  @default(false)
 
   @@unique([category, subCategory])
 }
