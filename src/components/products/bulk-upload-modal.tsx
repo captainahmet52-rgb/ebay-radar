@@ -57,7 +57,10 @@ export function BulkUploadModal({ open, onClose, onSuccess }: BulkUploadModalPro
 
   const { data: accountsRes } = useSWR(open ? "/api/ebay/accounts" : null, fetcher);
   // Yalnızca AKTİF mağazalara ürün yüklenebilir
-  const accounts: EbayAccountMeta[] = (accountsRes?.data ?? []).filter((a: EbayAccountMeta) => a.isActive);
+  const accounts: EbayAccountMeta[] = (Array.isArray(accountsRes?.data) ? accountsRes.data : [])
+    .filter((account: unknown): account is EbayAccountMeta => {
+      return Boolean(account && typeof account === "object" && "id" in account && typeof account.id === "string" && "isActive" in account && account.isActive === true);
+    });
 
   // İlk mağazayı varsayılan seç (kullanıcı değiştirmediyse)
   useEffect(() => {

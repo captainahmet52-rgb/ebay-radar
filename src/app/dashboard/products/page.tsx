@@ -4,7 +4,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import useSWR from "swr";
 import { Plus, Search, Layers } from "lucide-react";
-import { ProductTable } from "@/components/products/product-table";
+import { ProductTable, type Product } from "@/components/products/product-table";
 import { AddProductModal } from "@/components/products/add-product-modal";
 import { BulkUploadModal } from "@/components/products/bulk-upload-modal";
 import { Button } from "@/components/ui/button";
@@ -27,8 +27,12 @@ export default function ProductsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
 
-  const { data, isLoading, mutate } = useSWR("/api/products", fetcher);
-  const products = data?.data ?? data ?? [];
+  const { data, error, isLoading, mutate } = useSWR("/api/products", fetcher);
+  const rawProducts = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+  // API veya eski SWR önbelleği geçici olarak boş bir satır döndürse bile tablo çökmesin.
+  const products = rawProducts.filter((product: unknown): product is Product => {
+    return Boolean(product && typeof product === "object" && "id" in product && typeof product.id === "string");
+  });
 
   // Client-side filter
   const filtered = products.filter((p: { status: ListingStatus; pollTier: string; asin: string; title: string }) => {
@@ -127,6 +131,11 @@ export default function ProductsPage() {
 
       {/* Table */}
       <div className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl overflow-hidden">
+        {error && (
+          <div role="alert" className="m-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+            Ürünler yüklenemedi. Sayfayı yenileyip tekrar dene.
+          </div>
+        )}
         <ProductTable
           products={filtered}
           loading={isLoading}

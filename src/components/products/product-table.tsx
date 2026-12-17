@@ -65,7 +65,9 @@ export function ProductTable({
   onDelete,
   onAddProduct,
 }: ProductTableProps) {
-  if (!loading && products.length === 0) {
+  const safeProducts = products.filter((product): product is Product => Boolean(product && typeof product.id === "string"));
+
+  if (!loading && safeProducts.length === 0) {
     return (
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -98,7 +100,7 @@ export function ProductTable({
               <div className="shimmer h-4 rounded w-2/3" />
             </div>
           ))
-        : products.map((p) => {
+        : safeProducts.map((p) => {
             const profitPct = netProfitPct(p.amazonPrice, p.ebayPrice, p.ebayFeeRate);
             return (
               <div key={p.id} className="p-4 space-y-3">
@@ -186,7 +188,7 @@ export function ProductTable({
         <tbody className="divide-y divide-slate-700/30">
           {loading
             ? Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} />)
-            : products.map((p, index) => {
+            : safeProducts.map((p, index) => {
                 const profitPct = netProfitPct(p.amazonPrice, p.ebayPrice, p.ebayFeeRate);
                 return (
                   <motion.tr
