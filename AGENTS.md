@@ -335,4 +335,4 @@ Kulaklık standı 25/5/10; Saksı 24,90/3/10 (USD).
 Diğer 120 ürün ve adı verilmemiş 2 USD maliyetli ürün pasif kalır.
 Katalogdaki %15 Etsy kesintisi ve kargo Listflow'un kaba varsayımıdır;
 gösterilen bakiye kesin net kâr olarak sunulmaz. 4'lü bardak altlığının
-4 USD tedarikçi maliyetinin setin tamamına ait olduğu teyit edilmelidir.
+4 USD tedarikçi maliyeti setin tamamına aittir.
