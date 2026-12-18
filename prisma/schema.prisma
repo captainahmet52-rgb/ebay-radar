@@ -1572,7 +1572,7 @@ model EtsyCatalogPrice {
 }
 
 // Etsy: kullanıcının KENDİ ürünü tek fotoğraftan ilana — AI başlık/açıklama/13 etiket
-// (Anthropic) + aynı ürünün 3 farklı ortamda görseli (SharkAPI). Hazır olunca
+// (OpenAI vision) + aynı ürünün 3 farklı ortamda görseli (SharkAPI). Hazır olunca
 // EtsyProduct tablosuna uploadStatus=waiting olarak yazılır, eklenti yükler.
 model EtsyPhotoProduct {
   id            String   @id @default(cuid())

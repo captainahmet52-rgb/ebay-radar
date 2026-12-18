@@ -14,7 +14,7 @@ export const ETSY_TAG_MAX = 20;
 export const DESCRIPTION_MAX = 4000;
 export const NOTE_MAX = 300;
 
-/** Kullanıcı fotoğrafı: Claude görsel sınırı 5 MB. */
+/** Kullanıcı fotoğrafı: OpenAI vision akışına gönderilen görsel sınırı 5 MB. */
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const PHOTO_MIN_BYTES = 5 * 1024;
 /** Kullanıcı başına günlük güvenlik limiti; paket dönemi limiti ayrıca uygulanır. */

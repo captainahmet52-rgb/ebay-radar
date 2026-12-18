@@ -2,7 +2,7 @@
 //
 //  1. createPhotoProduct: fotoğraf VPS Etsy medya hacmine (herkese açık URL)
 //     yüklenir, kayıt açılır, worker işi kuyruğa girer.
-//  2. advancePhotoProduct (worker, ~1 dk arayla): önce AI metin (Claude, fotoğrafa
+//  2. advancePhotoProduct (worker, ~1 dk arayla): önce AI metin (OpenAI vision, fotoğrafa
 //     bakarak başlık + açıklama + 13 etiket), sonra pakete göre 4/9 ortam görseli.
 //  3. Hepsi hazır olunca görseller depoya kopyalanır (SharkAPI adresi kalıcı değil),
 //     ürün ana PostgreSQL EtsyProduct tablosuna uploadStatus=waiting yazılır → Etsy eklentisi
@@ -11,7 +11,6 @@
 // Yedek yok: AI metin ya da görsel üretilemezse ürün sıraya GİRMEZ, "failed" olur ve
 // kullanıcı panelden tekrar dener.
 
-import Anthropic from "@anthropic-ai/sdk";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { saveEtsyImage } from "@/lib/etsy/media";
@@ -38,12 +37,16 @@ import {
   type SceneJob,
 } from "@/lib/etsy/photo-core";
 
-const MODEL = "claude-haiku-4-5";
+const MODEL = "gpt-4o-mini";
 const SCENE_DOWNLOAD_MAX_BYTES = 15 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 60_000;
 
+function openAiApiKey(): string {
+  return process.env.VITE_OPENAI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim() || "";
+}
+
 export function isPhotoProductConfigured(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY) && isSharkApiConfigured();
+  return Boolean(openAiApiKey()) && isSharkApiConfigured();
 }
 
 function errText(err: unknown): string {
@@ -139,27 +142,38 @@ export async function createPhotoProduct(input: NewPhotoProduct): Promise<Create
 // ── 2. AI metin ──────────────────────────────────────────────────────────────
 
 async function generateCopy(originalUrl: string, note: string | null): Promise<EtsyCopy> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) throw new Error("ANTHROPIC_API_KEY tanımlı değil");
+  const apiKey = openAiApiKey();
+  if (!apiKey) throw new Error("VITE_OPENAI_API_KEY veya OPENAI_API_KEY tanımlı değil");
   const { bytes, mime } = await downloadImage(originalUrl, PHOTO_MAX_BYTES);
-  const client = new Anthropic({ apiKey, timeout: 90_000, maxRetries: 1 });
-  const res = await client.messages.create({
-    model: MODEL,
-    max_tokens: 2000,
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: mime, data: Buffer.from(bytes).toString("base64") } },
-          { type: "text", text: buildEtsyCopyPrompt(note) },
-        ],
-      },
-    ],
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: MODEL,
+      max_tokens: 2000,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: buildEtsyCopyPrompt(note) },
+            {
+              type: "image_url",
+              image_url: { url: `data:${mime};base64,${Buffer.from(bytes).toString("base64")}` },
+            },
+          ],
+        },
+      ],
+    }),
+    signal: AbortSignal.timeout(90_000),
   });
-  const text = res.content
-    .filter((b): b is Anthropic.TextBlock => b.type === "text")
-    .map((b) => b.text)
-    .join("");
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 200);
+    throw new Error(`OpenAI metin servisi HTTP ${res.status}${detail ? `: ${detail}` : ""}`);
+  }
+  const payload = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
+  const text = payload.choices?.[0]?.message?.content;
+  if (typeof text !== "string" || !text.trim()) throw new Error("OpenAI metin yanıtı boş");
   return parseEtsyCopy(text);
 }
 
@@ -260,7 +274,7 @@ async function fail(id: string, reason: string): Promise<AdvanceResult> {
 export async function advancePhotoProduct(id: string): Promise<AdvanceResult> {
   const row = await prisma.etsyPhotoProduct.findUnique({ where: { id } });
   if (!row || row.status !== "processing") return "skip";
-  if (!isPhotoProductConfigured()) return fail(id, "AI anahtarları (ANTHROPIC_API_KEY / SHARKAPI_KEY) tanımlı değil");
+  if (!isPhotoProductConfigured()) return fail(id, "AI anahtarları (VITE_OPENAI_API_KEY / SHARKAPI_KEY) tanımlı değil");
 
   // a) Metin — görsel istemi başlığı kullandığı için önce
   let { title, description, tags } = row;
