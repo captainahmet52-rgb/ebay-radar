@@ -23,7 +23,8 @@ describe("Etsy 3D catalog", () => {
     expect(new Set(subjects).size).toBe(130);
     for (const product of ETSY_3D_PRODUCTS) {
       const prompt = ETSY_3D_PRODUCT_PROMPTS[product];
-      expect(prompt.detail).toContain("approved reference image");
+      expect(prompt.detail).toContain("approved product type");
+      expect(prompt.detail).toContain("original decorative silhouette");
       expect(prompt.seo.length).toBeGreaterThan(8);
     }
     expect(ETSY_3D_PRODUCT_PROMPTS["3D 4'lü bardak altlığı"].detail).toContain("exactly 4");

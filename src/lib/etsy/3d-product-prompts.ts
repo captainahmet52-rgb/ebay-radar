@@ -52,7 +52,7 @@ export const ETSY_3D_PRODUCT_PROMPTS = Object.fromEntries(ETSY_3D_PRODUCTS.map((
   const english = ENGLISH_PRODUCTS[index];
   const count = setCount(name);
   const detail = [
-    `${count ? `A physically printable set of ${count}` : "One physically printable"} ${english}, matching the exact silhouette, proportions and functional openings of its approved reference image.`,
+    `${count ? `A physically printable set of ${count}` : "One physically printable"} ${english} in the approved product type, with the required functional openings or attachment points. Allow an original decorative silhouette, motif and geometry; the approved reference is not a template to copy.`,
     count ? `Show exactly ${count} coordinated pieces as one set.` : "Show the item as one coherent product.",
     "Keep realistic printable geometry and only visible material and features.",
     "Do not add logos, copyrighted characters, food-safety, medical, heat-resistance or load-bearing claims.",

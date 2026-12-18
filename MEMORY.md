@@ -334,3 +334,10 @@ cron'una girmez; ödeme/otomasyon açık olsa bile fotoğraf kuyruğu üzerinden
 İleride araştırılacak araç: Pinterest paylaşım Chrome eklentisi için Driver.js GitHub
 reposu; önce yetki, Pinterest API/oturum modeli ve paylaşım onayı akışı konuşulacak,
 henüz entegrasyon yapılmadı.
+
+Etsy yapısal fikir düzeltmesi (2026-12-18): OpenAI ve yerel yedek fikir üretimi
+renk/ışık/arka planla sınırlı kalmaz; ürünün formu, pozu, motifi veya geometrisi
+değişir. Hayvan/karakter ürünleri çoklu tür ve poz havuzundan seçilir; kullanıcının
+oturan kedi, ayakta köpek, yatan ayı örnekleri sabit sıraya dönüştürülmez. Diğer
+ürünlerde de ürüne uygun farklı yapısal tasarım aileleri kullanılır. Onaylı
+referans yalnızca ürün tipi, işlev ve malzeme doğrulaması içindir.

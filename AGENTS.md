@@ -372,3 +372,12 @@ orijinal fotoğrafla toplam 5 veya 10 görsel üretilir ve hazır EtsyProduct
 `Ürünlerim` bölümüne aktarılır. Aynı mağazadaki yüklemeler paket saat aralığıyla
 sıralanır: Atölye 12, Vitrin 6, Zirve 4, Fabrika 2 saat. Pinterest paylaşım
 Chrome eklentisi ve Driver.js araştırması bu karardan ayrıdır; henüz yapılmadı.
+
+Etsy yapısal fikir kararı (2026-12-18): Fikir üretimi yalnız renk, ışık veya arka
+plan varyasyonu yapamaz. OpenAI istemi ve yerel yedek katalog; ürünün görünür
+formunu, pozunu, motifini veya geometrisini değiştirmeyi zorunlu kılar. Hayvan
+ve karakter ürünlerinde form havuzu farklı tür/pozları döndürür; oturan kedi,
+ayakta köpek veya yatan ayı yalnızca çeşitlilik örnekleridir, sabit şablon
+değildir. Düz/tekstil ürünlerinde de rozet, madalyon, dalga, asimetrik patch gibi
+ürüne uygun farklı tasarım aileleri seçilir. Referans görsel ürün tipini,
+işlevini ve malzemesini doğrular; dekoratif tasarımı kopyalamaz.

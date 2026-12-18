@@ -39,4 +39,15 @@ describe("Etsy catalog copy fallback", () => {
       previous.unshift(concept.copy.title);
     }
   });
+
+  it("rotates structural design families instead of recoloring one 3D shape", () => {
+    const previous: string[] = [];
+    const concepts = Array.from({ length: 8 }, (_, index) => {
+      const concept = fallbackEtsyConcept("3D", "3D anahtarlık", `shape-run-${index}`, previous);
+      previous.unshift(concept.copy.title);
+      return concept;
+    });
+    expect(new Set(concepts.map((concept) => concept.subject)).size).toBe(8);
+    expect(new Set(concepts.map((concept) => concept.details.match(/Design form: ([^.]+)/)?.[1])).size).toBeGreaterThan(1);
+  });
 });
