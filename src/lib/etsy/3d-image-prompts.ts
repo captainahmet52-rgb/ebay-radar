@@ -33,7 +33,7 @@ export function etsy3dImagePrompts(name: string, count: 5 | 10): string[] {
   if (!(name in ETSY_3D_PRODUCT_PROMPTS)) throw new Error(`3D görsel promptu eksik: ${name}`);
   const profile = ETSY_3D_PRODUCT_PROMPTS[name as keyof typeof ETSY_3D_PRODUCT_PROMPTS];
   const { setting, use } = sceneContext(name);
-  const identity = referenceGuard(profile.subject);
+  const identity = firstReferenceGuard(profile.subject);
   const scenes = [
     `Hero product photograph on a clean neutral background. Front three-quarter view, entire ${profile.subject} visible, soft studio lighting.`,
     `Second product photograph from a different camera angle. Show the back or side geometry that is actually visible or inferable from the reference, on a neutral surface.`,
@@ -46,11 +46,17 @@ export function etsy3dImagePrompts(name: string, count: 5 | 10): string[] {
     `Clean editorial photograph in ${setting}, with the product centered and all set pieces visible.`,
     `Final alternate product photograph with soft side lighting and a different crop, preserving every visible feature of the reference.`,
   ];
-  return scenes.slice(0, count).map((scene, index) => `Image ${index + 1} of ${count}. ${identity} ${scene}`);
+  return scenes.slice(0, count).map((scene, index) =>
+    `Image ${index + 1} of ${count}. ${index === 0 ? identity : referenceGuard(profile.subject)} ${scene}`,
+  );
 }
 
 function referenceGuard(subject: string): string {
-  return `The attached approved reference shows the EXACT ${subject}. Keep its shape, part count, openings, colors, texture, proportions and visible material unchanged. Do not redesign, recolor, add parts or invent features. No text, logos or watermark.`;
+  return `Use the first generated image as the sole product reference for the EXACT ${subject}. Keep that generated product's shape, part count, openings, colors, texture, proportions and visible material unchanged. Change only the camera, lighting and surroundings. Do not redesign, recolor, add parts or invent features. No text, logos or watermark.`;
+}
+
+function firstReferenceGuard(subject: string): string {
+  return `Use the attached approved reference only to identify the EXACT product type ${subject}, its functional structure, approximate scale and physically printable material. Do not copy its decorative design, pattern, colors or style. Create the reserved product idea as an original design. No text, logos or watermark.`;
 }
 
 /** Kullanıcı promptu kullanılırken ürün kimliği her görselde sunucu tarafında korunur. */
@@ -61,6 +67,6 @@ export function etsy3dProductionPrompts(name: string, prompts: string[], count: 
   }
   const subject = ETSY_3D_PRODUCT_PROMPTS[name as keyof typeof ETSY_3D_PRODUCT_PROMPTS].subject;
   return prompts.slice(0, count).map((prompt, index) =>
-    `Image ${index + 1} of ${count}. Photo direction: ${prompt.trim()} ${referenceGuard(subject)}`,
+    `Image ${index + 1} of ${count}. Photo direction: ${prompt.trim()} ${index === 0 ? firstReferenceGuard(subject) : referenceGuard(subject)}`,
   );
 }

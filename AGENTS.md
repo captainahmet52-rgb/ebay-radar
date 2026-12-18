@@ -1,6 +1,7 @@
 eBay–Amazon Otomasyon Sistemi — Proje Planı
 
 Etsy Kendi Ürünlerim AI sağlayıcı kararı (2026-12-18): Fotoğraftan ürün akışında başlık, açıklama ve 13 Etsy etiketi OpenAI Vision `gpt-4o-mini` ile üretilir. Sunucu `VITE_OPENAI_API_KEY` (veya `OPENAI_API_KEY`) kullanır; görsel varyantları SharkAPI üretir. Bu Etsy akışı için Anthropic anahtarı gerekmez.
+Etsy fikirli ilk görsel kararı (2026-12-18): Tüm fiziksel kategorilerde onaylı referans yalnızca ürün türü, işlev, yaklaşık ölçek ve uygulanabilir malzemeyi doğrular. Referansın dekoru, deseni, renkleri veya stili ilk görselde kopyalanmaz; global hafızaya ayrılan fikir ilk görsel promptuna tasarım olarak eklenir. Sonraki görseller yalnızca ilk üretilen görseli referans alır ve ürün kimliğini korur.
 
 Bu dosya projenin tek referans kaynağıdır. Codex her oturumda bunu
 okumalı ve buradaki kararlara uymalıdır. Yeni bir karar alındığında bu

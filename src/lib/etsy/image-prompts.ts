@@ -26,7 +26,7 @@ export function suggestEtsyImagePrompts(category: string, subCategory: string, c
     return etsy3dImagePrompts(resolved ?? subCategory, count);
   }
   const product = etsyProductPrompt(category, subCategory);
-  const identity = `Photograph the same ${product.subject}. Keep ${product.detail}. Do not invent another item, brand, material claim or included accessory. No text or watermark.`;
+  const identity = `Use the approved reference only to understand the product type, function and material of the ${product.subject}. Apply the reserved product idea as an original design; do not copy decorative details, patterns, colors or style. Do not invent another item, brand, material claim or included accessory. No text or watermark.`;
   const scenes = [
     "Main hero photograph on a quiet neutral backdrop, three-quarter angle, complete item visible, soft daylight.",
     "Second angle showing its real side or back and the construction details, with the same scale and color.",

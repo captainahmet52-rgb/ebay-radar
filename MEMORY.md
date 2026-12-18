@@ -1,6 +1,7 @@
 # Otomasyon Sistemi — Oturum Kayıtları
 
 Etsy fotoğraftan ürün metin AI kararı (2026-12-18): Kendi Ürünlerim akışında başlık, açıklama ve 13 etiket OpenAI Vision `gpt-4o-mini` ile üretilir. Sunucu `VITE_OPENAI_API_KEY` veya `OPENAI_API_KEY` kullanır; görsel varyantları SharkAPI üretir. Bu Etsy akışında Anthropic anahtarı gerekmez.
+Etsy tüm fiziksel kategorilerde fikirli görsel kararı (2026-12-18): İlk görselde katalog referansı yalnızca ürün türü, işlevi, ölçeği ve uygulanabilir malzemeyi doğrular; dekoratif tasarım, desen, renk ve stil kopyalanmaz. EtsyIdea ile ayrılan özgün fikir ilk prompta eklenir. 2–10. görseller ilk üretilen görseli tek referans alır ve sadece sahne/ışık/açı değişir.
 
 ## Codex Etsy — 2026-12-16
 
