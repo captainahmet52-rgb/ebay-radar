@@ -361,3 +361,11 @@ denemeye kadar yeniden denenir; son hata beş dakika sonraki cron kontrolüne
 bırakılır. 3D mağaza açılışında `__MIXED__` (arayüzde "Karışık ürün yükle")
 seçilebilir; fiyatı ve onaylı referansı hazır alt kategorilerden her üretimde
 birini seçer.
+Etsy Kendi Ürünlerim kararı (2026-12-18): Mağaza oluşturma kategorilerinde
+`Kendi Ürünlerim / Tek fotoğraftan varyant` özel modu bulunur. Bu mod katalog
+fiyatı/referansı ve Etsy katalog cron'unu kullanmaz. Kullanıcı aktif ve ödenmiş
+mağazasına fotoğraf + kısa açıklama yükler; ürün fotoğraf kuyruğuna alınır,
+orijinal fotoğrafla toplam 5 veya 10 görsel üretilir ve hazır EtsyProduct
+`Ürünlerim` bölümüne aktarılır. Aynı mağazadaki yüklemeler paket saat aralığıyla
+sıralanır: Atölye 12, Vitrin 6, Zirve 4, Fabrika 2 saat. Pinterest paylaşım
+Chrome eklentisi ve Driver.js araştırması bu karardan ayrıdır; henüz yapılmadı.

@@ -26,6 +26,7 @@ export async function GET() {
       originalUrl: true,
       sceneUrls: true,
       sceneJobs: true,
+      scheduledAt: true,
       status: true,
       title: true,
       tags: true,
@@ -97,8 +98,9 @@ export async function POST(req: Request) {
       price: Math.round(price * 100) / 100,
     });
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-    await enqueuePhotoProduct(result.id);
-    return NextResponse.json({ id: result.id }, { status: 201 });
+    const delay = Math.max(0, new Date(result.scheduledAt).getTime() - Date.now());
+    await enqueuePhotoProduct(result.id, delay);
+    return NextResponse.json({ id: result.id, scheduledAt: result.scheduledAt }, { status: 201 });
   } catch (err) {
     console.error("[etsy/photo-products] oluşturulamadı:", err);
     return NextResponse.json({ error: "Ürün oluşturulamadı, tekrar dene" }, { status: 500 });

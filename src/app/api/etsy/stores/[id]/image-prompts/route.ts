@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { EtsyImagePromptsSchema } from "@/lib/schemas/etsy-image-prompts";
+import { ETSY_CUSTOM_CATEGORY } from "@/lib/etsy-catalog";
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
@@ -19,6 +20,7 @@ export async function PUT(req: Request, ctx: RouteCtx) {
     });
     if (!store) return NextResponse.json({ error: "Mağaza bulunamadı" }, { status: 404 });
     if (store.category === "Digital") return NextResponse.json({ error: "Dijital ürün üretimi henüz hazır değil" }, { status: 409 });
+    if (store.category === ETSY_CUSTOM_CATEGORY) return NextResponse.json({ error: "Kendi Ürünlerim mağazasında promptlar fotoğraf yükleme akışında yönetilir" }, { status: 409 });
     if (store.extraImages && parsed.data.prompts.length !== 10) {
       return NextResponse.json({ error: "10 görsel paketinde 10 prompt gerekli" }, { status: 409 });
     }

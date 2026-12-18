@@ -11,6 +11,13 @@ const STEP_DELAY_MS = 60_000;
 
 async function processPhotoProduct(job: Job<EtsyPhotoProductJobData>): Promise<void> {
   try {
+    const scheduled = await prisma.etsyPhotoProduct.findUnique({ where: { id: job.data.id }, select: { status: true, scheduledAt: true } });
+    if (!scheduled || scheduled.status !== "processing") return;
+    const waitMs = (scheduled.scheduledAt?.getTime() ?? 0) - Date.now();
+    if (waitMs > 0) {
+      await enqueuePhotoProduct(job.data.id, waitMs);
+      return;
+    }
     const result = await advancePhotoProduct(job.data.id);
     await job.log(`etsy-photo ${job.data.id}: ${result}`);
     if (result === "pending") await enqueuePhotoProduct(job.data.id, STEP_DELAY_MS);

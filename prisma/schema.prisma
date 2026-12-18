@@ -1580,6 +1580,7 @@ model EtsyPhotoProduct {
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   etsyProfileId String
   etsyStoreId   String
+  scheduledAt   DateTime?
   note          String?
   price         Float
   currency      String

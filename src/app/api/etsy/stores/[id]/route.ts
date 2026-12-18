@@ -3,7 +3,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { etsyStoreView } from "@/lib/etsy/serialize";
-import { ETSY_CURRENCIES, isValidCatalogPair } from "@/lib/etsy-catalog";
+import { ETSY_CURRENCIES, ETSY_CUSTOM_CATEGORY, isValidCatalogPair } from "@/lib/etsy-catalog";
 import { suggestEtsyImagePrompts } from "@/lib/etsy/image-prompts";
 import { hasEtsyCatalogPrice } from "@/lib/etsy/catalog-availability";
 
@@ -35,7 +35,7 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
       (input.sub_category !== undefined && input.sub_category !== store.subCategory);
     const resume = !productChanged && input.status === "active" && store.paymentStatus === "paid" &&
       (!store.planExpiresAt || store.planExpiresAt > new Date());
-    if (resume || (store.automationActive && !productChanged && input.currency)) {
+    if ((resume || (store.automationActive && !productChanged && input.currency)) && (input.category ?? store.category) !== ETSY_CUSTOM_CATEGORY) {
       const pricing = await prisma.etsyCatalogPrice.findUnique({ where: { category_subCategory: {
         category: input.category ?? store.category, subCategory: input.sub_category ?? store.subCategory,
       } } });

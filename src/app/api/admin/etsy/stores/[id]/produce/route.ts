@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { etsyProductionQueue } from "@/lib/queues";
 import { etsyQuota } from "@/lib/etsy/quota";
-import { ETSY_MIXED_SUBCATEGORY } from "@/lib/etsy-catalog";
+import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY } from "@/lib/etsy-catalog";
 import { hasEtsyCatalogPrice } from "@/lib/etsy/catalog-availability";
 
 export const POST = requireAdmin(async (_req, ctx) => {
@@ -12,6 +12,7 @@ export const POST = requireAdmin(async (_req, ctx) => {
     const store = await prisma.etsyStore.findUnique({ where: { id } });
     if (!store) return NextResponse.json({ error: "Mağaza bulunamadı" }, { status: 404 });
     if (store.category === "Digital") return NextResponse.json({ error: "Dijital ürün üretimi henüz hazır değil" }, { status: 409 });
+    if (store.category === ETSY_CUSTOM_CATEGORY) return NextResponse.json({ error: "Kendi Ürünlerim mağazasında üretim fotoğraf yükleme kuyruğundan yapılır" }, { status: 409 });
     if (store.paymentStatus !== "paid" || store.status !== "active" || (store.planExpiresAt && store.planExpiresAt <= new Date())) {
       return NextResponse.json({ error: "Aktif ödeme paketi gerekli" }, { status: 403 });
     }

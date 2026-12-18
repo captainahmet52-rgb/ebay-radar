@@ -5,6 +5,7 @@ import { Camera, Loader2, RotateCcw, CheckCircle2, AlertTriangle, ImagePlus } fr
 import { EtsyReady, PageHeader, Empty, InfoCard } from "@/components/etsy/shared";
 import { cn } from "@/lib/utils";
 import type { EtsyStore } from "@/types/etsyflow";
+import { ETSY_CUSTOM_CATEGORY } from "@/lib/etsy-catalog";
 
 interface PhotoItem {
   id: string;
@@ -20,6 +21,7 @@ interface PhotoItem {
   tags: string[];
   error: string | null;
   createdAt: string;
+  scheduledAt: string | null;
 }
 
 const MAX_MB = 5;
@@ -119,14 +121,14 @@ export default function PhotoProductPage() {
   return (
     <EtsyReady>
       {(data) => {
-        const stores = data.stores;
+        const stores = data.stores.filter((store) => store.category === ETSY_CUSTOM_CATEGORY);
         const currencyOf = (id: string) => stores.find((s) => s.id === id)?.currency ?? "USD";
         const selectedStore = storeId || stores[0]?.id || "";
         return (
           <>
             <PageHeader
-              title="Fotoğraftan Ürün"
-              subtitle={`Kendi ürününün gerçek fotoğrafını yükle. AI başlık, açıklama ve 13 etiket hazırlar. Seçilen pakete göre fotoğrafınla birlikte ${stores.find((store) => store.id === (storeId || stores[0]?.id))?.extra_images ? 10 : 5} görsellik ürün taslağı oluşur.`}
+              title="Kendi Ürünlerim"
+              subtitle={`Tek fotoğraf ve kısa açıklama yükle. AI başlık, açıklama ve 13 etiket hazırlar; paket aralığına göre ${stores.find((store) => store.id === (storeId || stores[0]?.id))?.extra_images ? 10 : 5} görsel üretip Ürünlerim'e aktarır.`}
             />
 
             {!configured && (
@@ -137,7 +139,7 @@ export default function PhotoProductPage() {
             )}
 
             {stores.length === 0 ? (
-              <Empty text="Önce Mağazalarım sayfasından bir mağaza ekle." />
+              <Empty text="Önce Mağazalarım sayfasından Kendi Ürünlerim kategorisinde bir mağaza ekle." />
             ) : (
               <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-4 sm:p-5 mb-8 grid gap-5 md:grid-cols-[220px_1fr]">
                 <button
@@ -253,7 +255,7 @@ export default function PhotoProductPage() {
                           ) : (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           )}
-                          {st.text}
+                          {item.status === "processing" && item.scheduledAt && new Date(item.scheduledAt).getTime() > Date.now() ? `Sıradaki üretim: ${new Date(item.scheduledAt).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" })}` : st.text}
                           {item.status === "failed" && item.error && <span className="text-stone-500">— {item.error}</span>}
                         </p>
                       </div>

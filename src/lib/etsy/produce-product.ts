@@ -9,7 +9,7 @@ import { etsyQuota } from "@/lib/etsy/quota";
 import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
 import { EtsyImagePromptsSchema } from "@/lib/schemas/etsy-image-prompts";
 import { resolveEtsyImagePrompts } from "@/lib/etsy/image-prompts";
-import { ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
+import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
 
 export type EtsyIdea = { subject: string; details: string };
 type Copy = { title: string; description: string; tags: string[] };
@@ -212,6 +212,7 @@ export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title:
 export async function produceEtsyProduct(storeId: string, runId: string): Promise<string> {
   const store = await prisma.etsyStore.findUnique({ where: { id: storeId } });
   if (!store || store.status !== "active" || store.paymentStatus !== "paid" || (store.planExpiresAt && store.planExpiresAt <= new Date())) throw new Error("Aktif, ödenmiş Etsy mağazası bulunamadı");
+  if (store.category === ETSY_CUSTOM_CATEGORY) throw new Error("Kendi Ürünlerim mağazasında üretim fotoğraf yükleme kuyruğundan yapılır");
   const productionSubCategory = await resolveProductionType(store, runId);
   const pricing = await prisma.etsyCatalogPrice.findUnique({ where: { category_subCategory: { category: store.category, subCategory: productionSubCategory } } });
   const price = store.currency === "TRY" ? pricing?.priceTry : pricing?.priceUsd;

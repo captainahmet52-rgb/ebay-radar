@@ -1,9 +1,24 @@
 import { etsy3dImagePrompts } from "@/lib/etsy/3d-image-prompts";
 import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
-import { ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
+import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
 
 /** Her fiziksel katalog türünün beş veya on ayrı görseli için Lean önerileri. */
 export function suggestEtsyImagePrompts(category: string, subCategory: string, count: 5 | 10): string[] {
+  if (category === ETSY_CUSTOM_CATEGORY) {
+    const scenes = [
+      "Hero product photograph on a clean neutral background, front three-quarter view, entire product visible, soft studio light.",
+      "Second product photograph from a different camera angle, showing the real side or back details without changing the product.",
+      "Close detail photograph emphasizing the product's actual material, texture and workmanship, with the complete item recognizable.",
+      "Natural lifestyle photograph showing the product in its intended use, with a restrained background and no distracting props.",
+      "Alternative gift-ready composition with soft daylight, changing only the camera viewpoint and surroundings.",
+      "Minimal editorial photograph on a matte backdrop, preserving every visible product feature.",
+      "Low oblique angle product photograph with soft side lighting and the complete item unobstructed.",
+      "Scale photograph beside one ordinary neutral prop, without hiding or changing any part of the product.",
+      "Clean shelf or tabletop composition with natural daylight and the same product identity.",
+      "Final alternate crop with gentle studio light, keeping the original product shape, color and texture unchanged.",
+    ];
+    return scenes.slice(0, count).map((scene, index) => `Image ${index + 1} of ${count}. Use the seller's uploaded product photo as the exact product reference. ${scene} No redesign, recolor, extra parts, text, logos or watermark.`);
+  }
   if (category === "3D") {
     const resolved = subCategory === ETSY_MIXED_SUBCATEGORY
       ? findCatalogCategory(category)?.subCategories[0]

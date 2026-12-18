@@ -319,3 +319,15 @@ otomatik çalışmaya devam eder. Prompt editörü kayda basıldığında hemen 
 istek başarısız olursa düzeltme için yeniden açılır. 10 görsellik `gfgsfg`
 mağaza testi 23:05:48–23:12:46 UTC arasında tamamlandı (6 dakika 58 saniye);
 10 görselli ürün `pending / waiting` durumunda Chrome eklentisi yüklemesini bekliyor.
+Etsy Kendi Ürünlerim mağazası (2026-12-18): Mağaza oluşturma kategorilerine
+`Kendi Ürünlerim / Tek fotoğraftan varyant` eklendi. Bu kategori katalog fiyatı veya
+otomatik katalog ürünü kullanmaz; müşteri Fotoğraftan üret bölümünden tek fotoğraf
+ve kısa açıklama yükler. Paket seçimine göre orijinal fotoğrafla toplam 5 veya 10
+görsel hazırlanır ve EtsyProduct olarak Ürünlerim kuyruğuna aktarılır. Aynı mağazaya
+yüklenen birden fazla fotoğraf, paket aralığıyla sıraya alınır: Atölye 12 saat,
+Vitrin 6 saat, Zirve 4 saat, Fabrika 2 saat. Kendi Ürünlerim mağazaları Etsy katalog
+cron'una girmez; ödeme/otomasyon açık olsa bile fotoğraf kuyruğu üzerinden çalışır.
+
+İleride araştırılacak araç: Pinterest paylaşım Chrome eklentisi için Driver.js GitHub
+reposu; önce yetki, Pinterest API/oturum modeli ve paylaşım onayı akışı konuşulacak,
+henüz entegrasyon yapılmadı.

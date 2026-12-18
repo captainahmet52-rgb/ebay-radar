@@ -17,6 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { saveEtsyImage } from "@/lib/etsy/media";
 import { etsyImageCount } from "@/lib/etsy/plans";
 import { etsyQuota } from "@/lib/etsy/quota";
+import { ETSY_CUSTOM_CATEGORY } from "@/lib/etsy-catalog";
 import { createJob, getJob, isFinalStatus, isSharkApiConfigured, SharkApiError } from "@/lib/sharkapi";
 import {
   MAX_COPY_ATTEMPTS,
@@ -81,7 +82,7 @@ export interface NewPhotoProduct {
   price: number;
 }
 
-export type CreateResult = { ok: true; id: string } | { ok: false; error: string; status: number };
+export type CreateResult = { ok: true; id: string; scheduledAt: string } | { ok: false; error: string; status: number };
 
 export async function createPhotoProduct(input: NewPhotoProduct): Promise<CreateResult> {
   if (input.photo.length < PHOTO_MIN_BYTES || input.photo.length > PHOTO_MAX_BYTES) {
@@ -92,10 +93,13 @@ export async function createPhotoProduct(input: NewPhotoProduct): Promise<Create
 
   const store = await prisma.etsyStore.findFirst({
     where: { id: input.storeId, userId: input.userId },
-    select: { id: true, currency: true, status: true, paymentStatus: true, automationActive: true, planExpiresAt: true, plan: true, planPeriodStart: true, extraImages: true },
+    select: { id: true, category: true, currency: true, status: true, paymentStatus: true, automationActive: true, planExpiresAt: true, plan: true, planPeriodStart: true, extraImages: true, intervalHours: true },
   });
   if (!store) {
     return { ok: false, error: "Mağaza bulunamadı", status: 404 };
+  }
+  if (store.category !== ETSY_CUSTOM_CATEGORY) {
+    return { ok: false, error: "Fotoğraftan üretim için Kendi Ürünlerim kategorisinde bir mağaza seçmelisin", status: 409 };
   }
   if (store.status !== "active" || store.paymentStatus !== "paid" || !store.automationActive ||
       (store.planExpiresAt && store.planExpiresAt <= new Date())) {
@@ -106,6 +110,15 @@ export async function createPhotoProduct(input: NewPhotoProduct): Promise<Create
 
   const folder = `lean/${input.etsyProfileId}/${randomBytes(12).toString("hex")}`;
   const originalUrl = await uploadToStorage(`${folder}/original.${extOf(mime)}`, input.photo, mime);
+  const now = new Date();
+  const previous = await prisma.etsyPhotoProduct.findFirst({
+    where: { etsyStoreId: store.id, status: "processing", scheduledAt: { not: null } },
+    orderBy: { scheduledAt: "desc" },
+    select: { scheduledAt: true },
+  });
+  const intervalMs = Math.max(1, store.intervalHours) * 60 * 60 * 1000;
+  const previousSlot = previous?.scheduledAt?.getTime() ?? 0;
+  const scheduledAt = new Date(previousSlot > now.getTime() ? previousSlot + intervalMs : now.getTime());
 
   const row = await prisma.etsyPhotoProduct.create({
     data: {
@@ -116,10 +129,11 @@ export async function createPhotoProduct(input: NewPhotoProduct): Promise<Create
       price: input.price,
       currency: store.currency,
       originalUrl,
+      scheduledAt,
       sceneJobs: initialScenes(etsyImageCount(store.extraImages) - 1) as unknown as object,
     },
   });
-  return { ok: true, id: row.id };
+  return { ok: true, id: row.id, scheduledAt: scheduledAt.toISOString() };
 }
 
 // ── 2. AI metin ──────────────────────────────────────────────────────────────

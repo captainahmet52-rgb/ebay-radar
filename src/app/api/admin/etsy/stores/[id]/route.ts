@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { etsyPlan } from "@/lib/etsy/plans";
 import { EtsyStorePlanSchema } from "@/lib/schemas/etsy-plan";
 import { resolveEtsyImagePrompts } from "@/lib/etsy/image-prompts";
-import { ETSY_MIXED_SUBCATEGORY } from "@/lib/etsy-catalog";
+import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY } from "@/lib/etsy-catalog";
 
 export const PATCH = requireAdmin(async (req, ctx) => {
   const parsed = EtsyStorePlanSchema.safeParse(await req.json().catch(() => null));
@@ -29,7 +29,9 @@ export const PATCH = requireAdmin(async (req, ctx) => {
     // allowed to keep a paid store stopped (or an unpaid store running).
     if (parsed.data.paymentStatus === "paid") {
       if (current.category === "Digital") return NextResponse.json({ error: "Dijital ürün üretimi henüz hazır değil" }, { status: 409 });
-      if (current.subCategory === ETSY_MIXED_SUBCATEGORY) {
+      if (current.category === ETSY_CUSTOM_CATEGORY) {
+        // Kendi Ürünlerim mağazaları fotoğraf kuyruğundan üretir; katalog fiyatı gerekmez.
+      } else if (current.subCategory === ETSY_MIXED_SUBCATEGORY) {
         const ready = await prisma.etsyCatalogPrice.count({ where: {
           category: current.category, active: true, referenceImage: { not: null },
           ...(current.currency === "TRY" ? { priceTry: { gt: 0 } } : { priceUsd: { gt: 0 } }),

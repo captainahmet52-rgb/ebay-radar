@@ -31,7 +31,7 @@ const NAV_GROUPS: EtsyNavGroup[] = [
   {
     label: "Operasyon",
     items: [
-      { href: "/etsy/fotograftan-urun", label: "Fotoğraftan üret", icon: Camera },
+      { href: "/etsy/fotograftan-urun", label: "Kendi Ürünlerim", icon: Camera },
       { href: "/etsy/orders", label: "Siparişlerim", icon: ClipboardList },
       { href: "/etsy/stores", label: "Mağazalarım", icon: Store },
     ],

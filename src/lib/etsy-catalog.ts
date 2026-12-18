@@ -12,6 +12,9 @@ export interface EtsyCatalogCategory {
 /** A store can rotate through every approved product type in a category. */
 export const ETSY_MIXED_SUBCATEGORY = "__MIXED__";
 export const ETSY_MIXED_LABEL = "Karışık ürün yükle";
+/** User-owned products are uploaded as photos; they do not use catalog pricing or cron production. */
+export const ETSY_CUSTOM_CATEGORY = "Kendi Ürünlerim";
+export const ETSY_CUSTOM_SUBCATEGORY = "Tek fotoğraftan varyant";
 
 export const ETSY_CATALOG: readonly EtsyCatalogCategory[] = [
   {
@@ -79,6 +82,7 @@ export function findCatalogCategory(name: string): EtsyCatalogCategory | undefin
 
 /** Kategori + alt kategori ikilisi katalogda birebir var mı? */
 export function isValidCatalogPair(category: string, subCategory: string): boolean {
+  if (category === ETSY_CUSTOM_CATEGORY) return subCategory === ETSY_CUSTOM_SUBCATEGORY;
   return subCategory === ETSY_MIXED_SUBCATEGORY
     ? category === "3D" && Boolean(findCatalogCategory(category)?.subCategories.length)
     : (findCatalogCategory(category)?.subCategories ?? []).includes(subCategory);

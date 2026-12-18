@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { etsyProductionQueue, type EtsyProductionJobData } from "@/lib/queues";
 import { produceEtsyProduct } from "@/lib/etsy/produce-product";
 import { etsyQuota } from "@/lib/etsy/quota";
+import { ETSY_CUSTOM_CATEGORY } from "@/lib/etsy-catalog";
 
 async function processJob(job: Job<EtsyProductionJobData>): Promise<void> {
   if (job.name === "dispatch") {
@@ -10,6 +11,7 @@ async function processJob(job: Job<EtsyProductionJobData>): Promise<void> {
     const stores = await prisma.etsyStore.findMany({
       where: {
         status: "active", paymentStatus: "paid", automationActive: true,
+        category: { not: ETSY_CUSTOM_CATEGORY },
         OR: [{ planExpiresAt: null }, { planExpiresAt: { gt: now } }],
         nextRunAt: { lte: now },
       },

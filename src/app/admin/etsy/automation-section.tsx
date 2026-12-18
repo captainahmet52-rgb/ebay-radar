@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { ETSY_PLAN_LIST, ETSY_EXTRA_IMAGES_USD, etsyMonthlyPrice, type EtsyPlanId } from "@/lib/etsy/plans";
-import { ETSY_CATALOG } from "@/lib/etsy-catalog";
+import { ETSY_CATALOG, ETSY_CUSTOM_CATEGORY } from "@/lib/etsy-catalog";
 import { estimateEtsyCatalogProfit } from "@/lib/etsy/catalog-profit";
 
 interface Store {
@@ -163,7 +163,9 @@ function StoreAutomationRow({ store, price, refresh }: { store: Store; price?: P
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Mağaza güncellenemedi");
-      setMessage(paymentStatus === "paid" ? "Ödeme onaylandı · mağaza açıldı ve cron üretimi başladı" : "Ödeme beklemeye alındı · cron üretimi durdu"); refresh();
+      setMessage(paymentStatus === "paid"
+        ? store.category === ETSY_CUSTOM_CATEGORY ? "Ödeme onaylandı · mağaza açıldı; fotoğraf kuyruğu hazır" : "Ödeme onaylandı · mağaza açıldı ve cron üretimi başladı"
+        : "Ödeme beklemeye alındı · üretim durdu"); refresh();
     } catch (err) { setMessage(err instanceof Error ? err.message : "Hata"); }
     finally { setBusy(false); }
   }
@@ -171,8 +173,7 @@ function StoreAutomationRow({ store, price, refresh }: { store: Store; price?: P
   return <div className="rounded-lg border border-slate-700 p-3 text-sm">
     <div className="mb-2 font-semibold">{store.name} · {store.category} / {store.subCategory}</div>
     <div className="mb-2 text-xs text-slate-400">{store.user.email} · {store.paymentStatus} · {store.plan} · {store.automationActive ? "otomasyon açık" : "otomasyon kapalı"}</div>
-    {store.category === "3D" && !price?.referenceImage && <p className="mb-2 text-xs text-amber-300">Bu ürünün referans görseli eksik. Üretim açılamaz.</p>}
-    {!(store.currency === "TRY" ? price?.priceTry : price?.priceUsd) && <p className="mb-2 text-xs text-amber-300">{store.currency} satış fiyatı eksik. Bu ürün pasif; otomasyon açılamaz.</p>}
+    {store.category === ETSY_CUSTOM_CATEGORY ? <p className="mb-2 text-xs text-sky-300">Bu mağaza fotoğraf kuyruğuyla çalışır. Müşteri ürün fotoğrafını Kendi Ürünlerim ekranından yükler; katalog fiyatı ve cron üretimi kullanılmaz.</p> : <>{store.category === "3D" && !price?.referenceImage && <p className="mb-2 text-xs text-amber-300">Bu ürünün referans görseli eksik. Üretim açılamaz.</p>}{!(store.currency === "TRY" ? price?.priceTry : price?.priceUsd) && <p className="mb-2 text-xs text-amber-300">{store.currency} satış fiyatı eksik. Bu ürün pasif; otomasyon açılamaz.</p>}</>}
     <div className="mb-3 flex flex-wrap items-center gap-3">
       <label className="text-xs">Paket
         <select aria-label="Etsy paketi" value={selectedPlan} onChange={(event) => setSelectedPlan(event.target.value as EtsyPlanId)} className="ml-2 rounded border border-slate-700 bg-slate-950 px-2 py-1">
@@ -185,12 +186,12 @@ function StoreAutomationRow({ store, price, refresh }: { store: Store; price?: P
     <div className="flex flex-wrap items-center gap-2">
       <label className="text-xs">TRY <input aria-label="TRY satış fiyatı" value={tryValue} onChange={(e) => setTryValue(e.target.value)} inputMode="decimal" className="ml-1 w-24 rounded border border-slate-700 bg-slate-950 px-2 py-1" /></label>
       <label className="text-xs">USD <input aria-label="USD satış fiyatı" value={usdValue} onChange={(e) => setUsdValue(e.target.value)} inputMode="decimal" className="ml-1 w-24 rounded border border-slate-700 bg-slate-950 px-2 py-1" /></label>
-      <button disabled={busy} onClick={() => void savePrice()} className="rounded bg-slate-700 px-2 py-1 disabled:opacity-50">Fiyatı kaydet</button>
+      {store.category !== ETSY_CUSTOM_CATEGORY && <button disabled={busy} onClick={() => void savePrice()} className="rounded bg-slate-700 px-2 py-1 disabled:opacity-50">Fiyatı kaydet</button>}
       <button disabled={busy} onClick={() => void savePlan(store.paymentStatus === "paid" ? "paid" : "pending")} className="rounded bg-slate-700 px-2 py-1 disabled:opacity-50">Paket ayarlarını kaydet</button>
       <button disabled={busy} onClick={() => void savePlan(store.paymentStatus === "paid" ? "pending" : "paid")} className="rounded bg-pink-700 px-2 py-1 disabled:opacity-50">
         {store.paymentStatus === "paid" ? "Ödemeyi beklemeye al" : "Ödeme onayla ve mağazayı aç"}
       </button>
-      {store.paymentStatus === "paid" && <button disabled={busy} onClick={() => void produceNow()} className="rounded bg-orange-600 px-2 py-1 font-semibold disabled:opacity-50">Şimdi üret</button>}
+      {store.paymentStatus === "paid" && store.category !== ETSY_CUSTOM_CATEGORY && <button disabled={busy} onClick={() => void produceNow()} className="rounded bg-orange-600 px-2 py-1 font-semibold disabled:opacity-50">Şimdi üret</button>}
     </div>
     {message && <p role="status" className="mt-2 text-xs text-amber-300">{message}</p>}
   </div>;
