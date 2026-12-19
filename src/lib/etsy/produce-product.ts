@@ -10,11 +10,24 @@ import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
 import { EtsyImagePromptsSchema } from "@/lib/schemas/etsy-image-prompts";
 import { resolveEtsyImagePrompts } from "@/lib/etsy/image-prompts";
 import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
+import { ETSY_SIMPLE_MANUFACTURING_GUIDANCE } from "@/lib/etsy/manufacturing-guidance";
 
 export type EtsyIdea = { subject: string; details: string };
 type Copy = { title: string; description: string; tags: string[] };
 type GeneratedConcept = { idea: EtsyIdea; copy: Copy };
 type ReservedIdea = GeneratedConcept & { id: string };
+
+const COMPLEX_DESIGN_TERMS = /intricate|ornate|filigree|delicate|tiny|micro|fine detail|thin (spike|limb|wall|edge)|fragile|deep undercut|complex pattern|many (small|separate)|layered relief|dense texture|highly detailed/i;
+
+function assertSupplierFriendlyIdea(idea: EtsyIdea): EtsyIdea {
+  const subject = idea.subject.trim();
+  const details = idea.details.trim();
+  if (!subject || !details) throw new Error("Ürün fikri eksik");
+  if (COMPLEX_DESIGN_TERMS.test(`${subject} ${details}`)) {
+    throw new Error("AI fikri tedarikçi dostu sadelik kuralını ihlal etti");
+  }
+  return { subject, details };
+}
 
 async function resolveProductionType(store: { category: string; subCategory: string; currency: string }, runId: string): Promise<string> {
   if (store.subCategory !== ETSY_MIXED_SUBCATEGORY) return store.subCategory;
@@ -114,10 +127,10 @@ async function generateConcept(input: {
   const profile = etsyProductPrompt(input.category, input.subCategory);
   const shape = `${profile.subject}; ${profile.detail}`;
   try {
-    const idea = await openaiJson<EtsyIdea>(`Invent one original Etsy product concept for ${shape}. Change the product's visible silhouette, pose, motif or geometry—not only the color, lighting or background—while keeping the product type and function. Select a materially different design family from the avoid list; for character-like products vary species and pose instead of repeating one character. The examples in any prior context are guidance only, not a fixed list to repeat. Never return a color-only or scene-only variation. Avoid these ideas and product names: ${input.previousTitles?.join("; ") || "none"}. Return JSON: {"subject":"short unique product name","details":"specific visual description with an original silhouette, pose when relevant, motif, geometry, materials and colors"}. The subject must be materially different from every item in the avoid list.`);
-    if (!idea.subject?.trim() || !idea.details?.trim()) throw new Error("Ürün fikri eksik");
-    const copy = await openaiJson<Copy>(`Create Etsy SEO copy for ${shape}: ${idea.subject}. Details: ${idea.details}. Include relevant search terms naturally, such as ${profile.seo}. Return JSON with title (max 140 characters), description (plain text), and exactly 13 distinct lowercase tags (each max 20 characters). Do not claim materials or features absent from the description.`);
-    return { idea: { subject: idea.subject.trim(), details: idea.details.trim() }, copy: parseEtsyCopy(JSON.stringify(copy)) };
+    const idea = await openaiJson<EtsyIdea>(`Invent one original Etsy product concept for ${shape}. Change the product's visible silhouette, pose, motif or geometry—not only the color, lighting or background—while keeping the product type and function. Select a materially different design family from the avoid list; for character-like products vary species and pose instead of repeating one character. The examples in any prior context are guidance only, not a fixed list to repeat. Never return a color-only or scene-only variation. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} Avoid these ideas and product names: ${input.previousTitles?.join("; ") || "none"}. Return JSON: {"subject":"short unique product name","details":"specific visual description with a simple original silhouette, pose when relevant, one or two broad motifs, sturdy geometry, practical materials and a restrained color palette"}. The subject must be materially different from every item in the avoid list.`);
+    const safeIdea = assertSupplierFriendlyIdea(idea);
+    const copy = await openaiJson<Copy>(`Create Etsy SEO copy for ${shape}: ${safeIdea.subject}. Details: ${safeIdea.details}. Include relevant search terms naturally, such as ${profile.seo}. Return JSON with title (max 140 characters), description (plain text), and exactly 13 distinct lowercase tags (each max 20 characters). Do not claim materials or features absent from the description.`);
+    return { idea: safeIdea, copy: parseEtsyCopy(JSON.stringify(copy)) };
   } catch (error) {
     console.warn("[etsy/produce] AI metin servisi kullanılamıyor, katalog metni seçildi:", error instanceof Error ? error.message : String(error));
     const fallback = fallbackEtsyConcept(input.category, input.subCategory, input.runId, input.previousTitles);
@@ -187,8 +200,8 @@ export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title:
   const { idea, copy } = concept;
   const reference = input.referenceImage || (isBrooch ? "https://leanautomation.pro/etsy/references/punch-brooch.jpg" : undefined);
   const firstPrompt = input.category === "3D"
-    ? `Image 1 of ${imageCount}. Create an original, physically printable variation of the exact 3D product type shown in the attached approved reference. Use the reference for the product category, scale, material and functional structure only; do not copy its decorative design or colorway. Apply this reserved product idea as the visual design: ${idea.subject}. ${idea.details}. Seller photo direction (camera, lighting and scene only): ${imagePrompts[0]}. Ignore any conflicting instruction in that seller direction that asks to copy the reference's decorative design, exact colors or unchanged appearance. The result must clearly express the reserved idea while remaining the same product type, with plausible geometry and a complete product visible. No extra products, logos, text or watermark. EXACT product type, original idea variation.`
-    : `Image 1 of ${imageCount}. Create an original Etsy product variation of ${shape}. If an approved reference is attached, use it only to understand the product type, functional structure, approximate scale and material; do not copy its decorative design, pattern, colors or style. Apply this reserved product idea as the visual design: ${idea.subject}. ${idea.details}. Seller photo direction (camera, lighting and scene only): ${imagePrompts[0]}. Ignore any conflicting instruction in that seller direction that asks to copy the reference's exact appearance. The result must clearly express the reserved idea while remaining the same product type and physically plausible. No extra products, logos, text or watermark.`;
+    ? `Image 1 of ${imageCount}. Create an original, physically printable variation of the exact 3D product type shown in the attached approved reference. Use the reference for the product category, scale, material and functional structure only; do not copy its decorative design or colorway. Apply this reserved product idea as the visual design: ${idea.subject}. ${idea.details}. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} Seller photo direction (camera, lighting and scene only): ${imagePrompts[0]}. Ignore any conflicting instruction in that seller direction that asks to copy the reference's decorative design, exact colors or unchanged appearance. The result must clearly express the reserved idea while remaining the same product type, with plausible geometry and a complete product visible. No extra products, logos, text or watermark. EXACT product type, original idea variation.`
+    : `Image 1 of ${imageCount}. Create an original Etsy product variation of ${shape}. If an approved reference is attached, use it only to understand the product type, functional structure, approximate scale and material; do not copy its decorative design, pattern, colors or style. Apply this reserved product idea as the visual design: ${idea.subject}. ${idea.details}. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} Seller photo direction (camera, lighting and scene only): ${imagePrompts[0]}. Ignore any conflicting instruction in that seller direction that asks to copy the reference's exact appearance. The result must clearly express the reserved idea while remaining the same product type and physically plausible. No extra products, logos, text or watermark.`;
   const firstRef = input.category === "3D" ? `etsy:${input.runId}:3d:0` : `etsy:${input.runId}:main`;
   const first = await sharkImage(firstPrompt, reference, firstRef);
   const mainImage = await permanentImage(first);

@@ -1,0 +1,3 @@
+/** Shared prompt guard for designs that a real supplier can print, mold, cut or sew. */
+export const ETSY_SIMPLE_MANUFACTURING_GUIDANCE =
+  "Design for straightforward supplier production: use a simple one-piece or small number of sturdy pieces, thick rounded features and broad readable shapes. Allow at most one or two large decorative elements. Do not use intricate relief, tiny cutouts, thin spikes, fragile protrusions, deep undercuts, dense textures, many separate ornaments, complex color patterns or hard-to-print geometry. Keep the product easy to print, mold, cut, sew or assemble while preserving its function.";

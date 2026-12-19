@@ -1,6 +1,7 @@
 import { normalizeTags, type EtsyCopy } from "@/lib/etsy/photo-core";
 import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
 import { ETSY_3D_PRODUCT_PROMPTS } from "@/lib/etsy/3d-product-prompts";
+import { ETSY_SIMPLE_MANUFACTURING_GUIDANCE } from "@/lib/etsy/manufacturing-guidance";
 
 type Concept = { subject: string; details: string; copy: EtsyCopy };
 
@@ -24,18 +25,18 @@ const PRODUCTS: Record<string, Record<string, string>> = {
 };
 
 const THEMES = [
-  { name: "Botanical Garden", detail: "an original leaf-medallion silhouette with layered fern relief and small floral cutouts in sage green, ivory and terracotta", tag: "botanical style" },
-  { name: "Coastal Lines", detail: "an original rounded pebble silhouette with interlocking wave relief in sand, pale blue and deep navy", tag: "coastal style" },
-  { name: "Autumn Meadow", detail: "an original arched-leaf silhouette with raised meadow motifs in rust, ochre and warm cream", tag: "autumn decor" },
-  { name: "Midnight Stars", detail: "an original crescent-and-star silhouette with layered celestial relief in midnight blue, cream and muted gold", tag: "celestial style" },
-  { name: "Modern Shapes", detail: "an original stacked geometric silhouette with offset circles and clean facets in clay, blush and charcoal", tag: "modern design" },
+  { name: "Botanical Garden", detail: "a simple bold leaf emblem with broad smooth curves and one large central shape in sage green, ivory and terracotta", tag: "botanical style" },
+  { name: "Coastal Lines", detail: "a simple rounded pebble silhouette with one broad wave groove in sand, pale blue and deep navy", tag: "coastal style" },
+  { name: "Autumn Meadow", detail: "a simple arched leaf outline with one broad stem detail in rust, ochre and warm cream", tag: "autumn decor" },
+  { name: "Midnight Stars", detail: "a clean crescent or single star emblem with open negative space in midnight blue, cream and muted gold", tag: "celestial style" },
+  { name: "Modern Shapes", detail: "two or three large rounded geometric blocks with clean edges in clay, blush and charcoal", tag: "modern design" },
 ] as const;
 
 const VARIANTS = [
   { name: "Soft", detail: "soft edges and gentle contrast" },
   { name: "Bold", detail: "strong contrast and clearly defined shapes" },
   { name: "Minimal", detail: "simple shapes and generous negative space" },
-  { name: "Playful", detail: "small asymmetrical details and lively spacing" },
+  { name: "Playful", detail: "one bold rounded accent and generous spacing" },
   { name: "Classic", detail: "balanced proportions and a restrained palette" },
   { name: "Rustic", detail: "organic edges and a warm, natural finish" },
   { name: "Modern", detail: "clean lines and a contemporary composition" },
@@ -47,41 +48,41 @@ const VARIANTS = [
 type StructuralForm = { name: string; detail: string };
 
 const ANIMAL_FORMS: StructuralForm[] = [
-  { name: "Seated Cat", detail: "a clearly seated cat silhouette with upright ears and compact paws" },
-  { name: "Standing Dog", detail: "a clearly standing dog silhouette with four visible legs and an upright tail" },
-  { name: "Lying Bear", detail: "a low lying bear silhouette with a horizontal body and relaxed paws" },
-  { name: "Curling Fox", detail: "a curled fox silhouette with a large tail wrapping around the body" },
-  { name: "Playful Puppy", detail: "a playful puppy silhouette with a lowered front and raised rear" },
-  { name: "Sleeping Bunny", detail: "a compact sleeping bunny silhouette with folded ears and a rounded body" },
-  { name: "Perched Owl", detail: "a perched owl silhouette with a compact body and clearly separated wing shapes" },
-  { name: "Trotting Deer", detail: "a trotting deer silhouette with an elongated neck and clearly separated legs" },
-  { name: "Pouncing Cat", detail: "a pouncing cat silhouette with an extended front and raised hindquarters" },
-  { name: "Rolling Hedgehog", detail: "a rounded hedgehog silhouette with a readable curled posture and textured back" },
-  { name: "Howling Wolf", detail: "a howling wolf silhouette with an upturned muzzle and a stable four-legged stance" },
-  { name: "Flying Bird", detail: "a compact bird silhouette with spread wings and a clear central body" },
+  { name: "Seated Cat", detail: "one compact seated cat body with broad upright ears and two simple paws" },
+  { name: "Standing Dog", detail: "one sturdy standing dog body with four short block-like legs and one thick curved tail" },
+  { name: "Lying Bear", detail: "one low single-piece bear body with broad paws and a calm horizontal posture" },
+  { name: "Curling Fox", detail: "one rounded fox body with a single thick tail curve wrapping around it" },
+  { name: "Simple Puppy", detail: "one compact puppy body with a broad head, short legs and one rounded tail" },
+  { name: "Sleeping Bunny", detail: "one rounded sleeping bunny body with two thick folded ears" },
+  { name: "Perched Owl", detail: "one compact owl body with two broad wings and a simple face" },
+  { name: "Trotting Deer", detail: "one simple deer body with a broad neck and four sturdy legs" },
+  { name: "Pouncing Cat", detail: "one simple cat body with a broad front and raised rear, without thin limbs" },
+  { name: "Rounded Hedgehog", detail: "one rounded hedgehog body with a smooth back and a simple face" },
+  { name: "Howling Wolf", detail: "one sturdy wolf body with a broad muzzle and four simple legs" },
+  { name: "Simple Bird", detail: "one rounded bird body with two broad wings and no thin feathers" },
 ];
 
 const GENERIC_FORMS: StructuralForm[] = [
   { name: "Arch Profile", detail: "an arched profile with a clear functional opening" },
-  { name: "Tiered Geometric", detail: "a stepped geometric profile with distinct functional levels" },
-  { name: "Leaf Relief", detail: "a leaf-inspired profile with layered relief while preserving usability" },
-  { name: "Wave Cutout", detail: "a flowing wave profile with a practical cutout or opening" },
-  { name: "Modular Rounded", detail: "a rounded modular profile assembled from clearly readable sections" },
-  { name: "Asymmetric Facets", detail: "an asymmetric faceted profile with stable functional geometry" },
-  { name: "Orbit Loop", detail: "an interlocking orbital profile with a clearly readable functional core" },
-  { name: "Stacked Pebbles", detail: "a stacked pebble profile with stable contact points and soft transitions" },
-  { name: "Braided Ridge", detail: "a continuous braided ridge profile that remains easy to use" },
-  { name: "Petal Frame", detail: "a petal-like frame with a clear center opening or usable surface" },
-  { name: "Folded Ribbon", detail: "a folded ribbon profile with a continuous printable path" },
-  { name: "Spiral Bloom", detail: "a controlled spiral bloom profile with a stable base and readable layers" },
+  { name: "Rounded Block", detail: "a single rounded block profile with stable functional geometry" },
+  { name: "Single Groove", detail: "a smooth profile with one broad functional groove" },
+  { name: "Broad Leaf", detail: "a broad leaf-inspired profile with smooth edges and no fine cutouts" },
+  { name: "Soft Wave", detail: "a simple flowing wave profile with one practical opening" },
+  { name: "Simple Loop", detail: "a clean rounded loop profile with a sturdy functional core" },
+  { name: "Two Tier", detail: "two large stable geometric levels with no fragile edges" },
+  { name: "Oval Frame", detail: "a smooth oval frame with a clear center opening" },
+  { name: "Rounded Stack", detail: "two or three broad rounded sections with stable contact points" },
+  { name: "Bold Cutout", detail: "one large clean cutout with thick surrounding walls" },
+  { name: "Faceted Block", detail: "a small number of broad facets on a sturdy block form" },
+  { name: "Simple Spiral", detail: "one broad continuous spiral with a stable base" },
 ];
 
 const FLAT_FORMS: StructuralForm[] = [
   { name: "Round Medallion", detail: "a flat round medallion with a bold central motif" },
   { name: "Arched Badge", detail: "a flat arched badge with a strong outer contour" },
-  { name: "Layered Relief", detail: "a flat layered relief with clearly separated stitched planes" },
-  { name: "Botanical Cutout", detail: "a flat botanical cutout with a readable negative-space edge" },
-  { name: "Abstract Wave", detail: "a flat abstract wave composition with a sweeping outer contour" },
+  { name: "Single Stripe", detail: "a flat design with one broad stripe and a clean outer contour" },
+  { name: "Broad Leaf Patch", detail: "a flat broad leaf patch with a smooth edge and no fine cutouts" },
+  { name: "Simple Wave", detail: "a flat simple wave composition with a sweeping outer contour" },
   { name: "Asymmetric Patch", detail: "a flat asymmetric patch with an intentionally irregular edge" },
 ];
 
@@ -95,7 +96,7 @@ function structuralForms(category: string, subCategory: string): StructuralForm[
 const MATERIAL: Record<string, string> = {
   "Punch Needle": "dense, flat looped yarn embroidery",
   Crochet: "visible crochet stitches and soft yarn texture",
-  "3D": "a clean layered 3D printed surface",
+  "3D": "a clean smooth 3D printed surface",
   Tshirt: "a crisp graphic print on a plain T-shirt",
   "Cam Saat": "a decorated center beneath glass with clear clock hands",
   "Metal Wall Art": "a clean laser-cut metal silhouette",
@@ -151,5 +152,5 @@ export function fallbackEtsyConcept(category: string, subCategory: string, runId
     "decor gift", "personal gift", "design lover",
   ]);
   if (tags.length !== 13) throw new Error("Yedek Etsy etiketleri oluşturulamadı");
-  return { subject, details, copy: { title, description, tags } };
+  return { subject, details: `${details} ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE}`, copy: { title, description, tags } };
 }

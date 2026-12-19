@@ -76,7 +76,7 @@ describe("Etsy 3D catalog", () => {
     const jobs = etsy3dProductionPrompts("Kalemlik", custom, 10);
     expect(jobs).toHaveLength(10);
     expect(jobs[0]).toContain(custom[0]);
-    expect(jobs[0]).toContain("original design");
+    expect(jobs[0]).toContain("original, simple supplier-friendly design");
     expect(jobs[0]).not.toContain("Keep its shape, part count, openings, colors");
     expect(jobs[1]).toContain("first generated image as the sole product reference");
     expect(() => etsy3dProductionPrompts("Kalemlik", custom.slice(0, 5), 10)).toThrow();

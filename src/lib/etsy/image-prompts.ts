@@ -1,6 +1,7 @@
 import { etsy3dImagePrompts } from "@/lib/etsy/3d-image-prompts";
 import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
 import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
+import { ETSY_SIMPLE_MANUFACTURING_GUIDANCE } from "@/lib/etsy/manufacturing-guidance";
 
 /** Her fiziksel katalog türünün beş veya on ayrı görseli için Lean önerileri. */
 export function suggestEtsyImagePrompts(category: string, subCategory: string, count: 5 | 10): string[] {
@@ -26,7 +27,7 @@ export function suggestEtsyImagePrompts(category: string, subCategory: string, c
     return etsy3dImagePrompts(resolved ?? subCategory, count);
   }
   const product = etsyProductPrompt(category, subCategory);
-  const identity = `Use the approved reference only to understand the product type, function and material of the ${product.subject}. Apply the reserved product idea as an original design; do not copy decorative details, patterns, colors or style. Do not invent another item, brand, material claim or included accessory. No text or watermark.`;
+  const identity = `Use the approved reference only to understand the product type, function and material of the ${product.subject}. Apply the reserved product idea as an original, simple supplier-friendly design; do not copy decorative details, patterns, colors or style. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} Do not invent another item, brand, material claim or included accessory. No text or watermark.`;
   const scenes = [
     "Main hero photograph on a quiet neutral backdrop, three-quarter angle, complete item visible, soft daylight.",
     "Second angle showing its real side or back and the construction details, with the same scale and color.",

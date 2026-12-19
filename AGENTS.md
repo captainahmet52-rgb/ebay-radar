@@ -381,3 +381,11 @@ ayakta köpek veya yatan ayı yalnızca çeşitlilik örnekleridir, sabit şablo
 değildir. Düz/tekstil ürünlerinde de rozet, madalyon, dalga, asimetrik patch gibi
 ürüne uygun farklı tasarım aileleri seçilir. Referans görsel ürün tipini,
 işlevini ve malzemesini doğrular; dekoratif tasarımı kopyalamaz.
+
+Etsy üretilebilirlik kararı (2026-12-19): İlk ürün görselinin fikri sade ve
+tedarikçi dostu olmalıdır. Tek parça veya az sayıda sağlam parça, kalın/yuvarlak
+özellikler ve geniş okunabilir şekiller tercih edilir. İnce çıkıntı, küçük kesik,
+karmaşık kabartma, çok sayıda süs, yoğun doku, derin undercut ve zor baskı/kalıp
+geometrisi kullanılmaz. Bu kural 3D, Crochet, Punch Needle, Tshirt, Cam Saat,
+Metal Wall Art ve Kendi Ürünlerim ilk görselleri için geçerlidir; sonraki görseller
+yalnızca ilk ürünü koruyup sahne/açı/ışığı değiştirir.

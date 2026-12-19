@@ -341,3 +341,10 @@ değişir. Hayvan/karakter ürünleri çoklu tür ve poz havuzundan seçilir; ku
 oturan kedi, ayakta köpek, yatan ayı örnekleri sabit sıraya dönüştürülmez. Diğer
 ürünlerde de ürüne uygun farklı yapısal tasarım aileleri kullanılır. Onaylı
 referans yalnızca ürün tipi, işlev ve malzeme doğrulaması içindir.
+
+Etsy sade üretim düzeltmesi (2026-12-19): Kullanıcının tedarikçi üretim riskine
+karşı ilk görsel tasarımına ortak üretilebilirlik guard'ı eklendi. OpenAI fikir
+promptu ve yerel fallback artık tek parça/az parçalı, kalın, yuvarlak ve geniş
+formları seçiyor; ince çıkıntı, küçük detay, karmaşık relief/kesik, yoğun doku,
+çoklu süs ve zor geometriyi reddediyor. Bu guard katalog, 3D özel prompt, genel
+fiziksel prompt ve görsel üretim zincirinde ortak kullanılıyor.

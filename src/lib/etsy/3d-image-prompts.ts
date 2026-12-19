@@ -1,4 +1,5 @@
 import { ETSY_3D_PRODUCT_PROMPTS } from "@/lib/etsy/3d-product-prompts";
+import { ETSY_SIMPLE_MANUFACTURING_GUIDANCE } from "@/lib/etsy/manufacturing-guidance";
 
 type SceneContext = { setting: string; use: string };
 
@@ -56,7 +57,7 @@ function referenceGuard(subject: string): string {
 }
 
 function firstReferenceGuard(subject: string): string {
-  return `Use the attached approved reference only to identify the EXACT product type ${subject}, its functional structure, approximate scale and physically printable material. Do not copy its decorative design, pattern, colors or style. Create the reserved product idea as an original design. No text, logos or watermark.`;
+  return `Use the attached approved reference only to identify the EXACT product type ${subject}, its functional structure, approximate scale and physically printable material. Do not copy its decorative design, pattern, colors or style. Create the reserved product idea as an original, simple supplier-friendly design. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} No text, logos or watermark.`;
 }
 
 /** Kullanıcı promptu kullanılırken ürün kimliği her görselde sunucu tarafında korunur. */
