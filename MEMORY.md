@@ -348,3 +348,100 @@ promptu ve yerel fallback artık tek parça/az parçalı, kalın, yuvarlak ve ge
 formları seçiyor; ince çıkıntı, küçük detay, karmaşık relief/kesik, yoğun doku,
 çoklu süs ve zor geometriyi reddediyor. Bu guard katalog, 3D özel prompt, genel
 fiziksel prompt ve görsel üretim zincirinde ortak kullanılıyor.
+
+## 2026-12-19 — Etsy kapsamlı karar ve çalışma günlüğü
+
+Bu bölüm, Etsy tarafında konuşulup kesinleşen tüm kararları ve çalışma notlarını
+tek yerde toplar. Yeni karar alınırsa bu bölümün altına tarihli olarak eklenir.
+
+### Altyapı ve sınırlar
+
+- Etsy sistemi ana Lean uygulamasının PostgreSQL/Prisma veritabanını kullanır;
+  Supabase veya ayrı bir Etsy JavaScript servisi kullanılmaz. API, worker, cron
+  ve otomasyon TypeScript/Next.js + BullMQ üzerinde çalışır; görseller VPS'teki
+  ortak Etsy medya hacminde saklanır ve yedeklenir.
+- Eski EtsyFlow verisi otomatik taşınmaz. Listflow yalnızca referans görselleri
+  eşleştirmek/indirmek için kaynak olarak kullanılır; çalışma anında Listflow'a
+  bağlanılmaz.
+- Etsy mağazası eklemek ödeme değildir. Üretim kapısı adminin doğruladığı
+  `paymentStatus=paid` durumudur. Ödeme onaylanınca `automationActive=true` ve
+  `nextRunAt=now` olur; ödeme kapanınca cron üretimi durdurur.
+- Müşteri panelindeki manuel “Üretimi durdur/başlat” ve mağaza kartındaki
+  “Şimdi üret” kontrolleri kaldırılmıştır. Manuel üretim yalnız admin Etsy
+  otomasyon panelindeki düğmeden başlatılır; onaylı mağazalar cron ile devam eder.
+
+### Paketler ve görsel hakkı
+
+- Atölye: 49,90 USD / 30 gün / 60 ürün / 12 saat.
+- Vitrin: 69,90 USD / 30 gün / 120 ürün / 6 saat.
+- Zirve: 99,90 USD / 30 gün / 180 ürün / 4 saat.
+- Fabrika: 159,90 USD / 30 gün / 360 ürün / 2 saat; admin fiyatı değiştirebilir.
+- Her ürün varsayılan 5 görseldir. Adminin açtığı ek seçenek +20 USD / 30 gün ile
+  toplam 10 görsele çıkar; ürün hakkı 5/10 üretimlerin toplamından düşer.
+- Kullanıcı her görsel promptunu kendisi yazabilir. Yazmak istemezse
+  “Lean önerilerini kullan” ile hazır promptlar seçilir; hiçbir alanı boş bırakmak
+  üretimi engellemez. 5 görsel için 1–5, 10 görsel için 1–10 öneri hazırdır.
+- Prompt kaydedilince editör kapanır; istek başarısız olursa düzeltme için açık kalır.
+
+### Katalog, fiyat ve referans kuralları
+
+- 130 adet 3D ürün adı `src/lib/etsy/3d-products.ts` içindeki tek kaynakta
+  tutulur. Listflow CSV görselleri ürün adıyla birebir eşleştirilir, VPS'ye
+  indirilir ve başka bir ürün için yeniden kullanılmaz.
+- TRY veya USD satış fiyatı olmayan katalog ürünü pasiftir; fiyat kaydedilince
+  otomatik aktif olur, fiyat kaldırılınca ilgili para birimindeki otomasyon durur.
+- 3D üretim için satış fiyatı ve onaylı referans görseli birlikte zorunludur.
+  `__MIXED__` seçilirse yalnız fiyatı ve referansı hazır alt kategorilerden her
+  üretimde biri seçilir.
+- Başlangıçta fiyatı tanımlanan 10 ürün: kalemlik, 4'lü bardak altlığı, figür,
+  anahtarlık, telefon standı, şekerlik, sabunluk, çanta, kulaklık standı ve saksı.
+  Diğer ürünler fiyat girilene kadar pasiftir; katalog kartlarında tedarikçi,
+  ABD kargosu ve tahmini bakiye gösterimi kaba tahmindir, kesin net kâr değildir.
+
+### Fikir hafızası ve görsel üretim zinciri
+
+- Üretimden önce PostgreSQL `EtsyIdea` kaydı benzersiz `ideaKey` ile ayrılır;
+  aynı kategori/alt kategori fikri ikinci kez üretilmez veya başka mağazaya
+  atanmaz. SharkAPI başarısız olsa bile fikir tüketilmiş sayılır.
+- `EtsyProduct.ideaId` ürünü fikrine bağlar. İlk görselde katalog referansı
+  yalnız ürün türü, işlevi, yaklaşık ölçeği ve uygulanabilir malzemeyi doğrular;
+  dekor, desen, renk ve stil kopyalanmaz. Global fikir ilk prompta tasarım olarak
+  eklenir.
+- İlk görsel VPS'ye kaydedildikten sonra 2–5/10. görseller yalnızca ilk üretilen
+  görseli referans alır; katalog referansı her görselde tekrar kullanılmaz.
+- Fikir yalnız renk/ışık/arka plan değiştiremez; ürünün görünür formu, pozu,
+  motifi veya geometrisi de değişmelidir. Hayvan/karakter örnekleri havuzdan
+  döner, kullanıcının verdiği oturan kedi/ayakta köpek/yatan ayı örnekleri sabit
+  şablon değildir.
+- İlk görsel sade ve tedarikçi dostudur: tek veya az parça, kalın/yuvarlak,
+  geniş okunabilir şekiller. İnce çıkıntı, küçük kesik, yoğun kabartma, çoklu
+  süs, derin undercut ve zor baskı/kalıp geometrisi yasaktır.
+- Başlık, açıklama ve 13 Etsy etiketi fotoğraftan ürün akışında OpenAI Vision
+  `gpt-4o-mini` ile üretilir; `VITE_OPENAI_API_KEY` veya `OPENAI_API_KEY` okunur.
+  Anthropic kullanılmaz. Görsel üretimi SharkAPI'dir; OpenAI kota/ağ hatasında
+  doğrulanmış yerel metin şablonu kullanılır, görsel hattı yine SharkAPI'dir.
+
+### Kendi Ürünlerim ve eklentiler
+
+- Mağaza oluşturma kategorilerinde `Kendi Ürünlerim / Tek fotoğraftan varyant`
+  modu vardır. Kullanıcı tek gerçek fotoğraf ve kısa açıklama yükler; sistem
+  orijinal fotoğrafı koruyarak pakete göre 5 veya 10 görsel üretir ve ürünü
+  `Ürünlerim` kuyruğuna aktarır. Bu mod katalog fiyatı/referansı ve 3D cron'unu
+  kullanmaz; fotoğraf yüklemeleri paket saat aralığıyla sıraya alınır.
+- Chrome eklentisi ürünleri Lean API'ye, satıcıya verilen ve sunucuda özeti
+  tutulan eklenti anahtarıyla gönderir. Pinterest paylaşım eklentisi henüz
+  yapılmadı; önce Pinterest API/oturum, yetki ve paylaşım onayı konuşulacak.
+  Driver.js GitHub reposu bu onboarding akışı için ileride araştırılacak.
+
+### Son test ve operasyon notları
+
+- `gfgsfg` mağazasında 10 görsel testi tamamlandı; ürün `pending/waiting`
+  durumunda Chrome eklentisi yüklemesini bekledi.
+- Son manuel üretim denemesinde job `3402` aktif kuyruğa girdi; SharkAPI ağ
+  hatası (`fetch failed`) nedeniyle ilk deneme başarısız oldu ve yeni client
+  reference ile retry kuyruğa alındı. Ürün oluşmadan önceki anlık durum budur;
+  bu kayıt üretim sonucunun başarı garantisi değildir.
+- Geçici SharkAPI indirme/5xx hatalarında en fazla üç deneme yapılır; son hata
+  mağazayı uzun süre kilitlemeden beş dakika sonraki cron kontrolüne bırakılır.
+- Pinterest otomasyonu, canlı ödeme sağlayıcısı ve otomatik tahsilat henüz
+  uygulanmış değildir; admin manuel ödeme onayı geçerli çalışma modelidir.
