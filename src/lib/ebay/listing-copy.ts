@@ -6,8 +6,8 @@
 // iddiası / kargo süresi / garanti vaadi YOK (product-copy.ts RISKY_CLAIMS ortak).
 // SELECTION_ONLY özelliklerde yalnız eBay'in izin verdiği değerler kabul edilir.
 // Metin önce OmniRoute ağ geçidinden (OMNIROUTE_BASE_URL, ücretsiz modeller), o hata verirse
-// Anthropic yedeğinden (ANTHROPIC_API_KEY) üretilir — bkz. lib/ai/text-llm.ts.
-// İkisi de yoksa / üretim patlarsa ilan YÜKLENMEZ, beklemeye alınır
+// Codex köprüsünden (CODEX_BASE_URL), o da olmazsa Anthropic yedeğinden (ANTHROPIC_API_KEY)
+// üretilir — bkz. lib/ai/text-llm.ts. Hiçbiri yoksa / üretim patlarsa ilan YÜKLENMEZ, beklemeye alınır
 // (Amazon metni eBay'e asla kopyalanmaz — bkz. listing-content.ts ContentHoldError).
 // EBAY_DE için metin Almanca yazılır.
 
@@ -32,7 +32,8 @@ import {
 
 // Anthropic yedeği için model — product-copy ile aynı (sahibin maliyet-öncelikli kararı)
 const MODEL = "claude-haiku-4-5";
-const MAX_TOKENS = 3000;
+// düşünme token'ları da bu sınıra sayılır; düşükse JSON yarıda kesilir
+const MAX_TOKENS = 10000;
 
 export const EBAY_TITLE_MAX = 80;
 /** Hedef başlık uzunluğu alt sınırı — eBay arama görünürlüğü için karakterlerin çoğu kullanılır. */

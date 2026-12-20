@@ -144,7 +144,8 @@ export async function inferVariantsWithAi(members: VariantMember[]): Promise<Var
     "values must have exactly one object per product, in the same order.",
   ].join("\n");
   try {
-    const text = await generateText({ prompt, maxTokens: 800, anthropicModel: AI_MODEL });
+    // düşünme token'ları da bu sınıra sayılır; düşükse JSON yarıda kesilir
+    const text = await generateText({ prompt, maxTokens: 4000, anthropicModel: AI_MODEL });
     const raw = AiPlanSchema.parse(JSON.parse(extractJson(text)));
     if (raw.values.length !== members.length) return null;
     const values: VariantPlan["values"] = {};

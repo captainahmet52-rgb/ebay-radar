@@ -29,13 +29,14 @@ const INTEGRATIONS: Integration[] = [
     title: "eBay dropshipping çekirdeği (ilan yazma + görsel + stok kontrolü)",
     desc: "Bunlardan biri eksikse eBay'e ürün yüklenmez ya da stok/fiyat takibi durur. İlk mağazayı bağlamadan önce üçü de yeşil olmalı.",
     steps: [
-      "OMNIROUTE_BASE_URL: ilan başlığı/açıklaması/varyasyonlarını yazan ücretsiz yapay zeka ağ geçidi (docker ağ geçidi adresi, ör. http://<docker-gateway>:20128). OMNIROUTE_MODEL boşsa kombo1 kullanılır. Ağ geçidi hata verirse ANTHROPIC_API_KEY (console.anthropic.com, kredi yüklü olmalı) yedek olarak devreye girer; ağ geçidi yoksa tek başına da yeter.",
+      "İlan metni sırası: OMNIROUTE_BASE_URL (ücretsiz yapay zeka ağ geçidi, ör. http://<docker-gateway>:20128; OMNIROUTE_MODEL boşsa kombo1) → CODEX_BASE_URL (Codex köprüsü, docker-compose'ta tanımlı, yedek) → ANTHROPIC_API_KEY (console.anthropic.com, kredi yüklü olmalı). Biri hata verirse sıradakine geçilir; biri tek başına da yeter.",
       "SHARKAPI_KEY: Amazon görsellerini eBay'e uygun hale getiren servis.",
       "SCRAPINGBEE_API_KEY: Amazon'dan stok/fiyat kontrolü (aylık kredi; %80'de admin bildirimine uyarı düşer).",
       "Üçünü Coolify > ebay-radar > Environment Variables'a gir, sonra Redeploy.",
     ],
     vars: [
-      { name: "OMNIROUTE_BASE_URL", required: true, satisfiedBy: ["ANTHROPIC_API_KEY"], note: "İlan metni — ücretsiz ağ geçidi (ör. http://<docker-gateway>:20128)" },
+      { name: "CODEX_BASE_URL", required: false, note: "docker-compose'ta tanımlı (Codex köprüsü); ilan metninde OmniRoute'tan sonra yedek" },
+      { name: "OMNIROUTE_BASE_URL", required: true, satisfiedBy: ["CODEX_BASE_URL", "ANTHROPIC_API_KEY"], note: "İlan metni — ücretsiz ağ geçidi (ör. http://<docker-gateway>:20128)" },
       { name: "OMNIROUTE_MODEL", required: false, note: "varsayılan kombo1" },
       { name: "ANTHROPIC_API_KEY", required: false, note: "yedek" },
       { name: "SHARKAPI_KEY", required: true, note: "İlan görselleri" },

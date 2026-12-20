@@ -73,6 +73,8 @@ services:
       NODE_ENV: production
       ETSY_MEDIA_DIR: /app/media
       ETSY_MEDIA_PUBLIC_BASE_URL: https://leanautomation.pro
+      # Codex köprüsü adresi (gizli değil); köprü /opt/codex-bridge, Coolify ağına bağlı
+      CODEX_BASE_URL: http://radar-codex:8787
     volumes:
       - etsy_media:/app/media
     depends_on:
@@ -105,6 +107,8 @@ services:
       NODE_ENV: production
       ETSY_MEDIA_DIR: /app/media
       ETSY_MEDIA_PUBLIC_BASE_URL: https://leanautomation.pro
+      # Codex köprüsü adresi (gizli değil); köprü /opt/codex-bridge, Coolify ağına bağlı
+      CODEX_BASE_URL: http://radar-codex:8787
     volumes:
       - etsy_media:/app/media
     depends_on:

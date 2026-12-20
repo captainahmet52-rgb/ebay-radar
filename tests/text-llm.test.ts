@@ -27,6 +27,7 @@ function callOf(f: ReturnType<typeof vi.fn>) {
 }
 
 function clearEnv() {
+  vi.stubEnv("CODEX_BASE_URL", "");
   vi.stubEnv("OMNIROUTE_BASE_URL", "");
   vi.stubEnv("OMNIROUTE_API_KEY", "");
   vi.stubEnv("OMNIROUTE_MODEL", "");
@@ -58,6 +59,17 @@ describe("isTextAiConfigured / textAiProviderName", () => {
     expect(textAiProviderName()).toBe("anthropic");
   });
   it("ikisi de varsa omniroute önce gelir", () => {
+    vi.stubEnv("OMNIROUTE_BASE_URL", "http://x:20128");
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-test");
+    expect(textAiProviderName()).toBe("omniroute");
+  });
+  it("yalnız Codex köprüsü → codex", () => {
+    vi.stubEnv("CODEX_BASE_URL", "http://radar-codex:8787");
+    expect(isTextAiConfigured()).toBe(true);
+    expect(textAiProviderName()).toBe("codex");
+  });
+  it("hepsi varsa omniroute önce gelir, codex yedek", () => {
+    vi.stubEnv("CODEX_BASE_URL", "http://radar-codex:8787");
     vi.stubEnv("OMNIROUTE_BASE_URL", "http://x:20128");
     vi.stubEnv("ANTHROPIC_API_KEY", "sk-test");
     expect(textAiProviderName()).toBe("omniroute");
@@ -147,6 +159,93 @@ describe("generateText — OmniRoute", () => {
     const f = fetchReturning(new Response("x", { status: 500 }));
     await expect(generateText({ ...BASE, fetchImpl: f })).rejects.toThrow(/OmniRoute/);
     expect(anthropicCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("generateText — Codex köprüsü (OmniRoute'tan sonra yedek)", () => {
+  beforeEach(() => {
+    vi.stubEnv("CODEX_BASE_URL", " http://radar-codex:8787/v1/ ");
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  });
+
+  it("hepsi tanımlıyken önce OmniRoute çağrılır, Codex çağrılmaz", async () => {
+    vi.stubEnv("OMNIROUTE_BASE_URL", "http://x:20128");
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-test");
+    const f = fetchReturning(okResponse("omni"));
+    expect(await generateText({ ...BASE, fetchImpl: f })).toBe("omni");
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(callOf(f).url).toBe("http://x:20128/v1/chat/completions");
+    expect(anthropicCreate).not.toHaveBeenCalled();
+  });
+
+  it("OmniRoute 503 verirse Codex'e düşer; adres normalleşir, model codex, Authorization yok, OMNIROUTE_API_KEY gitmez", async () => {
+    vi.stubEnv("OMNIROUTE_BASE_URL", "http://x:20128");
+    vi.stubEnv("OMNIROUTE_API_KEY", "gizli-anahtar");
+    const f = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("kapalı", { status: 503 }))
+      .mockResolvedValueOnce(okResponse("codex cevabı")) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
+    expect(await generateText({ ...BASE, fetchImpl: f })).toBe("codex cevabı");
+    const [url, init] = f.mock.calls[1] as [string, RequestInit];
+    expect(url).toBe("http://radar-codex:8787/v1/chat/completions");
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect(JSON.parse(String(init.body)).model).toBe("codex");
+    expect(JSON.stringify(init)).not.toContain("gizli-anahtar");
+  });
+
+  it("OmniRoute ağ hatası (fetch reddi) da Codex'e düşürür", async () => {
+    vi.stubEnv("OMNIROUTE_BASE_URL", "http://x:20128");
+    const f = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("ECONNREFUSED"))
+      .mockResolvedValueOnce(okResponse("codex")) as unknown as typeof fetch;
+    expect(await generateText({ ...BASE, fetchImpl: f })).toBe("codex");
+  });
+
+  it("OmniRoute + Codex başarısız → Anthropic", async () => {
+    vi.stubEnv("OMNIROUTE_BASE_URL", "http://x:20128");
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-test");
+    anthropicCreate.mockResolvedValue({ content: [{ type: "text", text: "claude" }] });
+    const f = vi.fn(async () => new Response("x", { status: 429 })) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
+    expect(await generateText({ ...BASE, fetchImpl: f })).toBe("claude");
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("yalnız Codex tanımlı ve hata verirse onun hatası fırlar", async () => {
+    const f = fetchReturning(new Response("kapalı", { status: 503 }));
+    await expect(generateText({ ...BASE, fetchImpl: f })).rejects.toThrow(/Codex hatası 503: kapalı/);
+  });
+
+  it("Codex boş yanıt → 'Codex boş yanıt döndü'", async () => {
+    const f = fetchReturning(okResponse("  "));
+    await expect(generateText({ ...BASE, fetchImpl: f })).rejects.toThrow("Codex boş yanıt döndü");
+  });
+});
+
+describe("generateText — finish_reason length (yarıda kesilen yanıt)", () => {
+  const cut = () =>
+    new Response(JSON.stringify({ choices: [{ message: { content: '{"title":"yarım' }, finish_reason: "length" }] }), { status: 200 });
+
+  beforeEach(() => vi.spyOn(console, "warn").mockImplementation(() => undefined));
+
+  it("OmniRoute kesilirse sıradaki sağlayıcıya (Codex) geçilir", async () => {
+    vi.stubEnv("OMNIROUTE_BASE_URL", "http://x:20128");
+    vi.stubEnv("CODEX_BASE_URL", "http://radar-codex:8787");
+    const f = vi.fn().mockResolvedValueOnce(cut()).mockResolvedValueOnce(okResponse("tam")) as unknown as typeof fetch;
+    expect(await generateText({ ...BASE, fetchImpl: f })).toBe("tam");
+  });
+
+  it("tek sağlayıcıysa 'yarıda kesildi' hatası fırlar", async () => {
+    vi.stubEnv("OMNIROUTE_BASE_URL", "http://x:20128");
+    await expect(generateText({ ...BASE, fetchImpl: fetchReturning(cut()) })).rejects.toThrow(
+      "OmniRoute yanıtı yarıda kesildi (token sınırı)"
+    );
+  });
+
+  it("finish_reason stop ise normal döner", async () => {
+    vi.stubEnv("OMNIROUTE_BASE_URL", "http://x:20128");
+    const ok = new Response(JSON.stringify({ choices: [{ message: { content: "tam" }, finish_reason: "stop" }] }), { status: 200 });
+    expect(await generateText({ ...BASE, fetchImpl: fetchReturning(ok) })).toBe("tam");
   });
 });
 

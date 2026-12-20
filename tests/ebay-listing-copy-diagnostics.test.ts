@@ -42,4 +42,10 @@ describe("generateEbayCopy: ayrıştırma teşhisi", () => {
     await expect(generateEbayCopy(input)).rejects.toThrow("API 500");
     expect(console.warn).not.toHaveBeenCalled();
   });
+
+  it("düşünme token'ları da sayıldığı için en az 8000 max_tokens ister", async () => {
+    mocks.generateText.mockRejectedValue(new Error("API 500"));
+    await generateEbayCopy(input).catch(() => undefined);
+    expect(mocks.generateText.mock.calls[0][0].maxTokens).toBeGreaterThanOrEqual(8000);
+  });
 });

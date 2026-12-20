@@ -71,8 +71,9 @@ export const HOLD_POLICY: Record<HoldKind, { delayMs: number; max: number }> = {
   missing_keys: { delayMs: HOUR_MS, max: 72 },
   // Görseller üretilemedi → 6 saat sonra baştan üret (en fazla 2 kez, para harcar)
   images_failed: { delayMs: 6 * HOUR_MS, max: 2 },
-  // AI metin hatası (geçici API hatası / kurala uymayan çıktı) → yarım saatte bir, 6 kez
-  copy_failed: { delayMs: HOUR_MS / 2, max: 6 },
+  // AI metin hatası (geçici API hatası / kurala uymayan çıktı / ücretsiz günlük kota bitti) →
+  // saatte bir, 24 kez: günlük kota yenilenene kadar (1 gün) denemeye devam
+  copy_failed: { delayMs: HOUR_MS, max: 24 },
 };
 
 /** Sonraki bekleme (saf): hak varsa gecikme + yeni sayaçlar, yoksa vazgeç. */

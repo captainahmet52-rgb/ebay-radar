@@ -1,21 +1,25 @@
 // Metin üretimi için ortak LLM katmanı (eBay ilan metni + varyasyon çıkarımı).
-// Sıra: önce kendi sunucumuzdaki OmniRoute ağ geçidi (OpenAI uyumlu, ücretsiz modeller),
-// o hata verirse ve ANTHROPIC_API_KEY varsa Anthropic yedeği. İkisi de yoksa hata.
+// Sıra: önce OmniRoute ağ geçidi (OpenAI uyumlu, ücretsiz modeller), o hata verirse aynı sunucudaki
+// Codex köprüsü (Radar'ın sınırlı aboneliğini paylaşır → yalnız yedek), o da olmazsa Anthropic.
+// Yalnız tanımlı olanlar denenir; sonuncusu da patlarsa onun hatası fırlar. Hiçbiri yoksa hata.
+// Yanıt token sınırında kesilirse (finish_reason "length") hata sayılır, sıradakine geçilir.
 //
 // env (anahtar DEĞERLERİ asla koda yazılmaz / hata mesajına sızmaz):
+//   CODEX_BASE_URL      opsiyonel — Codex köprüsü adresi (sondaki "/" ve "/v1" atılır); model/anahtar yok
 //   OMNIROUTE_BASE_URL  ağ geçidi adresi (sondaki "/" ve "/v1" atılır)
-//   OMNIROUTE_API_KEY   opsiyonel — yalnız doluysa Bearer başlığı gider
+//   OMNIROUTE_API_KEY   opsiyonel — yalnız doluysa OmniRoute'a Bearer başlığı gider (köprüye ASLA gitmez)
 //   OMNIROUTE_MODEL     varsayılan "kombo1"
 //   ANTHROPIC_API_KEY   yedek sağlayıcı
 
 import Anthropic from "@anthropic-ai/sdk";
 
 const DEFAULT_OMNIROUTE_MODEL = "kombo1";
-const OMNIROUTE_TIMEOUT_MS = 90_000;
+const CODEX_MODEL = "codex"; // köprü modeli yok sayar; yalnız istek gövdesi dolu olsun diye
+const OPENAI_COMPAT_TIMEOUT_MS = 90_000;
 const ANTHROPIC_TIMEOUT_MS = 60_000;
 const ERROR_BODY_MAX = 200;
 
-export type TextAiProvider = "omniroute" | "anthropic";
+export type TextAiProvider = "codex" | "omniroute" | "anthropic";
 
 export interface GenerateTextOptions {
   prompt: string;
@@ -26,23 +30,30 @@ export interface GenerateTextOptions {
   fetchImpl?: typeof fetch;
 }
 
-/** OMNIROUTE_BASE_URL: boşluk, sondaki "/" ve "/v1" atılır (Radar ile aynı normalizasyon). */
-function omnirouteBaseUrl(): string {
-  return process.env.OMNIROUTE_BASE_URL?.trim().replace(/\/+$/, "").replace(/\/v1$/, "") || "";
+/** Adres env'i: boşluk, sondaki "/" ve "/v1" atılır (Radar ile aynı normalizasyon). */
+function normalizedBaseUrl(envName: "CODEX_BASE_URL" | "OMNIROUTE_BASE_URL"): string {
+  return process.env[envName]?.trim().replace(/\/+$/, "").replace(/\/v1$/, "") || "";
 }
 
 function anthropicKey(): string {
   return process.env.ANTHROPIC_API_KEY?.trim() ?? "";
 }
 
+/** Tanımlı sağlayıcılar, öncelik sırasıyla (omniroute → codex → anthropic). */
+function configuredProviders(): TextAiProvider[] {
+  const list: TextAiProvider[] = [];
+  if (normalizedBaseUrl("OMNIROUTE_BASE_URL")) list.push("omniroute");
+  if (normalizedBaseUrl("CODEX_BASE_URL")) list.push("codex");
+  if (anthropicKey()) list.push("anthropic");
+  return list;
+}
+
 export function isTextAiConfigured(): boolean {
-  return Boolean(omnirouteBaseUrl() || anthropicKey());
+  return configuredProviders().length > 0;
 }
 
 export function textAiProviderName(): TextAiProvider | null {
-  if (omnirouteBaseUrl()) return "omniroute";
-  if (anthropicKey()) return "anthropic";
-  return null;
+  return configuredProviders()[0] ?? null;
 }
 
 /** OpenAI içeriği: düz metin ya da {type:"text",text} parça dizisi → tek metin (saf). */
@@ -57,31 +68,39 @@ function contentToText(content: unknown): string {
     .join("");
 }
 
-async function generateViaOmniroute(opts: GenerateTextOptions, baseUrl: string): Promise<string> {
-  const apiKey = process.env.OMNIROUTE_API_KEY?.trim();
-  const model = process.env.OMNIROUTE_MODEL?.trim() || DEFAULT_OMNIROUTE_MODEL;
+interface OpenAiCompatTarget {
+  /** Hata mesajı başı ("OmniRoute" / "Codex"). */
+  label: string;
+  baseUrl: string;
+  model: string;
+  /** Doluysa Bearer başlığı gider. */
+  apiKey?: string;
+}
+
+async function generateViaOpenAiCompat(opts: GenerateTextOptions, t: OpenAiCompatTarget): Promise<string> {
   const doFetch = opts.fetchImpl ?? fetch;
-  const res = await doFetch(`${baseUrl}/v1/chat/completions`, {
+  const res = await doFetch(`${t.baseUrl}/v1/chat/completions`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+      ...(t.apiKey ? { Authorization: `Bearer ${t.apiKey}` } : {}),
     },
     body: JSON.stringify({
-      model,
+      model: t.model,
       max_tokens: opts.maxTokens,
       stream: false,
       messages: [{ role: "user", content: opts.prompt }],
     }),
-    signal: AbortSignal.timeout(OMNIROUTE_TIMEOUT_MS),
+    signal: AbortSignal.timeout(OPENAI_COMPAT_TIMEOUT_MS),
   });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(`OmniRoute hatası ${res.status}: ${body.slice(0, ERROR_BODY_MAX)}`);
+    throw new Error(`${t.label} hatası ${res.status}: ${body.slice(0, ERROR_BODY_MAX)}`);
   }
-  const json = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
+  const json = (await res.json()) as { choices?: { message?: { content?: unknown }; finish_reason?: unknown }[] };
+  if (json.choices?.[0]?.finish_reason === "length") throw new Error(`${t.label} yanıtı yarıda kesildi (token sınırı)`);
   const text = contentToText(json.choices?.[0]?.message?.content).trim();
-  if (!text) throw new Error("OmniRoute boş yanıt döndü");
+  if (!text) throw new Error(`${t.label} boş yanıt döndü`);
   return text;
 }
 
@@ -98,21 +117,37 @@ async function generateViaAnthropic(opts: GenerateTextOptions, apiKey: string): 
     .join("");
 }
 
+/** Sağlayıcıya göre tek çağrı; anahtar/adres env'den burada okunur. */
+function runProvider(provider: TextAiProvider, opts: GenerateTextOptions): Promise<string> {
+  if (provider === "codex") {
+    return generateViaOpenAiCompat(opts, { label: "Codex", baseUrl: normalizedBaseUrl("CODEX_BASE_URL"), model: CODEX_MODEL });
+  }
+  if (provider === "omniroute") {
+    return generateViaOpenAiCompat(opts, {
+      label: "OmniRoute",
+      baseUrl: normalizedBaseUrl("OMNIROUTE_BASE_URL"),
+      model: process.env.OMNIROUTE_MODEL?.trim() || DEFAULT_OMNIROUTE_MODEL,
+      apiKey: process.env.OMNIROUTE_API_KEY?.trim(),
+    });
+  }
+  return generateViaAnthropic(opts, anthropicKey());
+}
+
 export async function generateText(opts: GenerateTextOptions): Promise<string> {
-  const baseUrl = omnirouteBaseUrl();
-  const claudeKey = anthropicKey();
-  if (!baseUrl && !claudeKey) {
+  const providers = configuredProviders();
+  if (providers.length === 0) {
     throw new Error("Metin yapay zekası tanımlı değil (OMNIROUTE_BASE_URL veya ANTHROPIC_API_KEY)");
   }
-  if (!baseUrl) return generateViaAnthropic(opts, claudeKey);
-  try {
-    return await generateViaOmniroute(opts, baseUrl);
-  } catch (err) {
-    if (!claudeKey) throw err;
-    console.warn(
-      "[text-llm] OmniRoute başarısız, Anthropic yedeğine geçiliyor:",
-      err instanceof Error ? err.message : String(err)
-    );
-    return generateViaAnthropic(opts, claudeKey);
+  for (let i = 0; i < providers.length; i++) {
+    try {
+      return await runProvider(providers[i], opts);
+    } catch (err) {
+      if (i === providers.length - 1) throw err;
+      console.warn(
+        `[text-llm] ${providers[i]} başarısız, ${providers[i + 1]} sağlayıcısına geçiliyor:`,
+        err instanceof Error ? err.message : String(err)
+      );
+    }
   }
+  throw new Error("unreachable");
 }
