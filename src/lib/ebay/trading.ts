@@ -310,12 +310,14 @@ export async function sendMessageToPartner(
 }
 
 /**
- * Satıcının geri bildirim puanı + eBay kayıt tarihi (GetUser, kimliksiz = token sahibi).
+ * Satıcının geri bildirim puanı + eBay kayıt tarihi + kayıtlı ülkesi (GetUser, kimliksiz = token sahibi).
+ * Kayıtlı ülke yalnız DetailLevel=ReturnAll ile geliyor (2026-12-20 gerçek hesaplarda doğrulandı).
  * Yeni hesap tespiti için kullanılır (upload-plan.ts). Başarısızsa alanlar null döner.
  */
 export async function fetchSellerUserInfo(marketplace: string, accessToken: string): Promise<ParsedUserInfo> {
   const body = `<?xml version="1.0" encoding="utf-8"?>
 <GetUserRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <DetailLevel>ReturnAll</DetailLevel>
   <ErrorLanguage>en_US</ErrorLanguage>
   <WarningLevel>High</WarningLevel>
 </GetUserRequest>`;

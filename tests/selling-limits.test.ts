@@ -1,10 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+const m = vi.hoisted(() => ({ update: vi.fn(), updateMany: vi.fn(), fetchSellerUserInfo: vi.fn() }));
+vi.mock("@/lib/prisma", () => ({ prisma: { ebayAccount: { update: m.update, updateMany: m.updateMany } } }));
 vi.mock("@/lib/ebay/oauth", () => ({ getValidToken: vi.fn() }));
+vi.mock("@/lib/ebay/trading", () => ({ fetchSellerUserInfo: m.fetchSellerUserInfo }));
+vi.mock("@/lib/ebay/store-subscription", () => ({ fetchStoreTier: vi.fn().mockResolvedValue(null) }));
+vi.mock("@/lib/ebay/client", () => ({ EbayClient: class { get = async () => ({}); } }));
 vi.mock("@/lib/telegram", () => ({ notifyUserTelegram: vi.fn() }));
 
-import { parsePrivilege, wasNoticedToday } from "@/lib/ebay/selling-limits";
+import { parsePrivilege, refreshAccountLimits, wasNoticedToday } from "@/lib/ebay/selling-limits";
 import { parseGetUserResponse } from "@/lib/ebay/trading-parser";
 
 describe("parsePrivilege", () => {
@@ -35,15 +39,44 @@ describe("wasNoticedToday", () => {
 describe("parseGetUserResponse", () => {
   it("geri bildirim puanı + kayıt tarihi", () => {
     const xml = `<?xml version="1.0"?><GetUserResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>Success</Ack>
-      <User><FeedbackScore>42</FeedbackScore><RegistrationDate>2025-03-01T10:00:00.000Z</RegistrationDate></User></GetUserResponse>`;
+      <User><FeedbackScore>42</FeedbackScore><RegistrationDate>2025-03-01T10:00:00.000Z</RegistrationDate><RegistrationAddress><Country>US</Country></RegistrationAddress></User></GetUserResponse>`;
     const r = parseGetUserResponse(xml);
     expect(r.ack).toBe("Success");
     expect(r.feedbackScore).toBe(42);
+    expect(r.registrationCountry).toBe("US");
     expect(r.registrationDate?.toISOString()).toBe("2025-03-01T10:00:00.000Z");
   });
 
   it("alanlar yoksa null", () => {
     const r = parseGetUserResponse("<GetUserResponse><Ack>Failure</Ack></GetUserResponse>");
-    expect(r).toEqual({ ack: "Failure", feedbackScore: null, registrationDate: null });
+    expect(r).toEqual({ ack: "Failure", feedbackScore: null, registrationDate: null, registrationCountry: null });
+  });
+});
+
+describe("refreshAccountLimits — ABD'de kayıtlı hesabı otomatik algılar", () => {
+  const account = (marketplace: string) => ({
+    id: "a1",
+    marketplace,
+    sellingLimitQty: null,
+    sellingLimitAmount: null,
+    sellingLimitCurrency: null,
+    feedbackScore: null,
+    ebayRegisteredAt: null,
+  });
+  const run = async (marketplace: string, country: string | null) => {
+    m.fetchSellerUserInfo.mockResolvedValue({ ack: "Success", feedbackScore: 0, registrationDate: null, registrationCountry: country });
+    await refreshAccountLimits(account(marketplace), 0, null);
+  };
+  beforeEach(() => vi.clearAllMocks());
+
+  it("US kayıt + US pazar → ABD konumu açılır, test sonucu (null olmayan) ezilmez", async () => {
+    await run("EBAY_US", "US");
+    expect(m.updateMany).toHaveBeenCalledTimes(1);
+    expect(m.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: "a1", canListFromUs: null }, data: { canListFromUs: true } });
+  });
+
+  it.each([["EBAY_US", "TR"], ["EBAY_US", null], ["EBAY_GB", "US"]])("%s + %s → dokunulmaz", async (mp, country) => {
+    await run(mp, country);
+    expect(m.updateMany).not.toHaveBeenCalled();
   });
 });

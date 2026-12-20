@@ -2,7 +2,7 @@
 //
 // Kaynaklar:
 //   - Sell Account API  GET /sell/account/v1/privilege  → aylık adet/tutar limiti
-//   - Trading API       GetUser                         → geri bildirim puanı + kayıt tarihi
+//   - Trading API       GetUser                         → geri bildirim puanı + kayıt tarihi + kayıtlı ülke
 //   - Kendi DB'miz                                      → aktif (bitmemiş) ilan sayısı
 //
 // Hiçbir adım mağaza bağlama / yükleme akışını BOZMAZ: her kaynak ayrı try/catch'te,
@@ -16,6 +16,7 @@ import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { fetchSellerUserInfo } from "@/lib/ebay/trading";
 import { accountAgeDays, recommendUploadPlan, UNCOUNTED_LISTING_STATUSES } from "@/lib/ebay/upload-plan";
+import { isUsRegisteredStore, US_REGISTERED_OK } from "@/lib/ebay/ship-from";
 import { fetchStoreTier } from "@/lib/ebay/store-subscription";
 import { DISABLED_MARKETPLACES } from "@/lib/ebay-markets";
 import { DB_CHUNK, runBatched } from "@/lib/batch";
@@ -148,6 +149,13 @@ export async function refreshAccountLimits(
         : {}),
     },
   });
+  // Yalnız henüz bilinmiyorsa (null) yazılır: konum testinin sonucu ezilmez.
+  if (isUsRegisteredStore(account.marketplace, userInfo?.registrationCountry)) {
+    await prisma.ebayAccount.updateMany({
+      where: { id: account.id, canListFromUs: null },
+      data: { canListFromUs: true, usTestResult: US_REGISTERED_OK },
+    });
+  }
   return { recommendedDailyUpload: plan.daily, reasonTr: plan.reasonTr };
 }
 

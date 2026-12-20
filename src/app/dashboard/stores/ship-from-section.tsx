@@ -98,7 +98,7 @@ export function ShipFromSection({ id, info, onChanged }: { id: string; info: Shi
         <span className={cn("font-semibold", info.current === "US" ? "text-emerald-300" : "text-violet-300")}>
           {info.current === "US" ? "US (Amerika)" : "TR (Türkiye)"}
         </span>
-        {info.mode === "auto" && <span className="text-slate-500"> — otomatik: test geçmediyse Türkiye</span>}
+        {info.mode === "auto" && <span className="text-slate-500"> — otomatik: hesabın Amerika&apos;da kayıtlıysa Amerika, değilse Türkiye</span>}
       </p>
 
       {info.mode === "us" && usUnverified && (
@@ -119,7 +119,8 @@ export function ShipFromSection({ id, info, onChanged }: { id: string; info: Shi
 
       {(info.testResult || info.testedAt) && (
         <p className="text-xs text-slate-300">
-          Son test{info.testedAt ? ` (${formatDate(info.testedAt)})` : ""}: {info.testResult ?? "—"}
+          {info.testedAt ? `Son test (${formatDate(info.testedAt)}): ` : ""}
+          {info.testResult ?? "—"}
         </p>
       )}
       {msg && <p className="text-xs text-slate-300">{msg}</p>}
@@ -127,7 +128,7 @@ export function ShipFromSection({ id, info, onChanged }: { id: string; info: Shi
       <div className="flex items-start gap-1.5 rounded-lg bg-slate-900/40 border border-slate-700/40 p-2 text-[11px] leading-relaxed text-slate-400">
         <Info className="h-3.5 w-3.5 mt-0.5 flex-shrink-0 text-violet-400" />
         <span>
-          Türkiye&apos;den açılan hesaplar TR konumlu listelenir. Amerika konumu için eBay&apos;in ara depo belgeni (ya da ABD şirketini)
+          Amerika&apos;da kayıtlı hesap otomatik algılanır ve Amerika konumlu listelenir. Türkiye&apos;den açılan hesaplar TR konumlu listelenir; Amerika konumu için eBay&apos;in ara depo belgeni (ya da ABD şirketini)
           onaylaması gerekir. Onay gelince &apos;Amerika çıkışlı listelemeyi dene&apos;ye bas; test geçerse yeni ilanlar Amerika konumlu
           açılır. Ürünler her durumda Amazon ABD&apos;den gönderilir; kargo politikan değişmez. Yayındaki ilanlar kendiliğinden taşınmaz.
         </span>

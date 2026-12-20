@@ -17,13 +17,18 @@ export function parseShipFromMode(v: unknown): ShipFromMode | null {
 }
 
 /**
- * Hangi konumdan listelenecek? us→US, tr→TR, auto→ test kesin geçtiyse (true) US, aksi TR.
+ * Hangi konumdan listelenecek? us→US, tr→TR, auto→ hesap ABD'de kayıtlıysa ya da test geçtiyse (true) US, aksi TR.
  * Bilinmeyen mod değeri auto gibi davranır (güvenli taraf: TR).
  */
 export function resolveShipFrom(account: { shipFromMode: string; canListFromUs: boolean | null }): ShipFrom {
   if (account.shipFromMode === "us") return "US";
   if (account.shipFromMode === "tr") return "TR";
   return account.canListFromUs === true ? "US" : "TR";
+}
+
+/** ABD'de kayıtlı hesap + ABD pazarı → ABD konumu test ilanına gerek kalmadan açılır. */
+export function isUsRegisteredStore(marketplace: string, registrationCountry: string | null | undefined): boolean {
+  return marketplace === "EBAY_US" && registrationCountry === "US";
 }
 
 /** Seçilen konuma karşılık gelen anahtar; TR anahtarı yoksa null (sessizce US'ye DÜŞMEZ). */
@@ -117,6 +122,7 @@ export function classifyPublishError(err: unknown): ClassifiedPublishError {
 // ─── Kullanıcıya dönük metinler (Türkçe) ──────────────────────────────────────
 
 export const US_TEST_OK = "Amerika çıkışı açık";
+export const US_REGISTERED_OK = "Amerika çıkışı açık — hesap Amerika'da kayıtlı (otomatik algılandı)";
 
 export function usTestRejectedText(errorId?: number): string {
   const code = errorId !== undefined ? ` (eBay hata kodu ${errorId})` : "";

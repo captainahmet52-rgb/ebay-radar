@@ -318,15 +318,17 @@ export interface ParsedUserInfo {
   feedbackScore: number | null;
   /** eBay'e kayıt tarihi (null = okunamadı). */
   registrationDate: Date | null;
+  /** Hesabın kayıtlı olduğu ülke, ISO-2 (null = okunamadı). Adresin kalanı bilerek okunmaz. */
+  registrationCountry: string | null;
 }
 
-/** GetUser yanıtından <User><FeedbackScore> ve <RegistrationDate> alır. */
+/** GetUser yanıtından <User><FeedbackScore>, <RegistrationDate> ve <RegistrationAddress><Country> alır. */
 export function parseGetUserResponse(xml: string): ParsedUserInfo {
   let parsed: Record<string, unknown>;
   try {
     parsed = parser.parse(xml) as Record<string, unknown>;
   } catch {
-    return { ack: "Failure", feedbackScore: null, registrationDate: null };
+    return { ack: "Failure", feedbackScore: null, registrationDate: null, registrationCountry: null };
   }
   const root = (parsed.GetUserResponse ?? {}) as Record<string, unknown>;
   const ack = textOf(root.Ack) ?? "Unknown";
@@ -337,5 +339,6 @@ export function parseGetUserResponse(xml: string): ParsedUserInfo {
     ack,
     feedbackScore: toInt(user.FeedbackScore),
     registrationDate: reg && !Number.isNaN(reg.getTime()) ? reg : null,
+    registrationCountry: textOf((user.RegistrationAddress as Record<string, unknown> | undefined)?.Country),
   };
 }
