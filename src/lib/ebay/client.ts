@@ -27,7 +27,8 @@ export class EbayClient {
   constructor(
     accessToken: string,
     sandbox?: boolean,
-    onRefresh?: () => Promise<string>
+    onRefresh?: () => Promise<string>,
+    private readonly locale = "en-US"
   ) {
     const useSandbox = sandbox ?? process.env.EBAY_SANDBOX === "true";
     this.baseUrl = useSandbox
@@ -64,6 +65,9 @@ export class EbayClient {
           Authorization: `Bearer ${this.accessToken}`,
           "Content-Type": "application/json",
           Accept: "application/json",
+          // Node fetch Accept-Language: * gönderir, eBay 25709 ile reddeder; Content-Language de yazmalarda şart.
+          "Accept-Language": this.locale,
+          "Content-Language": this.locale,
         },
         // Askıda kalan bağlantı retry döngüsünü/worker slotunu süresiz kilitlemesin
         signal: AbortSignal.timeout(30_000),

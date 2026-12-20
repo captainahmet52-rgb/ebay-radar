@@ -232,7 +232,7 @@ async function executeTest(accountId: string, marketplace: string, markTouched: 
   if (!content) return incomplete("Test ürünü için eBay kategorisi bulunamadı.", false);
 
   const token = await getValidToken(accountId);
-  const client = new EbayClient(token, undefined, () => getValidToken(accountId));
+  const client = new EbayClient(token, undefined, () => getValidToken(accountId), mp.locale);
   const sku = `LEAN-USTEST-${accountId}-${Date.now()}`.slice(0, 50);
   let offerId: string | null = null;
   let published = false;

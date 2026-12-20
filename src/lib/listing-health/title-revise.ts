@@ -10,6 +10,8 @@
 // Token ASLA loglanmaz. Hata mesajları kısaltılır.
 
 import { XMLParser } from "fast-xml-parser";
+import { prisma } from "@/lib/prisma";
+import { resolveEbayMarketplace } from "@/lib/ebay-markets";
 import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { siteIdForMarketplace } from "@/lib/ebay/trading";
@@ -149,7 +151,9 @@ export async function reviseInventoryCopy(
   copy: InventoryCopy
 ): Promise<string | null> {
   const token = await getValidToken(ebayAccountId);
-  const client = new EbayClient(token, undefined, () => getValidToken(ebayAccountId));
+  const account = await prisma.ebayAccount.findUnique({ where: { id: ebayAccountId }, select: { marketplace: true } });
+  const { locale } = resolveEbayMarketplace(account?.marketplace);
+  const client = new EbayClient(token, undefined, () => getValidToken(ebayAccountId), locale);
   const path = `/sell/inventory/v1/inventory_item/${encodeURIComponent(sku)}`;
   const existing = await client.get<InventoryItemShape>(path);
   await client.put(path, buildInventoryPut(existing, copy));

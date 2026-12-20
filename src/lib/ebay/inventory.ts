@@ -64,10 +64,10 @@ interface PublishOfferResponse {
 // ─── Yardımcılar ───────────────────────────────────────────────────────────────
 
 /** Bir EbayAccount için geçerli token ile EbayClient üretir. Token log'lanmaz. */
-async function buildClient(ebayAccountId: string): Promise<EbayClient> {
+async function buildClient(ebayAccountId: string, locale?: string): Promise<EbayClient> {
   const token = await getValidToken(ebayAccountId);
   // 401 alınırsa client onRefresh ile tazelenmiş token'ı yeniden çeksin.
-  return new EbayClient(token, undefined, () => getValidToken(ebayAccountId));
+  return new EbayClient(token, undefined, () => getValidToken(ebayAccountId), locale);
 }
 
 /** Zorunlu aspect adlarını eBay'in beklediği {name: [value]} şekline çevirir. */
@@ -198,7 +198,7 @@ export async function publishListing(
     throw new Error(msg);
   }
 
-  const client = await buildClient(ebayAccountId);
+  const client = await buildClient(ebayAccountId, marketplace.locale);
   const stage = listing.publishStage;
 
   // ── AŞAMA 1: inventory_item ─────────────────────────────────────────────────

@@ -252,7 +252,7 @@ async function runGroupPublish(groupId: string): Promise<string> {
   const accountId = group.ebayAccountId;
   const marketplace = resolveEbayMarketplace(group.ebayAccount.marketplace);
   const token = await getValidToken(accountId);
-  const client = new EbayClient(token, undefined, () => getValidToken(accountId));
+  const client = new EbayClient(token, undefined, () => getValidToken(accountId), marketplace.locale);
   const policies = await getPolicyIds(accountId);
 
   // Rakip eBay ipuçları: tüm üyeler için TEK toplu sorgu (N+1 yok)

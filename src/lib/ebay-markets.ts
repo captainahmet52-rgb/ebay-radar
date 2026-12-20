@@ -29,29 +29,31 @@ export interface EbayMarketplace {
   feeVatRate: number;
   /** Düzenleme/regülasyon ücreti oranı (UK %0.35; çoğu pazarda 0). */
   regulatoryFeeRate: number;
+  /** eBay Inventory API Accept-/Content-Language değeri (BCP47, ör. en-US). */
+  locale: string;
 }
 
 export const EBAY_MARKETPLACES: Record<string, EbayMarketplace> = {
   EBAY_US: {
     key: "EBAY_US", name: "eBay US", currency: "USD", symbol: "$",
     defaultFvfRate: 0.1325, perOrderFeeHigh: 0.40, perOrderFeeLow: 0.30, perOrderThreshold: 10,
-    feeVatRate: 0, regulatoryFeeRate: 0,
+    feeVatRate: 0, regulatoryFeeRate: 0, locale: "en-US",
   },
   EBAY_GB: {
     key: "EBAY_GB", name: "eBay UK", currency: "GBP", symbol: "£",
     defaultFvfRate: 0.129, perOrderFeeHigh: 0.40, perOrderFeeLow: 0.30, perOrderThreshold: 10,
-    feeVatRate: 0.20, regulatoryFeeRate: 0.0035,
+    feeVatRate: 0.20, regulatoryFeeRate: 0.0035, locale: "en-GB",
   },
   EBAY_DE: {
     key: "EBAY_DE", name: "eBay Almanya", currency: "EUR", symbol: "€",
     defaultFvfRate: 0.11, perOrderFeeHigh: 0.45, perOrderFeeLow: 0.35, perOrderThreshold: 10,
-    feeVatRate: 0.19, regulatoryFeeRate: 0.004,
+    feeVatRate: 0.19, regulatoryFeeRate: 0.004, locale: "de-DE",
   },
   // AU: eBay'in yayımladığı oranlar GST DAHİL (%13.4 + sipariş başı A$0.30) → feeVatRate 0
   EBAY_AU: {
     key: "EBAY_AU", name: "eBay Avustralya", currency: "AUD", symbol: "A$",
     defaultFvfRate: 0.134, perOrderFeeHigh: 0.30, perOrderFeeLow: 0.30, perOrderThreshold: 10,
-    feeVatRate: 0, regulatoryFeeRate: 0,
+    feeVatRate: 0, regulatoryFeeRate: 0, locale: "en-AU",
   },
 };
 
