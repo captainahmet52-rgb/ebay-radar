@@ -58,6 +58,13 @@ describe("GET /api/admin/depot ?depot=", () => {
     expect(JSON.stringify(depotFindMany.mock.calls[0][0].where)).not.toContain("isPrime");
   });
 
+  it("satış kanıtı yok → depo listesinde görünmez: liste ve TÜM sayımlar soldCount >= 1 taşır", async () => {
+    await get("");
+    expect(JSON.stringify(depotFindMany.mock.calls[0][0].where)).toContain('"soldCount":{"gte":1}');
+    expect(depotCount.mock.calls).toHaveLength(5); // total, review, grand, prime, normal (yüklenmiş yoksa uploadedTotal sorgusu yok)
+    for (const call of depotCount.mock.calls) expect(JSON.stringify(call[0].where)).toContain('"soldCount":{"gte":1}');
+  });
+
   it("market geçersizse 400; geçerliyse liste + TÜM sayımlar o ülkeye daralır", async () => {
     expect((await get("?market=FR")).status).toBe(400);
     expect(depotFindMany).not.toHaveBeenCalled();

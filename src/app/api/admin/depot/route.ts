@@ -2,10 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { requireAdmin } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
+import { MIN_SOLD_COUNT } from "@/lib/depot-intake";
 
 // Prime Deposu = isPrime true; Normal Depo = false veya null (henüz kontrol edilmedi).
 const PRIME_WHERE: Prisma.DepotProductWhereInput = { isPrime: true };
 const NORMAL_WHERE: Prisma.DepotProductWhereInput = { OR: [{ isPrime: false }, { isPrime: null }] };
+
+// Depo yalnız satışı kanıtlı ürünü gösterir; kanıtsız eski satırlar DB'de pasif durur.
+const PROVEN_WHERE: Prisma.DepotProductWhereInput = { soldCount: { gte: MIN_SOLD_COUNT } };
 
 const MARKETS = ["US", "UK", "DE"] as const;
 
@@ -31,7 +35,7 @@ export const GET = requireAdmin(async (req) => {
     return NextResponse.json({ error: "Geçersiz ülke (US | UK | DE)" }, { status: 400 });
   }
   const marketWhere: Prisma.DepotProductWhereInput = marketParam ? { amazonMarket: marketParam } : {};
-  const scopeWhere: Prisma.DepotProductWhereInput = { AND: [tabWhere, marketWhere] };
+  const scopeWhere: Prisma.DepotProductWhereInput = { AND: [tabWhere, marketWhere, PROVEN_WHERE] };
 
   // Yüklenmiş ürünler: ASIN'i depoyla (ASIN + ülke) eşleşen ve kapatılmamış en az bir
   // listing'i olan ürünler. Aynı ASIN başka ülkenin Product'ı ise bu ülkenin satırı "yüklendi" SAYILMAZ.
@@ -78,8 +82,8 @@ export const GET = requireAdmin(async (req) => {
     // Yükleme/durum filtresinden bağımsız ülke + sekme toplamı — "Boşta" sayısı bununla hesaplanır
     prisma.depotProduct.count({ where: scopeWhere }),
     // Sekme başlıkları: yükleme/durum filtresi uygulanmış, seçili ülkeye ait sayılar
-    prisma.depotProduct.count({ where: { AND: [baseWhere, marketWhere, PRIME_WHERE] } }),
-    prisma.depotProduct.count({ where: { AND: [baseWhere, marketWhere, NORMAL_WHERE] } }),
+    prisma.depotProduct.count({ where: { AND: [baseWhere, marketWhere, PROVEN_WHERE, PRIME_WHERE] } }),
+    prisma.depotProduct.count({ where: { AND: [baseWhere, marketWhere, PROVEN_WHERE, NORMAL_WHERE] } }),
   ]);
 
   const data = products.map((p) => ({
