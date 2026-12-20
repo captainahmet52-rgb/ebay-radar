@@ -1,6 +1,7 @@
 // eBay ilan İÇERİĞİ orkestrasyonu — yayından hemen önce çalışır:
 //
-//   1) Amazon ayrıntıları (marka, maddeler, tablo, görseller) — ürün başına bir kez
+//   1) Amazon ayrıntıları (marka, maddeler, tablo, görseller) — ürün başına bir kez, VDS
+//      eklentisinin okuduğu sayfadan; eklenti henüz bakmadıysa ilan BEKLER (details_pending)
 //   2) VeRO / yasaklı marka kontrolü → riskliyse ilan HİÇ çıkmaz (para da harcanmaz)
 //   3) 3 AI görsel (SharkAPI) → hâlâ üretiliyorsa MediaPendingError (iş sonra tekrar)
 //   4) AI başlık + HTML açıklama + item specifics — ürün×pazar×kategori başına bir kez
@@ -24,7 +25,7 @@ import {
 } from "@/lib/ebay/listing-copy";
 import { checkVero } from "@/lib/ebay/vero";
 import { riskyProductReason } from "@/lib/risky-product";
-import { loadCompetitorHintsFor, trustedIdentifiers, type CompetitorHints } from "@/lib/ebay/competitor-hints";
+import { dropBarcodeMpn, loadCompetitorHintsFor, trustedIdentifiers, type CompetitorHints } from "@/lib/ebay/competitor-hints";
 import { uploadSiteHostedPicture } from "@/lib/ebay/trading";
 import { isSharkApiConfigured } from "@/lib/sharkapi";
 
@@ -44,7 +45,7 @@ export class MediaPendingError extends RetryLaterError {
   }
 }
 
-export type HoldKind = "missing_keys" | "images_failed" | "copy_failed";
+export type HoldKind = "missing_keys" | "images_failed" | "copy_failed" | "details_pending";
 
 /**
  * AI içerik hazır değil — ilan Amazon içeriğiyle yüklenmek yerine BEKLER.
@@ -74,6 +75,8 @@ export const HOLD_POLICY: Record<HoldKind, { delayMs: number; max: number }> = {
   // AI metin hatası (geçici API hatası / kurala uymayan çıktı / ücretsiz günlük kota bitti) →
   // saatte bir, 24 kez: günlük kota yenilenene kadar (1 gün) denemeye devam
   copy_failed: { delayMs: HOUR_MS, max: 24 },
+  // VDS eklentisi ürün sayfasını henüz okumadı → 5 dakikada bir bak (en fazla 40 kez ≈ 3,5 saat)
+  details_pending: { delayMs: 5 * 60_000, max: 40 },
 };
 
 /** Sonraki bekleme (saf): hak varsa gecikme + yeni sayaçlar, yoksa vazgeç. */
@@ -205,6 +208,7 @@ export interface PrepareOptions {
  * İlan içeriğini hazırlar.
  * @throws VeroBlockedError riskli markada; MediaPendingError görseller üretilirken;
  *         ContentHoldError AI anahtarı yoksa / AI içerik üretilemediyse (Amazon içeriğine düşülmez)
+ *         ya da eklenti ürün bilgisini henüz okumadıysa
  */
 export async function prepareListingContent(opts: PrepareOptions): Promise<PreparedContent> {
   const log = opts.log ?? ((m: string) => console.warn(`[ebay/content] ${m}`));
@@ -219,6 +223,14 @@ export async function prepareListingContent(opts: PrepareOptions): Promise<Prepa
 
   const competitor = opts.competitor !== undefined ? opts.competitor : await loadCompetitorHintsFor(product.asin, product.amazonMarket);
   const details = await ensureAmazonDetails(opts.productId, log);
+  // Ücretli görsel üretiminden ÖNCE: eklenti sayfayı okuyunca marka/özellikler doğru gelir
+  if (details === "pending") {
+    throw new ContentHoldError(
+      "details_pending",
+      "Ürün bilgisi VDS eklentisinden bekleniyor — ilan otomatik yayınlanacak",
+      opts.productId
+    );
+  }
 
   const vero = await checkVero({ brand: details?.brand ?? null, title: amazonTitle });
   if (vero.blocked) throw new VeroBlockedError(vero.reason ?? "VeRO riski");
@@ -257,6 +269,6 @@ export async function prepareListingContent(opts: PrepareOptions): Promise<Prepa
 
   const imageUrls = await hostOnEbay(media.urls, opts.marketplace, opts.accessToken, log);
 
-  const ids = trustedIdentifiers(details?.brand, competitor);
-  return { ...copy, imageUrls, brand: ids.brand, mpn: ids.mpn, upc: ids.upc };
+  const ids = trustedIdentifiers(details?.brand, competitor, details);
+  return { ...copy, aspects: dropBarcodeMpn(copy.aspects), imageUrls, brand: ids.brand, mpn: ids.mpn, upc: ids.upc };
 }

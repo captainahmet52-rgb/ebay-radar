@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { fetchAmazonProduct } from "@/lib/scraper";
+import { AMAZON_PENDING_MESSAGE, AmazonDataPendingError, readLiveAmazonProduct } from "@/lib/scanner/live-product";
 import { calculateEbayPriceForMarket, determineQty } from "@/lib/repricer";
 import { resolveExtraCosts } from "@/lib/cross-market";
 import { resumeListing } from "@/lib/ebay/inventory";
 import type { StockStatus } from "@/types";
+
+/** Yeniden açma: eklentinin son 30 dakikadaki okuması yeterli. */
+const RESUME_FRESH_MS = 30 * 60_000;
 
 export const PUT = requireAuth(async (req, { userId, params }) => {
   try {
@@ -61,11 +64,14 @@ export const PUT = requireAuth(async (req, { userId, params }) => {
     // 1. Taze Amazon verisi çek
     let scraperResult;
     try {
-      scraperResult = await fetchAmazonProduct(
-        listing.product.asin,
-        listing.product.amazonMarket ?? "US"
-      );
+      scraperResult = await readLiveAmazonProduct(listing.product.asin, listing.product.amazonMarket ?? "US", {
+        since: new Date(Date.now() - RESUME_FRESH_MS),
+        source: "listing",
+      });
     } catch (err) {
+      if (err instanceof AmazonDataPendingError) {
+        return NextResponse.json({ error: AMAZON_PENDING_MESSAGE }, { status: 409 });
+      }
       console.error("[resume scrape]", err);
       return NextResponse.json(
         { error: "Amazon verisi çekilemedi, tekrar deneyin" },

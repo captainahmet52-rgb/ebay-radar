@@ -15,11 +15,12 @@ const timeText = (ms) =>
 
 async function loadSettings() {
   const d = await chrome.storage.local.get(SETTINGS_KEY);
-  const s = { apiBase: "https://leanautomation.pro", token: "", enabled: false, ...(d[SETTINGS_KEY] || {}) };
+  const s = { apiBase: "https://leanautomation.pro", token: "", enabled: false, market: "", ...(d[SETTINGS_KEY] || {}) };
+  $("market").value = s.market === "US" || s.market === "UK" ? s.market : "";
   $("token").value = s.token;
   $("apiBase").value = s.apiBase;
   $("enabled").checked = s.enabled;
-  $("status").textContent = s.enabled && s.token ? "Çalışıyor" : "Kapalı";
+  $("status").textContent = !$("market").value ? "Ülke seç" : s.enabled && s.token ? `Çalışıyor (${$("market").value})` : "Kapalı";
 }
 
 async function loadState() {
@@ -51,7 +52,15 @@ $("save").addEventListener("click", async () => {
   const token = $("token").value.trim();
   const apiBase = ($("apiBase").value.trim() || "https://leanautomation.pro").replace(/\/$/, "");
   if (token && !/^lean_ext_[A-Za-z0-9_-]{20,}$/.test(token)) return setMsg("Anahtar biçimi hatalı", false);
-  await chrome.storage.local.set({ [SETTINGS_KEY]: { token, apiBase, enabled: $("enabled").checked } });
+  const market = $("market").value;
+  const saved = (await chrome.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY] || {};
+  if ($("enabled").checked && !market) return setMsg("Önce bu Chrome'un hangi Amazon hesabı olduğunu seç (US / UK)", false);
+  // Sipariş sürerken ülke değişmez (yarım kalan sipariş yanlış hesaba kayar)
+  if ((saved.market || "") !== market && (await bg({ action: "BOT_STATE" })).task) {
+    $("market").value = saved.market || "";
+    return setMsg("Sipariş sürerken ülke değiştirilemez — görev bitince tekrar dene", false);
+  }
+  await chrome.storage.local.set({ [SETTINGS_KEY]: { token, apiBase, enabled: $("enabled").checked, market } });
   setMsg("Kaydedildi");
   await loadSettings();
   if ($("enabled").checked && token) {

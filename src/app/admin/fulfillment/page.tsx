@@ -114,11 +114,11 @@ export default function AdminFulfillmentPage() {
         <p className="font-semibold text-white">🤖 Sipariş Botu (VDS)</p>
         <p>
           &quot;Siparişi bot versin&quot; diyen müşterilerin siparişlerini bot verir: cüzdandan Amazon tutarı + $1 alınır,
-          takip numarası kendiliğinden eBay&apos;e yüklenir. Bot amazon.com ürünlerini verir; diğerleri burada kalır.
+          takip numarası kendiliğinden eBay&apos;e yüklenir. US botu amazon.com, UK botu amazon.co.uk ürünlerini verir (iki ayrı VDS); diğer ülkeler burada kalır.
         </p>
         <p className="text-xs text-slate-400">
           Kurulum: VDS&apos;teki Chrome&apos;da şirket Amazon hesabına gir → zip&apos;i indir, klasöre aç → chrome://extensions →
-          Geliştirici modu → &quot;Paketlenmemiş öğe yükle&quot; → botta admin hesabının eklenti anahtarını gir, &quot;Bot çalışsın&quot;ı işaretle.
+          Geliştirici modu → &quot;Paketlenmemiş öğe yükle&quot; → botta önce hangi Amazon (US/UK) olduğunu seç, admin hesabının eklenti anahtarını gir, &quot;Bot çalışsın&quot;ı işaretle. (v1.3.0)
         </p>
         <a href="/lean-order-bot.zip" download className="inline-block mt-1 text-xs px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white">
           Bot eklentisini indir (.zip)

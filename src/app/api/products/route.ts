@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { fetchAmazonProduct } from "@/lib/scraper";
+import { AMAZON_PENDING_MESSAGE, AmazonDataPendingError, readLiveAmazonProduct } from "@/lib/scanner/live-product";
 import { calculateEbayPriceForMarket } from "@/lib/repricer";
 import { resolveExtraCosts } from "@/lib/cross-market";
 import { DEFAULT_EBAY_FEE_RATE } from "@/lib/ebay-markets";
 
 const ASIN_REGEX = /^[A-Z0-9]{10}$/;
 const MIN_PRICE = 15;
+/** Ürün ekleme: eklentinin son 24 saatteki okuması yeterli. */
+const ADD_FRESH_MS = 24 * 3600_000;
 
 export const GET = requireAuth(async (req, { userId }) => {
   try {
@@ -109,11 +111,17 @@ export const POST = requireAuth(async (req, { userId }) => {
     });
     const amazonMarket = existingProduct?.amazonMarket ?? user?.uploadSourceMarket ?? "US";
 
-    // Amazon'dan veri çek
+    // Amazon verisi: VDS ürün eklentisinin okuması (yoksa sıraya alınır → 409)
     let scraperResult;
     try {
-      scraperResult = await fetchAmazonProduct(normalizedAsin, amazonMarket);
+      scraperResult = await readLiveAmazonProduct(normalizedAsin, amazonMarket, {
+        since: new Date(Date.now() - ADD_FRESH_MS),
+        source: "listing",
+      });
     } catch (err) {
+      if (err instanceof AmazonDataPendingError) {
+        return NextResponse.json({ error: AMAZON_PENDING_MESSAGE }, { status: 409 });
+      }
       console.error("[products POST scrape]", err);
       return NextResponse.json(
         { error: "Amazon verisi çekilemedi" },

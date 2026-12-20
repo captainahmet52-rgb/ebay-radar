@@ -1,14 +1,15 @@
 // Lean Automation — SİPARİŞ BOTU (arka plan)
 //
-// VDS'te 7/24 açık Chrome'da, ŞİRKETİN Amazon hesapları (amazon.com + amazon.co.uk)
-// açıkken çalışır. Müşteri panelde auto order'ı açmışsa:
+// VDS'te 7/24 açık Chrome'da, ŞİRKETİN Amazon hesabı açıkken çalışır. Her bot TEK ülkenin
+// botudur (popup'ta seçilir: US = amazon.com, UK = amazon.co.uk); iki ülke için iki VDS/Chrome
+// kurulur. Ülke seçilmemişse bot HİÇBİR şey yapmaz. Müşteri panelde auto order'ı açmışsa:
 //   1) Her dakika panele nabız gönderir ve boştaysa sıradaki siparişi ister
 //      (para bu aşamada ÇEKİLMEZ).
 //   2) Amazon'da alıcı adresini ekler (varsayılan yapar) → ürün stokta değilse
 //      listedeki posta kodlarını sırayla dener → "Şimdi Al" → ödeme sayfasında
 //      GERÇEK toplamı panele bildirir → panel kurala göre parayı çeker → izin
 //      verirse siparişi verir → sipariş no'yu panele bildirir.
-//   3) 2 saatte bir "Siparişlerim"i (US + UK) okur, takip numaralarını panele
+//   3) 2 saatte bir kendi ülkesinin "Siparişlerim"ini okur, takip numaralarını panele
 //      yollar → panel eBay'e yükler.
 //   4) Günde bir kayıp sipariş avı: takibi 3 günü geçen siparişlerin detay
 //      sayfasını tek tek açar.
@@ -16,13 +17,18 @@
 // Siparişler SIRAYLA verilir (alıcı adresi varsayılan yapıldığı için paralel alım
 // adresleri karıştırır). Bot anahtarı = admin hesabının eklenti anahtarı.
 
+// Saf korumalar (ülke/adres kontrolü, kesinlik, kilit) — guards.js, testlenebilir
+importScripts("guards.js");
+const G = globalThis.LeanBotGuards;
+
 const SETTINGS_KEY = "bot_settings";
 const TASK_KEY = "bot_task";
 const LOG_KEY = "bot_log";
 const SCAN_KEY = "bot_last_scan";
 
-const DEFAULT_SETTINGS = { apiBase: "https://leanautomation.pro", token: "", enabled: false };
-const DOMAINS = { US: "https://www.amazon.com", UK: "https://www.amazon.co.uk" };
+// market: bu botun ülkesi ("US" | "UK"); varsayılan YOK (boşsa bot çalışmaz)
+const DEFAULT_SETTINGS = { apiBase: "https://leanautomation.pro", token: "", enabled: false, market: "" };
+const DOMAINS = G.DOMAINS;
 const VERSION = chrome.runtime.getManifest().version;
 const HUNT_KEY = "bot_last_hunt";
 
@@ -40,13 +46,16 @@ async function getSettings() {
   return { ...DEFAULT_SETTINGS, ...(d[SETTINGS_KEY] || {}) };
 }
 
-async function api(path, method = "GET", body) {
+/** Panel çağrısı. Her POST'a ülke eklenir (market verilmezse botun ayarındaki ülke); ülke yoksa istek ÇIKMAZ. */
+async function api(path, method = "GET", body, market) {
   const s = await getSettings();
   if (!s.token) throw new Error("Bot anahtarı girilmemiş");
+  const m = G.parseMarket(market || s.market);
+  if (!m) throw new Error("Bot ülkesi seçilmemiş");
   const res = await fetch(`${s.apiBase.replace(/\/$/, "")}${path}`, {
     method,
     headers: { Authorization: `Bearer ${s.token}`, "Content-Type": "application/json", "x-bot-version": VERSION },
-    body: body ? JSON.stringify(body) : undefined,
+    body: method === "GET" ? undefined : JSON.stringify({ ...(body || {}), market: m }),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error || `Panel hatası (${res.status})`);
@@ -98,19 +107,20 @@ async function finishTask(result) {
         action: "placed",
         amazonOrderId: result.amazonOrderId,
         amazonTotalUsd: null,
-      });
+      }, task.market);
       await addLog(`✓ Sipariş verildi ${result.amazonOrderId} · müşteriden $${(r.finalChargeUsd ?? 0).toFixed(2)}`);
     } else if (result.handled) {
       // Panel siparişi zaten Kaptan'a döndürdü (fiyat %30+ / bakiye) — ayrıca "failed" bildirilmez
       await addLog(`→ ${result.error}`);
       toast(`bot-kaptan-${task.orderId}`, "Sipariş Kaptan'a düştü", result.error || "");
     } else {
-      const certain = result.certain ?? !clickedPlace(task);
+      // "Siparişi ver"e basıldıysa kesin=true gelse bile belirsiz sayılır (iade + tekrar deneme YOK)
+      const certain = G.decideCertain(task.step, result.certain);
       await api(`/api/order-bot/orders/${task.orderId}`, "POST", {
         action: "failed",
         error: String(result.error || "bilinmeyen hata").slice(0, 280),
         certain,
-      });
+      }, task.market);
       await addLog(`✗ ${certain ? "Verilemedi (iade edildi)" : "Sonuç belirsiz (kontrol bekliyor)"}: ${result.error}`);
       toast(`bot-fail-${task.orderId}`, "Sipariş botu: sipariş verilemedi", result.error || "");
     }
@@ -121,8 +131,15 @@ async function finishTask(result) {
   }
 }
 
-async function startTask(t) {
-  const domain = t.domain || DOMAINS[t.market] || DOMAINS.US;
+async function startTask(t, market) {
+  // Görev botun ülkesine + o ülkenin Amazon adresine ait değilse Amazon AÇILMAZ (yanlış hesaptan alım olmasın)
+  const check = G.taskAllowed(t, market);
+  if (!check.ok) {
+    await addLog(`✗ ${check.error}`);
+    await api(`/api/order-bot/orders/${t.orderId}`, "POST", { action: "failed", error: check.error, certain: true }, G.parseMarket(t.market) || market).catch(() => {});
+    return;
+  }
+  const domain = t.domain;
   const tab = await chrome.tabs.create({ url: `${domain}/a/addresses/add?ref=la_bot`, active: true });
   await setTask({
     orderId: t.orderId,
@@ -146,14 +163,16 @@ async function startTask(t) {
 async function tick() {
   const s = await getSettings();
   if (!s.enabled || !s.token) return;
+  const market = G.parseMarket(s.market);
+  if (!market) return; // ülke seçilmeden bot hiçbir şey yapmaz (nabız bile yok)
   const task = await getTask();
-  await api("/api/order-bot/heartbeat", "POST", { version: VERSION, busy: Boolean(task) }).catch(() => {});
+  await api("/api/order-bot/heartbeat", "POST", { version: VERSION, busy: Boolean(task) }, market).catch(() => {});
   if (task) {
     if (Date.now() - task.startedAt > TASK_TIMEOUT_MS) await finishTask({ ok: false, error: "Zaman aşımı (12 dk)" });
     return;
   }
-  const { task: next } = await api("/api/order-bot/claim", "POST");
-  if (next) await startTask(next);
+  const { task: next } = await api("/api/order-bot/claim", "POST", {}, market);
+  if (next) await startTask(next, market);
 }
 
 // ── Takip taraması ("Siparişlerim") ───────────────────────────────────────────
@@ -161,6 +180,7 @@ const ORDERS_PATH = "/gp/css/order-history?timeFilter=months-3";
 const SCAN_MAX_PAGES = 5;
 const SCAN_PAGE_SIZE = 10;
 let scanning = false;
+const checkoutLock = G.makeOnceLock();
 
 function waitForTabLoad(tabId, timeoutMs = 45_000) {
   return new Promise((resolve, reject) => {
@@ -476,17 +496,18 @@ async function runScan(trigger) {
   if (scanning) return { ok: false, error: "Tarama zaten sürüyor" };
   const s = await getSettings();
   if (!s.token) return { ok: false, error: "Bot anahtarı girilmemiş" };
+  const market = G.parseMarket(s.market);
+  if (!market) return { ok: false, error: "Bot ülkesi seçilmemiş" };
   scanning = true;
   try {
     const total = { scanned: 0, recovered: 0, trackingSent: 0, photosSaved: 0 };
     const errors = [];
-    for (const market of Object.keys(DOMAINS)) {
-      try {
-        const r = await scanMarket(market);
-        for (const k of Object.keys(total)) total[k] += r[k] || 0;
-      } catch (err) {
-        errors.push(`${market}: ${err instanceof Error ? err.message : String(err)}`);
-      }
+    // Yalnız KENDİ ülkesinin Siparişlerim'i taranır
+    try {
+      const r = await scanMarket(market);
+      for (const k of Object.keys(total)) total[k] += r[k] || 0;
+    } catch (err) {
+      errors.push(`${market}: ${err instanceof Error ? err.message : String(err)}`);
     }
     const summary = { at: new Date().toISOString(), trigger, ...total, ...(errors.length ? { error: errors.join(" · ") } : {}) };
     await chrome.storage.local.set({ [SCAN_KEY]: summary });
@@ -536,35 +557,36 @@ async function readDetail(url, orderId) {
 async function runHunt(trigger) {
   const s = await getSettings();
   if (!s.token) return { ok: false, error: "Bot anahtarı girilmemiş" };
+  const market = G.parseMarket(s.market);
+  if (!market) return { ok: false, error: "Bot ülkesi seçilmemiş" };
   const out = { at: new Date().toISOString(), trigger, searched: 0, found: 0, missing: 0 };
-  for (const market of Object.keys(DOMAINS)) {
-    const { tasks } = await api(`/api/order-bot/hunt?market=${market}`);
-    for (const t of tasks || []) {
-      out.searched++;
-      const report = (outcome, detail) =>
-        api(`/api/order-bot/orders/${t.orderId}`, "POST", { action: "hunt", outcome, detail: detail || null }).catch(() => {});
-      try {
-        const d = await readDetail(`${DOMAINS[market]}/gp/your-account/order-details?orderID=${encodeURIComponent(t.amazonOrderId)}`, t.amazonOrderId);
-        if (!d) { await report("error", "sayfa okunamadı"); continue; }
-        if (d.captcha) { await addLog("Kayıp avı durdu: Amazon CAPTCHA gösterdi (elle çözülmeli)"); out.error = "captcha"; return out; }
-        if (d.signedOut) { await addLog(`Kayıp avı: ${market} Amazon hesabında oturum kapalı`); out.error = "signed_out"; break; }
-        if (!d.found) { out.missing++; await report("missing"); continue; }
-        if (d.cancelled) { await report("cancelled"); continue; }
-        let tracked = false;
-        for (const url of d.trackingUrls) {
-          const tr = await readInTempTab(url, readTrackingInPage).catch(() => null);
-          if (!tr?.found) continue;
-          await api(`/api/order-bot/orders/${t.orderId}`, "POST", { action: "tracking", trackingNumber: tr.trackingNumber, carrier: tr.carrier || "" });
-          tracked = true;
-          break;
-        }
-        if (tracked) { out.found++; await report("found"); await addLog(`Kayıp sipariş bulundu, takip yüklendi: ${t.amazonOrderId}`); }
-        else await report("no_tracking_yet");
-      } catch (err) {
-        await report("error", err instanceof Error ? err.message : String(err));
+  // Yalnız KENDİ ülkesinin kayıp siparişleri aranır
+  const { tasks } = await api(`/api/order-bot/hunt?market=${market}`);
+  for (const t of tasks || []) {
+    out.searched++;
+    const report = (outcome, detail) =>
+      api(`/api/order-bot/orders/${t.orderId}`, "POST", { action: "hunt", outcome, detail: detail || null }).catch(() => {});
+    try {
+      const d = await readDetail(`${DOMAINS[market]}/gp/your-account/order-details?orderID=${encodeURIComponent(t.amazonOrderId)}`, t.amazonOrderId);
+      if (!d) { await report("error", "sayfa okunamadı"); continue; }
+      if (d.captcha) { await addLog("Kayıp avı durdu: Amazon CAPTCHA gösterdi (elle çözülmeli)"); out.error = "captcha"; return out; }
+      if (d.signedOut) { await addLog(`Kayıp avı: ${market} Amazon hesabında oturum kapalı`); out.error = "signed_out"; break; }
+      if (!d.found) { out.missing++; await report("missing"); continue; }
+      if (d.cancelled) { await report("cancelled"); continue; }
+      let tracked = false;
+      for (const url of d.trackingUrls) {
+        const tr = await readInTempTab(url, readTrackingInPage).catch(() => null);
+        if (!tr?.found) continue;
+        await api(`/api/order-bot/orders/${t.orderId}`, "POST", { action: "tracking", trackingNumber: tr.trackingNumber, carrier: tr.carrier || "" });
+        tracked = true;
+        break;
       }
-      await new Promise((r) => setTimeout(r, 1500)); // Amazon'u yormamak için
+      if (tracked) { out.found++; await report("found"); await addLog(`Kayıp sipariş bulundu, takip yüklendi: ${t.amazonOrderId}`); }
+      else await report("no_tracking_yet");
+    } catch (err) {
+      await report("error", err instanceof Error ? err.message : String(err));
     }
+    await new Promise((r) => setTimeout(r, 1500)); // Amazon'u yormamak için
   }
   await chrome.storage.local.set({ [HUNT_KEY]: out });
   return { ok: true, ...out };
@@ -606,8 +628,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return { ok: true, task: await mine() };
       case "BOT_UPDATE_TASK": {
         const t = await mine();
-        if (t) await setTask({ ...t, ...msg.patch });
+        if (!t) return { ok: false, error: "görev yok" }; // kayıt yazılamadıysa içerik betiği "Siparişi ver"e BASMAZ
+        await setTask({ ...t, ...msg.patch });
         return { ok: true };
+      }
+      case "BOT_LOCK_CHECKOUT": {
+        // Ödeme sayfası aynı anda hem sayfada hem iframe'de çalışabilir: yalnız BİR kopya devam eder.
+        // Bellekteki kilit senkron alınır (iki mesaj aynı anda gelse biri kazanır); görevdeki işaret SW yeniden başlasa da korur.
+        const t = await mine();
+        if (!t) return { ok: false, error: "görev yok" };
+        if (t.checkoutLocked || !checkoutLock.tryAcquire(`${t.orderId}:${t.startedAt}`)) return { ok: true, acquired: false };
+        await setTask({ ...t, checkoutLocked: true });
+        return { ok: true, acquired: true };
       }
       case "BOT_CHARGE": {
         const t = await mine();
@@ -616,7 +648,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           action: "charge",
           totalLocal: msg.totalLocal,
           zipUsed: msg.zipUsed || null,
-        });
+        }, t.market);
         return { ok: true, allow: Boolean(r.allow), reason: r.reason || null, chargeUsd: r.chargeUsd ?? null };
       }
       case "BOT_FINISH_TASK": {

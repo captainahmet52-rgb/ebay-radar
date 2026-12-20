@@ -1,4 +1,4 @@
-# Lean Automation — Sipariş Botu (v1.2.0)
+# Lean Automation — Sipariş Botu (v1.3.0)
 
 VDS'te 7/24 açık Chrome'da çalışan ayrı eklenti. Müşteri panelde **"Siparişi bot versin"** açtıysa:
 
@@ -9,7 +9,20 @@ VDS'te 7/24 açık Chrome'da çalışan ayrı eklenti. Müşteri panelde **"Sipa
 
 "Siparişi ver"e basıldıktan sonra sonuç okunamazsa sipariş **bot_check** olur: iade yok, havuza dönmez (çift alım olmasın). Bir sonraki taramada Amazon'da bulunursa kendiliğinden "verildi"ye geçer.
 
-Kurulum: chrome://extensions → Geliştirici modu → Paketlenmemiş öğe yükle → bu klasör. Anahtar: **admin** hesabının eklenti anahtarı. Şimdilik yalnız amazon.com.
+Kurulum: chrome://extensions → Geliştirici modu → Paketlenmemiş öğe yükle → bu klasör. Anahtar: **admin** hesabının eklenti anahtarı. Her bot tek ülkeye bakar (popup'ta US/UK seçilir); iki ülke için iki VDS kur.
+
+## 1.3.0 — Ülkeye göre bot (US botu + UK botu) ve satın alma öncesi korumalar
+- **Ülke:** her bot TEK Amazon'a bakar. Popup'ta "Bu Chrome hangi Amazon hesabı?" (amazon.com US / amazon.co.uk UK)
+  seçilir; varsayılan boş, seçilmeden bot hiçbir şey yapmaz (nabız bile). İki ülke = iki VDS/Chrome.
+  Panel siparişi ürünün ülkesine göre doğru bota verir; başka ülkenin görevi gelirse Amazon açılmaz.
+  Sipariş sürerken ülke değiştirilemez. Tarama ve kayıp avı yalnız kendi ülkesinde.
+- **Yanlış ürün:** ürün sayfasındaki gerçek ASIN siparişteki ile aynı olmalı; yalnız ikinci el teklif varsa alınmaz.
+- **Adet:** adet seçici gerçekten "1" olmalı.
+- **Adres:** ödeme sayfasında TAM posta kodu karşılaştırılır (UK tüm postcode, US 5 hane).
+- **Para birimi:** ödeme toplamının simgesi görev para birimiyle uyuşmalı ($↔USD, £↔GBP), yoksa sipariş verilmez.
+- **Çift çalışma:** ödeme sayfasında yalnız bir kopya devam eder (arka planda tek seferlik kilit).
+- **Belirsizlik:** "Siparişi ver"e basıldıktan sonra hata "kesin" gelse bile belirsiz sayılır (iade + tekrar deneme yok);
+  basmadan önce görev kaydı yazılamazsa basılmaz.
 
 ## 1.1.0 — Teslim fotoğrafı
 Tarama, botun verdiği ve Amazon'da "teslim edildi" görünen siparişlerin kapı

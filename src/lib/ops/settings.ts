@@ -1,13 +1,14 @@
 // Operasyon ayarları (OpsSetting: anahtar → JSON). Panelden değişen küçük ayarlar ve
-// durum bilgisi burada: auto order posta kodu listeleri, bot nabzı, ScrapingBee yedek modu.
+// durum bilgisi burada: auto order posta kodu listeleri, bot nabzı.
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { BOT_MARKETS, type BotMarket } from "@/lib/order-bot/market";
 
 export const OPS_KEYS = {
   zipList: (market: string) => `autoorder.zips.${market}`,
-  botHeartbeat: "bot.heartbeat",
-  scannerPrimary: "scanner.primary",
+  // Ülke başına bot nabzı (eski tek "bot.heartbeat" anahtarı artık okunmaz/yazılmaz)
+  botHeartbeat: (market: string) => `bot.heartbeat.${market}`,
 } as const;
 
 export async function getOps<T>(key: string, fallback: T): Promise<T> {
@@ -42,11 +43,19 @@ export interface BotHeartbeat {
   busy: boolean;
 }
 
-export async function recordBotHeartbeat(version: string | null, busy: boolean): Promise<void> {
-  await setOps(OPS_KEYS.botHeartbeat, { at: new Date().toISOString(), version, busy } satisfies BotHeartbeat);
+export async function recordBotHeartbeat(market: string, version: string | null, busy: boolean): Promise<void> {
+  await setOps(OPS_KEYS.botHeartbeat(market), { at: new Date().toISOString(), version, busy } satisfies BotHeartbeat);
 }
 
-/** Eklentiler stok kontrolünü üstlendi mi? (true → ScrapingBee yalnız yedek) */
-export async function isScannerPrimary(): Promise<boolean> {
-  return (await getOps<boolean>(OPS_KEYS.scannerPrimary, false)) === true;
+/** Bu süreden uzun ses vermeyen bot "kapalı" sayılır. */
+export const BOT_DOWN_MS = 15 * 60_000;
+
+/** Her ülkenin son nabzı (hiç bağlanmamışsa null). */
+export async function getBotHeartbeats(): Promise<Record<BotMarket, BotHeartbeat | null>> {
+  const [US, UK] = await Promise.all(BOT_MARKETS.map((m) => getOps<BotHeartbeat | null>(OPS_KEYS.botHeartbeat(m), null)));
+  return { US, UK };
+}
+
+export function isBotOnline(hb: BotHeartbeat | null, now: Date): boolean {
+  return Boolean(hb?.at && now.getTime() - new Date(hb.at).getTime() < BOT_DOWN_MS);
 }

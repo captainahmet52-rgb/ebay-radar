@@ -48,8 +48,8 @@ export async function createIfNotDuplicate(params: {
 /** Bu tipler sahibe "acil" gider (para/sipariş/mağaza riski); kalanı "bilgi". */
 const URGENT_TYPES = new Set([
   "balance_empty",
-  "scraper_credits",
   "scraper_failing",
+  "order_waiting_extension",
   "exchange_rate_stale",
   "shopify_stock_refund_failed",
   "shopify_stock_manual_required",
@@ -93,31 +93,7 @@ export async function notifyInsufficientBalance(
 }
 
 /**
- * Scraper (ScrapingBee) kotası/kredisi bitti → admin paneline KRİTİK uyarı.
- * Bu biterse TÜM stok/fiyat takibi durur → oversell + eBay hesap riski.
- */
-export async function notifyScraperOutOfCredits(detail = ""): Promise<void> {
-  await createIfNotDuplicate({
-    type: "scraper_credits",
-    title: "Scraper kotası BİTTİ (ScrapingBee)",
-    message: `ScrapingBee kotası/kredisi tükendi${detail ? ` (${detail})` : ""}. TÜM stok/fiyat takibi durdu → oversell riski. ACİL kota yükle: scrapingbee.com`,
-  });
-}
-
-/**
- * Scraper kotası eşiği (örn. %80) geçti → admin paneline ÖN-UYARI (kota bitmeden).
- * Kota bitmeden haber verir ki sürpriz kesinti olmasın.
- */
-export async function notifyScraperQuotaLow(used: number, max: number, pct: number): Promise<void> {
-  await createIfNotDuplicate({
-    type: "scraper_quota_low",
-    title: `Scraper kotası %${Math.round(pct * 100)} doldu`,
-    message: `ScrapingBee kotası ${used}/${max} (%${Math.round(pct * 100)}) kullanıldı. Bitmeden kota yükle — bitince TÜM stok takibi durur: scrapingbee.com`,
-  });
-}
-
-/**
- * Scraper sürekli hata veriyor (kota dışı) → admin paneline uyarı.
+ * Stok taraması sürekli aksıyor (eklenti okumuyor) → admin paneline uyarı.
  * Tek tük hata normaldir; bu yalnızca bir ürün güvenlik için duraklatıldığında çağrılır.
  */
 export async function notifyScraperFailing(asin: string, detail = ""): Promise<void> {
@@ -125,6 +101,26 @@ export async function notifyScraperFailing(asin: string, detail = ""): Promise<v
     type: "scraper_failing",
     title: "Stok taranamıyor — ürün güvenlik için duraklatıldı",
     message: `ASIN ${asin} uzun süredir taranamadı${detail ? ` (${detail})` : ""}. Bayat veriyle satış riskine karşı listing'leri duraklatıldı. Tarama düzelince otomatik geri açılır.`,
+  });
+}
+
+/**
+ * Sipariş doğrulaması VDS ürün eklentisinin cevabını bekliyor (30 dk) ya da 6 saat sonunda vazgeçildi.
+ * Sipariş "pending" kalır — ne onay ne iptal; admin eklentiyi kontrol etmeli. Kullanıcı bazlı tekilleştirilir.
+ */
+export async function notifyOrderWaitingForExtension(
+  orderId: string,
+  userId: string,
+  stage: "waiting" | "gave_up"
+): Promise<void> {
+  await createIfNotDuplicate({
+    type: "order_waiting_extension",
+    title: stage === "waiting" ? "Sipariş doğrulaması bekliyor" : "Sipariş doğrulanamadı (6 saat)",
+    message:
+      stage === "waiting"
+        ? `Sipariş ${orderId}: ürün sayfasını okuyan VDS eklentisi 30 dakikadır cevap vermiyor, sipariş bekliyor. Ürün eklentisini kontrol et.`
+        : `Sipariş ${orderId}: eklenti 6 saattir cevap vermedi, doğrulama durdu — sipariş 'pending' kaldı. Eklentiyi düzeltip siparişi elle doğrula.`,
+    userId,
   });
 }
 

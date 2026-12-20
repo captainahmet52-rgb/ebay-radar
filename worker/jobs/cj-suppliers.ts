@@ -7,7 +7,7 @@
 //   3) Kayıtlı tedarikçilerin stok/fiyat/kargosunu tazele; satılabilirlik ya da
 //      maliyet değiştiyse ürünün Shopify listelemelerini HEMEN yeniden senkronla
 //      (depodaki son AliExpress verisiyle — AliExpress taraması patlasa bile CJ
-//      stoğu bitince Shopify'da satış durur; ek ScrapingBee maliyeti de yok).
+//      stoğu bitince Shopify'da satış durur).
 // CJ hız limiti saniyede 1 istek — client sıraya alır; tur bütçeleri buna göre küçük.
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";

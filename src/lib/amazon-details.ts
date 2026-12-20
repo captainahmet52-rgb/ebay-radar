@@ -1,15 +1,13 @@
 // Amazon ürün AYRINTILARI — eBay ilan içeriği (başlık/açıklama/item specifics) ve
-// AI görsellerin referansı için. Fiyat/stok taraması (scraper.ts) sık çalışır ve
-// yalnız başlık + tek görsel okur; bu modül ürün başına BİR KEZ çalışır ve
-// marka, madde madde özellikler, teknik tablo ve yüksek çözünürlüklü görselleri çeker.
+// AI görsellerin referansı için. Stok/fiyat takibi (scanner/stock.ts) sık çalışır ve
+// yalnız buy-box okur; bu modül ürün başına BİR KEZ, VDS ürün-verisi eklentisinin okuduğu
+// sayfadan (ScanRequest "product") marka, madde madde özellikler, tablo ve görselleri alır.
 //
-// Saf normalizasyon (normalizeAmazonDetails) ayrı ve test edilebilir; ağ çağrısı
-// ScrapingBee extract_rules ile (DIY scraper yok — CLAUDE.md kararı).
+// Saf dönüşümler (normalizeAmazonDetails, detailsFromProductResult) ayrı ve test edilebilir.
 
 import { prisma } from "@/lib/prisma";
-import { AMAZON_DOMAINS, ScraperOutOfCreditsError } from "@/lib/scraper";
+import { enqueueRequests } from "@/lib/scanner/requests";
 
-const SCRAPINGBEE_URL = "https://app.scrapingbee.com/api/v1/";
 const MAX_BULLETS = 10;
 const MAX_SPECS = 40;
 const MAX_IMAGES = 6;
@@ -69,7 +67,7 @@ export function toHiResImage(url: string): string {
 // Amazon'un tabloda tuttuğu ama ilan özelliği olmayan satırlar
 const SPEC_SKIP = /^(customer reviews|best sellers rank|asin|date first available|kundenrezensionen|amazon bestseller-rang)$/i;
 
-/** ScrapingBee çıktısını temiz, sınırlı bir yapıya çevirir (saf). */
+/** Ham çıktıyı temiz, sınırlı bir yapıya çevirir (saf). */
 export function normalizeAmazonDetails(raw: RawAmazonDetails): AmazonDetails {
   const bullets: string[] = [];
   for (const b of raw.bullets ?? []) {
@@ -103,52 +101,33 @@ export function normalizeAmazonDetails(raw: RawAmazonDetails): AmazonDetails {
   return { brand, bullets, specs, images };
 }
 
-const EXTRACT_RULES = JSON.stringify({
-  brand: "#bylineInfo",
-  bullets: { selector: "#feature-bullets li span.a-list-item", type: "list" },
-  specs: {
-    selector:
-      "#productOverview_feature_div tr, #productDetails_techSpec_section_1 tr, #productDetails_detailBullets_sections1 tr",
-    type: "list",
-    output: { k: "th, td.a-span3", v: "td.a-span9, td" },
-  },
-  detail_bullets: {
-    selector: "#detailBullets_feature_div li",
-    type: "list",
-    output: { k: "span.a-text-bold", v: "span.a-list-item > span:last-child" },
-  },
-  landing_hires: { selector: "#landingImage", output: "@data-old-hires" },
-  thumbs: { selector: "#altImages li.imageThumbnail img", type: "list", output: "@src" },
-});
+/** "…See more" ile biten değer eklentinin kesik okuduğu açılır-kapanır metindir; özellik sayılmaz. */
+const TRUNCATED_VALUE = /see more$/i;
 
-/** Amazon ayrıntılarını ScrapingBee ile çeker (ağ). */
-export async function fetchAmazonDetails(asin: string, market = "US"): Promise<AmazonDetails> {
-  const apiKey = process.env.SCRAPINGBEE_API_KEY;
-  if (!apiKey) throw new Error("SCRAPINGBEE_API_KEY tanımlı değil");
-  const { url: domain, country } = AMAZON_DOMAINS[market] ?? AMAZON_DOMAINS.US;
+/**
+ * Eklentinin ürün sayfası sonucu (ScanRequest kind "product") → AmazonDetails (saf).
+ * Sayfa yok / başka varyasyona yönlenmiş / işe yarar bir şey (marka, madde, görsel) yoksa null.
+ */
+export function detailsFromProductResult(result: unknown): AmazonDetails | null {
+  if (!result || typeof result !== "object") return null;
+  const r = result as Record<string, unknown>;
+  if (r.page_ok === false || r.notFound === true || r.redirected === true) return null;
 
-  const run = async (renderJs: boolean): Promise<RawAmazonDetails> => {
-    const params = new URLSearchParams({
-      api_key: apiKey,
-      url: `${domain}/dp/${asin}`,
-      render_js: renderJs ? "true" : "false",
-      country_code: country,
-      extract_rules: EXTRACT_RULES,
-    });
-    const res = await fetch(`${SCRAPINGBEE_URL}?${params.toString()}`, {
-      signal: AbortSignal.timeout(120_000),
-    });
-    if (res.status === 402) throw new ScraperOutOfCreditsError();
-    if (!res.ok) throw new Error(`ScrapingBee ayrıntı hatası: ${res.status}`);
-    return (await res.json()) as RawAmazonDetails;
-  };
+  const table = r.details && typeof r.details === "object" ? Object.entries(r.details as Record<string, unknown>) : [];
+  const rows = [...table, ["UPC", r.upc], ["Part Number", r.part_number]]
+    .filter((e): e is [string, string] => typeof e[1] === "string" && !TRUNCATED_VALUE.test(e[1].trim()))
+    .map(([k, v]) => ({ k, v }));
+  const images = Array.isArray(r.images) ? r.images.filter((i): i is string => typeof i === "string") : [];
+  const bullets = Array.isArray(r.bullet_points) ? r.bullet_points.filter((b): b is string => typeof b === "string") : [];
 
-  let details = normalizeAmazonDetails(await run(false));
-  // Bot duvarı: hiçbir alan gelmediyse bir kez JS render ile dene
-  if (!details.bullets.length && !details.images.length && !details.brand) {
-    details = normalizeAmazonDetails(await run(true));
-  }
-  return details;
+  const details = normalizeAmazonDetails({
+    brand: typeof r.brand === "string" ? r.brand : null,
+    bullets,
+    specs: rows,
+    landing_hires: images[0],
+    thumbs: images.slice(1),
+  });
+  return details.brand || details.bullets.length || details.images.length ? details : null;
 }
 
 export function readStoredDetails(value: unknown): AmazonDetails | null {
@@ -163,14 +142,18 @@ export function readStoredDetails(value: unknown): AmazonDetails | null {
   };
 }
 
+/** Eklenti bu süre içinde ürüne bakmadıysa beklemekten vazgeçilir (ilan zayıf içerikle devam eder). */
+const PENDING_GIVE_UP_MS = 3 * 3600_000;
+
 /**
- * Ürünün Amazon ayrıntılarını döner; yoksa bir kez çekip saklar.
- * Çekilemezse (kredi bitti dahil) null — ilan yine çıkar, sadece daha zayıf içerikle.
+ * Ürünün Amazon ayrıntılarını döner. Kayıtlı yoksa VDS eklentisinin ürün sayfası okumasından alır
+ * (ScanRequest "product"); eklenti henüz bakmadıysa sıraya alır ve "pending" döner.
+ * Okunamadı / sayfa kullanılamaz / bekleme çok uzadı → null (ilan yine çıkar, daha zayıf içerikle).
  */
 export async function ensureAmazonDetails(
   productId: string,
   log: (msg: string) => void = () => {}
-): Promise<AmazonDetails | null> {
+): Promise<AmazonDetails | null | "pending"> {
   const product = await prisma.product.findUnique({
     where: { id: productId },
     select: { asin: true, amazonMarket: true, amazonDetails: true },
@@ -179,15 +162,37 @@ export async function ensureAmazonDetails(
   const stored = readStoredDetails(product.amazonDetails);
   if (stored) return stored;
 
-  try {
-    const details = await fetchAmazonDetails(product.asin, product.amazonMarket ?? "US");
+  const asin = product.asin.toUpperCase();
+  const market = product.amazonMarket ?? "US";
+  const row = await prisma.scanRequest.findUnique({
+    where: { kind_market_value: { kind: "product", market, value: asin } },
+    select: { status: true, result: true, createdAt: true },
+  });
+
+  if (!row) {
+    await enqueueRequests("product", market, [asin], "listing");
+    return "pending";
+  }
+  if (row.status === "done") {
+    const details = detailsFromProductResult(row.result);
+    if (!details) {
+      log(`Eklenti sayfası kullanılamadı (${asin}): sayfa yok / başka varyasyon / boş`);
+      return null;
+    }
     await prisma.product.update({
       where: { id: productId },
       data: { amazonDetails: details as object, amazonDetailsAt: new Date() },
     });
     return details;
-  } catch (err) {
-    log(`Amazon ayrıntıları çekilemedi (${product.asin}): ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (row.status === "failed") {
+    log(`Eklenti ürün sayfasını okuyamadı (${asin})`);
     return null;
   }
+  if (Date.now() - row.createdAt.getTime() > PENDING_GIVE_UP_MS) {
+    log(`Eklenti ${asin} için 3 saattir cevap vermedi — ilan zayıf içerikle devam ediyor`);
+    return null;
+  }
+  await enqueueRequests("product", market, [asin], "listing"); // önceliği yükselt
+  return "pending";
 }

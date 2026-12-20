@@ -16,7 +16,6 @@
 
 import { createHmac } from "crypto";
 import type { AliStockStatus } from "@/lib/amazon-repricer";
-import { fetchAliExpressProductViaScraper } from "@/lib/aliexpress-scraper";
 
 // Yeni global gateway (System Tools /sync uç noktası)
 const ALI_GATEWAY = process.env.ALIEXPRESS_GATEWAY ?? "https://api-sg.aliexpress.com/sync";
@@ -110,10 +109,8 @@ function parseStock(raw: unknown): { status: AliStockStatus; qty: number | null 
  */
 export async function fetchAliExpressProduct(aliId: string): Promise<AliProductData> {
   if (!isAliExpressConfigured()) {
-    // Resmi API henüz onaylanmadı (başvuru sürecinde) — ScrapingBee ile geçici çözüm.
-    // API onaylanıp .env'e eklenince isAliExpressConfigured() true döner, kod
-    // değişikliği GEREKMEDEN resmi (ücretsiz) API'ye otomatik geçilir.
-    return fetchAliExpressProductViaScraper(aliId);
+    // Resmi API onaylanıp anahtarlar girilene kadar AliExpress verisi çekilemez (yedek scraper yok).
+    throw new Error("AliExpress resmi API yapılandırılmadı (ALIEXPRESS_APP_KEY / ALIEXPRESS_APP_SECRET / ALIEXPRESS_ACCESS_TOKEN) — ürün verisi çekilemiyor");
   }
 
   // aliexpress.ds.product.get → fiyat + stok. Yanıt şeması canlı testte teyit edilir;

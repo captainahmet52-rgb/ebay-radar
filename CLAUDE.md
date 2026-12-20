@@ -39,7 +39,7 @@ Stack, mevcut Claude Code agent'larına göre sabitlendi. Agent'lar
 (back " 128Aend-doctor, builder, ui-agent) Next.js + Prisma + NextAuth varsayıyor;
 proje de bunu kullanır ki agent'lar kutudan çıktığı gibi çalışsın.
 
-KatmanSeçimNotTam yığınNext.js 15 (App Router) + TypeScriptWeb + API + panel tek projede. Yapı src/ altındaORM / DBPrisma + PostgreSQLŞema prisma/schema.prisma, client src/lib/prisma.tsKimlikNextAuthauthOptions her zaman @/lib/auth'tan. Roller: seller / admin / supplier / operator (Kaptan)Auth yardımcılarısrc/lib/api-helpers.tsrequireAuth, requireSeller, requireAdminİş kuyruğuRedis + BullMQTarama + repricer; ayrı worker process (Next.js dışında)FrontendReact 19 + Tailwind v4 + shadcn/uiMüşteri paneliReverse proxynginx veya Caddy + SSLAmazon verisiHazır e-ticaret scraper API2026-12-12 kararı (kullanıcı onayı): ana kaynak VDS'teki tarama eklentileri (scanner-extension/, /api/scanner/*), ScrapingBee yedek (dispatch-polls backup modu, OpsSetting scannerPrimary). CAPTCHA/doğrulama sayfasına eklenti DOKUNMAZeBay entegrasyonueBay Sell / Inventory APIOAuth ile kullanıcı mağazası bağlamaBarındırmaTek VPS (Hetzner/DigitalOcean ~20–40$/ay)Next.js + worker + Redis + Postgres burada
+KatmanSeçimNotTam yığınNext.js 15 (App Router) + TypeScriptWeb + API + panel tek projede. Yapı src/ altındaORM / DBPrisma + PostgreSQLŞema prisma/schema.prisma, client src/lib/prisma.tsKimlikNextAuthauthOptions her zaman @/lib/auth'tan. Roller: seller / admin / supplier / operator (Kaptan)Auth yardımcılarısrc/lib/api-helpers.tsrequireAuth, requireSeller, requireAdminİş kuyruğuRedis + BullMQTarama + repricer; ayrı worker process (Next.js dışında)FrontendReact 19 + Tailwind v4 + shadcn/uiMüşteri paneliReverse proxynginx veya Caddy + SSLAmazon verisiHazır e-ticaret scraper API2026-12-12 kararı (kullanıcı onayı): TEK kaynak VDS'teki tarama eklentileri (scanner-extension/, /api/scanner/*); ScrapingBee 2026-12-20'de tamamen kaldırıldı, yedek yok. CAPTCHA/doğrulama sayfasına eklenti DOKUNMAZeBay entegrasyonueBay Sell / Inventory APIOAuth ile kullanıcı mağazası bağlamaBarındırmaTek VPS (Hetzner/DigitalOcean ~20–40$/ay)Next.js + worker + Redis + Postgres burada
 Cron/worker notu: Repricer ve tarama, Next.js request handler'ı içinde değil,
 ayrı bir BullMQ worker process'inde çalışır (aynı repo, aynı Prisma client).
 Korumalı cron route'ları Authorization: Bearer ${CRON_SECRET} ile kontrol edilir.
@@ -129,11 +129,11 @@ olan ASIN havuzdan düşer; distribute-products: distributions none:{} (hiç
 dağıtılmamış). Listing "ended" olursa ASIN yeniden boşa çıkar.
 
 5. Tarama (polling) — kademeli
-SADECE YÜKLENMİŞ ÜRÜN TARANIR (2026-07-06): dispatch-polls yalnız "takibe
+SADECE YÜKLENMİŞ ÜRÜN TARANIR (2026-07-06): stok eklentisi yalnız "takibe
 değer" listing'i olan ürünleri tarar (eBay'de yayınlanmış+kapatılmamış, yayın
 hattında aktif, ya da hatasız stok-duraklatmalı recovery adayı). Depoda boşta
-duran / yayına hiç çıkmamış / tüm listeleri kapatılmış ürüne ScrapingBee
-kredisi yakılmaz. Admin /admin/depot sayfasında "Yüklendi / Boşta" filtresi var.
+duran / yayına hiç çıkmamış / tüm listeleri kapatılmış ürüne eklenti zamanı harcanmaz.
+Admin /admin/depot sayfasında "Yüklendi / Boşta" filtresi var.
 Hepsini sık taramak hem pahalı hem gereksiz. Risk grubuna göre ayır:
 GrupKapsamSıklıkSıcakaz stoklu / çok satan / pahalı15 dk (gerekirse 10 dk)Normalortalama ürünler1–3 saatÖlübol stok, satmıyor, ucuz12 saat
 Bir ürün az-stok bölgesine girince otomatik sıcak gruba taşınır.

@@ -44,7 +44,6 @@ Coolify env panelinde şunları eski sunucudan kopyala. Compose'da hardcoded ola
 🔴 NEXTAUTH_SECRET           (birebir aynı!)
    NEXTAUTH_URL              = https://leanautomation.pro
    CRON_SECRET
-   SCRAPINGBEE_API_KEY
    EBAY_CLIENT_ID
    EBAY_CLIENT_SECRET
    EBAY_REDIRECT_URI

@@ -11,7 +11,7 @@ import { CARD, notifyKaptanRefresh } from "../_components/ui";
 interface Status {
   role: "admin" | "operator";
   counts: { attention: number; queue: number; placedToday: number; placing: number };
-  bot: { lastSeenAt: string | null; online: boolean; busy: boolean; version: string | null };
+  bots: Record<"US" | "UK", { lastSeenAt: string | null; online: boolean; busy: boolean; version: string | null }>;
   absorbed: { totalUsd: number; orders: number } | null;
   chargeDue: { totalUsd: number; orders: number } | null;
 }
@@ -24,7 +24,7 @@ const RULES = [
   {
     icon: ShieldCheck,
     title: "Her gün botu kontrol et",
-    text: "Aşağıdaki \"Sipariş botu\" kutusu yeşil (Hazır / Çalışıyor) olmalı. Kapalıysa VDS'e bağlanıp Chrome'u aç. Bot \"Siparişlerim\"i 2 saatte bir kendisi tarar — elle taramana gerek yok.",
+    text: "Aşağıdaki \"Sipariş botu US\" ve \"UK\" kutuları yeşil (Hazır / Çalışıyor) olmalı. Kapalıysa VDS'e bağlanıp Chrome'u aç. Bot \"Siparişlerim\"i 2 saatte bir kendisi tarar — elle taramana gerek yok.",
   },
   { icon: Hand, title: "Tek tek geç", text: "Her siparişte önce \"Ben veriyorum\"a bas, adresi kopyala, siparişi ver; Amazon sipariş no ve ödeme toplamını yaz. İki sipariş karışmasın." },
 ];
@@ -59,9 +59,6 @@ export default function SiparislerPage() {
     return () => clearInterval(t);
   }, [load]);
 
-  const bot = status?.bot;
-  const lastSeen = bot?.lastSeenAt ? new Date(bot.lastSeenAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : null;
-
   return (
     <div className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -82,17 +79,23 @@ export default function SiparislerPage() {
         </p>
       )}
       {status && (
-        <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-          <div className={CARD + " !py-3"}>
-            <p className="text-xs text-slate-400 inline-flex items-center gap-1.5">
-              <Bot className="w-3.5 h-3.5" /> Sipariş botu
-            </p>
-            <p className={cn("text-lg font-bold mt-0.5 inline-flex items-center gap-2", bot?.online ? "text-emerald-300" : "text-rose-300")}>
-              <span className={cn("w-2 h-2 rounded-full", bot?.online ? "bg-emerald-400" : "bg-rose-400")} />
-              {bot?.online ? (bot.busy ? "Çalışıyor" : "Hazır") : "Kapalı"}
-            </p>
-            {lastSeen && <p className="text-[11px] text-slate-500">son sinyal {lastSeen}</p>}
-          </div>
+        <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
+          {(["US", "UK"] as const).map((market) => {
+            const bot = status.bots?.[market];
+            const lastSeen = bot?.lastSeenAt ? new Date(bot.lastSeenAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : null;
+            return (
+              <div key={market} className={CARD + " !py-3"}>
+                <p className="text-xs text-slate-400 inline-flex items-center gap-1.5">
+                  <Bot className="w-3.5 h-3.5" /> Sipariş botu {market}
+                </p>
+                <p className={cn("text-lg font-bold mt-0.5 inline-flex items-center gap-2", bot?.online ? "text-emerald-300" : "text-rose-300")}>
+                  <span className={cn("w-2 h-2 rounded-full", bot?.online ? "bg-emerald-400" : "bg-rose-400")} />
+                  {bot?.online ? (bot.busy ? "Çalışıyor" : "Hazır") : "Kapalı"}
+                </p>
+                {lastSeen && <p className="text-[11px] text-slate-500">son sinyal {lastSeen}</p>}
+              </div>
+            );
+          })}
           <Stat label="Elle bakılacak" value={String(status.counts.attention)} tone={status.counts.attention > 0 ? "bad" : "ok"} />
           <Stat label="Sırada" value={String(status.counts.queue)} />
           <Stat label="Son 24 saatte verilen" value={String(status.counts.placedToday)} tone="ok" />

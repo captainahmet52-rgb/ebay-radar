@@ -25,10 +25,13 @@ import { convertCurrency, MARKET_CURRENCY } from "@/lib/exchange-rate";
 import { decideCharge, limitForPrice, type LateChargePlan, ORDER_BOT_FEE_USD, planLateCharge, roundUsd, settle } from "@/lib/order-bot/pricing";
 import { chargeLate, type LateChargeOutcome } from "@/lib/order-bot/late-charge";
 import { getZipList } from "@/lib/ops/settings";
+import { getOrderForPurchase } from "@/lib/ebay/fulfillment";
+import { decideEbayOrder, mergeShipTo, type ShipToFields } from "@/lib/order-bot/ebay-check";
+import { BOT_MARKETS, type BotMarket } from "@/lib/order-bot/market";
 import { notifyOrderProblem, notifyOwner } from "@/lib/ops/notify";
 
-/** Botun sipariş verdiği Amazon siteleri; cüzdan USD (UK tutarı kurla çevrilir). */
-export const BOT_MARKETS = ["US", "UK"] as const;
+/** Botun sipariş verdiği Amazon siteleri; cüzdan USD (UK tutarı kurla çevrilir). Her bot TEK ülkeye bağlıdır. */
+export { BOT_MARKETS };
 export const BOT_DOMAINS: Record<string, string> = { US: "https://www.amazon.com", UK: "https://www.amazon.co.uk" };
 const CLAIM_SCAN_LIMIT = 20;
 
@@ -101,122 +104,247 @@ export async function parkStaleBotOrders(now = new Date()): Promise<number> {
   return res.count;
 }
 
-/**
- * Sıradaki siparişi kapar. PARA ÇEKİLMEZ — yalnız bakiyenin tahmini tutara yetip yetmediğine
- * bakılır (yetmiyorsa "no_balance", kullanıcı yükleyince tekrar denenir). Para, bot ödeme
- * sayfasında gerçek toplamı görünce chargeBotOrder'da çekilir.
- */
-export async function claimNextBotOrder(): Promise<BotTask | null> {
-  await parkStaleBotOrders();
+/** Elle verilecek siparişi bot kuyruğundan çıkarır (yalnız hâlâ kimsenin almadığı sipariş) + bir kez bildirir. */
+async function handToKaptan(o: { id: string; ebayOrderId: string | null }, reason: string): Promise<void> {
+  const r = await prisma.order.updateMany({
+    where: { id: o.id, managedStatus: "awaiting_admin", amazonOrderId: null, OR: [{ autoOrderStatus: null }, { autoOrderStatus: "no_balance" }] },
+    data: { autoOrderStatus: "failed", autoOrderError: `Bot: ${reason}`.slice(0, 300) },
+  });
+  if (r.count === 0) return;
+  const tag = `#${o.ebayOrderId ?? shortId(o.id)}`;
+  await notifyOrderProblem(`Sipariş ${tag}: ${reason} → Kaptan'a düştü`, `Yeni iş: ${tag} — ${reason}.`, { dedupeKey: `bothand.${o.id}` });
+}
 
-  const candidates = await prisma.order.findMany({
+/** Bot ülkesi dışındaki (ör. DE) bot siparişleri: kimse almaz, Kaptan'a elle düşer. Her claim'de küçük, sınırlı sorgu. */
+async function handUnsupportedMarketOrders(): Promise<void> {
+  const rows = await prisma.order.findMany({
     where: {
       managedStatus: "awaiting_admin",
-      fulfillmentStatus: { notIn: ["cancelled", "fulfilled"] },
+      fulfillmentStatus: "verified",
+      trackingNumber: null,
+      amazonOrderId: null,
+      autoOrderStatus: null,
+      user: { botAutoOrder: true },
+      listing: { product: { amazonMarket: { notIn: [...BOT_MARKETS] } } },
+    },
+    take: CLAIM_SCAN_LIMIT,
+    select: { id: true, ebayOrderId: true },
+  });
+  for (const o of rows) await handToKaptan(o, "Bot bu ülkenin Amazon'unda sipariş veremiyor — elle ver");
+}
+
+// "Ödeme bekliyor" / eBay hatası olan sipariş kısa süre atlanır (her turda eBay'e tekrar sorulmasın).
+const WAIT_SKIP_MS = 2 * 60_000;
+const ERROR_SKIP_MS = 60_000;
+const MAX_CLAIM_PAGES = 5;
+const skipUntil = new Map<string, number>();
+const skipOrder = (id: string, ms: number) => {
+  if (skipUntil.size > 2000) skipUntil.clear();
+  skipUntil.set(id, Date.now() + ms);
+};
+/** Yalnız test: atlama listesini sıfırlar. */
+export function resetClaimSkips(): void {
+  skipUntil.clear();
+}
+
+/**
+ * Sıradaki siparişi kapar — yalnız botun KENDİ ülkesinin (Product.amazonMarket) ve doğrulaması bitmiş
+ * (fulfillmentStatus "verified") siparişini. PARA ÇEKİLMEZ — yalnız bakiyenin tahmini tutara yetip yetmediğine
+ * bakılır (yetmiyorsa "no_balance", kullanıcı yükleyince tekrar denenir). Kapmadan hemen önce sipariş eBay'den
+ * canlı okunur (ödeme/iptal/adet/adres). Para, bot ödeme sayfasında gerçek toplamı görünce chargeBotOrder'da çekilir.
+ */
+export async function claimNextBotOrder(market: BotMarket): Promise<BotTask | null> {
+  if (!BOT_MARKETS.includes(market)) throw new Error("Geçersiz bot ülkesi");
+  await parkStaleBotOrders();
+  await handUnsupportedMarketOrders();
+
+  // Beklemede olanlar listeyi tıkamasın: görülenleri dışlayıp birkaç sayfa taranır
+  const seen: string[] = [];
+  for (let page = 0; page < MAX_CLAIM_PAGES; page++) {
+    const candidates = await prisma.order.findMany({
+      where: {
+        managedStatus: "awaiting_admin",
+        fulfillmentStatus: "verified",
+        trackingNumber: null,
+        amazonOrderId: null,
+        OR: [{ autoOrderStatus: null }, { autoOrderStatus: "no_balance" }],
+        user: { botAutoOrder: true },
+        shipToName: { not: null },
+        shipToLine1: { not: null },
+        shipToZip: { not: null },
+        listing: { product: { amazonMarket: market } },
+        ...(seen.length ? { id: { notIn: [...seen] } } : {}),
+      },
+      // Hiç denenmemişler önce: bakiyesi yetmeyen eski siparişler kuyruğu tıkamasın
+      orderBy: [{ autoOrderStatus: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
+      take: CLAIM_SCAN_LIMIT,
+      select: {
+        id: true,
+        userId: true,
+        ebayOrderId: true,
+        autoOrderStatus: true,
+        shipToName: true,
+        shipToLine1: true,
+        shipToLine2: true,
+        shipToCity: true,
+        shipToState: true,
+        shipToZip: true,
+        shipToCountry: true,
+        shipToPhone: true,
+        user: { select: { creditBalanceUsd: true } },
+        listing: { select: { ebayAccountId: true, ebayListingId: true, product: { select: { asin: true, title: true, amazonPrice: true, amazonMarket: true } } } },
+      },
+    });
+    for (const o of candidates) seen.push(o.id);
+    for (const o of candidates) {
+      const task = await tryClaim(o, market);
+      if (task) return task;
+    }
+    if (candidates.length < CLAIM_SCAN_LIMIT) break;
+  }
+  return null;
+}
+
+interface ClaimCandidate {
+  id: string;
+  userId: string;
+  ebayOrderId: string | null;
+  autoOrderStatus: string | null;
+  shipToName: string | null;
+  shipToLine1: string | null;
+  shipToLine2: string | null;
+  shipToCity: string | null;
+  shipToState: string | null;
+  shipToZip: string | null;
+  shipToCountry: string | null;
+  shipToPhone: string | null;
+  user: { creditBalanceUsd: number | null };
+  listing: {
+    ebayAccountId: string;
+    ebayListingId: string | null;
+    product: { asin: string | null; title: string | null; amazonPrice: number | null; amazonMarket: string | null } | null;
+  };
+}
+
+async function tryClaim(o: ClaimCandidate, market: BotMarket): Promise<BotTask | null> {
+  if ((skipUntil.get(o.id) ?? 0) > Date.now()) return null;
+  const product = o.listing.product;
+  if (!product?.asin || !product.amazonPrice || product.amazonPrice <= 0) {
+    // Fiyatı/ASIN'i bilinmeyen sipariş Kaptan'a kalır; bir daha aday olmasın diye işaretlenir
+    await prisma.order.updateMany({
+      where: { id: o.id, managedStatus: "awaiting_admin" },
+      data: { autoOrderStatus: "no_price", autoOrderError: "Bot: ürünün Amazon fiyatı bilinmiyor — elle verilecek" },
+    });
+    await notifyOrderProblem(
+      `Sipariş #${o.ebayOrderId ?? shortId(o.id)}: ürünün Amazon fiyatı bilinmiyor, bot veremedi → Kaptan'a düştü`,
+      `Yeni iş: #${o.ebayOrderId ?? shortId(o.id)} — ürünün fiyatı bilinmiyor, siparişi elle ver.`,
+      { dedupeKey: `noprice.${o.id}` }
+    );
+    return null;
+  }
+
+  // 1) Bakiye ön kontrolü (tahmini azami tutar + hizmet bedeli, USD)
+  const perUnit = await usdPerUnit(market);
+  const limitLocal = limitForPrice(product.amazonPrice);
+  const estimateUsd = roundUsd(limitLocal * perUnit + ORDER_BOT_FEE_USD);
+  if ((o.user.creditBalanceUsd ?? 0) < estimateUsd) {
+    await prisma.order.updateMany({
+      where: { id: o.id, managedStatus: "awaiting_admin" },
+      data: { autoOrderStatus: "no_balance", autoOrderError: `Bakiye yetersiz — sipariş için yaklaşık $${estimateUsd.toFixed(2)} gerekli` },
+    });
+    if (o.autoOrderStatus !== "no_balance") {
+      await notifyInsufficientBalance(o.userId, "sipariş botu").catch(() => {});
+      await notifyCustomerLowBalance(o.userId, "otomatik sipariş verme", estimateUsd).catch(() => {});
+      await notifyOwner("urgent", `Bakiye bitti: #${o.ebayOrderId ?? shortId(o.id)} siparişi bekliyor (gereken ~$${estimateUsd.toFixed(2)}).`, {
+        dedupeKey: `nobal.${o.userId}`,
+      });
+    }
+    return null;
+  }
+
+  // 2) eBay'den son bakış (ödeme / iptal / adet / adres)
+  if (!o.ebayOrderId) {
+    await handToKaptan(o, "eBay sipariş numarası yok, doğrulanamadı — elle ver");
+    return null;
+  }
+  let view;
+  try {
+    view = await getOrderForPurchase(o.listing.ebayAccountId, o.ebayOrderId);
+  } catch (err) {
+    // Ağ/eBay hatası: siparişe dokunma, bu tur atla (adres/PII loglanmaz)
+    console.warn(`[order-bot/claim] eBay sipariş okunamadı (${shortId(o.id)}):`, err instanceof Error ? err.message : "hata");
+    skipOrder(o.id, ERROR_SKIP_MS);
+    return null;
+  }
+  const verdict = decideEbayOrder(view, { listingId: o.listing.ebayListingId });
+  if (verdict.kind === "wait") {
+    skipOrder(o.id, WAIT_SKIP_MS);
+    return null;
+  }
+  if (verdict.kind === "hand") {
+    await handToKaptan(o, verdict.reason);
+    return null;
+  }
+  const dbShip: ShipToFields = {
+    name: o.shipToName ?? "",
+    line1: o.shipToLine1 ?? "",
+    line2: o.shipToLine2,
+    city: o.shipToCity,
+    state: o.shipToState,
+    zip: o.shipToZip ?? "",
+    country: o.shipToCountry,
+    phone: o.shipToPhone,
+  };
+  const merged = mergeShipTo(dbShip, view.shipTo ?? {});
+
+  // 3) Atomik kapı: ülke + doğrulanmış + hâlâ kimsede değil
+  const gate = await prisma.order.updateMany({
+    where: {
+      id: o.id,
+      managedStatus: "awaiting_admin",
+      fulfillmentStatus: "verified",
       trackingNumber: null,
       amazonOrderId: null,
       OR: [{ autoOrderStatus: null }, { autoOrderStatus: "no_balance" }],
-      user: { botAutoOrder: true },
-      shipToName: { not: null },
-      shipToLine1: { not: null },
-      shipToZip: { not: null },
-      listing: { product: { amazonMarket: { in: [...BOT_MARKETS] } } },
+      listing: { product: { amazonMarket: market } },
     },
-    // Hiç denenmemişler önce: bakiyesi yetmeyen eski siparişler kuyruğu tıkamasın
-    orderBy: [{ autoOrderStatus: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
-    take: CLAIM_SCAN_LIMIT,
-    select: {
-      id: true,
-      userId: true,
-      ebayOrderId: true,
-      autoOrderStatus: true,
-      shipToName: true,
-      shipToLine1: true,
-      shipToLine2: true,
-      shipToCity: true,
-      shipToState: true,
-      shipToZip: true,
-      shipToCountry: true,
-      shipToPhone: true,
-      user: { select: { creditBalanceUsd: true } },
-      listing: { select: { product: { select: { asin: true, title: true, amazonPrice: true, amazonMarket: true } } } },
+    data: {
+      managedStatus: "bot_placing",
+      autoOrderStatus: "placing",
+      autoOrderError: null,
+      botReservedUsd: null,
+      botAbsorbedUsd: null,
+      botTotalLocal: null,
+      botMarket: market,
+      botCurrency: MARKET_CURRENCY[market] ?? "USD",
+      botClaimedAt: new Date(),
+      ...(merged.changed
+        ? {
+            shipToName: merged.shipTo.name,
+            shipToLine1: merged.shipTo.line1,
+            shipToLine2: merged.shipTo.line2,
+            shipToCity: merged.shipTo.city,
+            shipToState: merged.shipTo.state,
+            shipToZip: merged.shipTo.zip,
+            shipToCountry: merged.shipTo.country,
+            shipToPhone: merged.shipTo.phone,
+          }
+        : {}),
     },
   });
+  if (gate.count === 0) return null; // başka tur kaptı
 
-  for (const o of candidates) {
-    const product = o.listing.product;
-    const market = product?.amazonMarket ?? "US";
-    if (!product?.asin || !product.amazonPrice || product.amazonPrice <= 0) {
-      // Fiyatı/ASIN'i bilinmeyen sipariş Kaptan'a kalır; bir daha aday olmasın diye işaretlenir
-      await prisma.order.updateMany({
-        where: { id: o.id, managedStatus: "awaiting_admin" },
-        data: { autoOrderStatus: "no_price", autoOrderError: "Bot: ürünün Amazon fiyatı bilinmiyor — elle verilecek" },
-      });
-      await notifyOrderProblem(
-        `Sipariş #${o.ebayOrderId ?? shortId(o.id)}: ürünün Amazon fiyatı bilinmiyor, bot veremedi → Kaptan'a düştü`,
-        `Yeni iş: #${o.ebayOrderId ?? shortId(o.id)} — ürünün fiyatı bilinmiyor, siparişi elle ver.`,
-        { dedupeKey: `noprice.${o.id}` }
-      );
-      continue;
-    }
-
-    // Bakiye ön kontrolü (tahmini azami tutar + hizmet bedeli, USD)
-    const perUnit = await usdPerUnit(market);
-    const limitLocal = limitForPrice(product.amazonPrice);
-    const estimateUsd = roundUsd(limitLocal * perUnit + ORDER_BOT_FEE_USD);
-    if ((o.user.creditBalanceUsd ?? 0) < estimateUsd) {
-      await prisma.order.updateMany({
-        where: { id: o.id, managedStatus: "awaiting_admin" },
-        data: { autoOrderStatus: "no_balance", autoOrderError: `Bakiye yetersiz — sipariş için yaklaşık $${estimateUsd.toFixed(2)} gerekli` },
-      });
-      if (o.autoOrderStatus !== "no_balance") {
-        await notifyInsufficientBalance(o.userId, "sipariş botu").catch(() => {});
-        await notifyCustomerLowBalance(o.userId, "otomatik sipariş verme", estimateUsd).catch(() => {});
-        await notifyOwner("urgent", `Bakiye bitti: #${o.ebayOrderId ?? shortId(o.id)} siparişi bekliyor (gereken ~$${estimateUsd.toFixed(2)}).`, {
-          dedupeKey: `nobal.${o.userId}`,
-        });
-      }
-      continue;
-    }
-
-    const gate = await prisma.order.updateMany({
-      where: { id: o.id, managedStatus: "awaiting_admin", amazonOrderId: null },
-      data: {
-        managedStatus: "bot_placing",
-        autoOrderStatus: "placing",
-        autoOrderError: null,
-        botReservedUsd: null,
-        botAbsorbedUsd: null,
-        botTotalLocal: null,
-        botMarket: market,
-        botCurrency: MARKET_CURRENCY[market] ?? "USD",
-        botClaimedAt: new Date(),
-      },
-    });
-    if (gate.count === 0) continue; // başka tur kaptı
-
-    return {
-      orderId: o.id,
-      asin: product.asin,
-      title: product.title,
-      market,
-      domain: BOT_DOMAINS[market] ?? BOT_DOMAINS.US,
-      currency: MARKET_CURRENCY[market] ?? "USD",
-      limitLocal,
-      zips: await getZipList(market),
-      shipTo: {
-        name: o.shipToName ?? "",
-        line1: o.shipToLine1 ?? "",
-        line2: o.shipToLine2,
-        city: o.shipToCity,
-        state: o.shipToState,
-        zip: o.shipToZip ?? "",
-        country: o.shipToCountry,
-        phone: o.shipToPhone,
-      },
-    };
-  }
-  return null;
+  return {
+    orderId: o.id,
+    asin: product.asin,
+    title: product.title,
+    market,
+    domain: BOT_DOMAINS[market],
+    currency: MARKET_CURRENCY[market] ?? "USD",
+    limitLocal,
+    zips: await getZipList(market),
+    shipTo: merged.shipTo,
+  };
 }
 
 export type ChargeResult =
@@ -251,7 +379,7 @@ async function debitForBot(
     });
     if (debit.count === 0) return false;
     const gate = await tx.order.updateMany({
-      where: { id: orderId, managedStatus: "bot_placing", botReservedUsd: null, ...LIVE_ORDER },
+      where: { id: orderId, managedStatus: "bot_placing", botReservedUsd: null, ...LIVE_ORDER, fulfillmentStatus: "verified" },
       data: {
         botReservedUsd: decision.chargeUsd,
         botAbsorbedUsd: decision.absorbedUsd || null,
@@ -284,7 +412,8 @@ async function debitForBot(
  */
 export async function chargeBotOrder(orderId: string, totalLocal: number, zipUsed: string | null): Promise<ChargeResult> {
   const order = await prisma.order.findFirst({
-    where: { id: orderId, managedStatus: "bot_placing", botReservedUsd: null, ...LIVE_ORDER },
+    // "verified": eBay/Amazon kontrolü bitmemiş sipariş için para çekilmez (LIVE_ORDER'ın üstüne)
+    where: { id: orderId, managedStatus: "bot_placing", botReservedUsd: null, ...LIVE_ORDER, fulfillmentStatus: "verified" },
     select: {
       id: true,
       userId: true,

@@ -1,4 +1,5 @@
 // POST /api/order-bot/orders/[id] — botun sipariş sonucu bildirimi.
+// Her istekte bot ülkesi (market) zorunlu; siparişin botMarket'ı farklıysa 409 (yazma yok).
 //   charge   → ödeme sayfasındaki GERÇEK toplam → kural → para cüzdandan çekilir → {allow}
 //              allow=false ise sipariş Kaptan'a döndü; bot "Siparişi ver"e BASMAZ
 //   placed   → Amazon siparişi verildi (no) → durum ilerler
@@ -12,6 +13,7 @@ import { authenticateOrderBot } from "@/lib/extension-auth";
 import { prisma } from "@/lib/prisma";
 import { chargeBotOrder, markBotOrderFailed, markBotOrderPlaced, recordBotTracking } from "@/lib/order-bot/service";
 import { recordHuntResult } from "@/lib/order-bot/lost-hunt";
+import { MARKET_REQUIRED_MESSAGE, parseBotMarket } from "@/lib/order-bot/market";
 import { recordPhotoMiss, saveDeliveryPhoto } from "@/lib/delivery-photo/service";
 
 const Body = z.discriminatedUnion("action", [
@@ -45,9 +47,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Recor
   const botUserId = await authenticateOrderBot(req);
   if (!botUserId) return NextResponse.json({ error: "Bot anahtarı geçersiz" }, { status: 401 });
   const { id } = await params;
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const raw = (await req.json().catch(() => null)) as { market?: unknown } | null;
+  const market = parseBotMarket(raw?.market);
+  if (!market) return NextResponse.json({ error: MARKET_REQUIRED_MESSAGE }, { status: 400 });
+  const parsed = Body.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 });
   const body = parsed.data;
+
+  // Ülke kilidi: sipariş başka ülkenin botuna aitse HİÇBİR işlem yapılmaz (para dahil). Eski kayıt (null) = US.
+  const order = await prisma.order.findUnique({ where: { id }, select: { botMarket: true } });
+  if (!order) return NextResponse.json({ error: "Sipariş bulunamadı" }, { status: 404 });
+  if ((order.botMarket ?? "US") !== market) {
+    return NextResponse.json({ error: "Bu sipariş başka ülkenin botuna ait" }, { status: 409 });
+  }
 
   try {
     switch (body.action) {

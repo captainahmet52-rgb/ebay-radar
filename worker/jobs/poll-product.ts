@@ -1,14 +1,12 @@
-// poll-product worker — Amazon'dan fiyat + stok çek, eBay fiyat/stok güncelle.
+// poll-product worker — eklentinin okuduğu Amazon fiyat + stok verisiyle eBay fiyat/stok güncelle.
 // Hem normal tarama hem AUTO-RECOVERY (duraklatılmış ürünü tekrar açma) bu worker'da.
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { prisma } from "@/lib/prisma";
-import { fetchAmazonProduct, ScraperOutOfCreditsError } from "@/lib/scraper";
 import { calculateEbayPriceForMarket, isPriceSpike, determineQty, isSignificantChange } from "@/lib/repricer";
 import { revalidateListingTitle } from "@/lib/ebay/revalidate";
 import { isListingEligibleForPoll, isStoreOperational, OPERATIONAL_STORE_WHERE } from "@/lib/ebay/listing-eligibility";
 import { resolveExtraCosts } from "@/lib/cross-market";
-import { notifyScraperOutOfCredits } from "@/lib/admin-notify";
 import { updateListingQueue, publishListingQueue, type PollProductJobData } from "@/lib/queues";
 import { recordListingEventsSafe } from "@/lib/listing-events";
 import { eventsForPause, eventsForActive, type ActiveListingUpdate, type PollListing } from "@/lib/listing-events-core";
@@ -100,40 +98,12 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
 
   const now = new Date();
 
-  // 2. Amazon verisini çek — hata yönetimi (kota → admin bildirimi, sayaç artır, retry)
-  // Tarama eklentisi veriyi hazır getirdiyse ScrapingBee çağrılmaz
-  const fromExtension = Boolean(job.data.prefetched);
-  let scraped;
-  try {
-    scraped = job.data.prefetched ?? (await fetchAmazonProduct(product.asin, product.amazonMarket ?? "US"));
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    await prisma.product.update({
-      where: { id: productId },
-      data: { scrapeFailCount: { increment: 1 }, lastScrapeError: msg.slice(0, 300) },
-    });
-    if (err instanceof ScraperOutOfCreditsError) {
-      await notifyScraperOutOfCredits(msg.slice(0, 120)).catch(() => {});
-    }
-    throw err; // BullMQ retry etsin; sürekli fail → watchdog duraklatır
-  }
-
-  // 2b. Spike DOĞRULAMA — tek bozuk taramadan boş yere duraklatma. Fiyat zıpladıysa
-  //     bir kez daha çek; ikinci tarama gerçek veridir. (Tükendi'de doğrulama yok, hız önemli.)
-  //     (Eklenti verisinde ikinci tarama yapılmaz: spike → güvenli taraf duraklatır, sonraki
-  //     eklenti turu/recovery gerçek fiyatla yeniden açar.)
-  if (
-    !fromExtension &&
-    scraped.price !== null &&
-    product.amazonPrice &&
-    isPriceSpike(product.amazonPrice, scraped.price)
-  ) {
-    job.log(`Fiyat zıpladı ($${product.amazonPrice}→$${scraped.price}), doğrulanıyor: ${product.asin}`);
-    try {
-      scraped = await fetchAmazonProduct(product.asin, product.amazonMarket ?? "US");
-    } catch {
-      // Doğrulama çekilemezse ilk veriyle devam (güvenli taraf: spike → duraklat)
-    }
+  // 2. Amazon verisi: yalnız VDS stok eklentisinden gelir (scanner/stock.ts → prefetched).
+  //    Veri yoksa bekle: sayaçlara / lastScrapedAt'a DOKUNMA (bayat-veri koruması gerçek süreyi görsün).
+  const scraped = job.data.prefetched;
+  if (!scraped) {
+    job.log(`eklenti bekleniyor — hazır veri yok: ${product.asin}`);
+    return;
   }
 
   const newAmazonPrice = scraped.price; // null olabilir (out/unknown)
@@ -215,7 +185,7 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
       calculatedEbayPrice: newEbayPrice,
       pollTier: newPollTier,
       lastScrapedAt: now,
-      lastScrapeSource: fromExtension ? "extension" : "scrapingbee",
+      lastScrapeSource: "extension",
       scrapeFailCount: 0,
       lastScrapeError: null,
       status: shouldPause ? "paused" : "active",

@@ -189,7 +189,8 @@ async function applySeoTitle(account: DoctorAccount, row: ScanRow, now: Date): P
   if (!isEbayCopyConfigured()) return "skipped";
 
   try {
-    const details = await ensureAmazonDetails(l.productId);
+    const found = await ensureAmazonDetails(l.productId);
+    const details = found === "pending" ? null : found; // eklenti henüz bakmadı → zayıf içerikle devam
     const brand = details?.brand ?? null;
     const sourceTitle = l.product.title ?? `Item ${l.product.asin}`;
     const veroIn = await checkVero({ brand, title: sourceTitle });

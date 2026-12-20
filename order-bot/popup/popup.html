@@ -19,9 +19,18 @@
 
   <main class="body">
     <p class="info">
-      Bu Chrome'da <b>şirketin Amazon hesabı</b> açık kalmalı. Bot dakikada bir panelden sıradaki
-      siparişi alır, Amazon'da verir; 2 saatte bir takipleri okuyup eBay'e yükletir.
+      Bu Chrome'da <b>seçtiğin ülkenin şirket Amazon hesabı</b> açık kalmalı. Bot dakikada bir panelden
+      o ülkenin sıradaki siparişini alır, Amazon'da verir; 2 saatte bir takipleri okuyup eBay'e yükletir.
     </p>
+    <label class="field">
+      <span>Bu Chrome hangi Amazon hesabı?</span>
+      <select id="market">
+        <option value="">— seçilmedi —</option>
+        <option value="US">amazon.com (US)</option>
+        <option value="UK">amazon.co.uk (UK)</option>
+      </select>
+      <small>Her bot tek ülkeye bakar. Seçmeden bot çalışmaz; sipariş sürerken değiştirilemez.</small>
+    </label>
     <label class="field">
       <span>Bot anahtarı (admin hesabının eklenti anahtarı)</span>
       <input id="token" type="password" placeholder="lean_ext_…" autocomplete="off" />

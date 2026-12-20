@@ -40,8 +40,17 @@ export function cleanValue(kind: RequestKind, v: string): string | null {
   return k.length >= 2 && k.length <= 80 ? k : null;
 }
 
-export async function enqueueRequests(kind: RequestKind, market: string, values: string[], source = "radar") {
+export interface EnqueueOptions {
+  /** Bu tarihten ESKİ "done" satır yeniden sıraya alınır (varsayılan: 24 saat kuralı). */
+  freshAfter?: Date;
+}
+
+/** Sipariş > ilan > diğerleri: bekleyen satırın kaynağı yalnız yukarı çıkar, order asla listing'e inmez. */
+const URGENT_SOURCES = ["order", "listing"];
+
+export async function enqueueRequests(kind: RequestKind, market: string, values: string[], source = "radar", opts: EnqueueOptions = {}) {
   const clean = [...new Set(values.map((v) => cleanValue(kind, v)).filter((v): v is string => Boolean(v)))];
+  const staleBefore = opts.freshAfter ?? new Date(Date.now() - FRESH_MS);
   let queued = 0;
   for (const part of chunk(clean, 200)) {
     const created = await prisma.scanRequest.createMany({
@@ -49,17 +58,29 @@ export async function enqueueRequests(kind: RequestKind, market: string, values:
       skipDuplicates: true,
     });
     queued += created.count;
-    // Eski / başarısız olanları tekrar sıraya al
+    // Eski / başarısız olanları tekrar sıraya al (createdAt yenilenir: bekleme süresi baştan sayılır)
     const reset = await prisma.scanRequest.updateMany({
       where: {
         kind,
         market,
         value: { in: part },
-        OR: [{ status: "failed" }, { status: "done", doneAt: { lt: new Date(Date.now() - FRESH_MS) } }],
+        OR: [{ status: "failed" }, { status: "done", doneAt: { lt: staleBefore } }],
       },
-      data: { status: "pending", attempts: 0, error: null, leasedBy: null, leasedUntil: null },
+      data: { status: "pending", attempts: 0, error: null, leasedBy: null, leasedUntil: null, createdAt: new Date() },
     });
     queued += reset.count;
+    if (URGENT_SOURCES.includes(source)) {
+      await prisma.scanRequest.updateMany({
+        where: {
+          kind,
+          market,
+          value: { in: part },
+          status: "pending",
+          source: source === "order" ? { not: "order" } : { notIn: URGENT_SOURCES },
+        },
+        data: { source },
+      });
+    }
   }
   return { queued, total: clean.length };
 }
@@ -73,14 +94,28 @@ export async function leaseRequests(agent: ScannerAgentRow, limit: number) {
     market: agent.market,
     OR: [{ status: "pending" }, { status: "leased", leasedUntil: { lt: now } }],
   };
-  const candidates = await prisma.scanRequest.findMany({ where, orderBy: { createdAt: "asc" }, take: Math.min(Math.max(limit, 1), 20), select: { id: true } });
-  if (!candidates.length) return [];
+  const take = Math.min(Math.max(limit, 1), 20);
+  // Ürün sayfası istekleri: önce sipariş doğrulaması, sonra ilan hazırlığı, sonra gerisi (her katta en eski önce)
+  const tiers: Prisma.ScanRequestWhereInput[] =
+    kind === "product" ? [{ source: "order" }, { source: "listing" }, { source: { notIn: URGENT_SOURCES } }] : [{}];
+  const ids: string[] = [];
+  for (const tier of tiers) {
+    if (ids.length >= take) break;
+    const rows = await prisma.scanRequest.findMany({
+      where: { ...where, ...tier },
+      orderBy: { createdAt: "asc" },
+      take: take - ids.length,
+      select: { id: true },
+    });
+    ids.push(...rows.map((r) => r.id));
+  }
+  if (!ids.length) return [];
   await prisma.scanRequest.updateMany({
-    where: { id: { in: candidates.map((c) => c.id) }, OR: where.OR },
+    where: { id: { in: ids }, OR: where.OR },
     data: { status: "leased", leasedBy: agent.id, leasedUntil: new Date(now.getTime() + LEASE_MS), attempts: { increment: 1 } },
   });
   const mine = await prisma.scanRequest.findMany({
-    where: { id: { in: candidates.map((c) => c.id) }, leasedBy: agent.id, status: "leased" },
+    where: { id: { in: ids }, leasedBy: agent.id, status: "leased" },
     select: { id: true, kind: true, market: true, value: true },
   });
   return mine;

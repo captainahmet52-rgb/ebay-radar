@@ -8,6 +8,7 @@ import { z } from "zod";
 import { authenticateOrderBot } from "@/lib/extension-auth";
 import { matchScan } from "@/lib/extension/scan-match";
 import { botScanCandidates, markBotOrderPlaced } from "@/lib/order-bot/service";
+import { MARKET_REQUIRED_MESSAGE, parseBotMarket } from "@/lib/order-bot/market";
 import { photoTasksForBot } from "@/lib/delivery-photo/service";
 
 const Scanned = z.object({
@@ -20,16 +21,18 @@ const Scanned = z.object({
   cancelled: z.boolean().optional(),
   asins: z.array(z.string().regex(/^[A-Z0-9]{10}$/)).max(30).optional(),
 });
-const Body = z.object({ orders: z.array(Scanned).max(80), market: z.enum(["US", "UK"]).default("US") });
+const Body = z.object({ orders: z.array(Scanned).max(80), market: z.unknown() });
 
 export async function POST(req: NextRequest) {
   const botUserId = await authenticateOrderBot(req);
   if (!botUserId) return NextResponse.json({ error: "Bot anahtarı geçersiz" }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Geçersiz tarama verisi" }, { status: 400 });
+  const market = parseBotMarket(parsed.data.market);
+  if (!market) return NextResponse.json({ error: MARKET_REQUIRED_MESSAGE }, { status: 400 });
 
   try {
-    const candidates = await botScanCandidates(parsed.data.market);
+    const candidates = await botScanCandidates(market);
     const result = matchScan(parsed.data.orders, candidates);
     const checkIds = new Set(candidates.filter((c) => c.managedStatus === "bot_check").map((c) => c.id));
 

@@ -106,7 +106,7 @@ export const MIN_SHARED_TOKENS = 2;
 
 /**
  * Bir eBay ilanı için karar verir. `amazon`, SKU'dan çıkan ASIN ile
- * fetchAmazonProduct'tan gelen üründür (yoksa null).
+ * canlı Amazon okumasından (readLiveAmazonProduct) gelen üründür (yoksa null).
  * SADECE "confirmed" sonuçlar otomatik takibe alınmalı; "review"/"unmatched"
  * fiyat/stoğa ASLA dokunmaz.
  */

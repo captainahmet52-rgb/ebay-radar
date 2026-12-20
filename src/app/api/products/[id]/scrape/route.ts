@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { fetchAmazonProduct } from "@/lib/scraper";
+import { AMAZON_PENDING_MESSAGE, AmazonDataPendingError, readLiveAmazonProduct } from "@/lib/scanner/live-product";
 import { calculateEbayPriceForMarket, isPriceSpike, determineQty } from "@/lib/repricer";
 import { resolveExtraCosts } from "@/lib/cross-market";
+
+/** Elle yenileme: eklentinin son 30 dakikadaki okuması yeterli. */
+const REFRESH_FRESH_MS = 30 * 60_000;
 
 export const POST = requireAuth(async (req, { userId, params }) => {
   try {
@@ -38,8 +41,14 @@ export const POST = requireAuth(async (req, { userId, params }) => {
 
     let scraperResult;
     try {
-      scraperResult = await fetchAmazonProduct(product.asin, product.amazonMarket ?? "US");
+      scraperResult = await readLiveAmazonProduct(product.asin, product.amazonMarket ?? "US", {
+        since: new Date(Date.now() - REFRESH_FRESH_MS),
+        source: "listing",
+      });
     } catch (err) {
+      if (err instanceof AmazonDataPendingError) {
+        return NextResponse.json({ error: AMAZON_PENDING_MESSAGE }, { status: 409 });
+      }
       console.error("[scrape]", err);
       return NextResponse.json(
         { error: "Amazon verisi çekilemedi" },

@@ -1,5 +1,5 @@
-// Eklentinin Amazon ürün sayfasından okuduğu HAM metinleri, ScrapingBee yolunun ürettiği
-// ScraperResult'a çevirir — stok/fiyat yorumu TEK yerde (scraper.ts) kalsın diye.
+// Eklentinin Amazon ürün sayfasından okuduğu HAM metinleri ScraperResult'a çevirir —
+// stok/fiyat yorumu TEK yerde (burada + scraper.ts ayrıştırıcıları) kalsın diye.
 
 import { parseLocaleNumber, parseStock } from "@/lib/scraper";
 import type { ScraperResult } from "@/types";

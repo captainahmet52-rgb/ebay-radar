@@ -7,14 +7,10 @@ import { prisma } from "@/lib/prisma";
 import { pollProductQueue } from "@/lib/queues";
 import { normalizeExtensionStock, type ExtensionStockRaw } from "@/lib/scanner/normalize";
 import { recordWork, type ScannerAgentRow } from "@/lib/scanner/agents";
+import { STOCK_TRACKABLE } from "@/lib/scanner/trackable";
 
 const LEASE_MS = 20 * 60_000;
 export const MAX_LEASE = 25;
-
-const TRACKABLE: Prisma.ProductWhereInput = {
-  listings: { some: { OR: [{ ebayListingId: { not: null }, status: { not: "ended" } }, { status: "active" }, { status: "paused", lastEbayError: null }] } },
-  NOT: { status: "paused", pauseReason: "manual" },
-};
 
 /** Sıcak (hot) ürün bu süreden uzun süredir taranmadıysa kiralamada öne alınır. */
 const HOT_RESCAN_MS = 15 * 60_000;
@@ -23,7 +19,7 @@ export async function leaseStockBatch(agent: ScannerAgentRow, limit: number) {
   const now = new Date();
   const take = Math.min(Math.max(limit, 1), MAX_LEASE);
   const free: Prisma.ProductWhereInput = { OR: [{ scanLeaseUntil: null }, { scanLeaseUntil: { lt: now } }] };
-  const base: Prisma.ProductWhereInput[] = [TRACKABLE, { amazonMarket: agent.market }, free];
+  const base: Prisma.ProductWhereInput[] = [STOCK_TRACKABLE, { amazonMarket: agent.market }, free];
   const byAge = [{ lastScrapedAt: { sort: "asc", nulls: "first" } }] as const;
 
   // Önce vakti gelmiş sıcak ürünler, kalan yer en uzun süredir bakılmayanlarla dolar

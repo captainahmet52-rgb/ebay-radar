@@ -2,7 +2,7 @@
 // Worker başlayınca setupScheduler() bir kez çağrılır.
 //
 // Kurulan repeatable job'lar:
-//   dispatch-polls        → her 5 dakikada bir
+//   dispatch-polls        → her 5 dakikada bir (bayat-veri koruması)
 //   dispatch-amazon-polls → her 5 dakikada bir (Amazon karşılığı)
 //   dispatch-poll-orders  → her 30 dakikada bir
 //   refresh-tokens        → her 30 dakikada bir (tüm hesaplar)
@@ -12,6 +12,7 @@
 // sonra yeniden eklenir. Bu sayede deployment'ta ayarlar güncellenir.
 
 import {
+  connection,
   dispatchPollsQueue,
   dispatchPollOrdersQueue,
   refreshTokensQueue,
@@ -24,7 +25,6 @@ import {
   freezeAmazonAccountsQueue,
   ebayAutoUploadQueue,
   retierProductsQueue,
-  scraperUsageCheckQueue,
   shopifyPollOrdersQueue,
   shopifyStockIssuesQueue,
   shopifyAutoFulfillQueue,
@@ -41,6 +41,7 @@ import {
   importAsinSearchQueue,
   etsyProductionQueue,
 } from "@/lib/queues";
+import { Queue } from "bullmq";
 
 export async function setupScheduler(): Promise<void> {
   await clearRepeatableJobs(etsyProductionQueue, "etsy-production");
@@ -255,14 +256,8 @@ export async function setupScheduler(): Promise<void> {
   );
   console.log("[scheduler] retier-products kuruldu: her gün 01:30 UTC");
 
-  // ── scraper-usage-check: her 3 saatte bir (kota %80 ön-uyarı) ───────────────
-  await clearRepeatableJobs(scraperUsageCheckQueue, "scraper-usage-check");
-  await scraperUsageCheckQueue.add(
-    "scraper-usage-check",
-    {},
-    { repeat: { every: 3 * 60 * 60 * 1000 } }
-  );
-  console.log("[scheduler] scraper-usage-check kuruldu: her 3 saat");
+  // Kaldırılan scraper kota işi: Redis'te kalan tekrarlı kayıt + bekleyen işler tamamen silinir
+  await dropObsoleteQueue("scraper-usage-check");
 
   // ── ebay-auto-upload: SAATTE BİR tetiklenir (oto-yükleme açık tüm kullanıcılar) ──
   // Worker her tetiklenmede kullanıcının KENDİ uploadSchedule/uploadScheduleHour
@@ -282,6 +277,19 @@ export async function setupScheduler(): Promise<void> {
  * Belirtilen queue'daki tüm repeatable job'ları temizler.
  * Deployment'ta ayar güncellemelerinin geçerli olması için gerekli.
  */
+/** Artık kodu olmayan eski kuyruğu Redis'ten siler (tekrarlı iş kaydı ve bekleyenler dahil). */
+async function dropObsoleteQueue(name: string): Promise<void> {
+  const queue = new Queue(name, { connection });
+  try {
+    await queue.obliterate({ force: true });
+    console.log(`[scheduler] ${name}: kaldırılan kuyruk Redis'ten temizlendi`);
+  } catch (err) {
+    console.error(`[scheduler] ${name} kuyruk temizleme hatası:`, err instanceof Error ? err.message : String(err));
+  } finally {
+    await queue.close().catch(() => undefined);
+  }
+}
+
 async function clearRepeatableJobs(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   queue: { getRepeatableJobs: () => Promise<Array<{ key: string; name: string }>>; removeRepeatableByKey: (key: string) => Promise<boolean> },

@@ -238,11 +238,17 @@ export async function releaseOperatorClaim(orderId: string, userId: string, isAd
  * aşımı yok; kilit "Vazgeç" ile (ya da admin) açılır.
  */
 export async function retryWithBot(orderId: string): Promise<void> {
+  // Bot yalnız kontrolü bitmiş ("verified") siparişi alır; kontrolü bitmemişi kuyruğa koymak işe yaramaz
   const r = await prisma.order.updateMany({
-    where: { id: orderId, managedStatus: "awaiting_admin", amazonOrderId: null, autoOrderStatus: { in: HAND_STATUSES }, ...LIVE_ORDER },
+    where: { id: orderId, managedStatus: "awaiting_admin", amazonOrderId: null, autoOrderStatus: { in: HAND_STATUSES }, ...LIVE_ORDER, fulfillmentStatus: "verified" },
     data: { autoOrderStatus: null, autoOrderError: null },
   });
-  if (r.count === 0) throw new KaptanError("Sipariş tekrar denenebilir durumda değil", 409);
+  if (r.count > 0) return;
+  const o = await prisma.order.findFirst({ where: { id: orderId }, select: { fulfillmentStatus: true } });
+  if (o?.fulfillmentStatus === "pending") {
+    throw new KaptanError("Sipariş henüz kontrol edilmedi (Amazon sayfası okunamadı) — bot alamaz. Amazon'da kontrol edip elle ver", 409);
+  }
+  throw new KaptanError("Sipariş tekrar denenebilir durumda değil", 409);
 }
 
 export const HIGH_TOTAL_MESSAGE = "Toplam beklenenin 2 katından fazla — doğru mu? Para birimini kontrol et.";

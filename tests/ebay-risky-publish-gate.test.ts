@@ -20,7 +20,7 @@ vi.mock("@/lib/ebay/listing-copy", () => ({
   languageFor: () => "en",
 }));
 
-import { MediaPendingError, VeroBlockedError, prepareListingContent } from "@/lib/ebay/listing-content";
+import { ContentHoldError, MediaPendingError, VeroBlockedError, prepareListingContent } from "@/lib/ebay/listing-content";
 
 const opts = (title: string, categoryPath: string | null) => {
   mocks.productFind.mockResolvedValue({ title, asin: "B0TEST0001" });
@@ -61,5 +61,14 @@ describe("prepareListingContent: riskli ürün kapısı", () => {
       MediaPendingError
     );
     expect(mocks.images).toHaveBeenCalledTimes(1);
+  });
+
+  it("Amazon ayrıntıları eklentiden bekleniyorsa details_pending ile bekler; ücretli görsel üretimi başlamaz", async () => {
+    mocks.details.mockResolvedValue("pending");
+    const p = prepareListingContent(opts("Desk Fan", null));
+    await expect(p).rejects.toBeInstanceOf(ContentHoldError);
+    await expect(p).rejects.toMatchObject({ kind: "details_pending" });
+    expect(mocks.images).not.toHaveBeenCalled();
+    expect(mocks.vero).not.toHaveBeenCalled();
   });
 });

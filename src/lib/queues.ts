@@ -55,13 +55,17 @@ export interface PollProductJobData {
   productId: string;
   // true → duraklatılmış ürünü yeniden değerlendir (auto-recovery)
   recovery?: boolean;
-  // Tarama eklentisinin okuduğu hazır veri (varsa ScrapingBee çağrılmaz)
+  // Stok eklentisinin okuduğu hazır veri (yoksa iş eklentiyi bekler, hiçbir şey yazmaz)
   prefetched?: import("@/types").ScraperResult;
-  source?: "extension" | "scrapingbee";
+  source?: "extension";
 }
 
 export interface VerifyOrderJobData {
   orderId: string;
+  /** Eklenti verisi beklenirken yeniden eklenen işin bekleme sayacı (bkz. verify-order.ts) */
+  waits?: number;
+  /** Okunamayan sayfa için istenen yeni okuma sayısı */
+  refreshes?: number;
 }
 
 export interface UpdateListingJobData {
@@ -509,7 +513,7 @@ export interface PublishListingJobData {
   listingId: string;
   ebayAccountId: string;
   /** AI içerik beklemeleri (tür → kaç kez beklendi); bkz. listing-content planHold */
-  holds?: Partial<Record<"missing_keys" | "images_failed" | "copy_failed", number>>;
+  holds?: Partial<Record<"missing_keys" | "images_failed" | "copy_failed" | "details_pending", number>>;
 }
 
 export const publishListingQueue = createQueue<PublishListingJobData, void, string>(
@@ -532,23 +536,6 @@ export interface RetierProductsJobData {
 
 export const retierProductsQueue = createQueue<RetierProductsJobData, void, string>(
   "retier-products",
-  {
-    connection,
-    defaultJobOptions: {
-      attempts: 1,
-      removeOnComplete: { count: 10 },
-      removeOnFail: { count: 20 },
-    },
-  }
-);
-
-// ── scraper-usage-check: ScrapingBee kotası %80'i geçince admin'i UYARIR ──
-export interface ScraperUsageCheckJobData {
-  _trigger?: string;
-}
-
-export const scraperUsageCheckQueue = createQueue<ScraperUsageCheckJobData, void, string>(
-  "scraper-usage-check",
   {
     connection,
     defaultJobOptions: {
@@ -616,6 +603,8 @@ export const listingImportQueue = createQueue<ListingImportJobData, void, string
 // ── verify-import-match: tek ImportedListing'i Amazon'dan doğrula (SIFIR HATA) ──
 export interface VerifyImportMatchJobData {
   importedListingId: string;
+  /** Eklenti verisi beklenirken yeniden eklenen işin bekleme sayacı */
+  waits?: number;
 }
 
 export const verifyImportMatchQueue = createQueue<VerifyImportMatchJobData, void, string>(

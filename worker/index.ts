@@ -34,7 +34,6 @@ import { createFreezeAmazonAccountsWorker } from "./jobs/freeze-amazon-accounts"
 import { createPublishListingWorker } from "./jobs/publish-listing";
 import { createEbayAutoUploadWorker } from "./jobs/ebay-auto-upload";
 import { createRetierProductsWorker } from "./jobs/retier-products";
-import { createScraperUsageCheckWorker } from "./jobs/scraper-usage-check";
 import { createListingImportWorker } from "./jobs/listing-import";
 import { createVerifyImportMatchWorker } from "./jobs/verify-import-match";
 import { createEbayMessagesWorker } from "./jobs/ebay-messages";
@@ -82,7 +81,6 @@ const workers: Worker[] = [
   createPublishListingWorker(connection),
   createEbayAutoUploadWorker(connection),
   createRetierProductsWorker(connection),
-  createScraperUsageCheckWorker(connection),
   createListingImportWorker(connection),
   createVerifyImportMatchWorker(connection),
   createEbayMessagesWorker(connection),

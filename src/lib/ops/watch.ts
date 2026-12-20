@@ -5,27 +5,73 @@
 //   KAPTAN bot durdu · eklenti düştü · bekleyen iş hatırlatması (para/kişi bilgisi yok)
 
 import { prisma } from "@/lib/prisma";
-import { getOps, OPS_KEYS, setOps, type BotHeartbeat } from "@/lib/ops/settings";
+import { getBotHeartbeats, getOps, isBotOnline, setOps, type BotHeartbeat } from "@/lib/ops/settings";
+import { BOT_MARKETS, type BotMarket } from "@/lib/order-bot/market";
 import { notifyOperators, notifyOwner } from "@/lib/ops/notify";
 import { kaptanCounts, absorbedThisMonth } from "@/lib/kaptan/orders";
 import { chargeLate } from "@/lib/order-bot/late-charge";
 import { scannerSummary, listAgents } from "@/lib/scanner/agents";
 
-const BOT_DOWN_MS = 15 * 60_000;
 const AGENT_DOWN_MS = 20 * 60_000;
 const LAST_RUN_KEY = "watch.lastRun";
 const fmt = (n: number) => `$${n.toFixed(2)}`;
 
-async function checkBot(now: Date) {
+/** Bu ülkenin botuna ait iş var mı: bekleyen sipariş (doğrulanmış, bot açık), verilmekte olan ya da takip bekleyen. */
+async function marketHasWork(market: BotMarket): Promise<boolean> {
+  const mine = market === "US" ? { OR: [{ botMarket: "US" }, { botMarket: null }] } : { botMarket: market };
+  const n = await prisma.order.count({
+    where: {
+      OR: [
+        {
+          managedStatus: "awaiting_admin",
+          fulfillmentStatus: "verified",
+          trackingNumber: null,
+          amazonOrderId: null,
+          autoOrderStatus: null,
+          user: { botAutoOrder: true },
+          listing: { product: { amazonMarket: market } },
+        },
+        { AND: [{ managedStatus: "bot_placing" }, mine] },
+        {
+          AND: [
+            { placedBy: "bot", amazonOrderId: { not: null }, trackingNumber: null, fulfillmentStatus: { notIn: ["cancelled", "fulfilled"] } },
+            mine,
+          ],
+        },
+      ],
+    },
+  });
+  return n > 0;
+}
+
+/**
+ * Her ülkenin botu ayrı izlenir. Uyarı: o ülkede iş varsa YA DA o ülkenin botu daha önce bağlanmışsa
+ * (hiç kurulmamış UK botu + UK işi yok → sessiz).
+ */
+export async function checkBot(now: Date) {
   const inUse = await prisma.user.count({ where: { botAutoOrder: true } });
-  if (!inUse) return;
-  const hb = await getOps<BotHeartbeat | null>(OPS_KEYS.botHeartbeat, null);
-  const last = hb?.at ? new Date(hb.at) : null;
-  if (last && now.getTime() - last.getTime() < BOT_DOWN_MS) return;
-  const since = last ? `${Math.round((now.getTime() - last.getTime()) / 60_000)} dk'dır` : "hiç";
-  const text = `Sipariş botu ${since} ses vermiyor. VDS'teki Chrome kapanmış ya da eklenti durmuş olabilir — auto order siparişleri bekliyor.`;
-  await notifyOwner("urgent", text, { dedupeKey: "bot.down", dedupeMs: 2 * 3600_000 });
-  await notifyOperators(text, { dedupeKey: "bot.down", dedupeMs: 2 * 3600_000 });
+  const hbs = await getBotHeartbeats();
+  for (const market of BOT_MARKETS) {
+    const hb = hbs[market];
+    if (isBotOnline(hb, now)) continue;
+    const hasWork = await marketHasWork(market);
+    if (!hasWork && !(hb && inUse)) continue;
+    const last = hb?.at ? new Date(hb.at) : null;
+    const text = last
+      ? `${market} sipariş botu ${Math.round((now.getTime() - last.getTime()) / 60_000)} dk'dır ses vermiyor. VDS'teki ${market} Chrome'u kapanmış ya da eklenti durmuş olabilir — ${market} siparişleri bekliyor.`
+      : `${market} siparişi bekliyor, ${market} botu kapalı (hiç bağlanmadı). VDS'te ${market} Amazon hesabıyla sipariş botu eklentisini kurup aç.`;
+    const opts = { dedupeKey: `bot.down.${market}`, dedupeMs: 2 * 3600_000 };
+    await notifyOwner("urgent", text, opts);
+    await notifyOperators(text, opts);
+  }
+}
+
+/** Günlük özet satırları: her ülkenin botu ayrı. */
+export function botSummaryLines(hbs: Record<BotMarket, BotHeartbeat | null>, now: Date): string[] {
+  return BOT_MARKETS.map((m) => {
+    const state = isBotOnline(hbs[m], now) ? "çalışıyor ✅" : hbs[m] ? "SES YOK ❌" : "hiç bağlanmadı ➖";
+    return `Bot ${m}: ${state}`;
+  });
 }
 
 async function checkAgents(now: Date) {
@@ -138,20 +184,19 @@ export async function sendDailySummary(now = new Date()) {
     prisma.order.aggregate({ where: { autoOrderedAt: { gte: dayStart }, botAbsorbedUsd: { gt: 0 } }, _sum: { botAbsorbedUsd: true } }),
     kaptanCounts(),
     scannerSummary(),
-    getOps<BotHeartbeat | null>(OPS_KEYS.botHeartbeat, null),
+    getBotHeartbeats(),
     absorbedThisMonth(now),
     prisma.salesCallLog.count({ where: { outcome: "sold", createdAt: { gte: dayStart } } }),
     prisma.creditTransaction.aggregate({ where: { type: "topup", createdAt: { gte: dayStart } }, _sum: { amountUsd: true }, _count: { _all: true } }),
   ]);
   const byBot = autoPlaced.find((r) => r.placedBy === "bot")?._count._all ?? 0;
   const byOp = autoPlaced.find((r) => r.placedBy === "operator")?._count._all ?? 0;
-  const botOnline = hb?.at ? now.getTime() - new Date(hb.at).getTime() < BOT_DOWN_MS : false;
   const lines = [
     `Satış: ${sales._count._all} sipariş · ${fmt(sales._sum.soldPrice ?? 0)}`,
     `Kaptan satışı: ${leadSales} müşteri kazanıldı · Bakiye yüklemeleri: ${fmt(topups._sum.amountUsd ?? 0)} (${topups._count._all} işlem)`,
     `Auto order: bot ${byBot} · Kaptan ${byOp} · bekleyen iş ${counts.attention} · sırada ${counts.queue}`,
     `Stok kontrol hatası farkı: bugün ${fmt(absorbedToday._sum.botAbsorbedUsd ?? 0)} · bu ay ${fmt(month.totalUsd)} (${month.orders} sipariş)`,
-    `Bot: ${botOnline ? "çalışıyor ✅" : "SES YOK ❌"}`,
+    ...botSummaryLines(hb, now),
     `Eklentiler: ${scanners.online}/${scanners.total} açık · bugün ${scanners.today} sayfa · CAPTCHA/dinlenen ${scanners.captcha}`,
     ...scanners.markets.map((m) => `  ${m.market}: ${m.products} ürün · kapasite ${m.dailyCapacity}/gün ${m.enough ? "✅" : "⚠️ yetmiyor"}`),
   ];

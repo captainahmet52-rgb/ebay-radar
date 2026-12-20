@@ -81,17 +81,50 @@ export interface TrustedIdentifiers {
   upc: string | null;
 }
 
+/** Ürünün KENDİ Amazon ayrıntıları (yalnız UPC/MPN okunur; amazon-details.ts AmazonDetails ile uyumlu). */
+export interface OwnProductIds {
+  specs: Record<string, string>;
+}
+
+const OWN_MPN_KEYS = ["Mfr Part Number", "Manufacturer Part Number", "Part Number"];
+const MPN_MAX = 65;
+
+/** Ürünün kendi UPC'si: boşlukla/virgülle ayrılmış değerlerden ilk GEÇERLİ GTIN (saf). */
+function ownUpc(own: OwnProductIds | null | undefined): string | null {
+  const raw = own?.specs.UPC ?? "";
+  for (const token of raw.split(/[\s,;]+/)) {
+    const code = token.replace(/-/g, "");
+    if (isValidGtin(code)) return code;
+  }
+  return null;
+}
+
+function ownMpn(own: OwnProductIds | null | undefined): string | null {
+  for (const key of OWN_MPN_KEYS) {
+    const v = realValue(own?.specs[key]);
+    if (v && v.length <= MPN_MAX && !isValidGtin(v)) return v;
+  }
+  return null;
+}
+
 /**
  * Üst düzey product.brand/mpn/upc için GERÇEK değerler (saf). Marka: önce Amazon'dan okunan,
- * yoksa rakip marka (yer tutucu "Unbranded/Generic" sayılmaz). UPC yalnız geçerli GTIN ise.
- * Hiçbiri uydurulmaz — bilinmiyorsa null (çağıran alanı HİÇ göndermez).
+ * yoksa rakip marka (yer tutucu "Unbranded/Generic" sayılmaz). UPC/MPN: önce ürünün KENDİ Amazon
+ * değeri (UPC geçerli GTIN ise; MPN yalnız marka biliniyorsa), yoksa rakip ipucu (UPC yine geçerli
+ * GTIN olmalı). Hiçbiri uydurulmaz — bilinmiyorsa null (çağıran alanı HİÇ göndermez).
  */
-export function trustedIdentifiers(amazonBrand: string | null | undefined, hints: CompetitorHints | null): TrustedIdentifiers {
+export function trustedIdentifiers(
+  amazonBrand: string | null | undefined,
+  hints: CompetitorHints | null,
+  own?: OwnProductIds | null
+): TrustedIdentifiers {
   const upcRaw = realValue(hints?.aspects.upc)?.replace(/[\s-]/g, "") ?? null;
+  const brand = realValue(amazonBrand) ?? realValue(hints?.aspects.brand);
+  const hintMpn = realValue(hints?.aspects.mpn);
   return {
-    brand: realValue(amazonBrand) ?? realValue(hints?.aspects.brand),
-    mpn: realValue(hints?.aspects.mpn),
-    upc: upcRaw && isValidGtin(upcRaw) ? upcRaw : null,
+    brand,
+    mpn: (brand ? ownMpn(own) : null) ?? (hintMpn && !isValidGtin(hintMpn) ? hintMpn : null),
+    upc: ownUpc(own) ?? (upcRaw && isValidGtin(upcRaw) ? upcRaw : null),
   };
 }
 
@@ -118,6 +151,15 @@ const ASPECT_NAME_BY_KEY: Record<string, string> = {
   material: "Material",
   upc: "UPC",
 };
+
+/** Model barkodu MPN kutusuna yazabiliyor; eBay bunu reddeder (25002) → "Does Not Apply" (saf, kayıtlı metne de uygulanır). */
+export function dropBarcodeMpn(aspects: Record<string, string[]>): Record<string, string[]> {
+  return Object.fromEntries(
+    Object.entries(aspects).map(([name, values]) =>
+      name.toLowerCase() === "mpn" && values.some((v) => isValidGtin(v.trim())) ? [name, ["Does Not Apply"]] : [name, values]
+    )
+  );
+}
 
 /** Tohum aspect'ler: {AspectAdı: [değer]} — yer tutucular ve geçersiz UPC hariç (saf). */
 export function seedAspectsFromHints(hints: CompetitorHints | null, brand: string | null): Record<string, string[]> {

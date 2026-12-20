@@ -25,6 +25,7 @@ import {
   type EbayCopyInput,
 } from "@/lib/ebay/listing-copy";
 import {
+  dropBarcodeMpn,
   identifierFields,
   isValidGtin,
   loadCompetitorHints,
@@ -197,6 +198,12 @@ describe("üst düzey marka/MPN/UPC (uydurma yok)", () => {
     expect(identifierFields(trustedIdentifiers("Unbranded", null))).toEqual({});
   });
 
+  it("barkod MPN sayılmaz: kayıtlı metinde, ürünün kendi verisinde ve rakip ipucunda", () => {
+    expect(dropBarcodeMpn({ MPN: ["860013531416"], Brand: ["Wishacc"] })).toEqual({ MPN: ["Does Not Apply"], Brand: ["Wishacc"] });
+    expect(dropBarcodeMpn({ MPN: ["DS-500"] })).toEqual({ MPN: ["DS-500"] });
+    expect(trustedIdentifiers("Wishacc", null, { specs: { "Part Number": "860013531416" } }).mpn).toBeNull();
+  });
+
   it("marka var MPN yok → mpn 'Does Not Apply' (eBay BrandMPN çifti, hata 25002)", () => {
     const noMpn = { ...hints, aspects: { brand: "JISULIFE" } };
     expect(identifierFields(trustedIdentifiers(null, noMpn))).toEqual({ brand: "JISULIFE", mpn: "Does Not Apply" });
@@ -213,6 +220,31 @@ describe("üst düzey marka/MPN/UPC (uydurma yok)", () => {
 
   it("Amazon markası yoksa rakibin gerçek markası kullanılır", () => {
     expect(trustedIdentifiers(null, hints).brand).toBe("JISULIFE");
+  });
+
+  describe("ürünün KENDİ Amazon UPC/MPN'i (rakip ipucundan önce gelir)", () => {
+    const own = (specs: Record<string, string>, brand: string | null = "Acme") => ({ brand, specs });
+
+    it("geçerli UPC ve marka varken MPN, rakip ipucunu ezer", () => {
+      const ids = trustedIdentifiers("Acme", hints, own({ UPC: "036000291452", "Mfr Part Number": "AC-100" }));
+      expect(ids).toEqual({ brand: "Acme", mpn: "AC-100", upc: "036000291452" });
+    });
+
+    it("geçersiz GTIN kullanılmaz → rakibin geçerli UPC'sine düşer; boşlukla ayrılmış çoklu UPC'den geçerli olan alınır", () => {
+      expect(trustedIdentifiers("Acme", hints, own({ UPC: "012345678906" })).upc).toBe("012345678905");
+      expect(trustedIdentifiers("Acme", null, own({ UPC: "012345678906 036000291452" })).upc).toBe("036000291452");
+    });
+
+    it("MPN yalnız marka biliniyorsa; 65 karakterden uzun veya yer tutucu değer atılır", () => {
+      expect(trustedIdentifiers(null, null, own({ "Part Number": "AC-100" }, null)).mpn).toBeNull();
+      expect(trustedIdentifiers("Acme", null, own({ "Part Number": "X".repeat(66) })).mpn).toBeNull();
+      expect(trustedIdentifiers("Acme", null, own({ "Manufacturer Part Number": "N/A" })).mpn).toBeNull();
+      expect(trustedIdentifiers("Acme", null, own({ "Manufacturer Part Number": "AC-7" })).mpn).toBe("AC-7");
+    });
+
+    it("kendi verisi yoksa eski davranış aynen kalır", () => {
+      expect(trustedIdentifiers("JISULIFE", hints, null)).toEqual(trustedIdentifiers("JISULIFE", hints));
+    });
   });
 
   it("toCompetitorHints: ipucu yoksa null; metin temizlenir", () => {

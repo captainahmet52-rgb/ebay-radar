@@ -2,8 +2,8 @@
 // Matematik saf fonksiyonlarda (computeCapacity / estimatePerAgentDaily — test edilir);
 // getAgentCapacity yalnız ucuz sayımlarla (count / groupBy) girdileri toplar, tabloları belleğe çekmez.
 
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { STOCK_TRACKABLE } from "@/lib/scanner/trackable";
 import { agentLiveness, isActiveLiveness, type AgentLiveness } from "@/lib/kaptan/agent-status";
 
 export type CapacityRole = "stock" | "product" | "asin";
@@ -142,12 +142,6 @@ export function computeCapacity({ role, market, agents, workload, backlog, now }
   };
 }
 
-/** Stok kontrolüne giren ürün: eBay'de yayında / yayına hazır ürünler (leaseStockBatch ile aynı kural). */
-const TRACKABLE: Prisma.ProductWhereInput = {
-  listings: { some: { OR: [{ ebayListingId: { not: null }, status: { not: "ended" } }, { status: "active" }, { status: "paused", lastEbayError: null }] } },
-  NOT: { status: "paused", pauseReason: "manual" },
-};
-
 const utcDay = (d: Date) => d.toISOString().slice(0, 10);
 
 export interface AgentRowLite {
@@ -203,8 +197,8 @@ export type WorkloadMap = Record<CapacityRole, Record<CapacityMarket, MarketLoad
 export async function workloadByMarket(now: Date): Promise<WorkloadMap> {
   const since = new Date(now.getTime() - DAY_MS);
   const [stockUS, stockUK, pending, doneRecent] = await Promise.all([
-    prisma.product.count({ where: { AND: [TRACKABLE, { amazonMarket: "US" }] } }),
-    prisma.product.count({ where: { AND: [TRACKABLE, { amazonMarket: "UK" }] } }),
+    prisma.product.count({ where: { AND: [STOCK_TRACKABLE, { amazonMarket: "US" }] } }),
+    prisma.product.count({ where: { AND: [STOCK_TRACKABLE, { amazonMarket: "UK" }] } }),
     prisma.scanRequest.groupBy({ by: ["kind", "market"], where: { status: { in: ["pending", "leased"] } }, _count: { _all: true } }),
     prisma.scanRequest.groupBy({ by: ["kind", "market"], where: { status: "done", doneAt: { gte: since } }, _count: { _all: true } }),
   ]);

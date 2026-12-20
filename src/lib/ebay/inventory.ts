@@ -357,7 +357,7 @@ export async function publishListing(
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes("BrandMPN")) {
+      if (msg.includes("BrandMPN") || msg.includes("MPN has an invalid value")) {
         // Takılı ilan inventory_item'ı bir daha yazmaz → hep aynı hatayı alır. Başa al: sonraki deneme
         // inventory_item'ı (düzeltilmiş marka/MPN ile) yeniden yazar, mevcut offer'ı (ebayOfferId) kullanıp publish eder.
         await prisma.listing.update({

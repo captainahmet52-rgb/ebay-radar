@@ -86,12 +86,10 @@ export function getPlan(planId: string) {
 
 // ─── Amazon paketleri (2026-07-15 kararı) ─────────────────────────────────────
 // Amazon eBay'in fiyatlarını KOPYALAMIYOR — aynı ürün limitleri/mekanizma, ayrı
-// fiyat. Sebep: Amazon tarafında stok/fiyat takibi resmi AliExpress API onayı
-// gelene kadar ScrapingBee ile yapılıyor (bkz. src/lib/aliexpress-scraper.ts) —
-// bu, ürün limiti büyüdükçe gerçek ve önemli bir maliyet demek (eBay'in ücretsiz
-// SP-API'sinden farklı). +$50 düz ekleme bu geçici maliyet riskine karşı tampon;
-// resmi API onaylanınca bu risk ortadan kalkar, fiyatlar o zaman yeniden gözden
-// geçirilebilir. (Ödeme sağlayıcısı yok — satın alma canlı destekle manuel.)
+// fiyat. Sebep: Amazon tarafında stok/fiyat takibi resmi AliExpress API onayına
+// bağlı (onay bekleniyor) — eBay'in ücretsiz SP-API'sinden farklı bir belirsizlik.
+// +$50 düz ekleme bu belirsizliğe karşı tampon; resmi API onaylanınca fiyatlar
+// yeniden gözden geçirilebilir. (Ödeme sağlayıcısı yok — satın alma canlı destekle manuel.)
 export const AMAZON_PLANS = {
   starter: { ...PLANS.starter, priceMonthly: 69.90 },
   basic: { ...PLANS.basic, priceMonthly: 89.90 },

@@ -262,3 +262,11 @@ describe("AI içerik yoksa ilan bekler (Amazon içeriğine düşülmez)", () => 
     expect(HOLD_POLICY.images_failed.max).toBeLessThanOrEqual(2);
   });
 });
+
+describe("details_pending bekleme politikası", () => {
+  it("5 dakikada bir, en fazla 40 kez", () => {
+    expect(HOLD_POLICY.details_pending).toEqual({ delayMs: 5 * 60_000, max: 40 });
+    expect(planHold("details_pending", { details_pending: 40 })).toEqual({ giveUp: true });
+    expect(planHold("details_pending", undefined)).toMatchObject({ giveUp: false, holds: { details_pending: 1 } });
+  });
+});

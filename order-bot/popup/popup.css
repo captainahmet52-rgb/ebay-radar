@@ -100,6 +100,14 @@ body {
   background: var(--la-surface); border: 1px solid var(--la-border); color: var(--la-text);
   border-radius: 8px; padding: 8px 10px; font: 12px var(--la-mono);
 }
+.field select {
+  background: var(--la-surface, #1b1b24);
+  color: inherit;
+  border: 1px solid var(--la-border, #33334a);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+}
 .field small { color: var(--la-text-faint); font-size: 11px; }
 .check { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--la-text-dim); margin-bottom: 12px; }
 .check input { margin-top: 2px; accent-color: var(--la-accent); }

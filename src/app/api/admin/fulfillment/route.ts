@@ -7,7 +7,7 @@ import { deliverManagedTracking } from "@/lib/ebay/fulfill-order";
 /** "Siparişi biz verelim" hizmet bedeli (USD, sipariş başına) — admin tek tek değiştirebilir. */
 const DEFAULT_MARKUP_USD = 1;
 
-// Ürünün kaynak pazarına göre doğru Amazon sitesi — scraper.ts AMAZON_DOMAINS ile uyumlu.
+// Ürünün kaynak pazarına göre doğru Amazon sitesi.
 const AMAZON_DOMAIN: Record<string, string> = {
   US: "https://www.amazon.com",
   UK: "https://www.amazon.co.uk",

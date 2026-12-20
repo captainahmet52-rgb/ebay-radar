@@ -11,6 +11,7 @@
 
 import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
+import type { PurchaseOrderView } from "@/lib/order-bot/ebay-check";
 
 // ─── Tipler ──────────────────────────────────────────────────────────────────
 
@@ -47,6 +48,7 @@ interface EbayLineItem {
   lineItemId?: string;
   sku?: string;
   legacyItemId?: string; // marketplace listing ID
+  quantity?: number;
 }
 
 interface EbayContactAddress {
@@ -70,6 +72,9 @@ interface EbayFulfillmentStartInstruction {
 
 interface EbayRawOrder {
   orderId?: string;
+  orderPaymentStatus?: string;
+  orderFulfillmentStatus?: string;
+  cancelStatus?: { cancelState?: string };
   lineItems?: EbayLineItem[];
   totalFeeBasisAmount?: EbayAmount;
   buyer?: { username?: string };
@@ -130,10 +135,20 @@ function mapOrder(raw: EbayRawOrder): EbayOrder | null {
       listingId: li.legacyItemId ?? undefined,
     }));
 
-  // Alıcı kargo adresi (varsa) — managed fulfillment için
+  return {
+    orderId: raw.orderId,
+    lineItems,
+    totalAmount: raw.totalFeeBasisAmount?.value ?? undefined,
+    buyerUsername: raw.buyer?.username ?? undefined,
+    shipTo: mapShipTo(raw),
+  };
+}
+
+/** Alıcı kargo adresi (varsa) — managed fulfillment için */
+function mapShipTo(raw: EbayRawOrder): EbayShipTo | undefined {
   const rawShip = raw.fulfillmentStartInstructions?.[0]?.shippingStep?.shipTo;
   const addr = rawShip?.contactAddress;
-  const shipTo: EbayShipTo | undefined = rawShip
+  return rawShip
     ? {
         name: rawShip.fullName ?? undefined,
         line1: addr?.addressLine1 ?? undefined,
@@ -145,14 +160,6 @@ function mapOrder(raw: EbayRawOrder): EbayOrder | null {
         phone: rawShip.primaryPhone?.phoneNumber ?? undefined,
       }
     : undefined;
-
-  return {
-    orderId: raw.orderId,
-    lineItems,
-    totalAmount: raw.totalFeeBasisAmount?.value ?? undefined,
-    buyerUsername: raw.buyer?.username ?? undefined,
-    shipTo,
-  };
 }
 
 // ─── 1. Yeni siparişleri çek ───────────────────────────────────────────────────
@@ -188,6 +195,26 @@ export async function getNewOrders(
   }
 
   return orders;
+}
+
+// ─── 1b. Satın alma öncesi canlı sipariş okuması ───────────────────────────────
+
+/**
+ * Sipariş botu satın almadan hemen önce siparişi eBay'den okur (ödeme, iptal, adet, adres).
+ * Hata fırlatır (çağıran o turu atlar, siparişe dokunmaz). Alıcı adresi (PII) loglanmaz.
+ */
+export async function getOrderForPurchase(ebayAccountId: string, ebayOrderId: string): Promise<PurchaseOrderView> {
+  const client = await buildClient(ebayAccountId);
+  const raw = await client.get<EbayRawOrder>(`/sell/fulfillment/v1/order/${encodeURIComponent(ebayOrderId)}`);
+  const lines = raw.lineItems ?? [];
+  return {
+    paymentStatus: raw.orderPaymentStatus,
+    cancelState: raw.cancelStatus?.cancelState,
+    fulfillmentStatus: raw.orderFulfillmentStatus,
+    lineItemCount: lines.length,
+    lineItems: lines.map((li) => ({ legacyItemId: li.legacyItemId, quantity: typeof li.quantity === "number" ? li.quantity : undefined })),
+    shipTo: mapShipTo(raw),
+  };
 }
 
 // ─── 2. Siparişi iptal et ──────────────────────────────────────────────────────

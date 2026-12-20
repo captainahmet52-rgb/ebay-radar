@@ -16,8 +16,7 @@ import type { DispatchAmazonPollsJobData, AmazonPollProductJobData } from "@/lib
 
 // "Takibe değer" listing — stok kontrol SADECE yüklenmiş/yayın hattındaki ürünler
 // için çalışır (eBay'deki TRACKABLE_LISTING ile aynı mantık).
-// Yayınlanmamış taslaklar (publishStage "draft") Amazon'da satışta değil → ücretli
-// ScrapingBee taramasına girmemeli. publishStage null = eski kayıt, takip edilir.
+// Yayınlanmamış taslaklar (publishStage "draft") Amazon'da satışta değil → taranmamalı. publishStage null = eski kayıt, takip edilir.
 // (Prisma'da { not: "draft" } NULL'ları da dışladığı için açık OR gerekli.)
 const NOT_DRAFT: Prisma.AmazonListingWhereInput = {
   OR: [{ publishStage: null }, { publishStage: { not: "draft" } }],
@@ -53,11 +52,9 @@ const HAS_TRACKABLE_LISTING: Prisma.AmazonDepotProductWhereInput = {
 };
 
 // NOT: eBay'deki dispatch-polls.ts 15dk/2sa/12sa kullanır çünkü Amazon SP-API çağrısı
-// ücretsiz. Amazon tarafında şu an resmi AliExpress API yok (başvuru sürecinde),
-// stok/fiyat ScrapingBee'den ÜCRETLİ çekiliyor (bkz. aliexpress-scraper.ts) — o yüzden
-// buradaki eşikler bilinçli olarak daha seyrek. Resmi API onaylanınca (isAliExpressConfigured
-// true olunca) çekim ücretsizleşir; o noktada bu değerler eBay'inkiyle aynı sıklığa
-// düşürülebilir (kod değişikliği gerekmez, sadece bu üç sayı).
+// ücretsiz. Amazon tarafında şu an resmi AliExpress API yok (başvuru sürecinde); veri
+// kaynağı o API olacak — o yüzden buradaki eşikler bilinçli olarak daha seyrek. API onaylanıp
+// çekim serbestleşince bu değerler eBay'inkiyle aynı sıklığa düşürülebilir (yalnız bu üç sayı).
 const TIER_THRESHOLDS_MS = {
   hot: 2 * 60 * 60 * 1000,     // 2 saat (düşük stoklu — daha sık ama hâlâ maliyet-bilinçli)
   normal: 12 * 60 * 60 * 1000, // 12 saat

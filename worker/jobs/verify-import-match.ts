@@ -1,21 +1,32 @@
 // verify-import-match worker — tek ImportedListing'i Amazon'dan doğrula (SIFIR HATA).
-// SCRAPER MALİYETİ burada. Kota biterse admin'e bildir + job retry (review'a düşürme).
+// Amazon verisi VDS ürün eklentisinden gelir (24 saatten taze sonuç); henüz yoksa iş sınırlı
+// sayıda ertelenir — "review"a düşürülmez. Diğer geçici hatalar BullMQ yeniden denemesine kalır.
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { verifyMatch } from "@/lib/ebay/listing-import";
-import { ScraperOutOfCreditsError } from "@/lib/scraper";
-import { notifyScraperOutOfCredits } from "@/lib/admin-notify";
-import { type VerifyImportMatchJobData } from "@/lib/queues";
+import { AmazonDataPendingError } from "@/lib/scanner/live-product";
+import { verifyImportMatchQueue, type VerifyImportMatchJobData } from "@/lib/queues";
+
+const PENDING_DELAY_MS = 15 * 60_000;
+const MAX_PENDING_WAITS = 96; // 96 × 15 dk = 24 saat
 
 async function processVerifyImportMatch(job: Job<VerifyImportMatchJobData>): Promise<void> {
   const { importedListingId } = job.data;
   try {
     await verifyMatch(importedListingId);
   } catch (err) {
-    if (err instanceof ScraperOutOfCreditsError) {
-      await notifyScraperOutOfCredits("ilan eşleştirme doğrulaması").catch(() => {});
+    if (!(err instanceof AmazonDataPendingError)) throw err; // BullMQ retry etsin
+    const waits = (job.data.waits ?? 0) + 1;
+    if (waits > MAX_PENDING_WAITS) {
+      job.log(`Eklenti 24 saattir cevap vermedi — ilan 'pending' kaldı: ${importedListingId}`);
+      return;
     }
-    throw err; // BullMQ retry etsin (geçici scraper hatası)
+    await verifyImportMatchQueue.add(
+      "verify-import-match",
+      { importedListingId, waits },
+      { delay: PENDING_DELAY_MS, jobId: `verify-import-match-${importedListingId}-w${waits}` }
+    );
+    job.log(`Amazon verisi eklentiden bekleniyor — 15 dk sonra tekrar (${waits}. bekleme)`);
   }
 }
 
@@ -26,7 +37,7 @@ export function createVerifyImportMatchWorker(connection: ConnectionOptions): Wo
     {
       connection,
       concurrency: 3,
-      // Scraper'ı boğmamak için hız limiti (poll-product ile kotayı paylaşır)
+      // Kuyruğu boğmamak için hız limiti
       limiter: { max: 10, duration: 1000 },
     }
   );

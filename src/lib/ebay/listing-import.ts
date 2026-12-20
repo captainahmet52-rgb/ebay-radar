@@ -7,9 +7,8 @@
 //                    ScanRequest kind "keyword"; sonuç import-asin-search job'ında
 //                    eşleştirilir → ASIN bulunursa "pending")
 //        ASIN var  → matchStatus "pending"   (doğrulama bekliyor)
-//   2) DOĞRULAMA (verifyMatch): SADECE ASIN'li ilanlar için Amazon'dan veri çek
-//      ve SIFIR HATA motoruyla (decideMatch) karar ver. Scraper maliyeti burada,
-//      sayıca sınırlı (ASIN'li alt küme) ve kademeli yapılır.
+//   2) DOĞRULAMA (verifyMatch): SADECE ASIN'li ilanlar için Amazon verisini (VDS eklentisi)
+//      al ve SIFIR HATA motoruyla (decideMatch) karar ver. Sayıca sınırlı (ASIN'li alt küme) ve kademeli yapılır.
 //
 // OTOMATİK TAKİP: Sıfır-hata doğrulamadan "confirmed" çıkan ilan (SKU yolu da, başlık
 // araması yolu da) OTOMATİK takibe alınır (enableTracking). "review" (şüpheli) ilanlar
@@ -22,11 +21,14 @@ import { fetchActiveListingsPage } from "@/lib/ebay/trading";
 import { extractAsinFromSku, decideMatch } from "@/lib/ebay/asin-matcher";
 import { buildSearchQuery, REASON_SEARCHING, REASON_TITLE_TOO_SHORT } from "@/lib/ebay/asin-search";
 import { enqueueRequests, cleanValue } from "@/lib/scanner/requests";
-import { fetchAmazonProduct } from "@/lib/scraper";
+import { readLiveAmazonProduct } from "@/lib/scanner/live-product";
 import { pollProductQueue, verifyImportMatchQueue } from "@/lib/queues";
 import { hasStoreAccess } from "@/lib/store-access";
 import { chunk, runBatched, DB_CONCURRENCY, QUEUE_CHUNK } from "@/lib/batch";
 import type { ParsedEbayListing } from "@/lib/ebay/trading-parser";
+
+/** Eşleşme doğrulamasında eklenti okuması en fazla bu kadar eski olabilir. */
+const VERIFY_FRESH_MS = 24 * 3600_000;
 
 // eBay marketplace → Amazon kaynak pazarı (en iyi tahmin; satıcı sonra değiştirebilir)
 const MARKETPLACE_TO_AMAZON: Record<string, string> = {
@@ -277,7 +279,7 @@ export async function runDiscovery(importId: string): Promise<void> {
 // ─── 2) DOĞRULAMA ────────────────────────────────────────────────────────────────
 
 /**
- * Tek bir ImportedListing'i Amazon'dan doğrular (SCRAPER MALİYETİ burada).
+ * Tek bir ImportedListing'i Amazon verisiyle doğrular (eklenti okuması).
  * SADECE detectedAsin olanlar için anlamlı. decideMatch ile confirmed/review kararı.
  * Bu fonksiyon HİÇBİR şeyi otomatik fiyatlamaz/yayınlamaz — yalnız eşleşmeyi işaretler.
  */
@@ -290,11 +292,14 @@ export async function verifyMatch(importedListingId: string): Promise<void> {
     return;
   }
 
-  // Amazon'dan çek. Kota/rate-limit gibi GEÇİCİ hatalar fırlatılır → çağıran (worker)
-  // retry eder; "review"a düşürmeyiz (yoksa kota bitince tüm ilanlar yanlışlıkla review olur).
-  // Ürün gerçekten yoksa fetchAmazonProduct fırlatmaz; price/title boş döner → decideMatch
-  // doğal olarak "review" verir (asla körlemesine confirm yok).
-  const scraped = await fetchAmazonProduct(il.detectedAsin, il.amazonMarket);
+  // Amazon verisi: VDS ürün eklentisinin son 24 saatteki okuması. Henüz yoksa AmazonDataPendingError
+  // fırlar (worker erteler, "review"a düşürmeyiz); okunamayan/yanlış sayfa verisi hiç dönmez.
+  // Ürün gerçekten yoksa 404 → stok "out", price/title boş → decideMatch doğal olarak "review" verir
+  // (asla körlemesine confirm yok).
+  const scraped = await readLiveAmazonProduct(il.detectedAsin, il.amazonMarket, {
+    since: new Date(Date.now() - VERIFY_FRESH_MS),
+    source: "import",
+  });
   const amazon = { asin: il.detectedAsin, title: scraped.title, price: scraped.price };
 
   // detectedAsin: SKU'da ASIN yoksa başlık aramasından gelen aday (SKU'daki ASIN öncelikli).

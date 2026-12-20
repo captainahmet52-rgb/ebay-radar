@@ -1,10 +1,10 @@
 "use client";
 
 // Kaptan Paneli → Ayarlar: auto order posta kodu listeleri (US/UK), Telegram bağlama ipucu.
-// Yalnız admin: eklentiler ana kaynak (ScrapingBee yedek) anahtarı + Kaptan hesapları.
+// Yalnız admin: Kaptan hesapları.
 import { useCallback, useEffect, useState } from "react";
 import { TelegramConnect } from "@/components/telegram-connect";
-import { Loader2, MapPin, Send, UserMinus, UserPlus, Zap } from "lucide-react";
+import { Loader2, MapPin, Send, UserMinus, UserPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Market = "US" | "UK";
@@ -64,41 +64,6 @@ function ZipEditor({ market, initial }: { market: Market; initial: string[] }) {
         </button>
         {msg && <p className={cn("text-xs", msg.ok ? "text-emerald-300" : "text-rose-300")}>{msg.text}</p>}
       </div>
-    </div>
-  );
-}
-
-function ScannerSwitch({ value, onSaved }: { value: boolean; onSaved: (v: boolean) => void }) {
-  const [busy, setBusy] = useState(false);
-  async function toggle() {
-    setBusy(true);
-    const r = await fetch("/api/kaptan/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ scannerPrimary: !value }),
-    });
-    setBusy(false);
-    if (r.ok) onSaved(!value);
-  }
-  return (
-    <div className={card}>
-      <p className="text-sm font-bold inline-flex items-center gap-2">
-        <Zap className="w-4 h-4 text-amber-300" /> Stok kontrolünü eklentiler yapsın
-      </p>
-      <p className="text-xs text-slate-400">
-        Açıkken stok/fiyat kontrolünü VDS&apos;teki eklentiler yapar; ScrapingBee yalnız 20 saattir bakılmamış ürünler için yedek çalışır.
-        İlk ay açık + ScrapingBee yedekte kalsın, sonra ScrapingBee&apos;yi kapatırız.
-      </p>
-      <button
-        disabled={busy}
-        onClick={() => void toggle()}
-        className={cn(
-          "inline-flex items-center gap-2 text-xs font-bold px-3 py-2 rounded-lg border disabled:opacity-50",
-          value ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-200" : "bg-slate-800 border-slate-700 text-slate-300"
-        )}
-      >
-        {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {value ? "Açık — eklentiler ana kaynak" : "Kapalı — ScrapingBee ana kaynak"}
-      </button>
     </div>
   );
 }
@@ -174,7 +139,6 @@ function Operators() {
 
 export function SettingsTab({ isAdmin }: { isAdmin: boolean }) {
   const [zips, setZips] = useState<Record<Market, string[]> | null>(null);
-  const [scannerPrimary, setScannerPrimary] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
@@ -183,7 +147,6 @@ export function SettingsTab({ isAdmin }: { isAdmin: boolean }) {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return setErr(j.error || "Ayarlar alınamadı");
       setZips(j.zips);
-      setScannerPrimary(Boolean(j.scannerPrimary));
     })();
   }, []);
 
@@ -218,7 +181,6 @@ export function SettingsTab({ isAdmin }: { isAdmin: boolean }) {
         <TelegramConnect bot="ops" testEndpoint="/api/kaptan/telegram-test" />
       </div>
 
-      {isAdmin && <ScannerSwitch value={scannerPrimary} onSaved={setScannerPrimary} />}
       {isAdmin && <Operators />}
     </div>
   );

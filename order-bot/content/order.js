@@ -10,6 +10,7 @@
 (() => {
   if (window.__laOrderBot) return;
   window.__laOrderBot = true;
+  const G = globalThis.LeanBotGuards; // guards.js (manifest'te önce yüklenir)
 
   const send = (msg) =>
     new Promise((resolve) => {
@@ -99,6 +100,8 @@
     );
   }
   const update = (patch) => send({ action: "BOT_UPDATE_TASK", patch });
+  // Görünür mü (gizli/boyutsuz öğe sayılmaz)
+  const isVisible = (el) => Boolean(el && el.getClientRects().length > 0);
 
   // ── 1) Adres ─────────────────────────────────────────────────────────────────
   async function doAddress(task) {
@@ -188,6 +191,14 @@
 
   async function doBuy(task) {
     await waitFor(() => document.getElementById("buy-now-button") || document.getElementById("availability") || document.getElementById("outOfStock"), 12000);
+    // YANLIŞ ÜRÜN koruması: sayfadaki GERÇEK ASIN siparişteki ile aynı olmalı (Amazon başka ürüne yönlendirmiş olabilir)
+    const shownAsin = G.pageAsin(document.querySelector('input#ASIN, input[name="ASIN"]')?.value, location.pathname);
+    if (!G.asinMatches(shownAsin, task.asin)) {
+      return fail(`Sayfadaki ürün (${shownAsin || "ASIN okunamadı"}) siparişteki ürün (${task.asin}) değil — sipariş verilmedi`, true);
+    }
+    if (isVisible(document.getElementById("usedOnlyBuybox"))) {
+      return fail("Ürünün yalnız ikinci el (used) teklifi var — sipariş verilmedi", true);
+    }
     const buyBtn = document.getElementById("buy-now-button");
     if (!buyBtn || productUnavailable()) {
       const zips = Array.isArray(task.zips) ? task.zips : [];
@@ -206,32 +217,33 @@
     }
     banner(task.zipUsed ? `Posta kodu ${task.zipUsed}'de stokta ✓ — 'Şimdi Al'` : "Ürün sayfası — 'Şimdi Al' tıklanıyor");
     const qty = document.getElementById("quantity");
-    if (qty) selectOption(qty, "1");
+    if (qty) {
+      selectOption(qty, "1");
+      // Adet GERÇEKTEN 1 mi? (seçenek yoksa / seçim tutmadıysa 2+ adet alınmasın)
+      if (!G.quantityIsOne(qty.value)) return fail(`Adet 1 yapılamadı (şu an: ${qty.value || "boş"}) — sipariş verilmedi`, true);
+    }
     await update({ step: "checkout" });
     buyBtn.click();
   }
 
   // ── 3) Ödeme sayfası: adres + toplam kontrolü, sonra sipariş ────────────────
+  // Ad + TAM posta kodu (UK: tüm postcode, US: 5 hane)
   function addressLooksRight(task) {
-    const text = norm(pageText());
-    const name = norm(task.shipTo.name).slice(0, 12);
-    const zip = norm(task.shipTo.zip).slice(0, 5);
-    return Boolean(name && zip && text.includes(name) && text.includes(zip));
+    return G.addressMatches(pageText(), task.shipTo, task.market);
   }
 
-  /** Ödeme sayfasındaki sipariş toplamı (sitenin para birimi: $ ya da £). Okunamazsa null — o zaman sipariş VERİLMEZ. */
-  function readOrderTotal() {
-    const money = (t) => {
-      const m = String(t || "").match(/[$£]\s?([\d,]+\.\d{2})/);
-      return m ? Number(m[1].replace(/,/g, "")) : null;
-    };
+  /**
+   * Ödeme sayfasındaki sipariş toplamı. Para simgesi görevin para birimiyle (USD→$, GBP→£) uyuşmazsa ya da
+   * okunamazsa null — o zaman sipariş VERİLMEZ.
+   */
+  function readOrderTotal(currency) {
     const el = document.querySelector(
       "#subtotals-marketplace-table .grand-total-price, .grand-total-price, #turbo-checkout-panel-container .grand-total-price"
     );
-    const fromEl = el ? money(el.textContent) : null;
+    const fromEl = el ? G.parseTotal(el.textContent, currency) : null;
     if (fromEl) return fromEl;
-    const m = pageText().match(/order total[:\s]*[$£]\s?([\d,]+\.\d{2})/i);
-    return m ? Number(m[1].replace(/,/g, "")) : null;
+    const m = pageText().match(/order total[:\s]*([^\n]{0,24})/i);
+    return m ? G.parseTotal(m[1], currency) : null;
   }
 
   async function doCheckout(task) {
@@ -242,14 +254,20 @@
     if (/cannot be (?:shipped|dispatched|delivered) to|(?:doesn't|does not) (?:ship|deliver) to/i.test(pageText())) {
       return fail("Ödeme sayfası: ürün alıcının adresine gönderilemiyor — sipariş verilmedi", true);
     }
-    const total = await waitFor(readOrderTotal, 10000);
-    if (!total) return fail("Ödeme sayfasında toplam okunamadı — sipariş verilmedi", true);
+    const total = await waitFor(() => readOrderTotal(task.currency), 10000);
+    if (!total) return fail(`Ödeme sayfasında toplam okunamadı ya da para birimi beklenenle (${task.currency}) uyuşmuyor — sipariş verilmedi`, true);
     const btn = await waitFor(() =>
       document.querySelector(
         '#submitOrderButtonId input, input[name="placeYourOrder1"], #placeYourOrder input, #bottomSubmitOrderButtonId input, #turbo-checkout-pyo-button'
       )
     );
     if (!btn) return fail("'Siparişi ver' butonu bulunamadı", true);
+
+    // Çift çalışma: bu sayfa hem ana çerçevede hem iframe'de çalışabilir — yalnız BİR kopya devam eder.
+    // Kilidi alamayan kopya SESSİZCE çıkar (fail çağırmaz: görevi öldürmesin).
+    const lock = await send({ action: "BOT_LOCK_CHECKOUT" });
+    if (!lock || !lock.ok) return fail("Ödeme kilidi alınamadı (görev yok) — sipariş verilmedi", true);
+    if (!lock.acquired) return;
 
     // Önce gör, sonra çek: panel kurala göre parayı çeker; izin yoksa BASMA
     banner(`Toplam ${task.currency === "GBP" ? "£" : "$"}${total.toFixed(2)} — panelden onay bekleniyor…`);
@@ -262,7 +280,9 @@
 
     banner(`Adres ✓ Ücret çekildi ✓ — sipariş veriliyor…`);
     // Önce kaydet, sonra tıkla: tıklamadan sonra bir şey olursa sonuç "belirsiz" sayılır
-    await update({ step: "placing", totalLocal: total });
+    // Kayıt YAZILAMADIYSA basma: sonuç "belirsiz" işaretlenemezse basılmış sipariş iade+tekrar denenirdi (çift alım)
+    const saved = await update({ step: "placing", totalLocal: total });
+    if (!saved || !saved.ok) return fail("Görev kaydı yazılamadı — 'Siparişi ver'e basılmadı", true);
     btn.click();
     // Turbo (açılır pencere) ödemede sayfa değişmeyebilir: numara aynı sayfada çıkarsa oku
     await sleep(25000);
@@ -285,6 +305,10 @@
     const res = await send({ action: "BOT_GET_TASK" });
     const task = res && res.task;
     if (!task) return;
+    // Sayfa görevin Amazon'una (ülkesine) ait değilse HİÇBİR adım atılmaz
+    if (!G.originMatches(location.origin, task)) {
+      return fail(`Sayfa (${location.origin}) görevin Amazon'u (${task.domain || "yok"}) değil — sipariş verilmedi`, true);
+    }
     if (isCaptcha()) {
       banner("Amazon CAPTCHA gösterdi — bot dokunmaz, insan bakmalı", "error");
       return fail("Amazon CAPTCHA gösterdi (bot çözmez) — VDS'e bağlanıp elle çözün", task.step !== "placing");

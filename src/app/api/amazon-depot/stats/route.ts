@@ -1,6 +1,6 @@
 // GET /api/amazon-depot/stats — Radar'ın (urun-radari) sorduğu uç: depoda şu an
 // kaç ürün var? Radar bunu okuyup depoyu HEDEF sayıda (varsayılan 500) tutar:
-// depo doluysa hiç tarama yapmaz (ScrapingBee kredisi yanmaz), eksik varsa
+// depo doluysa hiç tarama yapmaz, eksik varsa
 // sadece eksik kadar yeni ürün gönderir.
 // "available" = aktif VE henüz hiçbir mağazaya yüklenmemiş ürün — bir ürün
 // mağazaya yüklenince listing kaydı oluşur ve bu sayıdan düşer, radar da

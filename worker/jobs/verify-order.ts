@@ -1,16 +1,64 @@
 // verify-order worker — Sipariş-anı doğrulama (EN KRİTİK KORUMA)
 // eBay sipariş webhook'u geldiğinde, sipariş işlenmeden önce
-// Amazon fiyat + stok canlı kontrol edilir.
+// Amazon fiyat + stok canlı kontrol edilir (VDS ürün-verisi eklentisinin sipariş ANINDAN SONRA
+// okuduğu sayfa; yoksa sıraya "order" önceliğiyle alınır ve beklenir — fail-closed).
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { prisma } from "@/lib/prisma";
-import { fetchAmazonProduct, ScraperOutOfCreditsError } from "@/lib/scraper";
+import {
+  AmazonDataPendingError,
+  AmazonDataUnreadableError,
+  planLiveWait,
+  readLiveAmazonProduct,
+  requestFreshAmazonReading,
+} from "@/lib/scanner/live-product";
 import { convertSourceToEbayCurrency, computeSaleProfit } from "@/lib/repricer";
 import { resolveExtraCosts } from "@/lib/cross-market";
 import { cancelOrder } from "@/lib/ebay/fulfillment";
 import { fulfillEbayOrder } from "@/lib/ebay/fulfill-order";
-import { notifyScraperOutOfCredits } from "@/lib/admin-notify";
-import { updateListingQueue, type VerifyOrderJobData } from "@/lib/queues";
+import { notifyOrderWaitingForExtension } from "@/lib/admin-notify";
+import { updateListingQueue, verifyOrderQueue, type VerifyOrderJobData } from "@/lib/queues";
+
+// Eklenti cevap verene kadar dakikada bir tekrar: en fazla 6 saat; 30. dakikada yöneticiye haber.
+const WAIT_DELAY_MS = 60_000;
+const WAIT_POLICY = { maxWaits: 360, notifyAt: 30 };
+/** Okunamayan sayfa için en fazla bu kadar yeni okuma istenir (sonra yalnız beklenir). */
+const MAX_FORCED_REFRESHES = 3;
+
+/**
+ * Eklenti verisi yok/güvenilmez: sipariş "pending" kalır (ne onay ne iptal), iş gecikmeli yeniden eklenir.
+ * jobId her adımda benzersiz → webhook'un `verify-order-<id>` işiyle çakışmaz, çift zincir oluşmaz.
+ */
+async function waitForExtension(
+  job: Job<VerifyOrderJobData>,
+  order: { id: string; userId: string },
+  product: { asin: string; market: string },
+  err: AmazonDataPendingError | AmazonDataUnreadableError
+): Promise<void> {
+  const plan = planLiveWait(job.data.waits ?? 0, WAIT_POLICY);
+  if (plan.notify) await notifyOrderWaitingForExtension(order.id, order.userId, "waiting").catch(() => {});
+  if (plan.giveUp) {
+    await notifyOrderWaitingForExtension(order.id, order.userId, "gave_up").catch(() => {});
+    // 'pending' kalır (onay/iptal yok → bot almaz) ama Kaptan görsün: yalnız kimsenin almadığı sipariş "elle ver"e düşer
+    await prisma.order.updateMany({
+      where: { id: order.id, managedStatus: "awaiting_admin", amazonOrderId: null, OR: [{ autoOrderStatus: null }, { autoOrderStatus: "no_balance" }] },
+      data: { autoOrderStatus: "failed", autoOrderError: "Amazon sayfası 6 saat okunamadı — kontrol edip elle ver" },
+    });
+    job.log(`6 saattir eklenti cevap vermedi — sipariş 'pending' bırakıldı: ${order.id}`);
+    return;
+  }
+  let refreshes = job.data.refreshes ?? 0;
+  if (err instanceof AmazonDataUnreadableError && refreshes < MAX_FORCED_REFRESHES) {
+    await requestFreshAmazonReading(product.asin, product.market, "order");
+    refreshes++;
+  }
+  await verifyOrderQueue.add(
+    "verify-order",
+    { orderId: order.id, waits: plan.waits, refreshes },
+    { delay: WAIT_DELAY_MS, jobId: `verify-order-${order.id}-w${plan.waits}` }
+  );
+  job.log(`Amazon verisi bekleniyor (${err.message}) — 60 sn sonra tekrar (${plan.waits}. bekleme)`);
+}
 
 // ─── Job işleyici ─────────────────────────────────────────────────────────────
 async function processVerifyOrder(
@@ -69,14 +117,15 @@ async function processVerifyOrder(
     `Sipariş doğrulanıyor: ${orderId} | ASIN: ${product.asin} | Satış fiyatı: $${soldPrice}`
   );
 
-  // 2. ScrapingBee ile CANLI Amazon verisi çek.
-  //    Hata olursa job FAIL eder → sipariş "pending" kalır (fail-closed: asla körlemesine onaylama).
+  // 2. CANLI Amazon verisi: eklentinin sipariş anından SONRA okuduğu sayfa.
+  //    Yoksa/güvenilmezse sipariş "pending" kalır ve beklenir (fail-closed: asla körlemesine onaylama).
+  const market = product.amazonMarket ?? "US";
   let scraped;
   try {
-    scraped = await fetchAmazonProduct(product.asin, product.amazonMarket ?? "US");
+    scraped = await readLiveAmazonProduct(product.asin, market, { since: order.createdAt, source: "order" });
   } catch (err) {
-    if (err instanceof ScraperOutOfCreditsError) {
-      await notifyScraperOutOfCredits("sipariş doğrulama").catch(() => {});
+    if (err instanceof AmazonDataPendingError || err instanceof AmazonDataUnreadableError) {
+      return waitForExtension(job, order, { asin: product.asin, market }, err);
     }
     throw err;
   }

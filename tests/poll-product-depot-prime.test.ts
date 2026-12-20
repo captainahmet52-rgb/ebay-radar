@@ -26,14 +26,12 @@ vi.mock("@/lib/prisma", () => ({
     listing: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn() },
   },
 }));
-vi.mock("@/lib/scraper", () => ({ fetchAmazonProduct: vi.fn(), ScraperOutOfCreditsError: class extends Error {} }));
 vi.mock("@/lib/repricer", () => ({
   calculateEbayPriceForMarket: vi.fn(),
   isPriceSpike: vi.fn().mockReturnValue(false),
   determineQty: vi.fn().mockReturnValue(5),
   isSignificantChange: vi.fn().mockReturnValue(false),
 }));
-vi.mock("@/lib/admin-notify", () => ({ notifyScraperOutOfCredits: vi.fn() }));
 vi.mock("@/lib/queues", () => ({ updateListingQueue: { add: vi.fn() }, publishListingQueue: { add: vi.fn() } }));
 vi.mock("@/lib/listing-events", () => ({ recordListingEventsSafe: vi.fn() }));
 
@@ -74,5 +72,17 @@ describe("poll-product → DepotProduct.isPrime", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     depotUpdateMany.mockRejectedValue(new Error("db"));
     await expect(run({ price: null, stockStatus: "in_stock", stockQty: null, isPrime: true })).resolves.toBeUndefined();
+  });
+
+  it("hazır veri (prefetched) yoksa eklenti beklenir: ürüne/sayaçlara DOKUNULMAZ, eBay'e iş gitmez", async () => {
+    const log = vi.fn();
+    await processor!({ data: { productId: "p1" }, log });
+    expect(productUpdate).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("eklenti bekleniyor"));
+  });
+
+  it("eklenti verisinde lastScrapeSource her zaman 'extension'", async () => {
+    await run({ price: null, stockStatus: "in_stock", stockQty: null });
+    expect(productUpdate.mock.calls[0][0].data.lastScrapeSource).toBe("extension");
   });
 });

@@ -24,7 +24,6 @@ import {
   sanitizeOperatorError,
 } from "@/lib/kaptan/orders";
 import { HIGH_TOTAL_RATIO, needsHighTotalConfirm, planLateCharge } from "@/lib/order-bot/pricing";
-import { scannerPrimaryBlockers } from "@/lib/scanner/primary-guard";
 
 beforeEach(() => {
   order.updateMany.mockReset();
@@ -106,26 +105,6 @@ describe("planLateCharge", () => {
   });
 });
 
-describe("scannerPrimaryBlockers", () => {
-  it("allows when every tracked market has capacity and an online agent", () => {
-    expect(scannerPrimaryBlockers([{ market: "US", products: 100, enough: true, onlineStockAgents: 2 }])).toEqual([]);
-  });
-
-  it("ignores markets with no products", () => {
-    expect(scannerPrimaryBlockers([{ market: "UK", products: 0, enough: true, onlineStockAgents: 0 }])).toEqual([]);
-  });
-
-  it("blocks when no agent is online or capacity is short", () => {
-    const b = scannerPrimaryBlockers([
-      { market: "US", products: 10, enough: true, onlineStockAgents: 0 },
-      { market: "UK", products: 10, enough: false, onlineStockAgents: 1 },
-    ]);
-    expect(b).toHaveLength(2);
-    expect(b[0]).toContain("US");
-    expect(b[1]).toContain("UK");
-  });
-});
-
 describe("operator claim flow (mocked prisma)", () => {
   it("claim fails with 409 when nothing was updated", async () => {
     order.updateMany.mockResolvedValue({ count: 0 });
@@ -155,6 +134,17 @@ describe("operator claim flow (mocked prisma)", () => {
     order.updateMany.mockResolvedValue({ count: 1 });
     await retryWithBot("o1");
     expect(order.updateMany.mock.calls[0][0].where.autoOrderStatus.in).not.toContain("operator_placing");
+  });
+
+  it("retry on an order whose check is not finished: clear Turkish error, not a silent re-queue", async () => {
+    order.updateMany.mockResolvedValue({ count: 0 });
+    order.findFirst.mockResolvedValue({ fulfillmentStatus: "pending" });
+    const err = await retryWithBot("o1").catch((e) => e);
+    expect(err).toBeInstanceOf(KaptanError);
+    expect(err.status).toBe(409);
+    expect(err.message).toContain("kontrol edilmedi");
+    // bot'a geri koyma güncellemesi yalnız doğrulanmış siparişe uygulanır
+    expect(order.updateMany.mock.calls[0][0].where.fulfillmentStatus).toBe("verified");
   });
 
   it("placing requires the order to be locked by this operator", async () => {
