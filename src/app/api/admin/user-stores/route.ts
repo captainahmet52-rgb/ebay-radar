@@ -30,6 +30,7 @@ export const GET = requireAdmin(async () => {
       createdAt: true,
       plan: true,
       productLimit: true,
+      depotSource: true,
       needsReauth: true,
       reauthSince: true,
       user: {

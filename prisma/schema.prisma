@@ -197,6 +197,7 @@ model EbayAccount {
   ebayPriceMin            Float? // alıcının göreceği eBay fiyatı alt sınırı (null = sınır yok)
   ebayPriceMax            Float?
   uploadPriceStrategy     String    @default("mixed") // cheap | mixed | expensive
+  depotSource             String    @default("mixed") // prime | normal | mixed — admin seçer (Admin › Mağazalar)
   uploadApprovalMode      String    @default("auto") // auto | manual (manual → Listing.status=pending_approval)
   priorityKeyword         String? // tema: önce bu kelimeyle eşleşen depo ürünleri yüklenir
   priorityUntil           DateTime?

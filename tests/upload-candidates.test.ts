@@ -19,6 +19,7 @@ vi.mock("@/lib/prisma", () => ({
 
 import {
   asStrategy,
+  asDepotSource,
   buildCandidateWhere,
   fetchStoreCandidates,
   type CandidateContext,
@@ -46,6 +47,7 @@ const baseProfile: StoreProfileInput = {
   ebayPriceMin: null,
   ebayPriceMax: null,
   uploadPriceStrategy: "mixed",
+  depotSource: "mixed",
   priorityKeyword: null,
   priorityUntil: null,
 };
@@ -175,7 +177,7 @@ describe("fetchStoreCandidates", () => {
       .mockResolvedValueOnce([depot("t1", "XMAS1", 10)]) // tema aşaması
       .mockResolvedValueOnce([depot("n1", "N1", 10), depot("n2", "N2", 10)]); // normal aşama
     const r = await fetchStoreCandidates({
-      profile: { ...baseProfile, priorityKeyword: "Christmas", priorityUntil: new Date("2026-12-15T00:00:00Z") },
+      profile: { ...baseProfile, depotSource: "normal", priorityKeyword: "Christmas", priorityUntil: new Date("2026-12-15T00:00:00Z") },
       ctx,
       need: 3,
       exclude: new Set(),
@@ -189,45 +191,84 @@ describe("fetchStoreCandidates", () => {
     expect(secondWhere.title).toBeUndefined();
   });
 
-  it("Prime önce: ilk sorgu isPrime=true, sonra Normal (false/null); Prime yetmezse Normal ile tamamlanır", async () => {
-    depotFindMany
-      .mockResolvedValueOnce([depot("p1", "PRIME1", 10)]) // Prime Deposu
-      .mockResolvedValueOnce([depot("n1", "NORM1", 10), depot("n2", "NORM2", 10)]); // Normal Depo
-    const r = await fetchStoreCandidates({ profile: baseProfile, ctx, need: 3, exclude: new Set(), storeId: "me" });
-    expect(r.candidates.map((c) => c.asin)).toEqual(["PRIME1", "NORM1", "NORM2"]);
-    const [primeCall, normalCall] = depotFindMany.mock.calls.map((c) => c[0]);
-    expect(primeCall.where.AND).toEqual([{ isPrime: true }]);
-    expect(normalCall.where.AND).toEqual([{ OR: [{ isPrime: false }, { isPrime: null }] }]);
-    // grup içi sıra (fiyat stratejisi) iki grupta da aynı; Prime'ı öne alan ek orderBy yok
-    expect(normalCall.orderBy).toEqual(primeCall.orderBy);
-    // satış kanıtı kapısı her iki grupta da var
-    expect(primeCall.where.soldCount).toEqual({ gte: MIN_SOLD_COUNT });
-    expect(normalCall.where.soldCount).toEqual({ gte: MIN_SOLD_COUNT });
+  // Depo grubuna göre cevap veren sahte: Prime sorgusu (AND[0].isPrime=true) → prime listesi, diğeri → normal liste.
+  // Aynı liste her çağrıda döner; tekrarı exclude kümesi eler (gerçek depo gibi sayfa 2 boş).
+  function mockDepot(prime: ReturnType<typeof depot>[], normal: ReturnType<typeof depot>[]) {
+    depotFindMany.mockImplementation(async (arg: { where: { AND: { isPrime?: boolean }[] }; skip: number }) =>
+      arg.skip > 0 ? [] : arg.where.AND[0].isPrime === true ? prime : normal
+    );
+  }
+  const rows = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => depot(`${prefix}${i}`, `${prefix}${i}`, 10));
+  const groups = () => depotFindMany.mock.calls.map((c) => (c[0].where.AND[0].isPrime === true ? "P" : "N"));
+  const run = (depotSource: string, need: number, extra: Partial<StoreProfileInput> = {}) =>
+    fetchStoreCandidates({ profile: { ...baseProfile, depotSource, ...extra }, ctx, need, exclude: new Set(), storeId: "me" });
+
+  it("prime: yalnız Prime sorgulanır; yetmese de Normal'e DÜŞMEZ", async () => {
+    mockDepot(rows("P", 2), rows("N", 10));
+    const r = await run("prime", 5);
+    expect(r.candidates.map((c) => c.asin)).toEqual(["P0", "P1"]);
+    expect(new Set(groups())).toEqual(new Set(["P"]));
+    expect(depotFindMany.mock.calls[0][0].where.AND).toEqual([{ isPrime: true }]);
   });
 
-  it("Prime ihtiyacı karşılarsa Normal Depo'ya hiç sorgu atılmaz", async () => {
-    depotFindMany.mockResolvedValueOnce([depot("p1", "PRIME1", 10), depot("p2", "PRIME2", 10)]);
-    const r = await fetchStoreCandidates({ profile: baseProfile, ctx, need: 2, exclude: new Set(), storeId: "me" });
-    expect(r.candidates.map((c) => c.asin)).toEqual(["PRIME1", "PRIME2"]);
-    expect(depotFindMany).toHaveBeenCalledTimes(1);
+  it("normal: yalnız Normal (false/null) sorgulanır; yetmese de Prime'a DÜŞMEZ", async () => {
+    mockDepot(rows("P", 10), rows("N", 2));
+    const r = await run("normal", 5);
+    expect(r.candidates.map((c) => c.asin)).toEqual(["N0", "N1"]);
+    expect(new Set(groups())).toEqual(new Set(["N"]));
+    expect(depotFindMany.mock.calls[0][0].where.AND).toEqual([{ OR: [{ isPrime: false }, { isPrime: null }] }]);
   });
 
-  it("tema kelimesi her grubun İÇİNDE önce gelir (Prime+tema, Prime, Normal+tema, Normal)", async () => {
-    const r = await fetchStoreCandidates({
-      profile: { ...baseProfile, priorityKeyword: "Christmas", priorityUntil: new Date("2026-12-15T00:00:00Z") },
-      ctx,
-      need: 3,
-      exclude: new Set(),
-      storeId: "me",
-    });
+  it("mixed: yarı yarıya (need 10 → 5 Prime + 5 Normal), iki sorgu yeter", async () => {
+    mockDepot(rows("P", 20), rows("N", 20));
+    const r = await run("mixed", 10);
+    expect(r.candidates.map((c) => c.asin)).toEqual(["P0", "P1", "P2", "P3", "P4", "N0", "N1", "N2", "N3", "N4"]);
+    expect(groups()).toEqual(["P", "N"]);
+  });
+
+  it("mixed: tek sayıda Prime yukarı yuvarlanır (need 5 → 3 Prime + 2 Normal)", async () => {
+    mockDepot(rows("P", 20), rows("N", 20));
+    const r = await run("mixed", 5);
+    expect(r.candidates.map((c) => c.asin)).toEqual(["P0", "P1", "P2", "N0", "N1"]);
+  });
+
+  it("mixed: Normal boşsa eksiği Prime tamamlar (P, N, P)", async () => {
+    mockDepot(rows("P", 20), []);
+    const r = await run("mixed", 4);
+    expect(r.candidates.map((c) => c.asin)).toEqual(["P0", "P1", "P2", "P3"]);
+    expect(groups()).toEqual(["P", "N", "P"]);
+  });
+
+  it("mixed: Prime azsa eksiği Normal tamamlar; son aşama gereksizse sorgu atmaz", async () => {
+    mockDepot(rows("P", 1), rows("N", 20));
+    const r = await run("mixed", 6);
+    expect(r.candidates.map((c) => c.asin)).toEqual(["P0", "N0", "N1", "N2", "N3", "N4"]);
+    expect(groups()).toEqual(["P", "N"]); // 3. aşama (Prime tamamlama) çalışmadı
+  });
+
+  it("aynı ürün iki kez seçilmez (iki depoda da görünse bile)", async () => {
+    const dup = depot("same", "SAME", 10);
+    mockDepot([dup, ...rows("P", 3)], [dup, ...rows("N", 3)]);
+    const r = await run("mixed", 6);
+    const asins = r.candidates.map((c) => c.asin);
+    expect(asins.filter((x) => x === "SAME")).toHaveLength(1);
+    expect(new Set(asins).size).toBe(asins.length);
+  });
+
+  it("bilinmeyen değer mixed gibi davranır", async () => {
+    mockDepot(rows("P", 20), rows("N", 20));
+    const r = await run("garip", 4);
+    expect(r.candidates.map((c) => c.asin)).toEqual(["P0", "P1", "N0", "N1"]);
+    expect(asDepotSource("garip")).toBe("mixed");
+    expect(asDepotSource("prime")).toBe("prime");
+    expect(asDepotSource("normal")).toBe("normal");
+  });
+
+  it("tema kelimesi her aşamanın İÇİNDE önce gelir (mixed: P+tema, P, N+tema, N, P+tema, P)", async () => {
+    const r = await run("mixed", 3, { priorityKeyword: "Christmas", priorityUntil: new Date("2026-12-15T00:00:00Z") });
     expect(r.candidates).toEqual([]);
-    const shape = depotFindMany.mock.calls.map((c) => [JSON.stringify(c[0].where.AND), c[0].where.title ? "kw" : "all"]);
-    expect(shape).toEqual([
-      [JSON.stringify([{ isPrime: true }]), "kw"],
-      [JSON.stringify([{ isPrime: true }]), "all"],
-      [JSON.stringify([{ OR: [{ isPrime: false }, { isPrime: null }] }]), "kw"],
-      [JSON.stringify([{ OR: [{ isPrime: false }, { isPrime: null }] }]), "all"],
-    ]);
+    const shape = depotFindMany.mock.calls.map((c) => [c[0].where.AND[0].isPrime === true ? "P" : "N", c[0].where.title ? "kw" : "all"]);
+    expect(shape).toEqual([["P", "kw"], ["P", "all"], ["N", "kw"], ["N", "all"], ["P", "kw"], ["P", "all"]]);
   });
 
   it("ASIN'i başka pazarda Product olan aday atlanır, tarama sıradaki adayla sürer (sayfa başına tek sorgu)", async () => {

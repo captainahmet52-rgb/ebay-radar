@@ -14,6 +14,7 @@ interface UserStore {
   createdAt: string;
   plan: string;
   productLimit: number;
+  depotSource: string;
   needsReauth: boolean;
   reauthSince: string | null;
   user: {
@@ -26,6 +27,13 @@ interface UserStore {
 
 // Aktifleştir/paket değiştir dropdown'unda gösterilen seçenekler (ana grid + Pro+).
 const PLAN_OPTIONS = [...PLAN_LIST, ...PRO_PLUS_PLANS];
+
+// Mağazanın oto-yükleme depo kaynağı (admin seçer)
+const DEPOT_OPTIONS = [
+  { value: "mixed", label: "Karışık (iki depodan)" },
+  { value: "prime", label: "Prime depo" },
+  { value: "normal", label: "Normal depo" },
+];
 
 const DURATION_OPTIONS: { value: AdminDuration; label: string }[] = [
   { value: "30", label: "30 gün" },
@@ -108,6 +116,25 @@ export default function AdminUserStoresPage() {
     }
   }
 
+  async function changeDepot(s: UserStore, depotSource: string) {
+    setBusyId(s.id);
+    try {
+      const res = await fetch(`/api/admin/stores/${s.id}/depot-source`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ depotSource }),
+      });
+      if (res.ok) {
+        mutate();
+      } else {
+        const j = await res.json().catch(() => ({}));
+        alert(j.error ?? "Hata");
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   function toggle(s: UserStore) {
     return patch(s.id, !s.isActive, planFor(s), s.isActive ? undefined : durationFor(s));
   }
@@ -159,6 +186,7 @@ export default function AdminUserStoresPage() {
                 <th className="px-4 py-3 font-medium">eBay Mağaza</th>
                 <th className="px-4 py-3 font-medium">Pazar</th>
                 <th className="px-4 py-3 font-medium">Plan</th>
+                <th className="px-4 py-3 font-medium">Depo</th>
                 <th className="px-4 py-3 font-medium">Durum</th>
                 <th className="px-4 py-3 font-medium">Bitiş</th>
                 <th className="px-4 py-3 font-medium text-right">İşlem</th>
@@ -201,6 +229,19 @@ export default function AdminUserStoresPage() {
                         <option key={p.id} value={p.id}>
                           {p.name} ({p.productLimit.toLocaleString("tr-TR")} ürün)
                         </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-4 py-3">
+                    <select
+                      value={s.depotSource}
+                      onChange={(e) => void changeDepot(s, e.target.value)}
+                      disabled={busyId === s.id}
+                      aria-label="Depo kaynağı"
+                      className="bg-slate-800 border border-slate-700/50 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-violet-500/50 disabled:opacity-50"
+                    >
+                      {DEPOT_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>{o.label}</option>
                       ))}
                     </select>
                   </td>

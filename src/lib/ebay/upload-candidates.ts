@@ -3,8 +3,9 @@
 // Süzgeçler (indeksli: DepotProduct @@index([status, category])):
 //   aktif + stokta + pazar + Amazon fiyat aralığı + kategori profili + eBay satış fiyatı bandı
 //   + (isteğe bağlı) son X günde satılmış. Öncelikli tema kelimesi (7 gün) ÖNCE gelir, sonra
-//   fiyat stratejisi sırası. Prime Deposu (isPrime=true) ÖNCE tüketilir, Prime yetmezse Normal Depo
-//   (false/null) gelir; sıra kuralları her grupta aynen geçerlidir. Ürün tavana ulaştıysa (en fazla DEPOT_MAX_STORES_PER_PRODUCT mağaza) ya da bu
+//   fiyat stratejisi sırası. Depo kaynağı mağaza başına admin seçer (depotSource): "prime" yalnız Prime
+//   Deposu (isPrime=true), "normal" yalnız Normal Depo (false/null), "mixed" yarı yarıya (biri yetmezse eksiği
+//   diğeri tamamlar); sıra kuralları her grupta aynen geçerlidir. Ürün tavana ulaştıysa (en fazla DEPOT_MAX_STORES_PER_PRODUCT mağaza) ya da bu
 //   mağazada zaten varsa elenir; kalanlar daha az mağazada olan önce sıralanır (store-cap.ts).
 //
 // ÖLÇEK: tüm "alınmış ASIN" kümesi belleğe YÜKLENMEZ. Aday sayfaları (sınırlı) çekilir, yalnız o
@@ -52,6 +53,8 @@ export interface StoreProfileInput {
   ebayPriceMin: number | null;
   ebayPriceMax: number | null;
   uploadPriceStrategy: string;
+  /** prime | normal | mixed (bilinmeyen → mixed). Yalnız admin yazar. */
+  depotSource: string;
   priorityKeyword: string | null;
   priorityUntil: Date | null;
 }
@@ -116,6 +119,14 @@ export function asStrategy(v: string): PriceStrategy {
   return v === "cheap" || v === "expensive" ? v : "mixed";
 }
 
+export const DEPOT_SOURCES = ["prime", "normal", "mixed"] as const;
+export type DepotSource = (typeof DEPOT_SOURCES)[number];
+
+/** Depo kaynağını geçerli değere indirger (bilinmeyen → mixed). */
+export function asDepotSource(v: string): DepotSource {
+  return v === "prime" || v === "normal" ? v : "mixed";
+}
+
 /** Depo WHERE'i (Prisma) — profil + kullanıcı ayarları. keyword verilirse başlık ILIKE eklenir. */
 export function buildCandidateWhere(
   profile: StoreProfileInput,
@@ -144,8 +155,21 @@ export function buildCandidateWhere(
   };
 }
 
-/** Prime önce, sonra Normal (isPrime false veya null — null "henüz kontrol edilmedi" = Prime sayılmaz). */
-const PRIME_GROUPS = [{ isPrime: true }, { OR: [{ isPrime: false }, { isPrime: null }] }] as const satisfies readonly Prisma.DepotProductWhereInput[];
+/** Normal = isPrime false veya null (null "henüz kontrol edilmedi" = Prime sayılmaz). */
+const PRIME_GROUP: Prisma.DepotProductWhereInput = { isPrime: true };
+const NORMAL_GROUP: Prisma.DepotProductWhereInput = { OR: [{ isPrime: false }, { isPrime: null }] };
+
+/** Depo kaynağına göre aşamalar; her aşamanın hedefi KÜMÜLATİF adettir (önceki aşamalarda bulunanlar sayılır). */
+function depotSteps(source: DepotSource, need: number): { group: Prisma.DepotProductWhereInput; target: number }[] {
+  if (source === "prime") return [{ group: PRIME_GROUP, target: need }];
+  if (source === "normal") return [{ group: NORMAL_GROUP, target: need }];
+  // mixed: yarı yarıya; biri yetmezse eksiği diğeri tamamlar (son aşama yalnız hâlâ eksik varsa sorgu atar)
+  return [
+    { group: PRIME_GROUP, target: Math.ceil(need / 2) },
+    { group: NORMAL_GROUP, target: need },
+    { group: PRIME_GROUP, target: need },
+  ];
+}
 
 // buildCandidateWhere'in kökünde AND yok; grup süzgeci AND ile eklenir (OR/NOT ile çakışmaz).
 function withPrimeGroup(where: Prisma.DepotProductWhereInput, group: Prisma.DepotProductWhereInput): Prisma.DepotProductWhereInput {
@@ -282,14 +306,14 @@ export async function fetchStoreCandidates(args: {
     ? sanitizeKeyword(profile.priorityKeyword)
     : null;
 
-  // Prime Deposu önce, sonra Normal Depo (isPrime false/null). Her grubun içinde mevcut sıra aynen
+  // Depo kaynağı (prime | normal | mixed) aşamaları belirler. Her aşamanın içinde mevcut sıra aynen
   // geçerli: önce öncelikli tema kelimesi, sonra fiyat stratejisi + mağaza tavanı adaleti.
-  // Prime ürün yetmezse Prime olmayanlar da yüklenir (reddedilmez).
+  // "prime"/"normal" seçiliyse diğer depoya ASLA düşülmez.
   const candidates: DepotCandidate[] = [];
   let priorityMatched = 0;
-  for (const group of PRIME_GROUPS) {
+  for (const { group, target } of depotSteps(asDepotSource(profile.depotSource), need)) {
     for (const kw of keyword ? [keyword, null] : [null]) {
-      const left = need - candidates.length;
+      const left = target - candidates.length;
       if (left <= 0) break;
       const found = await collectPhase({ where: withPrimeGroup(buildCandidateWhere(profile, ctx, kw), group), orderBy, need: left, profile, ctx, exclude, excludeAsins, storeId, cap, families });
       if (kw) priorityMatched += found.length;
