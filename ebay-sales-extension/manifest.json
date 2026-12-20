@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Lean eBay Satış Okuyucu",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "description": "eBay satın alma geçmişi sayfasını okuyup satış tarih ve adedini Lean'e gönderir.",
+  "permissions": ["storage", "alarms", "scripting", "tabs"],
+  "host_permissions": ["https://www.ebay.com/*", "https://www.ebay.co.uk/*", "https://leanautomation.pro/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Lean eBay Satış Okuyucu" }
+}

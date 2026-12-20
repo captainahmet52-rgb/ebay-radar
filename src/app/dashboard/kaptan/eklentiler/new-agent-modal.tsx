@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Check, Copy, KeyRound, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { INSTALL_STEPS } from "./guide-view";
-import { FIELD, readJson, ROLE_OPTIONS, type ServerLite } from "./types";
+import { FIELD, NEW_AGENT_ROLES, readJson, type ServerLite } from "./types";
 
 export function NewAgentModal({ servers, onClose, onCreated }: { servers: ServerLite[]; onClose: () => void; onCreated: () => void }) {
   const openServers = servers.filter((s) => s.status === "active");
@@ -96,7 +96,7 @@ export function NewAgentModal({ servers, onClose, onCreated }: { servers: Server
                   <div>
                     <label className="block text-xs text-slate-400 mb-1">Çalışma türü</label>
                     <select value={role} onChange={(e) => setRole(e.target.value)} className={cn(FIELD, "w-full")}>
-                      {ROLE_OPTIONS.map((r) => (
+                      {NEW_AGENT_ROLES.map((r) => (
                         <option key={r.key} value={r.key}>
                           {r.label}
                         </option>
@@ -104,10 +104,10 @@ export function NewAgentModal({ servers, onClose, onCreated }: { servers: Server
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Amazon sitesi</label>
+                    <label className="block text-xs text-slate-400 mb-1">{role === "ebay_sales" ? "eBay sitesi" : "Amazon sitesi"}</label>
                     <select value={market} onChange={(e) => setMarket(e.target.value)} className={cn(FIELD, "w-full")}>
-                      <option value="US">Amazon US</option>
-                      <option value="UK">Amazon UK</option>
+                      <option value="US">{role === "ebay_sales" ? "eBay US" : "Amazon US"}</option>
+                      <option value="UK">{role === "ebay_sales" ? "eBay UK" : "Amazon UK"}</option>
                     </select>
                   </div>
                 </div>

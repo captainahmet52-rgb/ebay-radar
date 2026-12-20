@@ -1,12 +1,13 @@
 // POST /api/scanner/requests — RADAR iş ekler (x-radar-key). {kind, market, values[]}
 //   product → ASIN sayfası verisi (fiyat, puan, yorum, marka, satıcı, BSR, görseller…)
 //   keyword → Amazon araması (ASIN toplayıcı: trend kelimeleri)
+//   ebay_sales → eBay satın alma geçmişi (değer: ilan numarası, 9-15 hane)
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { enqueueRequests, radarKeyOk } from "@/lib/scanner/requests";
 
 const Body = z.object({
-  kind: z.enum(["product", "keyword"]),
+  kind: z.enum(["product", "keyword", "ebay_sales"]),
   market: z.enum(["US", "UK"]).default("US"),
   values: z.array(z.string().max(100)).min(1).max(200),
 });

@@ -1,0 +1,15 @@
+LEAN eBAY SATIŞ OKUYUCU — KURULUM
+
+1) Bu klasörü VDS'e kopyala (içinde manifest.json olan klasör).
+2) VDS'teki Chrome'da adres çubuğuna chrome://extensions yaz.
+3) Sağ üstten "Geliştirici modu"nu aç.
+4) "Paketlenmemiş öğe yükle"ye bas, bu klasörü seç.
+5) Chrome'da ebay.com'a ayrı bir ALICI hesabıyla giriş yap (satın alma geçmişi sayfası girişsiz açılmaz). UK eklentisi için ebay.co.uk'ye AYRICA giriş yap (ebay.com girişi ebay.co.uk'de geçmez).
+6) Kaptan Paneli > Eklentiler > "Yeni eklenti ekle" > tür: "eBay satış okuyucu" seç, anahtarı al (lean_scan_ ile başlar, bir kez gösterilir).
+7) Chrome'da eklenti simgesine tıkla, anahtarı yapıştır, "Kaydet"e bas.
+8) "Başlat"a bas. Chrome'u açık bırak.
+
+DİKKAT
+- Bu Chrome'a müşteri mağazasının eBay hesabıyla GİRME. Eklenti giriş/şifreyle ilgilenmez; eBay giriş isterse durur ve "eBay girişi gerekli" yazar.
+- Doğrulama (robot kontrolü) çıkarsa eklenti geçmeye çalışmaz; sen elle geç, sonra popup'ta "Doğrulamayı geçtim, devam et"e bas.
+- Her VDS'in IP'si farklı olmalı (aynı IP'den birden fazla eklenti çalıştırma).

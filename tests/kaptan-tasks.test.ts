@@ -50,6 +50,19 @@ describe("measureProblems", () => {
     expect(p.howTo).toMatch(/Başlat/);
   });
 
+  it("eBay satış okuyucu görev metinleri Amazon yerine eBay yazar", () => {
+    const e = (over: Partial<SnapshotAgent>) => agent({ role: "ebay_sales", ...over });
+    const [down] = measureProblems(snap({ agents: [e({ liveness: "down", lastSeenAt: day(2) })] }));
+    const [cap] = measureProblems(snap({ agents: [e({ liveness: "captcha" })] }));
+    const [idle] = measureProblems(snap({ agents: [e({ totalCount: 0, createdAt: day(5) })] }));
+    expect(down.title).toBe("eBay tarayıcı · Stok-1 kapandı");
+    for (const p of [down, cap, idle]) {
+      expect(p.howTo).not.toMatch(/amazon/i);
+      expect(p.howTo).toMatch(/ebay/);
+    }
+    expect(down.howTo).toMatch(/ebay\.com/);
+  });
+
   it("7 günden eski kapanış görev açmaz", () => {
     expect(measureProblems(snap({ agents: [agent({ liveness: "down", lastSeenAt: day(9) })] }))).toEqual([]);
   });

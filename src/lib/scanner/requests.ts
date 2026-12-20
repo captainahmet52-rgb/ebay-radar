@@ -7,9 +7,15 @@ import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { chunk } from "@/lib/batch";
 import { recordWork, type ScannerAgentRow } from "@/lib/scanner/agents";
+import { sanitizeEbaySales } from "@/lib/scanner/ebay-sales";
 
-export type RequestKind = "product" | "keyword";
-export const ROLE_KIND: Record<string, RequestKind | undefined> = { product: "product", asin: "keyword" };
+export type RequestKind = "product" | "keyword" | "ebay_sales";
+export const ROLE_KIND: Record<string, RequestKind | undefined> = { product: "product", asin: "keyword", ebay_sales: "ebay_sales" };
+
+/** Radar'ın ?kind= değeri → kuyruk türü; bilinmeyen değer ürün verisine düşer (eski davranış). */
+export function kindFromParam(v: string | null): RequestKind {
+  return v === "keyword" || v === "ebay_sales" ? v : "product";
+}
 const LEASE_MS = 15 * 60_000;
 /** Aynı istek bu kadar süre içinde tekrar gelirse yeniden taranmaz (sonuç taze). */
 const FRESH_MS = 24 * 3600_000;
@@ -28,6 +34,7 @@ export function radarKeyOk(req: NextRequest): boolean {
 
 export function cleanValue(kind: RequestKind, v: string): string | null {
   const t = v.trim();
+  if (kind === "ebay_sales") return /^\d{9,15}$/.test(t) ? t : null;
   if (kind === "product") return /^[A-Z0-9]{10}$/i.test(t) ? t.toUpperCase() : null;
   const k = t.replace(/\s+/g, " ").toLowerCase();
   return k.length >= 2 && k.length <= 80 ? k : null;
@@ -119,19 +126,31 @@ export async function submitRequestResults(agent: ScannerAgentRow, results: Requ
   for (const r of results) {
     const row = await prisma.scanRequest.findFirst({ where: { id: r.id, leasedBy: agent.id, status: "leased" }, select: { attempts: true, kind: true, market: true, value: true } });
     if (!row) continue;
-    if (r.ok) {
+    let ok = r.ok;
+    let result = r.result;
+    let error = r.error;
+    if (ok && row.kind === "ebay_sales") {
+      // Şemaya uymayan satış sonucu kabul edilmez (başarısız sayılır); fazladan alanlar atılır
+      const clean = sanitizeEbaySales(r.result);
+      if (clean) result = clean;
+      else {
+        ok = false;
+        error = "sonuç şeması geçersiz";
+      }
+    }
+    if (ok) {
       await prisma.scanRequest.update({
         where: { id: r.id },
-        data: { status: "done", result: (r.result ?? null) as Prisma.InputJsonValue, error: null, doneAt: new Date(), leasedBy: null, leasedUntil: null },
+        data: { status: "done", result: (result ?? null) as Prisma.InputJsonValue, error: null, doneAt: new Date(), leasedBy: null, leasedUntil: null },
       });
       done++;
-      if (row.kind === "product") await syncDepotPrime(row.market, row.value, r.result);
+      if (row.kind === "product") await syncDepotPrime(row.market, row.value, result);
     } else {
       await prisma.scanRequest.update({
         where: { id: r.id },
         data: {
           status: row.attempts >= MAX_ATTEMPTS ? "failed" : "pending",
-          error: (r.error ?? "okunamadı").slice(0, 200),
+          error: (error ?? "okunamadı").slice(0, 200),
           leasedBy: null,
           leasedUntil: null,
         },

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Lean eBay Satış Okuyucu</title>
+  <style>
+    body { font: 13px/1.4 system-ui, sans-serif; width: 330px; margin: 0; padding: 12px; color: #1f2937; }
+    h1 { font-size: 15px; margin: 0 0 8px; }
+    .row { display: flex; gap: 6px; margin: 6px 0; }
+    input { flex: 1; padding: 6px; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { padding: 6px 10px; border: 0; border-radius: 6px; background: #4f46e5; color: #fff; cursor: pointer; }
+    button.stop { background: #be123c; }
+    button.alt { background: #0f766e; width: 100%; }
+    button:disabled { opacity: .5; cursor: default; }
+    #status { font-weight: 600; margin: 8px 0 2px; }
+    #warn { color: #b91c1c; font-weight: 600; }
+    .muted { color: #64748b; font-size: 12px; }
+    ul { list-style: none; margin: 4px 0 0; padding: 0; max-height: 180px; overflow: auto; font-size: 12px; }
+    li { padding: 2px 0; border-bottom: 1px solid #e2e8f0; }
+  </style>
+</head>
+<body>
+  <h1>Lean eBay Satış Okuyucu</h1>
+  <div class="muted" id="keyInfo"></div>
+  <div class="row">
+    <input id="key" type="password" placeholder="lean_scan_… anahtarı" autocomplete="off">
+    <button id="save">Kaydet</button>
+  </div>
+  <div class="row">
+    <button id="start">Başlat</button>
+    <button id="stop" class="stop">Durdur</button>
+  </div>
+  <button id="cleared" class="alt" hidden>Doğrulamayı geçtim, devam et</button>
+  <div id="status"></div>
+  <div id="warn"></div>
+  <div class="muted" id="count"></div>
+  <div class="muted" style="margin-top:8px">Son olaylar</div>
+  <ul id="events"></ul>
+  <script src="popup.js"></script>
+</body>
+</html>

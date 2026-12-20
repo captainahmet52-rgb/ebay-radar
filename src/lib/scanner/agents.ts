@@ -1,5 +1,5 @@
 // Tarama eklentileri (VDS'teki Chrome profilleri). Her eklentinin kendi anahtarı var
-// (yalnız SHA-256 özeti saklanır), rolü (stock | product | asin) ve sitesi (US | UK).
+// (yalnız SHA-256 özeti saklanır), rolü (stock | product | asin | ebay_sales) ve sitesi (US | UK).
 // CAPTCHA: eklenti DOKUNMAZ — bildirir, 30 dk dinlenir; işi kira süresi dolunca diğer
 // eklentiler alır. Üst üste gelirse Kaptan'a "elle çöz" haberi gider.
 
@@ -8,10 +8,10 @@ import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { notifyOperators, notifyOwner } from "@/lib/ops/notify";
 
-export const SCANNER_ROLES = ["stock", "product", "asin"] as const;
+export const SCANNER_ROLES = ["stock", "product", "asin", "ebay_sales"] as const;
 export type ScannerRole = (typeof SCANNER_ROLES)[number];
 export const SCANNER_MARKETS = ["US", "UK"] as const;
-export const ROLE_LABEL: Record<ScannerRole, string> = { stock: "Stok kontrol", product: "Ürün verisi", asin: "ASIN toplayıcı" };
+export const ROLE_LABEL: Record<ScannerRole, string> = { stock: "Stok kontrol", product: "Ürün verisi", asin: "ASIN toplayıcı", ebay_sales: "eBay satış okuyucu" };
 
 const KEY_PREFIX = "lean_scan_";
 /** Bir eklentinin günlük ortalama kapasitesi (ürün sayfası) — kapasite hesabı için. */
@@ -78,6 +78,19 @@ export async function recordWork(agentId: string, n: number, current: { countDay
   });
 }
 
+/** CAPTCHA bildirim metinleri; doğrulamanın sitesi role göre (eBay satış okuyucu → eBay, diğerleri → Amazon). */
+export function captchaNoticeTexts(who: string, role: string, repeated: boolean) {
+  const site = role === "ebay_sales" ? "eBay" : "Amazon";
+  if (repeated) {
+    const text = `CAPTCHA tekrar çıktı: ${who}. Eklenti durdu. VDS'e uzak masaüstüyle (RDP) bağlanıp ${site} doğrulamasını ELLE geç; eklenti kendisi devam eder (ya da Kaptan Paneli › Eklentiler'den "Devam et" de).`;
+    return { operators: text, owner: text };
+  }
+  return {
+    operators: `CAPTCHA: ${who} ${site} doğrulaması istedi; 30 dk dinleniyor, işini diğer eklentiler alıyor. VDS'e RDP ile bağlanıp elle geçebilirsin.`,
+    owner: `CAPTCHA: ${who} ${site} doğrulaması istedi; 30 dk dinleniyor.`,
+  };
+}
+
 export async function reportCaptcha(agent: ScannerAgentRow) {
   const now = new Date();
   const repeated = agent.captchaAt && now.getTime() - agent.captchaAt.getTime() < CAPTCHA_REPEAT_MS;
@@ -92,14 +105,14 @@ export async function reportCaptcha(agent: ScannerAgentRow) {
 
   // Bildirimde hangi eklenti + hangi VDS olduğu açık yazılır: "VDS-2 · Stok kontrol 7"
   const who = agent.vds ? `${agent.vds} · ${agent.name}` : agent.name;
+  const text = captchaNoticeTexts(who, agent.role, Boolean(repeated));
   if (repeated) {
-    const text = `CAPTCHA tekrar çıktı: ${who}. Eklenti durdu. VDS'e uzak masaüstüyle (RDP) bağlanıp Amazon doğrulamasını ELLE geç; eklenti kendisi devam eder (ya da Kaptan Paneli › Eklentiler'den "Devam et" de).`;
-    await notifyOperators(text, { dedupeKey: `captcha.${agent.id}`, dedupeMs: 3600_000 });
-    await notifyOwner("urgent", text, { dedupeKey: `captcha.${agent.id}`, dedupeMs: 3600_000 });
+    await notifyOperators(text.operators, { dedupeKey: `captcha.${agent.id}`, dedupeMs: 3600_000 });
+    await notifyOwner("urgent", text.owner, { dedupeKey: `captcha.${agent.id}`, dedupeMs: 3600_000 });
   } else {
     const opts = { dedupeKey: `captcha1.${agent.id}`, dedupeMs: 3600_000 };
-    await notifyOperators(`CAPTCHA: ${who} Amazon doğrulaması istedi; 30 dk dinleniyor, işini diğer eklentiler alıyor. VDS'e RDP ile bağlanıp elle geçebilirsin.`, opts);
-    await notifyOwner("info", `CAPTCHA: ${who} Amazon doğrulaması istedi; 30 dk dinleniyor.`, opts);
+    await notifyOperators(text.operators, opts);
+    await notifyOwner("info", text.owner, opts);
   }
   return { status: repeated ? "captcha" : "resting", restUntil: repeated ? null : restUntil };
 }

@@ -73,17 +73,24 @@ export const AGENT_IDLE_AFTER_MS = 60 * 60_000;
 export const ORDER_OVERDUE_HOURS = 24;
 export const SERVER_DOWN_MIN_AGENTS = 2;
 
-const ROLE_TR: Record<string, string> = { stock: "Stok kontrol", product: "Ürün verisi", asin: "ASIN toplayıcı" };
+const ROLE_TR: Record<string, string> = { stock: "Stok kontrol", product: "Ürün verisi", asin: "ASIN toplayıcı", ebay_sales: "eBay satış okuyucu" };
 const roleLabel = (r: string) => ROLE_TR[r] ?? r;
 
 const RDP_STEPS =
   "1) Bilgisayarında \"Uzak Masaüstü Bağlantısı\"nı (Remote Desktop) aç ve ilgili sunucuya (Sunucular sekmesindeki IP) bağlan. ";
 
+/** Eklentinin baktığı site: eBay satış okuyucu → eBay, diğerleri → Amazon (küçük harf adres). */
+function siteOf(a: SnapshotAgent) {
+  const ebay = a.role === "ebay_sales";
+  return { name: ebay ? "eBay" : "Amazon", lower: ebay ? "ebay" : "amazon", host: ebay ? (a.market === "UK" ? "ebay.co.uk" : "ebay.com") : a.market === "UK" ? "amazon.co.uk" : "amazon.com" };
+}
+
 function agentDownHowTo(a: SnapshotAgent): string {
+  const site = siteOf(a);
   return (
     `${RDP_STEPS}` +
     `2) Chrome açık mı bak. Kapalıysa masaüstündeki Chrome'u aç (ilgili profil: ${a.name}). ` +
-    `3) Açık bir amazon sekmesi olmalı; yoksa amazon sitesini (${a.market === "UK" ? "amazon.co.uk" : "amazon.com"}) yeni sekmede aç. ` +
+    `3) Açık bir ${site.lower} sekmesi olmalı; yoksa ${site.lower} sitesini (${site.host}) yeni sekmede aç. ` +
     `4) Sağ üstteki eklenti simgesine tıkla, \"Başlat\" düğmesine bas. ` +
     `5) Birkaç dakika sonra \"Yaptım\"a bas — sistem eklentinin tekrar çalıştığını kendisi kontrol eder. ` +
     `Sunucuya bağlanamıyorsan admin'e haber ver.`
@@ -91,9 +98,10 @@ function agentDownHowTo(a: SnapshotAgent): string {
 }
 
 function agentCaptchaHowTo(a: SnapshotAgent): string {
+  const site = siteOf(a);
   return (
     `${RDP_STEPS}` +
-    `2) Chrome'da (${a.name}) amazon sekmesine bak: \"Robot musun?\" / resim doğrulama ekranı çıkmış olmalı. ` +
+    `2) Chrome'da (${a.name}) ${site.lower} sekmesine bak: \"Robot musun?\" / resim doğrulama ekranı çıkmış olmalı. ` +
     `3) Doğrulamayı kendin elle geç (sistem CAPTCHA'yı ASLA otomatik çözmez). ` +
     `4) Sayfa normale dönünce eklenti simgesinden \"Başlat\"a bas. ` +
     `5) \"Yaptım\"a bas. Aynı eklenti sık sık CAPTCHA'ya düşüyorsa admin'e haber ver.`
@@ -101,11 +109,12 @@ function agentCaptchaHowTo(a: SnapshotAgent): string {
 }
 
 function agentIdleHowTo(a: SnapshotAgent): string {
+  const site = siteOf(a);
   return (
     `Eklenti (${a.name}) sisteme bağlanmış ama henüz hiç ürün göndermedi. ` +
     `${RDP_STEPS}` +
     `2) Eklenti ayarında doğru anahtarın girili olduğundan ve rolün (${roleLabel(a.role)}, ${a.market}) doğru seçildiğinden emin ol. ` +
-    `3) Chrome'da amazon sekmesi açık olsun, eklenti simgesinden \"Başlat\"a bas. ` +
+    `3) Chrome'da ${site.lower} sekmesi açık olsun, eklenti simgesinden \"Başlat\"a bas. ` +
     `4) 5-10 dakika bekle, sonra \"Yaptım\"a bas.`
   );
 }
@@ -182,7 +191,7 @@ export function measureProblems(snap: Snapshot): Problem[] {
         out.push({
           dedupeKey: `agent_down:${a.id}`,
           kind: "agent_down",
-          title: `Amazon tarayıcı · ${a.name} kapandı`,
+          title: `${siteOf(a).name} tarayıcı · ${a.name} kapandı`,
           howTo: agentDownHowTo(a),
           priority: "normal",
         });
