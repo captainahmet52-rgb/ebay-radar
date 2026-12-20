@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ALERT_TEXT, buildAlerts, decideAlert, roleHasWork, STUCK_MS } from "@/lib/kaptan/agent-alert";
 
-const now = new Date("2026-12-14T12:00:00.000Z");
+// buildAlerts gerçek PROCESS_START'a bakar; sabit tarih zamanla onun gerisinde kalır.
+const now = new Date(Date.now() + 24 * 3600_000);
 const ago = (ms: number) => new Date(now.getTime() - ms);
 const MIN = 60_000;
 const base = { liveness: "working" as const, createdAt: ago(5 * 3600_000), lastWorkAt: ago(20 * MIN) as Date | null, hasWork: true };
