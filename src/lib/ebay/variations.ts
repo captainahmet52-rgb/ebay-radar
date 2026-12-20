@@ -18,7 +18,7 @@ import { getValidToken } from "@/lib/ebay/oauth";
 import { getPolicyIds } from "@/lib/ebay/account";
 import { pickFulfillmentPolicyId } from "@/lib/ebay/policy-defaults";
 import { suggestCategoryIdFor } from "@/lib/ebay/taxonomy";
-import { identifierFields, loadCompetitorHints } from "@/lib/ebay/competitor-hints";
+import { identifierFields, loadCompetitorHints, type CompetitorHints } from "@/lib/ebay/competitor-hints";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
 import { extractJson } from "@/lib/shopify/product-copy";
 import { generateText, isTextAiConfigured } from "@/lib/ai/text-llm";
@@ -256,7 +256,12 @@ async function runGroupPublish(groupId: string): Promise<string> {
   const policies = await getPolicyIds(accountId);
 
   // Rakip eBay ipuçları: tüm üyeler için TEK toplu sorgu (N+1 yok)
-  const hintsByAsin = await loadCompetitorHints(members.map((m) => m.product.asin));
+  // (depo ülke bazlı: her üyenin ASIN'i KENDİ pazarının satırından okunur; Product.asin tekil → anahtar çakışmaz)
+  const hintsByAsin = new Map<string, CompetitorHints>();
+  for (const market of new Set(members.map((m) => m.product.amazonMarket))) {
+    const part = await loadCompetitorHints(members.filter((m) => m.product.amazonMarket === market).map((m) => m.product.asin), market);
+    for (const [asin, h] of part) hintsByAsin.set(asin, h);
+  }
   const categoryId = await suggestCategoryIdFor(
     members[0].product.title ?? group.title,
     hintsByAsin.get(members[0].product.asin)?.title ?? null,

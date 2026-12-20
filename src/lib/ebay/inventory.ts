@@ -36,7 +36,8 @@ import {
 export const VERO_ERROR_PREFIX = "VeRO engeli:";
 
 // ─── publishStage sabitleri ────────────────────────────────────────────────────
-// Sıralı aşamalar: <null> → inventory_done → offer_created → published
+// Sıralı aşamalar: pending_publish → inventory_done → offer_created → published
+const STAGE_PENDING_PUBLISH = "pending_publish";
 const STAGE_INVENTORY_DONE = "inventory_done";
 const STAGE_OFFER_CREATED = "offer_created";
 const STAGE_PUBLISHED = "published";
@@ -168,7 +169,7 @@ export async function publishListing(
   // 3. Kategori — numaralar PAZARA ÖZGÜ; başlıktan o pazarın ağacında önerilir.
   // Bulunamazsa yanlış kategoriye (ör. telefon) koymak yerine durdur.
   // Rakip eBay başlığı varsa kategori ÖNCE onunla önerilir (alıcıların kelimeleri), yoksa Amazon başlığı.
-  const competitor = await loadCompetitorHintsFor(product.asin);
+  const competitor = await loadCompetitorHintsFor(product.asin, product.amazonMarket);
   let categoryId: string | null;
   try {
     categoryId = await suggestCategoryIdFor(product.title ?? "", competitor?.title ?? null, marketplace.key);
@@ -252,7 +253,7 @@ export async function publishListing(
             imageUrls: content.imageUrls,
             ...(Object.keys(aspects).length > 0 ? { aspects } : {}),
             // Gerçek marka/MPN/UPC biliniyorsa üst düzeyde de gönder (eBay eşleştirme/arama);
-            // bilinmeyen alan HİÇ gönderilmez — uydurma yok.
+            // bilinmeyen alan HİÇ gönderilmez — uydurma yok (marka var MPN yoksa "Does Not Apply": BrandMPN çifti).
             ...identifierFields(content),
           },
         }
@@ -356,7 +357,16 @@ export async function publishListing(
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      await recordError(listingId, `publish aşaması: ${msg}`);
+      if (msg.includes("BrandMPN")) {
+        // Takılı ilan inventory_item'ı bir daha yazmaz → hep aynı hatayı alır. Başa al: sonraki deneme
+        // inventory_item'ı (düzeltilmiş marka/MPN ile) yeniden yazar, mevcut offer'ı (ebayOfferId) kullanıp publish eder.
+        await prisma.listing.update({
+          where: { id: listingId },
+          data: { publishStage: STAGE_PENDING_PUBLISH, lastEbayError: `publish aşaması: ${msg}` },
+        });
+      } else {
+        await recordError(listingId, `publish aşaması: ${msg}`);
+      }
       throw err;
     }
   }
@@ -373,6 +383,30 @@ export async function publishListing(
 // ─── Listing durdurma / açma / güncelleme ──────────────────────────────────────
 
 /**
+ * SKU'nun stoğunu sıfırlar (oversell koruması). bulk_update_price_quantity bazen detaysız HTTP 400 döner
+ * ama stok yine de 0 olur → hata gelirse inventory_item okunur; qty 0 ise başarı sayılır, değilse İLK hata fırlar.
+ */
+async function zeroStock(client: EbayClient, sku: string): Promise<void> {
+  try {
+    await client.post(`/sell/inventory/v1/bulk_update_price_quantity`, {
+      requests: [{ sku, shipToLocationAvailability: { quantity: 0 } }],
+    });
+  } catch (err) {
+    let qty: number | undefined;
+    try {
+      const item = await client.get<{ availability?: { shipToLocationAvailability?: { quantity?: number } } }>(
+        `/sell/inventory/v1/inventory_item/${encodeURIComponent(sku)}`
+      );
+      qty = item.availability?.shipToLocationAvailability?.quantity;
+    } catch {
+      throw err; // doğrulanamadı → ilk hata
+    }
+    if (qty !== 0) throw err;
+    console.warn(`[stok sıfırlama] bulk_update hata verdi ama stok 0 doğrulandı (sku: ${sku})`);
+  }
+}
+
+/**
  * Listing'i durdur (qty 0). Silmez — sadece stoğu sıfırlar.
  * bulk_update_price_quantity SKU alır — listingId ile çağrılmamalı.
  */
@@ -381,15 +415,7 @@ export async function pauseListing(
   sku: string
 ): Promise<void> {
   const client = await buildClient(ebayAccountId);
-
-  await client.post(`/sell/inventory/v1/bulk_update_price_quantity`, {
-    requests: [
-      {
-        sku,
-        shipToLocationAvailability: { quantity: 0 },
-      },
-    ],
-  });
+  await zeroStock(client, sku);
 }
 
 /**
@@ -402,6 +428,8 @@ export async function pauseListing(
  *
  * withdraw idempotenttir; offer zaten geri çekilmişse eBay hata dönebilir,
  * ama qty 0 adımı zaten oversell'i kapatmıştır.
+ * Stok adımı başarısız olsa bile offerId varsa withdraw yine denenir (ilan sonlanırsa satılamaz → başarı);
+ * offerId yoksa ya da withdraw da başarısızsa stok hatası fırlar.
  */
 export async function endListing(
   ebayAccountId: string,
@@ -411,18 +439,24 @@ export async function endListing(
   const client = await buildClient(ebayAccountId);
 
   // 1. Önce stoğu sıfırla — satın alınamaz hale getir (oversell kapanır).
+  let stockError: unknown = null;
   if (sku) {
-    await client.post(`/sell/inventory/v1/bulk_update_price_quantity`, {
-      requests: [{ sku, shipToLocationAvailability: { quantity: 0 } }],
-    });
+    try {
+      await zeroStock(client, sku);
+    } catch (err) {
+      if (!offerId) throw err; // withdraw ile kurtarılamaz
+      stockError = err;
+    }
   }
 
   // 2. Offer'ı geri çek — marketplace ilanı sonlanır.
   if (offerId) {
-    await client.post(
-      `/sell/inventory/v1/offer/${encodeURIComponent(offerId)}/withdraw`,
-      {}
-    );
+    try {
+      await client.post(`/sell/inventory/v1/offer/${encodeURIComponent(offerId)}/withdraw`, {});
+    } catch (err) {
+      throw stockError ?? err;
+    }
+    if (stockError) console.warn(`[ilan sonlandırma] stok sıfırlanamadı ama withdraw başarılı (sku: ${sku})`);
   }
 }
 

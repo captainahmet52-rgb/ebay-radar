@@ -51,4 +51,10 @@ describe("distribute-products: satış kanıtı kapısı", () => {
     expect(where.status).toBe("active");
     expect(where.distributions).toEqual({ none: {} });
   });
+
+  it("ülke bazlı depo: kullanıcıya yalnız kendi kaynak pazarının ürünü verilir", async () => {
+    userFindMany.mockResolvedValue([{ id: "u1", productLimit: 30, uploadSourceMarket: "UK" }]);
+    await processor!({ data: {}, log: async () => {} });
+    expect(depotFindMany.mock.calls[0][0].where.amazonMarket).toBe("UK");
+  });
 });

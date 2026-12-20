@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { requireAdmin } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
+
+// Prime Deposu = isPrime true; Normal Depo = false veya null (henüz kontrol edilmedi).
+const PRIME_WHERE: Prisma.DepotProductWhereInput = { isPrime: true };
+const NORMAL_WHERE: Prisma.DepotProductWhereInput = { OR: [{ isPrime: false }, { isPrime: null }] };
+
+const MARKETS = ["US", "UK", "DE"] as const;
 
 export const GET = requireAdmin(async (req) => {
   const { searchParams } = new URL(req.url);
@@ -12,29 +19,49 @@ export const GET = requireAdmin(async (req) => {
   const statusParam = searchParams.get("status");
   // Opsiyonel yükleme filtresi: yes = en az bir mağazaya yüklenmiş, no = boşta.
   const uploadedParam = searchParams.get("uploaded");
+  // Depo sekmesi: prime | normal. Verilmezse (eski çağıranlar) tüm depo.
+  const depotParam = searchParams.get("depot");
+  if (depotParam !== null && depotParam !== "prime" && depotParam !== "normal") {
+    return NextResponse.json({ error: "Geçersiz depo (prime | normal)" }, { status: 400 });
+  }
+  const tabWhere: Prisma.DepotProductWhereInput = depotParam === "prime" ? PRIME_WHERE : depotParam === "normal" ? NORMAL_WHERE : {};
+  // Ülke: US | UK | DE. Verilmezse (eski çağıranlar) tüm ülkeler. Depo ülke bazlıdır.
+  const marketParam = searchParams.get("market");
+  if (marketParam !== null && !MARKETS.includes(marketParam as (typeof MARKETS)[number])) {
+    return NextResponse.json({ error: "Geçersiz ülke (US | UK | DE)" }, { status: 400 });
+  }
+  const marketWhere: Prisma.DepotProductWhereInput = marketParam ? { amazonMarket: marketParam } : {};
+  const scopeWhere: Prisma.DepotProductWhereInput = { AND: [tabWhere, marketWhere] };
 
-  // Yüklenmiş ASIN'ler: ASIN'i depoyla eşleşen ve kapatılmamış en az bir
-  // listing'i olan ürünler. Stok kontrol de yalnız bunlar için çalışır.
+  // Yüklenmiş ürünler: ASIN'i depoyla (ASIN + ülke) eşleşen ve kapatılmamış en az bir
+  // listing'i olan ürünler. Aynı ASIN başka ülkenin Product'ı ise bu ülkenin satırı "yüklendi" SAYILMAZ.
   const uploadedProducts = await prisma.product.findMany({
     where: { listings: { some: { status: { not: "ended" } } } },
     select: {
       asin: true,
+      amazonMarket: true,
       _count: { select: { listings: { where: { status: { not: "ended" } } } } },
     },
   });
-  const uploadedByAsin = new Map(uploadedProducts.map((p) => [p.asin, p._count.listings]));
-  const uploadedAsins = [...uploadedByAsin.keys()];
+  const uploadedByKey = new Map(uploadedProducts.map((p) => [`${p.amazonMarket}:${p.asin}`, p._count.listings]));
+  const asinsByMarket = new Map<string, string[]>();
+  for (const p of uploadedProducts) asinsByMarket.set(p.amazonMarket, [...(asinsByMarket.get(p.amazonMarket) ?? []), p.asin]);
+  const uploadedWhere: Prisma.DepotProductWhereInput = {
+    OR: [...asinsByMarket].map(([amazonMarket, asins]) => ({ amazonMarket, asin: { in: asins } })),
+  };
+  const hasUploaded = asinsByMarket.size > 0; // OR: [] Prisma'da "hiçbiri" demek; NOT ile karışmasın
 
-  const where = {
+  const baseWhere: Prisma.DepotProductWhereInput = {
     ...(statusParam ? { status: statusParam } : {}),
     ...(uploadedParam === "yes"
-      ? { asin: { in: uploadedAsins } }
-      : uploadedParam === "no"
-        ? { asin: { notIn: uploadedAsins } }
+      ? hasUploaded ? uploadedWhere : { id: { in: [] } }
+      : uploadedParam === "no" && hasUploaded
+        ? { NOT: uploadedWhere }
         : {}),
   };
+  const where: Prisma.DepotProductWhereInput = { AND: [baseWhere, scopeWhere] };
 
-  const [products, total, reviewCount, uploadedTotal, grandTotal] = await Promise.all([
+  const [products, total, reviewCount, uploadedTotal, grandTotal, primeCount, normalCount] = await Promise.all([
     prisma.depotProduct.findMany({
       where,
       skip,
@@ -45,16 +72,19 @@ export const GET = requireAdmin(async (req) => {
       },
     }),
     prisma.depotProduct.count({ where }),
-    prisma.depotProduct.count({ where: { status: "review" } }),
-    // Başlık çipleri için: depodaki kaç ürün en az bir mağazaya yüklenmiş
-    prisma.depotProduct.count({ where: { asin: { in: uploadedAsins } } }),
-    // Filtreden bağımsız genel toplam — "Boşta" sayısı bununla hesaplanır
-    prisma.depotProduct.count(),
+    prisma.depotProduct.count({ where: { AND: [{ status: "review" }, scopeWhere] } }),
+    // Başlık çipleri için: seçili ülke + sekmede kaç ürün en az bir mağazaya yüklenmiş
+    hasUploaded ? prisma.depotProduct.count({ where: { AND: [uploadedWhere, scopeWhere] } }) : Promise.resolve(0),
+    // Yükleme/durum filtresinden bağımsız ülke + sekme toplamı — "Boşta" sayısı bununla hesaplanır
+    prisma.depotProduct.count({ where: scopeWhere }),
+    // Sekme başlıkları: yükleme/durum filtresi uygulanmış, seçili ülkeye ait sayılar
+    prisma.depotProduct.count({ where: { AND: [baseWhere, marketWhere, PRIME_WHERE] } }),
+    prisma.depotProduct.count({ where: { AND: [baseWhere, marketWhere, NORMAL_WHERE] } }),
   ]);
 
   const data = products.map((p) => ({
     ...p,
-    uploadedListings: uploadedByAsin.get(p.asin) ?? 0,
+    uploadedListings: uploadedByKey.get(`${p.amazonMarket}:${p.asin}`) ?? 0,
   }));
 
   return NextResponse.json({
@@ -67,6 +97,8 @@ export const GET = requireAdmin(async (req) => {
       reviewCount,
       uploadedTotal,
       grandTotal,
+      primeCount,
+      normalCount,
     },
   });
 });

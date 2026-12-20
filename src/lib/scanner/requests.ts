@@ -86,10 +86,38 @@ export interface RequestResultInput {
   error?: string | null;
 }
 
+/**
+ * Ürün taraması sonucundan DEPO için Prime bilgisi (eklentiye güvenilmez, JSON doğrulanır).
+ * Buy-box yoksa product.js Prime sinyallerini okuyamaz: prime=false orada "Prime değil" demek DEĞİL
+ * → bilinmiyor (null). Sayfa yok/okunamadıysa da bilinmiyor.
+ * Buy-box varken: oturumsuz Chrome Prime rozeti göstermez (prime=false yanlış-negatif; üretim verisi:
+ * 749 taramanın 606'sı prime=false ama ships_from_amazon=true) → prime VEYA Amazon gönderiyorsa true.
+ * Bu kural YALNIZ depo sınıflandırması içindir; Product.isPrime (2 gün kargo sözü) genişletilmez.
+ */
+export function primeFromProductResult(result: unknown): boolean | null {
+  if (!result || typeof result !== "object") return null;
+  const r = result as Record<string, unknown>;
+  if (r.page_ok === false || r.notFound === true) return null;
+  if (r.buybox_present !== true) return null;
+  if (r.prime === true || r.ships_from_amazon === true) return true;
+  return r.prime === false ? false : null;
+}
+
+/** DepotProduct.isPrime güncellemesi; hata sonuç kaydını ASLA düşürmez. */
+async function syncDepotPrime(market: string, asin: string, result: unknown) {
+  const isPrime = primeFromProductResult(result);
+  if (isPrime === null) return;
+  try {
+    await prisma.depotProduct.updateMany({ where: { asin, amazonMarket: market }, data: { isPrime } });
+  } catch (e) {
+    console.warn("[scanner/requests] depo isPrime yazılamadı:", e instanceof Error ? e.message : e);
+  }
+}
+
 export async function submitRequestResults(agent: ScannerAgentRow, results: RequestResultInput[]) {
   let done = 0;
   for (const r of results) {
-    const row = await prisma.scanRequest.findFirst({ where: { id: r.id, leasedBy: agent.id, status: "leased" }, select: { attempts: true } });
+    const row = await prisma.scanRequest.findFirst({ where: { id: r.id, leasedBy: agent.id, status: "leased" }, select: { attempts: true, kind: true, market: true, value: true } });
     if (!row) continue;
     if (r.ok) {
       await prisma.scanRequest.update({
@@ -97,6 +125,7 @@ export async function submitRequestResults(agent: ScannerAgentRow, results: Requ
         data: { status: "done", result: (r.result ?? null) as Prisma.InputJsonValue, error: null, doneAt: new Date(), leasedBy: null, leasedUntil: null },
       });
       done++;
+      if (row.kind === "product") await syncDepotPrime(row.market, row.value, r.result);
     } else {
       await prisma.scanRequest.update({
         where: { id: r.id },

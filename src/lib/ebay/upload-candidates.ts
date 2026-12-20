@@ -3,7 +3,8 @@
 // Süzgeçler (indeksli: DepotProduct @@index([status, category])):
 //   aktif + stokta + pazar + Amazon fiyat aralığı + kategori profili + eBay satış fiyatı bandı
 //   + (isteğe bağlı) son X günde satılmış. Öncelikli tema kelimesi (7 gün) ÖNCE gelir, sonra
-//   fiyat stratejisi sırası. Ürün tavana ulaştıysa (en fazla DEPOT_MAX_STORES_PER_PRODUCT mağaza) ya da bu
+//   fiyat stratejisi sırası. Prime Deposu (isPrime=true) ÖNCE tüketilir, Prime yetmezse Normal Depo
+//   (false/null) gelir; sıra kuralları her grupta aynen geçerlidir. Ürün tavana ulaştıysa (en fazla DEPOT_MAX_STORES_PER_PRODUCT mağaza) ya da bu
 //   mağazada zaten varsa elenir; kalanlar daha az mağazada olan önce sıralanır (store-cap.ts).
 //
 // ÖLÇEK: tüm "alınmış ASIN" kümesi belleğe YÜKLENMEZ. Aday sayfaları (sınırlı) çekilir, yalnız o
@@ -143,6 +144,14 @@ export function buildCandidateWhere(
   };
 }
 
+/** Prime önce, sonra Normal (isPrime false veya null — null "henüz kontrol edilmedi" = Prime sayılmaz). */
+const PRIME_GROUPS = [{ isPrime: true }, { OR: [{ isPrime: false }, { isPrime: null }] }] as const satisfies readonly Prisma.DepotProductWhereInput[];
+
+// buildCandidateWhere'in kökünde AND yok; grup süzgeci AND ile eklenir (OR/NOT ile çakışmaz).
+function withPrimeGroup(where: Prisma.DepotProductWhereInput, group: Prisma.DepotProductWhereInput): Prisma.DepotProductWhereInput {
+  return { ...where, AND: [group] };
+}
+
 interface PhaseArgs {
   where: Prisma.DepotProductWhereInput;
   orderBy: Prisma.DepotProductOrderByWithRelationInput[];
@@ -189,6 +198,24 @@ async function loadLiveFamilies(storeId: string, ebaySite?: string): Promise<Set
   return families;
 }
 
+/**
+ * Aynı ASIN'i BAŞKA pazarda zaten Product olan adaylar (ör. UK deposundaki ürün, US Product'ı olarak kayıtlı).
+ * Sayfa başına TEK sorgu (sayfa ≤ MAX_PAGE < DB_CHUNK, parametre sınırı güvenli).
+ * shortcut: Product.asin tekil (pazar anahtarı yok); UK adayı US Product ile çakışırsa US fiyat/stok kaynağıyla
+ * listelenirdi, o yüzden atlanır. Kaldırmak için Product'ın (asin, amazonMarket) anahtarı + upsertProduct gerekir.
+ */
+async function loadCrossMarketAsins(rows: readonly { asin: string; amazonMarket: string }[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (rows.length === 0) return out;
+  const products = await prisma.product.findMany({ where: { asin: { in: rows.map((r) => r.asin) } }, select: { asin: true, amazonMarket: true } });
+  const marketByAsin = new Map(products.map((p) => [p.asin, p.amazonMarket]));
+  for (const r of rows) {
+    const existing = marketByAsin.get(r.asin);
+    if (existing !== undefined && existing !== r.amazonMarket) out.add(r.asin);
+  }
+  return out;
+}
+
 /** Tek aşama: sayfa sayfa tara, alınmış/dışlanmış/bant-dışı olanları ele, `need` kadar topla. */
 async function collectPhase(a: PhaseArgs): Promise<DepotCandidate[]> {
   const out: DepotCandidate[] = [];
@@ -206,7 +233,9 @@ async function collectPhase(a: PhaseArgs): Promise<DepotCandidate[]> {
     });
     if (rows.length === 0) break;
 
-    const fresh = rows.filter((r) => !a.exclude.has(r.id) && !a.excludeAsins?.has(r.asin));
+    const notTaken = rows.filter((r) => !a.exclude.has(r.id) && !a.excludeAsins?.has(r.asin));
+    const crossMarket = await loadCrossMarketAsins(notTaken);
+    const fresh = notTaken.filter((r) => !crossMarket.has(r.asin));
     // Tavan dolu / bu mağazada zaten var → elenir; kalanlar daha az mağazada olan önce
     const use = await loadStoreUse(fresh.map((r) => r.asin), a.storeId, a.ctx.ebaySite);
     for (const r of applyStoreCap(fresh, use, a.cap)) {
@@ -249,17 +278,23 @@ export async function fetchStoreCandidates(args: {
   const orderBy = depotOrderBy(asStrategy(profile.uploadPriceStrategy));
   const families = await loadLiveFamilies(storeId, ctx.ebaySite);
 
-  let priority: DepotCandidate[] = [];
   const keyword = isPriorityActive(profile.priorityKeyword, profile.priorityUntil, now)
     ? sanitizeKeyword(profile.priorityKeyword)
     : null;
-  if (keyword) {
-    priority = await collectPhase({ where: buildCandidateWhere(profile, ctx, keyword), orderBy, need, profile, ctx, exclude, excludeAsins, storeId, cap, families });
-  }
 
-  const rest =
-    priority.length < need
-      ? await collectPhase({ where: buildCandidateWhere(profile, ctx, null), orderBy, need: need - priority.length, profile, ctx, exclude, excludeAsins, storeId, cap, families })
-      : [];
-  return { candidates: [...priority, ...rest], priorityMatched: priority.length };
+  // Prime Deposu önce, sonra Normal Depo (isPrime false/null). Her grubun içinde mevcut sıra aynen
+  // geçerli: önce öncelikli tema kelimesi, sonra fiyat stratejisi + mağaza tavanı adaleti.
+  // Prime ürün yetmezse Prime olmayanlar da yüklenir (reddedilmez).
+  const candidates: DepotCandidate[] = [];
+  let priorityMatched = 0;
+  for (const group of PRIME_GROUPS) {
+    for (const kw of keyword ? [keyword, null] : [null]) {
+      const left = need - candidates.length;
+      if (left <= 0) break;
+      const found = await collectPhase({ where: withPrimeGroup(buildCandidateWhere(profile, ctx, kw), group), orderBy, need: left, profile, ctx, exclude, excludeAsins, storeId, cap, families });
+      if (kw) priorityMatched += found.length;
+      candidates.push(...found);
+    }
+  }
+  return { candidates, priorityMatched };
 }

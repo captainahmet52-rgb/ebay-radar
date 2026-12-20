@@ -226,6 +226,16 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
     },
   });
 
+  // Prime Deposu bayrağı: aynı ASIN depoda varsa YALNIZ true yazılır. Stok taramasındaki Prime=false
+  // güvenilmez (oturumsuz Chrome rozet göstermez) → false yazılmaz, mevcut değer korunur.
+  // Depo satırı yoksa updateMany 0 satır etkiler; bayrak yazımı stok/fiyat akışını asla düşürmez.
+  if (scraped.isPrime === true) {
+    await prisma.depotProduct
+      // Depo ülke bazlıdır: yalnız ürünün KENDİ pazarındaki satır güncellenir.
+      .updateMany({ where: { asin: product.asin, amazonMarket: product.amazonMarket }, data: { isPrime: true } })
+      .catch((e) => console.warn("[poll-product] depo isPrime yazılamadı:", e instanceof Error ? e.message : e));
+  }
+
   // Stok/fiyat geçmişi (flapping tespiti + trend + debug)
   await prisma.stockSnapshot
     .create({

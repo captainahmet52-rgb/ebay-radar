@@ -39,6 +39,8 @@ async function processDistributeProducts(
     const availableProducts = await prisma.depotProduct.findMany({
       where: {
         status: "active",
+        // Depo ülke bazlıdır: kullanıcıya yalnız kendi kaynak pazarının ürünü verilir
+        amazonMarket: user.uploadSourceMarket,
         soldCount: { gte: MIN_SOLD_COUNT }, // yalnız satışı kanıtlı ürün dağıtılır
         amazonPrice: { not: null, gte: 15 },
         distributions: {

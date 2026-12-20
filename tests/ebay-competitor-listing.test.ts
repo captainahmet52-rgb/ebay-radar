@@ -197,6 +197,20 @@ describe("üst düzey marka/MPN/UPC (uydurma yok)", () => {
     expect(identifierFields(trustedIdentifiers("Unbranded", null))).toEqual({});
   });
 
+  it("marka var MPN yok → mpn 'Does Not Apply' (eBay BrandMPN çifti, hata 25002)", () => {
+    const noMpn = { ...hints, aspects: { brand: "JISULIFE" } };
+    expect(identifierFields(trustedIdentifiers(null, noMpn))).toEqual({ brand: "JISULIFE", mpn: "Does Not Apply" });
+    expect(identifierFields({ brand: "Acme", mpn: null, upc: "012345678905" })).toEqual({
+      brand: "Acme",
+      mpn: "Does Not Apply",
+      upc: ["012345678905"],
+    });
+  });
+
+  it("marka yok ama gerçek MPN var → mpn tek başına gönderilmez", () => {
+    expect(identifierFields({ brand: null, mpn: "JS-01", upc: null })).toEqual({});
+  });
+
   it("Amazon markası yoksa rakibin gerçek markası kullanılır", () => {
     expect(trustedIdentifiers(null, hints).brand).toBe("JISULIFE");
   });
@@ -216,9 +230,11 @@ describe("loadCompetitorHints (toplu, N+1 yok)", () => {
       { asin: "A1", competitorTitle: "Neck Fan", competitorAspects: { color: "Black" } },
       { asin: "A2", competitorTitle: null, competitorAspects: null },
     ]);
-    const out = await loadCompetitorHints(["A1", "A2", "A1", "A3"]);
+    const out = await loadCompetitorHints(["A1", "A2", "A1", "A3"], "UK");
     expect(mocks.depotFindMany).toHaveBeenCalledTimes(1);
     expect(mocks.depotFindMany.mock.calls[0][0].where.asin.in).toEqual(["A1", "A2", "A3"]);
+    // depo ülke bazlı: ipuçları yalnız ürünün KENDİ pazarının satırından gelir
+    expect(mocks.depotFindMany.mock.calls[0][0].where.amazonMarket).toBe("UK");
     expect([...out.keys()]).toEqual(["A1"]);
   });
 });

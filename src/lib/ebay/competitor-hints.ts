@@ -98,11 +98,12 @@ export function trustedIdentifiers(amazonBrand: string | null | undefined, hints
 /**
  * Inventory API product gövdesine eklenecek ÜST DÜZEY kimlik alanları (saf). Yalnız bilinen,
  * gerçek değerler gider; bilinmeyen alan HİÇ gönderilmez ("Does Not Apply" aspect tarafında).
+ * İSTİSNA: eBay marka+MPN'yi ÇİFT sayar (BrandMPN, hata 25002) — marka var MPN yoksa eBay'in
+ * kendi kuralıyla mpn "Does Not Apply" gider; marka yoksa MPN tek başına gönderilmez (eksik çift).
  */
 export function identifierFields(ids: TrustedIdentifiers): { brand?: string; mpn?: string; upc?: string[] } {
   return {
-    ...(ids.brand ? { brand: ids.brand } : {}),
-    ...(ids.mpn ? { mpn: ids.mpn } : {}),
+    ...(ids.brand ? { brand: ids.brand, mpn: ids.mpn ?? "Does Not Apply" } : {}),
     ...(ids.upc ? { upc: [ids.upc] } : {}),
   };
 }
@@ -180,13 +181,14 @@ const HINT_SELECT = {
 
 /**
  * ASIN listesi için rakip ipuçları — parçalı IN ile TOPLU okur (N+1 yok). Depoda olmayan /
- * ipucu taşımayan ASIN haritada yer almaz.
+ * ipucu taşımayan ASIN haritada yer almaz. `market`: ürünün Amazon pazarı — depo ülke bazlıdır,
+ * aynı ASIN başka ülkenin satırı (başka rakip ilanı) ipucu olarak GELMEZ.
  */
-export async function loadCompetitorHints(asins: string[]): Promise<Map<string, CompetitorHints>> {
+export async function loadCompetitorHints(asins: string[], market: string): Promise<Map<string, CompetitorHints>> {
   const out = new Map<string, CompetitorHints>();
   const unique = Array.from(new Set(asins.filter(Boolean)));
   for (const part of chunk(unique, DB_CHUNK)) {
-    const rows = await prisma.depotProduct.findMany({ where: { asin: { in: part } }, select: HINT_SELECT });
+    const rows = await prisma.depotProduct.findMany({ where: { asin: { in: part }, amazonMarket: market }, select: HINT_SELECT });
     for (const row of rows) {
       const hints = toCompetitorHints(row);
       if (hints) out.set(row.asin, hints);
@@ -196,9 +198,9 @@ export async function loadCompetitorHints(asins: string[]): Promise<Map<string, 
 }
 
 /** Tek ASIN için (tek ilan yayını yolu); hata ilanı BOZMAZ — ipucu yoksa null. */
-export async function loadCompetitorHintsFor(asin: string): Promise<CompetitorHints | null> {
+export async function loadCompetitorHintsFor(asin: string, market: string): Promise<CompetitorHints | null> {
   try {
-    return (await loadCompetitorHints([asin])).get(asin) ?? null;
+    return (await loadCompetitorHints([asin], market)).get(asin) ?? null;
   } catch (err) {
     console.warn(`[ebay/competitor-hints] ${asin} okunamadı:`, err instanceof Error ? err.message : err);
     return null;

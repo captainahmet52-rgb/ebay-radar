@@ -610,7 +610,7 @@ model AutoUploadLog {
 // ─── Ortak Ürün Deposu ────────────────────────────────────────────────────────
 model DepotProduct {
   id                  String    @id @default(cuid())
-  asin                String    @unique
+  asin                String
   title               String?
   imageUrl            String?
   category            String?
@@ -638,13 +638,19 @@ model DepotProduct {
   // {brand, mpn, upc, model, size, color, material} — yalnız dolu olanlar
   competitorAspects      Json?
   lastScrapedAt       DateTime?
+  // Amazon Prime mi? true → Prime Deposu (yüklemede önce), false/null → Normal Depo. null = henüz kontrol edilmedi.
+  // Yalnız eklenti (ürün taraması / stok kontrolü) yazar; Radar intake'i dokunmaz.
+  isPrime             Boolean?
   status              String    @default("active")
   createdAt           DateTime  @default(now())
 
   distributions ProductDistribution[]
 
+  // Aynı ASIN farklı ülkede ayrı satırdır (US/UK/DE depoları ayrı); intake (asin, amazonMarket) ile eşler.
+  @@unique([asin, amazonMarket])
   @@index([status, rankScore])
   @@index([status, category])
+  @@index([status, isPrime])
   @@index([createdAt])
 }
 

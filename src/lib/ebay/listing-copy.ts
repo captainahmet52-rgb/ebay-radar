@@ -264,11 +264,18 @@ export async function generateEbayCopy(input: EbayCopyInput): Promise<EbayCopy> 
   const prompt = buildEbayCopyPrompt(input);
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
+    let text: string | undefined;
     try {
-      const text = await generateText({ prompt, maxTokens: MAX_TOKENS, anthropicModel: MODEL });
+      text = await generateText({ prompt, maxTokens: MAX_TOKENS, anthropicModel: MODEL });
       return parseEbayCopy(text, input);
     } catch (err) {
       lastError = err;
+      // Teşhis: yalnız LOG'a (müşteri hata metnini görür → yanıt fırlatılan hataya KONMAZ).
+      if (text !== undefined) {
+        console.warn(
+          `[ebay/copy] ayrıştırma başarısız (deneme ${attempt + 1}): ${err instanceof Error ? err.message : String(err)} | yanıt: ${JSON.stringify(text.slice(0, 200))}`
+        );
+      }
     }
   }
   throw new Error(`eBay metni üretilemedi: ${lastError instanceof Error ? lastError.message : String(lastError)}`);

@@ -11,6 +11,8 @@ import { requireCron } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { chunk, runBatched, DB_CHUNK, DB_CONCURRENCY } from "@/lib/batch";
 import { IntakeProductSchema, buildDepotData, isSaleProven, type IntakeProduct } from "@/lib/depot-intake";
+import { riskyProductReason } from "@/lib/risky-product";
+import { classifyDepotPrime } from "@/lib/depot-prime";
 
 // Gövde zarfı gevşek doğrulanır; ürünler TEK TEK doğrulanır — 500 ürünlük
 // partide tek bozuk kayıt (ör. geçersiz imageUrl) tüm partiyi düşürmesin.
@@ -27,15 +29,18 @@ export const POST = requireCron(async (req) => {
     );
   }
 
-  const products: IntakeProduct[] = [];
+  const validProducts: IntakeProduct[] = [];
   let skipped = 0;
   let unproven = 0;
+  let risky = 0;
   for (const raw of parsed.data.products) {
     const item = IntakeProductSchema.safeParse(raw);
     if (item.success) {
       // Depo yalnız SATIŞI KANITLI ürün tutar (soldCount >= 1): kanıtsız ürün ne yeni oluşur ne mevcut güncellenir.
-      if (isSaleProven(item.data)) products.push(item.data);
-      else unproven++;
+      if (!isSaleProven(item.data)) unproven++;
+      // Gıda / medikal / takviye: depoya girmez (ne oluşur ne güncellenir)
+      else if (riskyProductReason({ title: item.data.title, categoryPath: item.data.competitorCategoryPath })) risky++;
+      else validProducts.push(item.data);
     } else {
       skipped++;
       console.warn("[depot/intake] geçersiz ürün atlandı:", JSON.stringify(item.error.flatten().fieldErrors));
@@ -44,24 +49,32 @@ export const POST = requireCron(async (req) => {
   if (unproven > 0) {
     console.warn(`[depot/intake] satış kanıtı olmayan ${unproven} ürün atlandı (soldCount < 1)`);
   }
-  if (products.length === 0) {
-    // Kanıtsız ürün istemci hatası DEĞİL: 200 döner, Radar yeniden denemesin.
-    if (unproven > 0) return NextResponse.json({ ok: true, created: 0, updated: 0, skipped, unproven });
+  if (risky > 0) {
+    console.warn(`[depot/intake] riskli (gıda/medikal/takviye) ${risky} ürün atlandı`);
+  }
+  if (validProducts.length === 0) {
+    // Kanıtsız/riskli ürün istemci hatası DEĞİL: 200 döner, Radar yeniden denemesin.
+    if (unproven > 0 || risky > 0) return NextResponse.json({ ok: true, created: 0, updated: 0, skipped, unproven, risky });
     return NextResponse.json(
       { error: "Partideki hiçbir ürün şemayı geçemedi", skipped },
       { status: 400 }
     );
   }
 
-  // Hangi ASIN'ler zaten depoda — findUnique döngüsü DEĞİL. IN(...) parçalanır ki
+  // Depo ülke bazlıdır: satır anahtarı (asin, amazonMarket). Aynı ASIN'in UK push'ı US satırına DOKUNMAZ.
+  const key = (asin: string, market: string) => `${market}:${asin}`;
+  // Parti içi tekrar (aynı ASIN + pazar): sonuncusu kazanır — iki create / çift update yarışı olmasın.
+  const products = [...new Map(validProducts.map((p) => [key(p.asin, p.amazonMarket), p])).values()];
+
+  // Hangi (ASIN, pazar) zaten depoda — findUnique döngüsü DEĞİL. IN(...) parçalanır ki
   // parti büyüse bile Postgres parametre sınırına (~65535) takılmasın.
-  const existingAsins = new Set<string>();
+  const existingKeys = new Set<string>();
   for (const part of chunk(products.map((p) => p.asin), DB_CHUNK)) {
-    const rows = await prisma.depotProduct.findMany({ where: { asin: { in: part } }, select: { asin: true } });
-    for (const r of rows) existingAsins.add(r.asin);
+    const rows = await prisma.depotProduct.findMany({ where: { asin: { in: part } }, select: { asin: true, amazonMarket: true } });
+    for (const r of rows) existingKeys.add(key(r.asin, r.amazonMarket));
   }
-  const newProducts = products.filter((p) => !existingAsins.has(p.asin));
-  const updateProducts = products.filter((p) => existingAsins.has(p.asin));
+  const newProducts = products.filter((p) => !existingKeys.has(key(p.asin, p.amazonMarket)));
+  const updateProducts = products.filter((p) => existingKeys.has(key(p.asin, p.amazonMarket)));
 
   // Yeni ürünler parçalı createMany (N kez create DEĞİL; tek dev insert de DEĞİL).
   for (const part of chunk(newProducts, DB_CHUNK)) {
@@ -75,9 +88,17 @@ export const POST = requireCron(async (req) => {
   // Promise.all yerine SINIRLI eş zamanlılık (bağlantı havuzunu boğmaz).
   if (updateProducts.length > 0) {
     await runBatched(updateProducts, DB_CONCURRENCY, (p) =>
-      prisma.depotProduct.update({ where: { asin: p.asin }, data: buildDepotData(p) })
+      prisma.depotProduct.update({ where: { asin_amazonMarket: { asin: p.asin, amazonMarket: p.amazonMarket } }, data: buildDepotData(p) })
     );
   }
 
-  return NextResponse.json({ ok: true, created: newProducts.length, updated: updateProducts.length, skipped, unproven });
+  // Prime Deposu: bayrağı hâlâ null olanları sınıflandır (taze tarama varsa onu kullan, yoksa kuyruğa al).
+  // Sınıflandırma hatası kabulü ASLA düşürmez; Radar isPrime'ı yazamaz (şemada yok, buildDepotData'da yok).
+  try {
+    await classifyDepotPrime(products.map((p) => ({ asin: p.asin, market: p.amazonMarket })));
+  } catch (e) {
+    console.warn("[depot/intake] Prime sınıflandırması yapılamadı:", e instanceof Error ? e.message : e);
+  }
+
+  return NextResponse.json({ ok: true, created: newProducts.length, updated: updateProducts.length, skipped, unproven, risky });
 });

@@ -52,7 +52,7 @@ describe("POST /api/depot/intake: satış kanıtı kapısı", () => {
       { asin: "B0NOFIELD01" },
     ]);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, created: 1, updated: 0, skipped: 0, unproven: 3 });
+    expect(await res.json()).toEqual({ ok: true, created: 1, updated: 0, skipped: 0, unproven: 3, risky: 0 });
     expect(createMany).toHaveBeenCalledTimes(1);
     const data = createMany.mock.calls[0][0].data as { asin: string }[];
     expect(data.map((d) => d.asin)).toEqual(["B0PROVEN001"]);
@@ -64,14 +64,14 @@ describe("POST /api/depot/intake: satış kanıtı kapısı", () => {
       { asin: "B0ZEROSOLD1", soldCount: 0 },
     ]);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, created: 0, updated: 0, skipped: 0, unproven: 2 });
+    expect(await res.json()).toEqual({ ok: true, created: 0, updated: 0, skipped: 0, unproven: 2, risky: 0 });
     expect(findMany).not.toHaveBeenCalled();
     expect(createMany).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
 
   it("depoda zaten olan ASIN kanıtsızsa GÜNCELLENMEZ", async () => {
-    findMany.mockResolvedValue([{ asin: "B0EXISTING01" }]);
+    findMany.mockResolvedValue([{ asin: "B0EXISTING01", amazonMarket: "US" }]);
     const res = await call([
       { asin: "B0EXISTING01", soldCount: 0 },
       { asin: "B0EXISTING02", soldCount: 5 },
@@ -82,7 +82,7 @@ describe("POST /api/depot/intake: satış kanıtı kapısı", () => {
   });
 
   it("kanıtlı mevcut ASIN güncellenir (davranış korunur)", async () => {
-    findMany.mockResolvedValue([{ asin: "B0EXISTING01" }]);
+    findMany.mockResolvedValue([{ asin: "B0EXISTING01", amazonMarket: "US" }]);
     const res = await call([{ asin: "B0EXISTING01", soldCount: 2 }]);
     expect(await res.json()).toMatchObject({ created: 0, updated: 1, unproven: 0 });
     expect(update).toHaveBeenCalledTimes(1);
@@ -94,12 +94,35 @@ describe("POST /api/depot/intake: satış kanıtı kapısı", () => {
       { asin: "B0ZEROSOLD1", soldCount: 0 },
       { asin: "B0PROVEN001", soldCount: 1 },
     ]);
-    expect(await res.json()).toEqual({ ok: true, created: 1, updated: 0, skipped: 1, unproven: 1 });
+    expect(await res.json()).toEqual({ ok: true, created: 1, updated: 0, skipped: 1, unproven: 1, risky: 0 });
   });
 
   it("tüm ürünler şema hatası → eski davranış 400 korunur", async () => {
     const res = await call([{ asin: "x" }]);
     expect(res.status).toBe(400);
+  });
+
+  it("riskli (gıda/medikal) ürün ne oluşur ne güncellenir; risky sayılır", async () => {
+    findMany.mockResolvedValue([{ asin: "B0RISKYEXI1", amazonMarket: "US" }]);
+    const res = await call([
+      { asin: "B0RISKYNEW1", soldCount: 5, title: "Spicy Premium Fermented Kimchi Napa Cabbage [ FUN SIZE Pouch Pack of 8]" },
+      { asin: "B0RISKYEXI1", soldCount: 5, title: "Zinc Oxide Eugenol Dental Cement Kit | Instant Tooth Repair" },
+      { asin: "B0RISKYCAT1", soldCount: 5, title: "Mystery Box", competitorCategoryPath: "Food & Beverages > Snacks" },
+      { asin: "B0HARMLESS1", soldCount: 5, title: "Food Storage Containers with Lids" },
+    ]);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, created: 1, updated: 0, skipped: 0, unproven: 0, risky: 3 });
+    const data = createMany.mock.calls[0][0].data as { asin: string }[];
+    expect(data.map((d) => d.asin)).toEqual(["B0HARMLESS1"]);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("hepsi riskliyse 400 DEĞİL 200 döner, DB'ye dokunulmaz", async () => {
+    const res = await call([{ asin: "B0RISKYNEW1", soldCount: 5, title: "Kimchi 8 pack" }]);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, created: 0, updated: 0, skipped: 0, unproven: 0, risky: 1 });
+    expect(findMany).not.toHaveBeenCalled();
+    expect(createMany).not.toHaveBeenCalled();
   });
 
   it("kanıtsız ürünler için tek console.warn satırı yazar (ASIN başına değil)", async () => {

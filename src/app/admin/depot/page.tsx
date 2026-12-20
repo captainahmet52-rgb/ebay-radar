@@ -10,6 +10,7 @@ interface DepotProduct {
   amazonPrice: number | null;
   calculatedEbayPrice: number | null;
   status: string;
+  isPrime: boolean | null;
   createdAt: string;
   uploadedListings: number;
   _count: { distributions: number };
@@ -24,17 +25,25 @@ interface DepotResponse {
     totalPages: number;
     uploadedTotal: number;
     grandTotal: number;
+    primeCount: number;
+    normalCount: number;
   };
 }
+
+type DepotTab = "prime" | "normal";
+const MARKETS = ["US", "UK", "DE"] as const;
+type DepotMarket = (typeof MARKETS)[number];
 
 const fetcher = (url: string) => fetch(url).then(r => r.json()) as Promise<DepotResponse>;
 
 export default function AdminDepotPage() {
   const [page, setPage] = useState(1);
+  const [market, setMarket] = useState<DepotMarket>("US");
+  const [tab, setTab] = useState<DepotTab>("prime");
   const [uploadedFilter, setUploadedFilter] = useState(""); // "" | "yes" | "no"
   const [clearing, setClearing] = useState(false);
   const { data, isLoading, mutate } = useSWR<DepotResponse>(
-    `/api/admin/depot?page=${page}&limit=50${uploadedFilter ? `&uploaded=${uploadedFilter}` : ""}`,
+    `/api/admin/depot?market=${market}&depot=${tab}&page=${page}&limit=50${uploadedFilter ? `&uploaded=${uploadedFilter}` : ""}`,
     fetcher
   );
 
@@ -60,6 +69,11 @@ export default function AdminDepotPage() {
       setClearing(false);
     }
   }
+
+  const tabs: { key: DepotTab; label: string; count: number | undefined }[] = [
+    { key: "prime", label: "Prime Deposu", count: data?.meta.primeCount },
+    { key: "normal", label: "Normal Depo", count: data?.meta.normalCount },
+  ];
 
   return (
     <div>
@@ -88,6 +102,51 @@ export default function AdminDepotPage() {
         </div>
       </div>
 
+      {/* Ülke seçimi: depo ülke bazlıdır */}
+      <div className="flex gap-2 mb-3" role="group" aria-label="Ülke seçimi">
+        {MARKETS.map(m => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={market === m}
+            onClick={() => {
+              setMarket(m);
+              setPage(1);
+            }}
+            className={`text-sm px-4 py-2 rounded-lg border transition-colors ${
+              market === m
+                ? "bg-violet-500/20 text-violet-200 border-violet-500/40"
+                : "bg-slate-800 text-slate-400 border-slate-700/50 hover:bg-slate-700"
+            }`}
+          >
+            {m}
+          </button>
+        ))}
+      </div>
+
+      {/* Depo sekmeleri */}
+      <div className="flex gap-2 mb-4" role="group" aria-label="Depo seçimi">
+        {tabs.map(t => (
+          <button
+            key={t.key}
+            type="button"
+            aria-pressed={tab === t.key}
+            onClick={() => {
+              setTab(t.key);
+              setPage(1);
+            }}
+            className={`text-sm px-4 py-2 rounded-lg border transition-colors ${
+              tab === t.key
+                ? "bg-violet-500/20 text-violet-200 border-violet-500/40"
+                : "bg-slate-800 text-slate-400 border-slate-700/50 hover:bg-slate-700"
+            }`}
+          >
+            {t.label}
+            {t.count != null ? ` (${t.count})` : ""}
+          </button>
+        ))}
+      </div>
+
       {/* Meta bilgi */}
       {data && (
         <div className="mb-4 text-slate-400 text-sm">
@@ -104,7 +163,7 @@ export default function AdminDepotPage() {
         {isLoading ? (
           <div className="p-6 sm:p-8 text-center text-slate-400">Yukleniyor...</div>
         ) : !data?.data.length ? (
-          <div className="p-6 sm:p-8 text-center text-slate-400">Depoda henuz urun yok.</div>
+          <div className="p-6 sm:p-8 text-center text-slate-400">Bu depoda henüz ürün yok.</div>
         ) : (
           <div className="overflow-x-auto">
           <table className="w-full min-w-[44rem] text-sm">
@@ -138,7 +197,12 @@ export default function AdminDepotPage() {
                       </div>
                     )}
                   </td>
-                  <td className="p-4 font-mono text-violet-300 text-xs">{product.asin}</td>
+                  <td className="p-4 font-mono text-violet-300 text-xs">
+                    {product.asin}
+                    {product.isPrime === null && (
+                      <span className="block font-sans text-[10px] text-amber-400/80 mt-0.5">Prime kontrolü bekliyor</span>
+                    )}
+                  </td>
                   <td className="p-4 text-slate-300 max-w-xs truncate">
                     {product.title ?? "-"}
                   </td>

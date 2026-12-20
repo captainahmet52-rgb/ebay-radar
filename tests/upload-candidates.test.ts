@@ -6,11 +6,13 @@ import type { PricingParams } from "@/lib/ebay/upload-strategy";
 const depotFindMany = vi.fn();
 const queryRaw = vi.fn();
 const listingFindMany = vi.fn();
+const productFindMany = vi.fn();
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     depotProduct: { findMany: (...a: unknown[]) => depotFindMany(...a) },
     listing: { findMany: (...a: unknown[]) => listingFindMany(...a) },
+    product: { findMany: (...a: unknown[]) => productFindMany(...a) },
     $queryRaw: (...a: unknown[]) => queryRaw(...a),
   },
 }));
@@ -54,9 +56,12 @@ function depot(id: string, asin: string, amazonPrice: number, title: string | nu
 
 beforeEach(() => {
   depotFindMany.mockReset();
+  depotFindMany.mockResolvedValue([]); // Prime grubu + Normal grup: her aşama ayrı sorgu
   queryRaw.mockReset();
   queryRaw.mockResolvedValue([]);
   listingFindMany.mockReset();
+  productFindMany.mockReset();
+  productFindMany.mockResolvedValue([]);
   listingFindMany.mockResolvedValue([]);
   delete process.env.DEPOT_MAX_STORES_PER_PRODUCT;
 });
@@ -182,6 +187,66 @@ describe("fetchStoreCandidates", () => {
     expect(firstWhere.title).toEqual({ contains: "Christmas", mode: "insensitive" });
     const secondWhere = depotFindMany.mock.calls[1][0].where as { title?: unknown };
     expect(secondWhere.title).toBeUndefined();
+  });
+
+  it("Prime önce: ilk sorgu isPrime=true, sonra Normal (false/null); Prime yetmezse Normal ile tamamlanır", async () => {
+    depotFindMany
+      .mockResolvedValueOnce([depot("p1", "PRIME1", 10)]) // Prime Deposu
+      .mockResolvedValueOnce([depot("n1", "NORM1", 10), depot("n2", "NORM2", 10)]); // Normal Depo
+    const r = await fetchStoreCandidates({ profile: baseProfile, ctx, need: 3, exclude: new Set(), storeId: "me" });
+    expect(r.candidates.map((c) => c.asin)).toEqual(["PRIME1", "NORM1", "NORM2"]);
+    const [primeCall, normalCall] = depotFindMany.mock.calls.map((c) => c[0]);
+    expect(primeCall.where.AND).toEqual([{ isPrime: true }]);
+    expect(normalCall.where.AND).toEqual([{ OR: [{ isPrime: false }, { isPrime: null }] }]);
+    // grup içi sıra (fiyat stratejisi) iki grupta da aynı; Prime'ı öne alan ek orderBy yok
+    expect(normalCall.orderBy).toEqual(primeCall.orderBy);
+    // satış kanıtı kapısı her iki grupta da var
+    expect(primeCall.where.soldCount).toEqual({ gte: MIN_SOLD_COUNT });
+    expect(normalCall.where.soldCount).toEqual({ gte: MIN_SOLD_COUNT });
+  });
+
+  it("Prime ihtiyacı karşılarsa Normal Depo'ya hiç sorgu atılmaz", async () => {
+    depotFindMany.mockResolvedValueOnce([depot("p1", "PRIME1", 10), depot("p2", "PRIME2", 10)]);
+    const r = await fetchStoreCandidates({ profile: baseProfile, ctx, need: 2, exclude: new Set(), storeId: "me" });
+    expect(r.candidates.map((c) => c.asin)).toEqual(["PRIME1", "PRIME2"]);
+    expect(depotFindMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("tema kelimesi her grubun İÇİNDE önce gelir (Prime+tema, Prime, Normal+tema, Normal)", async () => {
+    const r = await fetchStoreCandidates({
+      profile: { ...baseProfile, priorityKeyword: "Christmas", priorityUntil: new Date("2026-12-15T00:00:00Z") },
+      ctx,
+      need: 3,
+      exclude: new Set(),
+      storeId: "me",
+    });
+    expect(r.candidates).toEqual([]);
+    const shape = depotFindMany.mock.calls.map((c) => [JSON.stringify(c[0].where.AND), c[0].where.title ? "kw" : "all"]);
+    expect(shape).toEqual([
+      [JSON.stringify([{ isPrime: true }]), "kw"],
+      [JSON.stringify([{ isPrime: true }]), "all"],
+      [JSON.stringify([{ OR: [{ isPrime: false }, { isPrime: null }] }]), "kw"],
+      [JSON.stringify([{ OR: [{ isPrime: false }, { isPrime: null }] }]), "all"],
+    ]);
+  });
+
+  it("ASIN'i başka pazarda Product olan aday atlanır, tarama sıradaki adayla sürer (sayfa başına tek sorgu)", async () => {
+    // UK deposundaki XM1 zaten US Product → listelenirse US fiyat/stok kaynağı kullanılırdı
+    depotFindMany.mockResolvedValueOnce([
+      { ...depot("d1", "XM1", 10), amazonMarket: "UK" },
+      { ...depot("d2", "OK1", 10), amazonMarket: "UK" },
+      { ...depot("d3", "SAME", 10), amazonMarket: "UK" },
+    ]);
+    productFindMany.mockResolvedValue([
+      { asin: "XM1", amazonMarket: "US" },
+      { asin: "SAME", amazonMarket: "UK" }, // aynı pazar → sorun yok
+    ]);
+    const r = await fetchStoreCandidates({ profile: baseProfile, ctx: { ...ctx, market: "UK" }, need: 5, exclude: new Set(), storeId: "me" });
+    expect(r.candidates.map((c) => c.asin)).toEqual(["OK1", "SAME"]);
+    expect(productFindMany).toHaveBeenCalledTimes(1);
+    expect(productFindMany.mock.calls[0][0].where.asin.in).toEqual(["XM1", "OK1", "SAME"]);
+    // elenen ASIN için mağaza kullanım sorgusu da yapılmaz
+    expect((queryRaw.mock.calls[0][0] as { values: unknown[] }).values).not.toContain("XM1");
   });
 
   it("rotasyonla yakın zamanda kapatılan ASIN'leri (excludeAsins) aday yapmaz", async () => {

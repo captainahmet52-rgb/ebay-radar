@@ -23,6 +23,7 @@ import {
   type EbayCopyInput,
 } from "@/lib/ebay/listing-copy";
 import { checkVero } from "@/lib/ebay/vero";
+import { riskyProductReason } from "@/lib/risky-product";
 import { loadCompetitorHintsFor, trustedIdentifiers, type CompetitorHints } from "@/lib/ebay/competitor-hints";
 import { uploadSiteHostedPicture } from "@/lib/ebay/trading";
 import { isSharkApiConfigured } from "@/lib/sharkapi";
@@ -210,16 +211,23 @@ export async function prepareListingContent(opts: PrepareOptions): Promise<Prepa
   if (missing.length) throw missingKeysHold(missing, opts.productId);
   const product = await prisma.product.findUnique({
     where: { id: opts.productId },
-    select: { title: true, asin: true },
+    select: { title: true, asin: true, amazonMarket: true },
   });
   if (!product) throw new Error(`Ürün bulunamadı: ${opts.productId}`);
   const amazonTitle = product.title ?? `Item ${product.asin}`;
 
-  const competitor = opts.competitor !== undefined ? opts.competitor : await loadCompetitorHintsFor(product.asin);
+  const competitor = opts.competitor !== undefined ? opts.competitor : await loadCompetitorHintsFor(product.asin, product.amazonMarket);
   const details = await ensureAmazonDetails(opts.productId, log);
 
   const vero = await checkVero({ brand: details?.brand ?? null, title: amazonTitle });
   if (vero.blocked) throw new VeroBlockedError(vero.reason ?? "VeRO riski");
+
+  // Gıda/medikal/takviye: VeRO ile aynı kalıcı engel yolu (ilan duraklar, tekrar denenmez); görsel parası harcanmaz.
+  const risky = riskyProductReason({
+    title: `${amazonTitle} ${competitor?.title ?? ""}`,
+    categoryPath: competitor?.categoryPath,
+  });
+  if (risky) throw new VeroBlockedError(`Gıda/medikal risk: ${risky}`);
 
   const media = await advanceEbayImages(opts.productId);
   if (media.state === "pending") throw new MediaPendingError();
