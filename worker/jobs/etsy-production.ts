@@ -5,6 +5,9 @@ import { produceEtsyProduct } from "@/lib/etsy/produce-product";
 import { etsyQuota } from "@/lib/etsy/quota";
 import { ETSY_CUSTOM_CATEGORY } from "@/lib/etsy-catalog";
 
+// Her deneme ücretli görsel/AI kotası harcayabilir; hata sonrası sık tekrar denenmez.
+const FAILURE_RETRY_DELAY_MS = 30 * 60 * 1000;
+
 async function processJob(job: Job<EtsyProductionJobData>): Promise<void> {
   if (job.name === "dispatch") {
     const now = new Date();
@@ -39,10 +42,10 @@ async function processJob(job: Job<EtsyProductionJobData>): Promise<void> {
   } catch (error) {
     // A failed image/API attempt must not strand the paid store until its next
     // long plan interval. Keep the cron gate intact and retry on the next
-    // short dispatch cycle.
+    // dispatch cycle after a cool-down.
     await prisma.etsyStore.updateMany({
       where: { id: job.data.storeId, paymentStatus: "paid", automationActive: true },
-      data: { nextRunAt: new Date(Date.now() + 5 * 60 * 1000) },
+      data: { nextRunAt: new Date(Date.now() + FAILURE_RETRY_DELAY_MS) },
     });
     throw error;
   }

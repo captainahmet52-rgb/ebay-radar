@@ -11,6 +11,7 @@ import { EtsyImagePromptsSchema } from "@/lib/schemas/etsy-image-prompts";
 import { resolveEtsyImagePrompts } from "@/lib/etsy/image-prompts";
 import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
 import { ETSY_SIMPLE_MANUFACTURING_GUIDANCE } from "@/lib/etsy/manufacturing-guidance";
+import { fetchRadarConcept, isRadarConceptConfigured } from "@/lib/etsy/radar-concept";
 
 export type EtsyIdea = { subject: string; details: string };
 type Copy = { title: string; description: string; tags: string[] };
@@ -123,16 +124,29 @@ async function generateConcept(input: {
   subCategory: string;
   runId: string;
   previousTitles?: string[];
+  /** false: AI başarısızsa sabit listeye düşme, hata fırlat (USD mağazalar). */
+  allowFallback?: boolean;
 }): Promise<GeneratedConcept> {
   const profile = etsyProductPrompt(input.category, input.subCategory);
   const shape = `${profile.subject}; ${profile.detail}`;
+  if (isRadarConceptConfigured()) {
+    try {
+      const productDetail = profile.detail.includes(ETSY_SIMPLE_MANUFACTURING_GUIDANCE) ? profile.detail : `${profile.detail} ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE}`;
+      const radar = await fetchRadarConcept({ category: input.category, product: profile.subject, productDetail, avoid: input.previousTitles ?? [] });
+      return { idea: assertSupplierFriendlyIdea(radar.idea), copy: radar.copy };
+    } catch (error) {
+      console.warn("[etsy/produce] Radar fikri alınamadı, yedek yola geçildi:", error instanceof Error ? error.message : String(error));
+    }
+  }
   try {
     const idea = await openaiJson<EtsyIdea>(`Invent one original Etsy product concept for ${shape}. Change the product's visible silhouette, pose, motif or geometry—not only the color, lighting or background—while keeping the product type and function. Select a materially different design family from the avoid list; for character-like products vary species and pose instead of repeating one character. The examples in any prior context are guidance only, not a fixed list to repeat. Never return a color-only or scene-only variation. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} Avoid these ideas and product names: ${input.previousTitles?.join("; ") || "none"}. Return JSON: {"subject":"short unique product name","details":"specific visual description with a simple original silhouette, pose when relevant, one or two broad motifs, sturdy geometry, practical materials and a restrained color palette"}. The subject must be materially different from every item in the avoid list.`);
     const safeIdea = assertSupplierFriendlyIdea(idea);
     const copy = await openaiJson<Copy>(`Create Etsy SEO copy for ${shape}: ${safeIdea.subject}. Details: ${safeIdea.details}. Include relevant search terms naturally, such as ${profile.seo}. Return JSON with title (max 140 characters), description (plain text), and exactly 13 distinct lowercase tags (each max 20 characters). Do not claim materials or features absent from the description.`);
     return { idea: safeIdea, copy: parseEtsyCopy(JSON.stringify(copy)) };
   } catch (error) {
-    console.warn("[etsy/produce] AI metin servisi kullanılamıyor, katalog metni seçildi:", error instanceof Error ? error.message : String(error));
+    const message = error instanceof Error ? error.message : String(error);
+    if (input.allowFallback === false) throw new Error(`Etsy fikri alınamadı, hazır liste bu mağazada kapalı: ${message}`);
+    console.warn("[etsy/produce] AI metin servisi kullanılamıyor, katalog metni seçildi:", message);
     const fallback = fallbackEtsyConcept(input.category, input.subCategory, input.runId, input.previousTitles);
     return { idea: { subject: fallback.subject, details: fallback.details }, copy: parseEtsyCopy(JSON.stringify(fallback.copy)) };
   }
@@ -144,6 +158,7 @@ async function reserveEtsyIdea(input: {
   subCategory: string;
   runId: string;
   previousTitles: string[];
+  allowFallback: boolean;
 }): Promise<ReservedIdea> {
   const remembered = await prisma.etsyIdea.findMany({
     where: { category: input.category, subCategory: input.subCategory },
@@ -234,22 +249,30 @@ export async function produceEtsyProduct(storeId: string, runId: string): Promis
   const quota = await etsyQuota(store);
   if (quota.remaining === 0) throw new Error("Etsy paketinin bu dönemdeki ürün hakkı doldu");
   const previous = await prisma.etsyProduct.findMany({ where: { storeId }, orderBy: { createdAt: "desc" }, take: 40, select: { title: true } });
-  const reserved = await reserveEtsyIdea({ category: store.category, subCategory: productionSubCategory, runId, previousTitles: previous.map((product) => product.title) });
-  const { title, description, tags, images } = await generateEtsyDraft({
-    category: store.category,
-    subCategory: productionSubCategory,
-    runId,
-    concept: reserved,
-    referenceImage: store.category === "3D" ? pricing.referenceImage : store.referenceImage,
-    imageCount: etsyImageCount(store.extraImages),
-    imagePrompts: resolveEtsyImagePrompts(store.category, productionSubCategory, store.imagePrompts, etsyImageCount(store.extraImages)),
-  });
-  if ((await etsyQuota(store)).remaining === 0) throw new Error("Etsy paketinin ürün hakkı üretim sırasında doldu; görseller kontrol için saklandı");
-  const product = await prisma.etsyProduct.create({
-    data: {
-      userId: store.userId, storeId: store.id, ideaId: reserved.id, title, description, tags, price, currency: store.currency, images,
-      category: store.category, subCategory: productionSubCategory, status: "pending", uploadStatus: "waiting",
-    },
-  });
-  return product.id;
+  const reserved = await reserveEtsyIdea({ category: store.category, subCategory: productionSubCategory, runId, previousTitles: previous.map((product) => product.title), allowFallback: store.currency !== "USD" });
+  // Ürün oluşmadan hata olursa fikir serbest bırakılır; yoksa harcanmış sayılıp havuzdan boşuna eksilir.
+  try {
+    const { title, description, tags, images } = await generateEtsyDraft({
+      category: store.category,
+      subCategory: productionSubCategory,
+      runId,
+      concept: reserved,
+      referenceImage: store.category === "3D" ? pricing.referenceImage : store.referenceImage,
+      imageCount: etsyImageCount(store.extraImages),
+      imagePrompts: resolveEtsyImagePrompts(store.category, productionSubCategory, store.imagePrompts, etsyImageCount(store.extraImages)),
+    });
+    if ((await etsyQuota(store)).remaining === 0) throw new Error("Etsy paketinin ürün hakkı üretim sırasında doldu; görseller kontrol için saklandı");
+    const product = await prisma.etsyProduct.create({
+      data: {
+        userId: store.userId, storeId: store.id, ideaId: reserved.id, title, description, tags, price, currency: store.currency, images,
+        category: store.category, subCategory: productionSubCategory, status: "pending", uploadStatus: "waiting",
+      },
+    });
+    return product.id;
+  } catch (error) {
+    await prisma.etsyIdea.deleteMany({ where: { id: reserved.id, product: { is: null } } }).catch((releaseError) => {
+      console.error("[etsy/produce] Fikir serbest bırakılamadı:", releaseError instanceof Error ? releaseError.message : String(releaseError));
+    });
+    throw error;
+  }
 }

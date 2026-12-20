@@ -727,8 +727,9 @@ export interface EtsyProductionJobData { storeId?: string }
 export const etsyProductionQueue = createQueue<EtsyProductionJobData, void, string>("etsy-production", {
   connection,
   defaultJobOptions: {
-    attempts: 2,
-    backoff: { type: "exponential", delay: 60_000 },
+    // Tekrar deneme yok: dispatcher zaten yeniden kuyruğa alır; aynı job id ile
+    // retry, yeni fikri eski fikrin görselleriyle birleştirirdi (clientRef runId'ye bağlı).
+    attempts: 1,
     removeOnComplete: { count: 100 },
     removeOnFail: { count: 200 },
   },

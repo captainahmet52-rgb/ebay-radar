@@ -402,7 +402,12 @@ tek yerde toplar. Yeni karar alınırsa bu bölümün altına tarihli olarak ekl
 
 - Üretimden önce PostgreSQL `EtsyIdea` kaydı benzersiz `ideaKey` ile ayrılır;
   aynı kategori/alt kategori fikri ikinci kez üretilmez veya başka mağazaya
-  atanmaz. SharkAPI başarısız olsa bile fikir tüketilmiş sayılır.
+  atanmaz. Üretim ürün oluşmadan hata verirse (ör. SharkAPI) fikir serbest
+  bırakılır (silinir), özgün hata aynen fırlatılır (2026-12-20, kullanıcı onayladı).
+- Fikir kaynağı sırası: Radar (`/api/etsy/concept`) → OpenAI → sabit liste
+  (`fallbackEtsyConcept`). USD mağazada hazır liste kapalı: Radar ve OpenAI
+  başarısızsa üretim hata verir, worker 30 dk sonra yeniden dener (2026-12-20,
+  kullanıcı kararı). Radar için `RADAR_API_URL` + `RADAR_APP_PASSWORD` gerekir.
 - `EtsyProduct.ideaId` ürünü fikrine bağlar. İlk görselde katalog referansı
   yalnız ürün türü, işlevi, yaklaşık ölçeği ve uygulanabilir malzemeyi doğrular;
   dekor, desen, renk ve stil kopyalanmaz. Global fikir ilk prompta tasarım olarak
