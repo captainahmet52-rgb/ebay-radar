@@ -34,7 +34,7 @@ interface Quote {
 
 const MAX_DESIGNS = 4;
 const field =
-  "w-full px-3 py-2.5 bg-[#0c0a09] border border-[#292524] rounded-lg text-[#d6d3d1] text-sm outline-none focus:border-[#f1641e]/50";
+  "w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-300 text-sm outline-none focus:border-[#f1641e]/50";
 const primary =
   "inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#f1641e] hover:bg-[#d65212] text-white text-sm font-bold transition disabled:opacity-50";
 
@@ -115,7 +115,7 @@ function ShippingStep({ order, types, balanceUsd, onDone }: { order: ShopOrderRo
                   onClick={() => setChoice(i)}
                   className={cn(
                     "flex justify-between gap-3 px-3 py-2.5 rounded-lg border text-sm text-left",
-                    i === choice ? "border-[#f1641e] bg-[#f1641e]/10" : "border-[#292524] hover:border-[#44403c]"
+                    i === choice ? "border-[#f1641e] bg-[#f1641e]/10" : "border-slate-800 hover:border-slate-700"
                   )}
                 >
                   <span>{o.provider.toUpperCase()} · {o.service.replace(/_/g, " ")}</span>
@@ -200,11 +200,11 @@ export function SupplierFlowModal(props: {
   const step = order.supplier?.status === "label_ready" ? "forward" : "shipping";
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-center justify-center p-4" onClick={props.onClose}>
-      <div className="bg-[#1c1917] border border-[#292524] rounded-2xl w-full max-w-lg p-4 sm:p-6 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-4 sm:p-6 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex justify-between items-start gap-3 mb-4">
           <div className="min-w-0">
             <p className="text-xs text-stone-500">{step === "shipping" ? "Adım 1/2 — Kargo" : "Adım 2/2 — Tedarikçi"}</p>
-            <h3 className="font-bold text-[#fafaf9] line-clamp-2">{order.productTitle}</h3>
+            <h3 className="font-bold text-slate-100 line-clamp-2">{order.productTitle}</h3>
           </div>
           <button onClick={props.onClose} className="text-stone-500 hover:text-white p-2 -m-2 flex-shrink-0">
             <X className="w-5 h-5" />

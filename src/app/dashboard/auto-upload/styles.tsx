@@ -1,16 +1,17 @@
-// Sayfanın MEVCUT görünümü (inline stil sabitleri) — yeniden tasarım yok, yalnız tek yerde toplandı.
+// Sayfanın inline stil sabitleri tek yerde. Renkler panel tema belirteçlerine bağlı (lean-theme.css);
+// var(--x, #eski) biçimi: belirteç yoksa eski değer geçerli olur.
 
 export const C = {
-  bg:      "#0d1117",
-  card:    "#161b22",
-  border:  "#30363d",
-  text:    "#f0f6fc",
-  muted:   "#8b949e",
-  accent:  "#00ffcc",
-  accent2: "#58a6ff",
-  success: "#3ddc84",
-  warning: "#f0a500",
-  danger:  "#ff6b6b",
+  bg:      "var(--field, #0d1117)",
+  card:    "var(--surface, #161b22)",
+  border:  "var(--bd1, #30363d)",
+  text:    "var(--txt, #f0f6fc)",
+  muted:   "var(--muted, #8b949e)",
+  accent:  "var(--octo-700, #00ffcc)",
+  accent2: "var(--octo, #58a6ff)",
+  success: "var(--tag-700, #3ddc84)",
+  warning: "var(--cap-700, #f0a500)",
+  danger:  "var(--rose-700, #ff6b6b)",
 };
 
 export const inputStyle: React.CSSProperties = {
@@ -31,7 +32,7 @@ export const selectStyle: React.CSSProperties = {
 };
 
 export const cardStyle: React.CSSProperties = {
-  background: "rgba(255,255,255,0.02)",
+  background: "var(--surface, rgba(255,255,255,0.02))",
   border: `1px solid ${C.border}`,
   borderRadius: 10,
   padding: "1rem",
@@ -42,7 +43,7 @@ export const cardStyle: React.CSSProperties = {
 export const primaryBtnStyle: React.CSSProperties = {
   background: C.accent2,
   border: "none",
-  color: "#000",
+  color: "var(--on-accent, #000)",
   borderRadius: 8,
   padding: "6px 14px",
   fontSize: "0.85rem",
@@ -57,7 +58,7 @@ export const primaryBtnStyle: React.CSSProperties = {
 export const outlineBtnStyle: React.CSSProperties = {
   background: "transparent",
   border: `1px solid ${C.success}`,
-  color: C.success,
+  color: "var(--co-tag, #3ddc84)",
   borderRadius: 8,
   padding: "6px 14px",
   fontSize: "0.85rem",
@@ -72,7 +73,7 @@ export const outlineBtnStyle: React.CSSProperties = {
 export function segBtnStyle(active: boolean): React.CSSProperties {
   return {
     flex: "1 1 120px",
-    background: active ? "rgba(0,255,204,0.12)" : C.bg,
+    background: active ? "var(--octo-50, rgba(0,255,204,0.12))" : C.bg,
     color: active ? C.accent : C.text,
     border: `1px solid ${active ? C.accent : C.border}`,
     borderRadius: 8,

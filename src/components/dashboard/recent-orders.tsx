@@ -32,14 +32,14 @@ export function RecentOrders({ orders = [] }: RecentOrdersProps) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.3 }}
-      className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-4 sm:p-6"
+      className="ln-card"
     >
-      <h3 className="text-sm font-medium text-slate-400 mb-4">Son Siparişler</h3>
+      <div className="ln-card-h"><h2>Son Siparişler</h2></div>
 
       {orders.length === 0 ? (
         <div className="py-10 text-center">
           <p className="text-sm text-slate-400">Henüz sipariş yok</p>
-          <p className="text-xs text-slate-600 mt-1">İlk satışın burada görünecek</p>
+          <p className="text-xs text-slate-400 mt-1">İlk satışın burada görünecek</p>
         </div>
       ) : (
       <motion.div variants={container} initial="initial" animate="animate" className="space-y-3">
@@ -52,12 +52,12 @@ export function RecentOrders({ orders = [] }: RecentOrdersProps) {
           >
             <div className="min-w-0 flex-1">
               <p className="text-xs font-mono text-slate-300 truncate">{order.asin}</p>
-              <p className="text-[10px] text-slate-500 mt-0.5">#{order.id} · {order.date}</p>
+              <p className="text-xs text-slate-500 mt-0.5">#{order.id} · {order.date}</p>
             </div>
             <div className="flex items-center gap-3 ml-3">
               <div className="text-right">
                 <p className="text-xs font-semibold text-white">${order.salePrice.toFixed(2)}</p>
-                <p className="text-[10px] text-emerald-400">+${order.netProfit.toFixed(2)}</p>
+                <p className="text-xs text-emerald-400">+${order.netProfit.toFixed(2)}</p>
               </div>
               <Badge variant={order.status} />
             </div>

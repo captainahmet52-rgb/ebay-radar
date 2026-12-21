@@ -112,7 +112,7 @@ export default function HealthPage() {
           <button
             onClick={reconnect}
             disabled={connecting}
-            className="w-full sm:w-auto min-h-10 sm:min-h-0 rounded-xl px-4 py-2 text-sm font-medium bg-amber-500 text-slate-900 hover:bg-amber-400 disabled:opacity-50 transition"
+            className="w-full sm:w-auto min-h-10 sm:min-h-0 rounded-xl px-4 py-2 text-sm font-medium bg-amber-500 text-[#1B1340] hover:bg-amber-400 disabled:opacity-50 transition"
           >
             {connecting ? "Yönlendiriliyor…" : "Bağlantıyı Yenile"}
           </button>

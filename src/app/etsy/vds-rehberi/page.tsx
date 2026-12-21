@@ -93,12 +93,12 @@ export default function VdsGuidePage() {
       </a>
       <ol className="space-y-4">
         {STEPS.map((s, i) => (
-          <li key={s.title} className="bg-[#1c1917] border border-[#292524] rounded-xl p-4 sm:p-5">
-            <h2 className="font-bold text-[#f5f5f4] mb-2">
+          <li key={s.title} className="bg-slate-900 border border-slate-800 rounded-xl p-4 sm:p-5">
+            <h2 className="font-bold text-slate-100 mb-2">
               <span className="text-[#f1641e] mr-2">{i + 1}.</span>
               {s.title}
             </h2>
-            <ul className="list-disc pl-5 space-y-1.5 text-sm text-[#d6d3d1] leading-relaxed">
+            <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-300 leading-relaxed">
               {s.items.map((t) => (
                 <li key={t}>{t}</li>
               ))}

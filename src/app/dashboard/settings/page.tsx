@@ -7,6 +7,7 @@ import { Plus, Trash2, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ThemeSegment } from "@/components/layout/theme";
 import { NotificationsCard } from "./notifications-card";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
@@ -129,6 +130,15 @@ export default function SettingsPage() {
               ))
             )}
           </div>
+        </Card>
+      </motion.section>
+
+      {/* Görünüm: Sistem / Aydınlık / Karanlık; üst çubuktaki düğmeyle aynı tercihi paylaşır */}
+      <motion.section variants={fadeUp} initial="initial" animate="animate" transition={{ delay: 0.15 }}>
+        <Card className="p-4 sm:p-6">
+          <h2 id="ln-theme-label" className="text-lg font-semibold text-white">Görünüm</h2>
+          <p className="text-sm text-slate-400 mt-1 mb-4">Aydınlık ya da karanlık tema seç. Sistem, cihazının ayarını izler.</p>
+          <ThemeSegment />
         </Card>
       </motion.section>
 

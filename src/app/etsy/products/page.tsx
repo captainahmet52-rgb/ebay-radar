@@ -11,7 +11,7 @@ const uploadBadge: Record<string, { label: string; cls: string }> = {
   processing: { label: "İşleniyor", cls: "text-blue-400 bg-blue-400/10 border-blue-400/30" },
   uploading: { label: "Yükleniyor", cls: "text-blue-400 bg-blue-400/10 border-blue-400/30" },
   uploaded: { label: "Yüklendi", cls: "text-green-400 bg-green-400/10 border-green-400/30" },
-  cancelled: { label: "İptal", cls: "text-[#78716c] bg-[#292524] border-[#44403c]" },
+  cancelled: { label: "İptal", cls: "text-slate-500 bg-slate-800 border-slate-700" },
 };
 
 type FilterKey = "all" | "waiting" | "uploaded" | "failed";
@@ -106,9 +106,9 @@ export default function EtsyProductsPage() {
             {/* Arama + Filtreler */}
             <div className="flex flex-wrap items-center gap-3 mb-5">
               <div className="relative w-full sm:w-72">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#57534e]" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                 <input
-                  className="w-full pl-9 pr-3.5 py-2.5 bg-[#0c0a09] border border-[#292524] rounded-lg text-[#d6d3d1] text-sm outline-none focus:border-[#f1641e]/50 transition"
+                  className="w-full pl-9 pr-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-300 text-sm outline-none focus:border-[#f1641e]/50 transition"
                   placeholder="Ürün ara..."
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
@@ -132,7 +132,7 @@ export default function EtsyProductsPage() {
                         ? id === "failed"
                           ? "bg-red-400/15 text-red-300 border-red-400/40"
                           : "bg-[#f1641e]/15 text-[#ff8a50] border-[#f1641e]/40"
-                        : "bg-[#0c0a09] text-[#a8a29e] border-[#292524] hover:text-[#d6d3d1] hover:border-[#44403c]"
+                        : "bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-300 hover:border-slate-700"
                     )}
                   >
                     {label}
@@ -147,7 +147,7 @@ export default function EtsyProductsPage() {
               {loading && <span className="inline-flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Yükleniyor</span>}
             </div>
             {error && <p role="alert" className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
-            <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-3 sm:p-4">
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 sm:p-4">
               {loading ? (
                 <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-orange-400" /></div>
               ) : error ? null : total === 0 && filter === "all" && !search ? (
@@ -265,10 +265,10 @@ function ProductCard({
         "flex flex-col rounded-2xl border overflow-hidden transition-all duration-300 group",
         isFailed
           ? "border-red-500/30 bg-red-500/5 hover:border-red-500/50"
-          : "border-[#292524] bg-[#0c0a09]/40 hover:border-[#f1641e]/30 hover:bg-[#1c1917]/60"
+          : "border-slate-800 bg-slate-950/40 hover:border-[#f1641e]/30 hover:bg-slate-900/60"
       )}
     >
-      <button onClick={onOpen} className="aspect-[4/5] bg-[#292524] overflow-hidden relative border-b border-[#292524]/50 text-left">
+      <button onClick={onOpen} className="aspect-[4/5] bg-slate-800 overflow-hidden relative border-b border-slate-800/50 text-left">
         {product.images?.[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -277,7 +277,7 @@ function ProductCard({
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center text-[#44403c] gap-2">
+          <div className="w-full h-full flex flex-col items-center justify-center text-slate-600 gap-2">
             <ImageOff className="w-6 h-6" />
             <span className="text-[10px] uppercase font-black tracking-widest opacity-50">Görsel Yok</span>
           </div>
@@ -290,18 +290,18 @@ function ProductCard({
       </button>
 
       <div className="p-4 flex flex-col flex-1">
-        <div className="text-[13px] text-[#f5f5f4] font-bold leading-snug line-clamp-2 h-9 mb-2">
+        <div className="text-[13px] text-slate-100 font-bold leading-snug line-clamp-2 h-9 mb-2">
           {product.title || "Başlıksız ürün"}
         </div>
 
         <div className="flex items-center justify-between mb-4 mt-auto">
           <div className="flex flex-col">
-            <span className="text-[9px] text-[#78716c] font-black uppercase tracking-tighter mb-0.5">Fiyat</span>
+            <span className="text-[9px] text-slate-500 font-black uppercase tracking-tighter mb-0.5">Fiyat</span>
             <span className="text-sm font-black text-white">{formatPrice(product)}</span>
           </div>
           {store?.name && (
             <div className="text-right flex flex-col">
-              <span className="text-[9px] text-[#78716c] font-black uppercase tracking-tighter mb-0.5">Mağaza</span>
+              <span className="text-[9px] text-slate-500 font-black uppercase tracking-tighter mb-0.5">Mağaza</span>
               <span className="text-[11px] font-bold text-[#f1641e]/80">{store.name}</span>
             </div>
           )}
@@ -310,7 +310,7 @@ function ProductCard({
         <div className="flex items-center gap-2 mt-auto">
           {busy ? (
             <div className="flex-1 flex items-center justify-center py-2.5">
-              <Loader2 className="w-4 h-4 animate-spin text-[#78716c]" />
+              <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
             </div>
           ) : (
             <>
@@ -324,7 +324,7 @@ function ProductCard({
               )}
               <button
                 onClick={onOpen}
-                className="flex-1 py-2.5 bg-[#292524] border border-[#44403c] text-[#d6d3d1] text-[11px] font-black rounded-xl hover:bg-[#44403c] transition-all uppercase tracking-widest"
+                className="flex-1 py-2.5 bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-black rounded-xl hover:bg-slate-700 transition-all uppercase tracking-widest"
               >
                 Detaylar
               </button>
@@ -373,26 +373,26 @@ function ProductDetailModal({
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-[#0c0a09]/80 backdrop-blur-md" onClick={onClose} />
-      <div className="bg-[#1c1917] border border-[#292524] w-full max-w-4xl max-h-[90vh] rounded-3xl overflow-hidden relative shadow-2xl flex flex-col">
+      <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md" onClick={onClose} />
+      <div className="bg-slate-900 border border-slate-800 w-full max-w-4xl max-h-[90vh] rounded-3xl overflow-hidden relative shadow-2xl flex flex-col">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 w-10 h-10 bg-[#292524] hover:bg-red-500/20 hover:text-red-400 rounded-full flex items-center justify-center transition-all z-10"
+          className="absolute top-4 right-4 w-10 h-10 bg-slate-800 hover:bg-red-500/20 hover:text-red-400 rounded-full flex items-center justify-center transition-all z-10"
         >
           <X className="w-4 h-4" />
         </button>
 
         <div className="flex flex-col lg:flex-row h-full min-h-0 overflow-y-auto lg:overflow-hidden">
-          <div className="w-full lg:w-1/2 bg-[#0c0a09] lg:border-r border-b lg:border-b-0 border-[#292524] max-h-[45vh] lg:max-h-none overflow-y-auto p-4 sm:p-6 flex-shrink-0 lg:flex-shrink">
+          <div className="w-full lg:w-1/2 bg-slate-950 lg:border-r border-b lg:border-b-0 border-slate-800 max-h-[45vh] lg:max-h-none overflow-y-auto p-4 sm:p-6 flex-shrink-0 lg:flex-shrink">
             <div className="space-y-4">
               {images.length === 0 ? (
-                <div className="aspect-square rounded-2xl border border-[#292524] flex items-center justify-center text-[#44403c]">
+                <div className="aspect-square rounded-2xl border border-slate-800 flex items-center justify-center text-slate-600">
                   <ImageOff className="w-8 h-8" />
                 </div>
               ) : (
                 images.map((url, i) => (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={i} src={url} className="w-full rounded-2xl border border-[#292524] shadow-lg" alt={`Görsel ${i + 1}`} />
+                  <img key={i} src={url} className="w-full rounded-2xl border border-slate-800 shadow-lg" alt={`Görsel ${i + 1}`} />
                 ))
               )}
             </div>
@@ -408,9 +408,9 @@ function ProductDetailModal({
                   <div className="text-lg font-black text-white">{formatPrice(product)}</div>
                 </div>
                 {store?.name && (
-                  <div className="bg-[#292524] border border-[#44403c] px-4 py-2 rounded-2xl">
-                    <div className="text-[9px] text-[#78716c] font-black uppercase tracking-tighter">Mağaza</div>
-                    <div className="text-sm font-bold text-[#f5f5f4]">{store.name}</div>
+                  <div className="bg-slate-800 border border-slate-700 px-4 py-2 rounded-2xl">
+                    <div className="text-[9px] text-slate-500 font-black uppercase tracking-tighter">Mağaza</div>
+                    <div className="text-sm font-bold text-slate-100">{store.name}</div>
                   </div>
                 )}
               </div>
@@ -418,20 +418,20 @@ function ProductDetailModal({
 
             <div className="space-y-6">
               <div>
-                <div className="text-[10px] text-[#78716c] font-black uppercase tracking-widest mb-3 border-b border-[#292524] pb-2">
+                <div className="text-[10px] text-slate-500 font-black uppercase tracking-widest mb-3 border-b border-slate-800 pb-2">
                   Açıklama
                 </div>
-                <div className="text-sm text-[#d6d3d1] leading-relaxed whitespace-pre-wrap">
+                <div className="text-sm text-slate-300 leading-relaxed whitespace-pre-wrap">
                   {product.description || "Bu ürün için açıklama bulunmuyor."}
                 </div>
               </div>
 
               {product.tags && product.tags.length > 0 && (
                 <div>
-                  <div className="text-[10px] text-[#78716c] font-black uppercase tracking-widest mb-3">Etiketler</div>
+                  <div className="text-[10px] text-slate-500 font-black uppercase tracking-widest mb-3">Etiketler</div>
                   <div className="flex flex-wrap gap-2">
                     {product.tags.map((t) => (
-                      <span key={t} className="px-3 py-1 bg-[#292524] text-[#a8a29e] text-[10px] font-bold rounded-lg border border-[#44403c]">
+                      <span key={t} className="px-3 py-1 bg-slate-800 text-slate-400 text-[10px] font-bold rounded-lg border border-slate-700">
                         #{t.trim()}
                       </span>
                     ))}
@@ -440,13 +440,13 @@ function ProductDetailModal({
               )}
 
               <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 sm:gap-4 pt-4">
-                <div className="bg-[#0c0a09] p-4 rounded-2xl border border-[#292524]">
-                  <div className="text-[9px] text-[#78716c] font-black uppercase">SKU / ID</div>
-                  <div className="text-xs font-mono text-[#a8a29e] mt-1 truncate">{product.id}</div>
+                <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+                  <div className="text-[9px] text-slate-500 font-black uppercase">SKU / ID</div>
+                  <div className="text-xs font-mono text-slate-400 mt-1 truncate">{product.id}</div>
                 </div>
-                <div className="bg-[#0c0a09] p-4 rounded-2xl border border-[#292524]">
-                  <div className="text-[9px] text-[#78716c] font-black uppercase">Kategori</div>
-                  <div className="text-xs font-bold text-[#a8a29e] mt-1">{product.category ?? "—"}</div>
+                <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+                  <div className="text-[9px] text-slate-500 font-black uppercase">Kategori</div>
+                  <div className="text-xs font-bold text-slate-400 mt-1">{product.category ?? "—"}</div>
                 </div>
               </div>
             </div>
@@ -471,7 +471,7 @@ function ProductDetailModal({
               </button>
               <button
                 onClick={onClose}
-                className="py-4 px-5 bg-[#292524] text-[#d6d3d1] text-xs font-black rounded-2xl hover:bg-[#44403c] transition-all"
+                className="py-4 px-5 bg-slate-800 text-slate-300 text-xs font-black rounded-2xl hover:bg-slate-700 transition-all"
               >
                 Kapat
               </button>

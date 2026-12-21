@@ -1,4 +1,30 @@
 import type { Config } from "tailwindcss";
+import colors from "tailwindcss/colors";
+
+// Panel teması (src/components/layout/lean-theme.css): bu paletler CSS değişkenine bağlanır.
+// Değişken yalnız `.lean-dash` içinde tanımlıdır; dışarıda (pazarlama, admin, giriş) fallback
+// olarak Tailwind'in özgün değeri kullanılır, yani oralarda hiçbir şey değişmez.
+const THEMED_FAMILIES = [
+  "slate", "stone", "violet", "blue", "sky", "emerald", "amber", "red", "orange", "cyan",
+  "fuchsia", "purple", "indigo", "green", "yellow", "pink", "rose", "teal", "lime",
+] as const;
+
+function hexToChannels(hex: string): string {
+  const h = hex.replace("#", "");
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(" ");
+}
+
+const themedColors = Object.fromEntries(
+  THEMED_FAMILIES.map((family) => [
+    family,
+    Object.fromEntries(
+      Object.entries(colors[family] as Record<string, string>).map(([shade, hex]) => [
+        shade,
+        `rgb(var(--${family}-${shade}, ${hexToChannels(hex)}) / <alpha-value>)`,
+      ])
+    ),
+  ])
+);
 
 const config: Config = {
   darkMode: "class",
@@ -14,6 +40,7 @@ const config: Config = {
         display: ["var(--font-display)", "var(--font-inter)", "system-ui", "sans-serif"],
       },
       colors: {
+        ...themedColors,
         brand: {
           50:  "#f5f3ff",
           500: "#7c3aed",

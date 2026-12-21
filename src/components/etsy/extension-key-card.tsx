@@ -59,12 +59,12 @@ export function ExtensionKeyCard({ showGuideLink = true }: { showGuideLink?: boo
   }
 
   return (
-    <div className="mb-6 rounded-2xl border border-orange-400/20 bg-[#1b1713] p-5 sm:p-6">
+    <div className="mb-6 rounded-2xl border border-orange-400/20 bg-slate-900 p-5 sm:p-6">
       <div className="flex items-center gap-2 mb-1">
         <KeyRound className="w-4 h-4 text-[#f1641e]" />
-        <h3 className="text-sm font-bold text-[#f5f5f4]">Eklenti anahtarı</h3>
+        <h3 className="text-sm font-bold text-slate-100">Eklenti anahtarı</h3>
       </div>
-      <p className="text-xs text-[#a8a29e] mb-3 leading-relaxed">
+      <p className="text-xs text-slate-400 mb-3 leading-relaxed">
         Eklenti ürün kuyruğuna bu anahtarla bağlanır; anahtarı olmayan kimse senin ürünlerini alamaz. Tüm
         mağazaların için tek anahtar yeter. Eklentide &quot;Lean anahtarı&quot; kutusuna yapıştır.
         {showGuideLink && (
@@ -76,10 +76,10 @@ export function ExtensionKeyCard({ showGuideLink = true }: { showGuideLink?: boo
       </p>
 
       {fresh && (
-        <div className="bg-[#0c0a09] border border-green-500/30 rounded-lg p-3 mb-3">
+        <div className="bg-slate-950 border border-green-500/30 rounded-lg p-3 mb-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <span className="font-mono text-sm text-green-300 break-all">{fresh}</span>
-            <button onClick={copy} className="shrink-0 self-start px-2.5 py-2 sm:py-1 rounded-lg text-xs font-semibold border border-[#44403c] text-[#a8a29e] hover:text-white flex items-center gap-1">
+            <button onClick={copy} className="shrink-0 self-start px-2.5 py-2 sm:py-1 rounded-lg text-xs font-semibold border border-slate-700 text-slate-400 hover:text-white flex items-center gap-1">
               {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
               {copied ? "Kopyalandı" : "Kopyala"}
             </button>
@@ -88,10 +88,10 @@ export function ExtensionKeyCard({ showGuideLink = true }: { showGuideLink?: boo
         </div>
       )}
 
-      {info === undefined && !error && <p className="text-xs text-[#78716c]">Yükleniyor…</p>}
+      {info === undefined && !error && <p className="text-xs text-slate-500">Yükleniyor…</p>}
       {info && !fresh && (
-        <p className="text-xs text-[#a8a29e] mb-3">
-          Aktif anahtar: <span className="font-mono text-[#d6d3d1] break-all">lak_…{info.keyHint}</span> · son kullanım: {fmt(info.lastUsedAt)}
+        <p className="text-xs text-slate-400 mb-3">
+          Aktif anahtar: <span className="font-mono text-slate-300 break-all">lak_…{info.keyHint}</span> · son kullanım: {fmt(info.lastUsedAt)}
         </p>
       )}
       {error && <p className="text-xs text-red-400 mb-3">{error}</p>}

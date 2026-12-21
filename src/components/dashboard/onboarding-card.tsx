@@ -66,7 +66,7 @@ export function OnboardingCard({ status }: OnboardingCardProps) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="bg-gradient-to-br from-violet-600/10 to-blue-600/5 border border-violet-500/20 rounded-2xl p-4 sm:p-6"
+      className="ln-card"
     >
       <div className="flex items-center justify-between gap-2 mb-4 sm:mb-5">
         <div className="flex items-center gap-3">
@@ -74,7 +74,7 @@ export function OnboardingCard({ status }: OnboardingCardProps) {
             <Rocket className="h-5 w-5 text-white" />
           </div>
           <div>
-            <h3 className="text-white font-semibold">Başlarken</h3>
+            <h2 className="text-white font-semibold">Başlarken</h2>
             <p className="text-xs text-slate-400">4 adımda otomasyona geç</p>
           </div>
         </div>

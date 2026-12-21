@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, HTMLMotionProps } from "framer-motion";
+import { motion, useReducedMotion, HTMLMotionProps } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -14,15 +14,17 @@ interface ButtonProps extends Omit<HTMLMotionProps<"button">, "children"> {
   children?: React.ReactNode;
 }
 
+// "ln-ui-*" sınıfları panel içinde (.lean-dash) yeni tasarım belirteçlerini uygular;
+// panel dışında (giriş, kayıt) Tailwind sınıfları aynen geçerli kalır.
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white shadow-lg shadow-violet-500/20",
+    "ln-ui-primary bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white shadow-lg shadow-violet-500/20",
   secondary:
-    "bg-slate-800 hover:bg-slate-700 text-white border border-slate-700/50",
+    "ln-ui-secondary bg-slate-800 hover:bg-slate-700 text-white border border-slate-700/50",
   ghost:
-    "border border-white/10 hover:bg-white/5 text-slate-300 hover:text-white",
+    "ln-ui-ghost border border-white/10 hover:bg-white/5 text-slate-300 hover:text-white",
   danger:
-    "bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/20",
+    "ln-ui-danger bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/20",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -40,13 +42,15 @@ export function Button({
   children,
   ...props
 }: ButtonProps) {
+  // Hareket azaltma tercihinde ölçek animasyonu kapanır
+  const reduceMotion = useReducedMotion();
   return (
     <motion.button
-      whileTap={{ scale: 0.97 }}
-      whileHover={{ scale: 1.01 }}
+      whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+      whileHover={reduceMotion ? undefined : { scale: 1.01 }}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center gap-2 font-medium transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed",
+        "ln-ui-btn inline-flex items-center justify-center gap-2 font-medium transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed",
         variantClasses[variant],
         sizeClasses[size],
         className

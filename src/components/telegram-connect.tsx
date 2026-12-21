@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { makeTelegramQr, requestTelegramLink } from "@/lib/telegram-link-client";
 
 export type TelegramConnectBot = "customer" | "ops";
 
@@ -101,22 +102,16 @@ export function TelegramConnect({ bot, testEndpoint = DEFAULT_TEST, onChange }: 
     setBusy("link");
     setMsg(null);
     try {
-      const res = await fetch("/api/settings/telegram/link", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bot }),
-      });
-      const j = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-      if (!res.ok || !j.url) {
-        setMsg({ text: j.error ?? "Bağlantı hazırlanamadı, biraz sonra tekrar dene", ok: false });
+      const link = await requestTelegramLink(bot);
+      if (!link.ok) {
+        setMsg({ text: link.error, ok: false });
         return;
       }
-      setUrl(j.url);
+      setUrl(link.url);
       setLinking(true);
-      window.open(j.url, "_blank", "noopener,noreferrer");
+      window.open(link.url, "_blank", "noopener,noreferrer");
       try {
-        const QRCode = (await import("qrcode")).default;
-        const data = await QRCode.toDataURL(j.url, { margin: 1, width: 176, color: { dark: "#0f172a", light: "#ffffff" } });
+        const data = await makeTelegramQr(link.url, 176);
         if (mounted.current) setQr(data);
       } catch {
         // QR üretilemezse buton ve bağlantı yine çalışır

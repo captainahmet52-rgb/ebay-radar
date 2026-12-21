@@ -141,11 +141,11 @@ export default function PhotoProductPage() {
             {stores.length === 0 ? (
               <Empty text="Önce Mağazalarım sayfasından Kendi Ürünlerim kategorisinde bir mağaza ekle." />
             ) : (
-              <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-4 sm:p-5 mb-8 grid gap-5 md:grid-cols-[220px_1fr]">
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 sm:p-5 mb-8 grid gap-5 md:grid-cols-[220px_1fr]">
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="aspect-square w-full max-w-[16rem] mx-auto md:mx-0 md:max-w-none rounded-xl border-2 border-dashed border-[#44403c] hover:border-[#f1641e]/60 transition flex items-center justify-center overflow-hidden bg-[#0c0a09]"
+                  className="aspect-square w-full max-w-[16rem] mx-auto md:mx-0 md:max-w-none rounded-xl border-2 border-dashed border-slate-700 hover:border-[#f1641e]/60 transition flex items-center justify-center overflow-hidden bg-slate-950"
                 >
                   {preview ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -172,7 +172,7 @@ export default function PhotoProductPage() {
                     <select
                       value={selectedStore}
                       onChange={(e) => setStoreId(e.target.value)}
-                      className="mt-1.5 w-full px-3 py-2.5 bg-[#0c0a09] border border-[#292524] rounded-lg text-[#d6d3d1] text-sm outline-none focus:border-[#f1641e]/50"
+                      className="mt-1.5 w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-300 text-sm outline-none focus:border-[#f1641e]/50"
                     >
                       {stores.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -188,7 +188,7 @@ export default function PhotoProductPage() {
                       value={price}
                       onChange={(e) => setPrice(e.target.value)}
                       placeholder="örn. 24.90"
-                      className="mt-1.5 w-full px-3 py-2.5 bg-[#0c0a09] border border-[#292524] rounded-lg text-[#d6d3d1] text-sm outline-none focus:border-[#f1641e]/50"
+                      className="mt-1.5 w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-300 text-sm outline-none focus:border-[#f1641e]/50"
                     />
                   </label>
                   <label className="text-sm text-stone-300">
@@ -199,7 +199,7 @@ export default function PhotoProductPage() {
                       onChange={(e) => setNote(e.target.value)}
                       rows={3}
                       placeholder="örn. El örgüsü yün bere, yetişkin boyu, 5 renk var"
-                      className="mt-1.5 w-full px-3 py-2.5 bg-[#0c0a09] border border-[#292524] rounded-lg text-[#d6d3d1] text-sm outline-none focus:border-[#f1641e]/50 resize-none"
+                      className="mt-1.5 w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-300 text-sm outline-none focus:border-[#f1641e]/50 resize-none"
                     />
                   </label>
                   <button
@@ -225,17 +225,17 @@ export default function PhotoProductPage() {
                   const st = statusLine(item);
                   const photos = [item.originalUrl, ...item.sceneUrls];
                   return (
-                    <div key={item.id} className="bg-[#1c1917] border border-[#292524] rounded-xl p-3.5 sm:p-4 flex flex-col gap-3">
+                    <div key={item.id} className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 sm:p-4 flex flex-col gap-3">
                       <div className="flex gap-2 overflow-x-auto">
                         {photos.map((src) => (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img key={src} src={src} alt="" className="w-20 h-20 rounded-lg object-cover border border-[#292524] shrink-0" />
+                          <img key={src} src={src} alt="" className="w-20 h-20 rounded-lg object-cover border border-slate-800 shrink-0" />
                         ))}
                         {item.status === "processing" &&
                           Array.from({ length: 3 - item.sceneUrls.length }, (_, i) => (
                             <div
                               key={i}
-                              className="w-20 h-20 rounded-lg border border-dashed border-[#44403c] flex items-center justify-center shrink-0"
+                              className="w-20 h-20 rounded-lg border border-dashed border-slate-700 flex items-center justify-center shrink-0"
                             >
                               <Loader2 className="w-4 h-4 animate-spin text-stone-500" />
                             </div>

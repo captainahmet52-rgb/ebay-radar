@@ -24,6 +24,13 @@ interface BadgeProps {
   className?: string;
 }
 
+// tone: panel içinde (.lean-dash) tasarım belirteçleri (ln-bg-*); dışarıda Tailwind renkleri geçerli.
+const TONE: Record<BadgeVariant, string> = {
+  active: "ok", paused: "warn", out: "bad", hot: "bad", normal: "info", dead: "mute", starter: "mute",
+  basic: "info", growth: "ok", pro: "oct", enterprise: "warn", free: "mute", verified: "ok",
+  pending: "warn", cancelled: "bad", fulfilled: "info",
+};
+
 const variantConfig: Record<BadgeVariant, { dot: string; bg: string; text: string }> = {
   active:    { dot: "bg-emerald-400", bg: "bg-emerald-500/10", text: "text-emerald-400" },
   paused:    { dot: "bg-amber-400",   bg: "bg-amber-500/10",   text: "text-amber-400"   },
@@ -67,7 +74,8 @@ export function Badge({ variant, children, className }: BadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium",
+        "ln-ui-badge inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium",
+        `ln-bg-${TONE[variant]}`,
         config.bg,
         config.text,
         className

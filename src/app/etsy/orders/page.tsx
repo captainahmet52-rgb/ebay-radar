@@ -110,12 +110,12 @@ function OrderCard({ o, onOpen, onLabelRetry }: { o: Order; onOpen: () => void; 
   const s = o.supplier;
   const canStart = !s || s.status === "cancelled";
   return (
-    <div className="bg-[#1c1917] border border-[#292524] rounded-xl p-3.5 sm:p-4 flex flex-wrap sm:flex-nowrap gap-3 sm:gap-4">
+    <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 sm:p-4 flex flex-wrap sm:flex-nowrap gap-3 sm:gap-4">
       {o.productImage ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={o.productImage} alt="" className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg object-cover border border-[#292524] shrink-0" />
+        <img src={o.productImage} alt="" className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg object-cover border border-slate-800 shrink-0" />
       ) : (
-        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg bg-[#0c0a09] border border-[#292524] shrink-0" />
+        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg bg-slate-950 border border-slate-800 shrink-0" />
       )}
       <div className="min-w-0 w-[calc(100%-4.75rem)] sm:w-auto sm:flex-1">
         <div className="flex flex-wrap items-center gap-2 mb-1">
@@ -224,16 +224,16 @@ export default function EtsyOrdersPage() {
               <button
                 key={k}
                 onClick={() => setStage(k)}
-                className={cn("text-xs px-3 py-2 sm:py-1.5 rounded-full border", stage === k ? "border-[#f1641e] text-[#ff8a50] bg-[#f1641e]/10" : "border-[#292524] text-stone-400")}
+                className={cn("text-xs px-3 py-2 sm:py-1.5 rounded-full border", stage === k ? "border-[#f1641e] text-[#ff8a50] bg-[#f1641e]/10" : "border-slate-800 text-stone-400")}
               >
                 {label}
               </button>
             ))}
             <div className="relative w-full sm:w-auto sm:ml-auto flex-1 sm:flex-none min-w-[12rem]">
               <Search className="w-4 h-4 absolute left-3 top-2.5 text-stone-500" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Sipariş no, ürün, mağaza…" className="w-full pl-9 pr-3 py-2 bg-[#0c0a09] border border-[#292524] rounded-lg text-sm" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Sipariş no, ürün, mağaza…" className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm" />
             </div>
-            <button onClick={() => void load()} className="p-2.5 sm:p-2 rounded-lg border border-[#292524] text-stone-400 hover:text-white" title="Yenile">
+            <button onClick={() => void load()} className="p-2.5 sm:p-2 rounded-lg border border-slate-800 text-stone-400 hover:text-white" title="Yenile">
               <RefreshCw className="w-4 h-4" />
             </button>
           </div>

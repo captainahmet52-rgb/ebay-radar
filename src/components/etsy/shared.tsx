@@ -109,9 +109,9 @@ export function Stat({
 }: { icon: React.ElementType; label: string; value: number; sub?: string }) {
   return (
     <div
-      className="relative rounded-2xl p-4 sm:p-5 overflow-hidden border border-white/[0.08] bg-[#151a20] shadow-[0_12px_32px_rgba(0,0,0,0.18)]"
+      className="relative rounded-2xl p-4 sm:p-5 overflow-hidden border border-white/[0.08] bg-slate-900 shadow-[0_12px_32px_rgba(0,0,0,0.18)]"
       style={{
-        background: "linear-gradient(145deg, rgba(255,255,255,0.055), rgba(255,255,255,0.012))",
+        background: "var(--surface, linear-gradient(145deg, rgba(255,255,255,0.055), rgba(255,255,255,0.012)))",
       }}
     >
       <div
@@ -137,7 +137,7 @@ export function Stat({
 export function Card({ children, pad = "p-4" }: { children: ReactNode; pad?: string }) {
   return (
     <div
-      className={`rounded-2xl ${pad} border border-white/[0.08] bg-[#151a20] shadow-[0_10px_30px_rgba(0,0,0,0.14)] transition-all hover:border-white/[0.14]`}
+      className={`rounded-2xl ${pad} border border-white/[0.08] bg-slate-900 shadow-[0_10px_30px_rgba(0,0,0,0.14)] transition-all hover:border-white/[0.14]`}
     >
       {children}
     </div>
@@ -169,16 +169,23 @@ export function InfoCard({ title, text }: { title: string; text: string }) {
 }
 
 export function StatusBadge({ status }: { status: string }) {
+  // Renkler panel tema belirteçleri (iki temada okunur); var() yedeği eski sabit renk
+  const ok = "var(--tag-700, #22c55e)", info = "var(--sky-700, #3b82f6)", warn = "var(--cap-700, #f59e0b)";
+  const bad = "var(--rose-700, #ef4444)", oct = "var(--octo-700, #8b5cf6)", mute = "var(--muted, #a8a29e)";
   const map: Record<string, string> = {
-    active: "#22c55e", new: "#3b82f6", pending: "#f59e0b", draft: "#a8a29e",
-    error: "#ef4444", preparing: "#f59e0b", shipped: "#8b5cf6", delivered: "#22c55e",
-    cancelled: "#ef4444", inactive: "#a8a29e", paused: "#f59e0b",
+    active: ok, new: info, pending: warn, draft: mute,
+    error: bad, preparing: warn, shipped: oct, delivered: ok,
+    cancelled: bad, inactive: mute, paused: warn,
   };
-  const c = map[status] ?? "#a8a29e";
+  const c = map[status] ?? mute;
   return (
     <span
-      className="text-[10px] font-medium rounded-full px-2 py-0.5 capitalize flex-shrink-0"
-      style={{ color: c, border: `1px solid ${c}55`, background: `${c}14` }}
+      className="text-[11px] font-medium rounded-full px-2 py-0.5 capitalize flex-shrink-0"
+      style={{
+        color: c,
+        border: `1px solid color-mix(in srgb, ${c} 35%, transparent)`,
+        background: `color-mix(in srgb, ${c} 12%, transparent)`,
+      }}
     >
       {status}
     </span>

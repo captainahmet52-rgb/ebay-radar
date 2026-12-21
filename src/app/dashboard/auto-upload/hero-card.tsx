@@ -75,8 +75,8 @@ export function HeroCard({ settings, lastLog, onToggle, onRunNow }: Props) {
           justifyContent: "center",
           gap: 8,
           border: enabled ? `1px solid ${C.danger}` : "none",
-          background: enabled ? "transparent" : C.accent,
-          color: enabled ? C.danger : "#000",
+          background: enabled ? "transparent" : C.accent2,
+          color: enabled ? C.danger : "var(--on-accent, #000)",
         }}
       >
         <Power /> {busy === "toggle" ? "Kaydediliyor..." : enabled ? "Otomasyonu Durdur" : "Otomasyonu Başlat"}

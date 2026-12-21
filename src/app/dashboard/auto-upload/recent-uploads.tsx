@@ -12,9 +12,9 @@ const PREVIEW_COUNT = 5;
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { bg: string; color: string; label: string; icon: React.ReactNode }> = {
-    success: { bg: "rgba(61,220,132,0.15)", color: "#3ddc84", label: "Başarılı", icon: <CheckCircle /> },
-    partial: { bg: "rgba(240,165,0,0.15)", color: "#f0a500", label: "Kısmi", icon: <Hourglass /> },
-    failed: { bg: "rgba(255,107,107,0.15)", color: "#ff6b6b", label: "Hata", icon: <XCircle /> },
+    success: { bg: "var(--tag-50, rgba(61,220,132,0.15))", color: "var(--tag-700, #3ddc84)", label: "Başarılı", icon: <CheckCircle /> },
+    partial: { bg: "var(--cap-50, rgba(240,165,0,0.15))", color: "var(--cap-700, #f0a500)", label: "Kısmi", icon: <Hourglass /> },
+    failed: { bg: "var(--rose-50, rgba(255,107,107,0.15))", color: "var(--rose-700, #ff6b6b)", label: "Hata", icon: <XCircle /> },
   };
   const s = map[status] ?? map.partial;
   return (
@@ -54,7 +54,7 @@ export function RecentUploads({ logs, total }: { logs: UploadLog[]; total: numbe
               </thead>
               <tbody>
                 {rows.map((log) => (
-                  <tr key={log.id} style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
+                  <tr key={log.id} style={{ borderBottom: "1px solid var(--line, rgba(255,255,255,0.04))" }}>
                     <td style={{ padding: "10px", color: C.muted, whiteSpace: "nowrap" }}>{formatRunDate(log.ranAt)}</td>
                     <td style={{ padding: "10px" }}>
                       <StatusBadge status={log.status} />

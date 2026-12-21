@@ -24,9 +24,9 @@ interface ProfitChartProps {
 function CustomTooltip({ active, payload, label }: TooltipProps<number, string>) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-slate-900/90 backdrop-blur-xl border border-slate-700/50 rounded-xl px-4 py-3 shadow-xl">
-      <p className="text-xs text-slate-400 mb-1">{label}</p>
-      <p className="text-sm font-bold text-white">
+    <div className="rounded-xl px-4 py-3 shadow-xl" style={{ background: "var(--tip-bg, #0f172a)", color: "#fff" }}>
+      <p className="text-xs mb-1" style={{ color: "var(--on-dark, #94a3b8)" }}>{label}</p>
+      <p className="text-sm font-bold">
         ${payload[0]?.value?.toLocaleString("en-US", { minimumFractionDigits: 2 })}
       </p>
     </div>
@@ -43,25 +43,23 @@ export function ProfitChart({ data }: ProfitChartProps) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.2 }}
-      className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-4 sm:p-6"
+      className="ln-card"
     >
-      <div className="flex items-start justify-between gap-2 mb-4 sm:mb-6">
+      <div className="ln-card-h">
         <div>
-          <h3 className="text-sm font-medium text-slate-400">30 Günlük Kâr</h3>
-          <p className="text-2xl font-bold text-white mt-1">
-            ${totalProfit.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-          </p>
+          <h2>30 Günlük Kâr</h2>
+          <p>Günlük net kâr tutarı.</p>
         </div>
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-emerald-400 bg-emerald-500/10">
-          Bu Ay
+        <span className="ln-tagp">
+          Toplam ${totalProfit.toLocaleString("en-US", { minimumFractionDigits: 2 })}
         </span>
       </div>
 
       <div className="h-52">
         {!hasData ? (
           <div className="h-full flex flex-col items-center justify-center text-center">
-            <p className="text-sm text-slate-400">Henüz kâr verisi yok</p>
-            <p className="text-xs text-slate-600 mt-1">
+            <p className="text-sm text-slate-300">Henüz kâr verisi yok</p>
+            <p className="text-xs text-slate-400 mt-1">
               Mağaza bağlayıp satış oldukça grafik burada dolacak
             </p>
           </div>
@@ -70,24 +68,24 @@ export function ProfitChart({ data }: ProfitChartProps) {
           <AreaChart data={chartData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
             <defs>
               <linearGradient id="profitGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#7c3aed" stopOpacity={0.4} />
-                <stop offset="100%" stopColor="#7c3aed" stopOpacity={0} />
+                <stop offset="0%" stopColor="var(--chart, #7c3aed)" stopOpacity={0.4} />
+                <stop offset="100%" stopColor="var(--chart, #7c3aed)" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid
               strokeDasharray="3 3"
-              stroke="rgba(255,255,255,0.05)"
+              stroke="var(--grid, rgba(255,255,255,0.05))"
               vertical={false}
             />
             <XAxis
               dataKey="date"
-              tick={{ fill: "#64748b", fontSize: 10 }}
+              tick={{ fill: "var(--muted, #64748b)", fontSize: 11 }}
               axisLine={false}
               tickLine={false}
               interval={6}
             />
             <YAxis
-              tick={{ fill: "#64748b", fontSize: 10 }}
+              tick={{ fill: "var(--muted, #64748b)", fontSize: 11 }}
               axisLine={false}
               tickLine={false}
               tickFormatter={(v) => `$${(v / 1000).toFixed(1)}k`}
@@ -96,11 +94,11 @@ export function ProfitChart({ data }: ProfitChartProps) {
             <Area
               type="monotone"
               dataKey="profit"
-              stroke="#7c3aed"
+              stroke="var(--chart, #7c3aed)"
               strokeWidth={2}
               fill="url(#profitGradient)"
               dot={false}
-              activeDot={{ r: 4, fill: "#7c3aed", stroke: "#fff", strokeWidth: 2 }}
+              activeDot={{ r: 4, fill: "var(--chart, #7c3aed)", stroke: "var(--surface, #fff)", strokeWidth: 2 }}
             />
           </AreaChart>
         </ResponsiveContainer>

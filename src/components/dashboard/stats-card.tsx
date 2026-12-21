@@ -10,34 +10,21 @@ interface StatsCardProps {
   value: number | string;
   prefix?: string;
   suffix?: string;
+  /** Kartın altındaki açıklama (ör. "Son 30 günün satış tutarı"). */
+  hint?: string;
   change?: number;
   icon: React.ReactNode;
   color?: "violet" | "blue" | "green" | "amber";
   delay?: number;
 }
 
-const colorClasses = {
-  violet: {
-    icon: "from-violet-600 to-violet-400",
-    glow: "shadow-violet-500/20",
-    change: "bg-violet-500/10",
-  },
-  blue: {
-    icon: "from-blue-600 to-blue-400",
-    glow: "shadow-blue-500/20",
-    change: "bg-blue-500/10",
-  },
-  green: {
-    icon: "from-emerald-600 to-emerald-400",
-    glow: "shadow-emerald-500/20",
-    change: "bg-emerald-500/10",
-  },
-  amber: {
-    icon: "from-amber-600 to-amber-400",
-    glow: "shadow-amber-500/20",
-    change: "bg-amber-500/10",
-  },
-};
+// Tasarımın ikon rozeti tonları (lean-theme.css: ib-*)
+const toneClass = {
+  violet: "ib-o",
+  blue: "ib-s",
+  green: "ib-t",
+  amber: "ib-c",
+} as const;
 
 function useCountUp(target: number, duration = 1500) {
   const [count, setCount] = useState(0);
@@ -71,62 +58,43 @@ export function StatsCard({
   value,
   prefix = "",
   suffix = "",
+  hint,
   change,
   icon,
   color = "violet",
   delay = 0,
 }: StatsCardProps) {
-  const colors = colorClasses[color];
   const numericValue = typeof value === "number" ? value : 0;
   const counted = useCountUp(numericValue);
   const displayValue = typeof value === "number" ? counted : value;
 
+  // Hareket azaltma tercihinde de sayaç ve solma çalışır; yalnız kayma (y) kapanır (CSS değil, kısa süre)
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay }}
-      className={cn(
-        "bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-4 sm:p-6",
-        "hover:border-slate-600/50 transition-all duration-300",
-        "shadow-lg", colors.glow
-      )}
+      transition={{ duration: 0.4, delay }}
+      className="ln-card ln-kpi"
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs sm:text-sm text-slate-400 font-medium">{title}</p>
-          <p className="text-xl sm:text-2xl font-bold text-white mt-1 truncate">
-            {prefix}
-            {displayValue}
-            {suffix}
-          </p>
-          {change !== undefined && (
-            <div
-              className={cn(
-                "inline-flex items-center gap-1 mt-2 px-2 py-0.5 rounded-full text-xs font-medium",
-                change >= 0 ? "text-emerald-400 bg-emerald-500/10" : "text-red-400 bg-red-500/10"
-              )}
-            >
-              {change >= 0 ? (
-                <TrendingUp className="h-3 w-3" />
-              ) : (
-                <TrendingDown className="h-3 w-3" />
-              )}
-              {change >= 0 ? "+" : ""}
-              {change.toFixed(1)}%
-            </div>
-          )}
-        </div>
-        <div
-          className={cn(
-            "w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br flex items-center justify-center flex-shrink-0",
-            colors.icon,
-            "shadow-lg"
-          )}
+      <span className="ln-lb">
+        <span className={cn("ln-ic", toneClass[color])} aria-hidden="true">{icon}</span>
+        {title}
+      </span>
+      <span className="ln-v">
+        {prefix}
+        {displayValue}
+        {suffix}
+      </span>
+      {change !== undefined && (
+        <span
+          className={cn("ln-pill w-fit", change >= 0 ? "ln-p-ok" : "ln-p-bad")}
         >
-          <div className="text-white [&>svg]:h-5 [&>svg]:w-5">{icon}</div>
-        </div>
-      </div>
+          {change >= 0 ? <TrendingUp className="h-3 w-3" aria-hidden="true" /> : <TrendingDown className="h-3 w-3" aria-hidden="true" />}
+          {change >= 0 ? "+" : ""}
+          {change.toFixed(1)}%
+        </span>
+      )}
+      {hint && <span className="ln-sub">{hint}</span>}
     </motion.div>
   );
 }

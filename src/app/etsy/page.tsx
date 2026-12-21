@@ -20,7 +20,7 @@ function Dashboard({ data }: { data: EtsyOverview }) {
     <div className="space-y-6 pb-8">
       <PageHeader title="Etsy çalışma alanı" subtitle="Mağazanı, ürün üretimini ve yükleme sürecini tek yerden yönet." />
 
-      <section aria-label="Başlangıç" className="relative overflow-hidden rounded-3xl border border-orange-400/20 bg-gradient-to-br from-[#20252b] via-[#171c22] to-[#101419] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.24)] sm:p-8">
+      <section aria-label="Başlangıç" className="relative overflow-hidden rounded-3xl border border-orange-400/20 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-900 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.24)] sm:p-8">
         <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-orange-500/10 blur-3xl" />
         <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-end">
           <div>
@@ -33,7 +33,7 @@ function Dashboard({ data }: { data: EtsyOverview }) {
                 ? "Paket aktivasyonu ve katalog fiyatı hazır olduğunda ürünler üretilir, ardından eklenti kuyruğuna alınır."
                 : "Önce mağaza bilgilerini ekle. Paket aktivasyonu ve katalog fiyatı hazır olduğunda ürün üretimi açılır."}
             </p>
-            <Link href={nextHref} className="mt-6 inline-flex items-center gap-2 rounded-lg bg-orange-500 px-5 py-3 text-sm font-semibold text-stone-950 transition-colors hover:bg-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300">
+            <Link href={nextHref} className="mt-6 inline-flex items-center gap-2 rounded-lg bg-orange-500 px-5 py-3 text-sm font-semibold text-[#120d2b] transition-colors hover:bg-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300">
               {!hasStore && <Plus className="h-4 w-4" />}{nextLabel}<ArrowRight className="h-4 w-4" />
             </Link>
           </div>
@@ -62,7 +62,7 @@ function Dashboard({ data }: { data: EtsyOverview }) {
           { label: "Yükleme kuyruğu", value: waiting, icon: Clock3, hint: "Eklentiyi bekliyor" },
           { label: "Etsy'ye yüklendi", value: uploaded, icon: ShoppingBag, hint: "Yayına gönderilen" },
         ].map(({ label, value, icon: Icon, hint }) => (
-          <div key={label} className="rounded-2xl border border-white/10 bg-[#1b1713] p-4 sm:p-5">
+          <div key={label} className="rounded-2xl border border-white/10 bg-slate-900 p-4 sm:p-5">
             <div className="flex items-start justify-between gap-2"><span className="text-xs font-medium text-stone-400">{label}</span><Icon className="h-4 w-4 text-orange-400" /></div>
             <p className="mt-4 text-3xl font-semibold tabular-nums tracking-tight text-white">{value}</p>
             <p className="mt-1 text-xs text-stone-500">{hint}</p>
@@ -71,7 +71,7 @@ function Dashboard({ data }: { data: EtsyOverview }) {
       </section>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
-        <section className="rounded-2xl border border-white/10 bg-[#1b1713] p-5 sm:p-6">
+        <section className="rounded-2xl border border-white/10 bg-slate-900 p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <div><h2 className="text-lg font-semibold text-white">Son ürünler</h2><p className="mt-1 text-xs text-stone-400">Hazırlanan ve yükleme bekleyen ürünler</p></div>
             <Link href="/etsy/products" className="shrink-0 text-xs font-semibold text-orange-300 hover:text-orange-200 focus-visible:outline-2 focus-visible:outline-orange-400">Tümünü gör <ArrowRight className="inline h-3.5 w-3.5" /></Link>
@@ -99,7 +99,7 @@ function Dashboard({ data }: { data: EtsyOverview }) {
           )}
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-[#1b1713] p-5 sm:p-6">
+        <section className="rounded-2xl border border-white/10 bg-slate-900 p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-white">Mağaza durumu</h2><p className="mt-1 text-xs text-stone-400">Üretim için gerekli adımlar</p></div><Store className="h-5 w-5 text-orange-400" /></div>
           {firstStore ? (
             <div className="mt-5 space-y-4">

@@ -52,7 +52,7 @@ export function EtsyImagePromptEditor({ store }: { store: EtsyStore }) {
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-orange-300/20 bg-[#11161c] shadow-[0_16px_36px_rgba(0,0,0,0.18)]" aria-labelledby={`prompt-title-${store.id}`}>
+    <section className="overflow-hidden rounded-2xl border border-orange-300/20 bg-slate-900 shadow-[0_16px_36px_rgba(0,0,0,0.18)]" aria-labelledby={`prompt-title-${store.id}`}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -83,9 +83,9 @@ export function EtsyImagePromptEditor({ store }: { store: EtsyStore }) {
 
           <div className="grid gap-3 lg:grid-cols-2">
             {prompts.slice(0, count).map((prompt, index) => (
-              <label key={index} className="group rounded-xl border border-white/[0.08] bg-[#0d1217] p-3 transition focus-within:border-orange-300/45">
+              <label key={index} className="group rounded-xl border border-white/[0.08] bg-slate-900 p-3 transition focus-within:border-orange-300/45">
                 <span className="flex items-center justify-between gap-2 text-xs font-bold text-stone-200"><span className="flex items-center gap-2"><span className="flex h-6 w-6 items-center justify-center rounded-md bg-orange-400/10 text-[11px] text-orange-300">{index + 1}</span> Görsel promptu</span><span className="font-normal text-stone-600">{prompt.length}/1000</span></span>
-                <textarea value={prompt} onChange={(event) => setPrompts((current) => current.map((value, position) => position === index ? event.target.value : value))} rows={4} maxLength={1000} aria-label={`Görsel ${index + 1} promptu`} placeholder="Örn. Ürünü açık meşe masa üzerinde, yumuşak stüdyo ışığıyla, önden üç çeyrek açıdan göster..." className="mt-3 min-h-[106px] w-full resize-y rounded-lg border border-white/10 bg-[#080c10] px-3 py-2.5 text-sm font-normal leading-5 text-stone-100 outline-none transition placeholder:text-stone-600 focus:border-orange-300/60 focus:ring-2 focus:ring-orange-300/10" />
+                <textarea value={prompt} onChange={(event) => setPrompts((current) => current.map((value, position) => position === index ? event.target.value : value))} rows={4} maxLength={1000} aria-label={`Görsel ${index + 1} promptu`} placeholder="Örn. Ürünü açık meşe masa üzerinde, yumuşak stüdyo ışığıyla, önden üç çeyrek açıdan göster..." className="mt-3 min-h-[106px] w-full resize-y rounded-lg border border-white/10 bg-slate-950 px-3 py-2.5 text-sm font-normal leading-5 text-stone-100 outline-none transition placeholder:text-stone-600 focus:border-orange-300/60 focus:ring-2 focus:ring-orange-300/10" />
               </label>
             ))}
           </div>

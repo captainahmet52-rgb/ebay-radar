@@ -34,7 +34,7 @@ export function ReauthBanner() {
   }
 
   return (
-    <div role="alert" className="bg-red-500/15 border-b border-red-500/30 px-4 sm:px-6 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+    <div role="alert" className="bg-red-500/15 border border-red-500/30 rounded-2xl mb-4 px-4 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <div className="flex items-start gap-2 text-sm min-w-0">
         <AlertTriangle className="h-4 w-4 text-red-400 flex-shrink-0 mt-0.5" />
         <div className="text-slate-200 space-y-0.5 min-w-0">

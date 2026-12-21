@@ -104,7 +104,7 @@ export function StoreProfile() {
             <PackageCheck className="h-5 w-5 text-emerald-400" />
             <p className="text-sm text-emerald-100">
               <b className="text-lg text-white">{view.readyCount.toLocaleString("tr-TR")}</b> ürün yüklenmeye hazır
-              <span className="text-emerald-200/70"> — bu mağazanın şu anki filtreleriyle</span>
+              <span className="text-emerald-200"> — bu mağazanın şu anki filtreleriyle</span>
             </p>
             {msg && <span className="ml-auto text-xs text-slate-300">{msg}</span>}
           </div>

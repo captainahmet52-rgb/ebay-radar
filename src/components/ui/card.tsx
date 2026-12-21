@@ -14,9 +14,9 @@ export function Card({ variant = "default", className, children, ...props }: Car
   return (
     <motion.div
       className={cn(
-        "bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-6",
+        "ln-ui-card bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-6",
         variant === "glow" &&
-          "hover:border-violet-500/30 hover:shadow-lg hover:shadow-violet-500/10 transition-all duration-300",
+          "ln-ui-glow hover:border-violet-500/30 hover:shadow-lg hover:shadow-violet-500/10 transition-all duration-300",
         className
       )}
       {...props}

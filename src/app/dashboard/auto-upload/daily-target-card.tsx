@@ -110,12 +110,12 @@ export function DailyTargetCard({ account, userDailyLimit, shieldMode, onSaveUse
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 6 }}>
             {view.mode === "auto" && (
-              <span style={{ ...chip, border: `1px solid ${C.accent}`, background: "rgba(0,255,204,0.12)", color: C.accent }}>
+              <span style={{ ...chip, border: `1px solid ${C.accent}`, background: "var(--octo-50, rgba(0,255,204,0.12))", color: C.accent }}>
                 eBay limitine göre önerilen
               </span>
             )}
             {view.mode === "manual" && (
-              <span style={{ ...chip, border: `1px solid ${C.accent2}`, color: C.accent2 }}>Elle ayarlı</span>
+              <span style={{ ...chip, border: `1px solid ${C.accent2}`, color: C.accent }}>Elle ayarlı</span>
             )}
             {view.mode === "manual" && view.recommended !== null && (
               <button type="button" style={{ ...linkBtn, color: C.accent }} onClick={resetToRecommended} disabled={busy}>
