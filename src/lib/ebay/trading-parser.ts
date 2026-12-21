@@ -310,6 +310,106 @@ export function parseMemberMessages(xml: string): { messages: ParsedMemberMessag
   return { messages: out, hasMore: textOf(root.HasMoreItems as XmlNode) === "true" };
 }
 
+// ─── GetMyMessages (eBay'in kendi mesajları: kısıtlama / limit / politika) ──────
+
+export const NOTICE_BODY_MAX = 4000;
+const HTML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "'", lsquo: "'", rdquo: '"', ldquo: '"', ndash: "-", mdash: "-", hellip: "..." };
+
+/** eBay mesaj gövdesi (HTML) → düz metin: script/style at, satır sonlarını koru, varlıkları çöz, e-postaları maskele, kırp (saf). */
+export function htmlToPlainText(html: string, max: number = NOTICE_BODY_MAX): string {
+  const text = html
+    .replace(/<(script|style|head)\b[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<\s*(br|\/p|\/div|\/tr|\/li|\/h[1-6])\b[^>]*>/gi, "\n")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&#(\d{1,6});/g, (_, n: string) => (Number(n) < 0x110000 ? String.fromCodePoint(Number(n)) : " "))
+    .replace(/&#x([0-9a-f]{1,6});/gi, (_, h: string) => (parseInt(h, 16) < 0x110000 ? String.fromCodePoint(parseInt(h, 16)) : " "))
+    .replace(/&([a-z]+);/gi, (m, name: string) => HTML_ENTITIES[name.toLowerCase()] ?? m)
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[e-posta]")
+    .replace(/[ \t\f\v\u00a0]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+export interface ParsedMyMessageHeader {
+  messageId: string;
+  sender: string | null;
+  subject: string | null;
+  receivedAt: string | null;
+}
+
+export interface ParsedMyMessage extends ParsedMyMessageHeader {
+  /** Düz metin (HTML temizlenmiş, kırpılmış) */
+  body: string;
+}
+
+/** Ack=Failure / ayrıştırılamayan yanıt SESSİZCE boş liste olmasın: eBay'in hata kodu+mesajıyla fırlatır (job logunda görünür). */
+function parseMyMessagesRoot(xml: string): Record<string, unknown> {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parser.parse(xml) as Record<string, unknown>;
+  } catch {
+    throw new Error("GetMyMessages yanıtı ayrıştırılamadı (geçersiz XML)");
+  }
+  const root = parsed.GetMyMessagesResponse as Record<string, unknown> | undefined;
+  if (!root || typeof root !== "object") throw new Error("GetMyMessages yanıtı ayrıştırılamadı (beklenen düğüm yok)");
+  if (textOf(root.Ack as XmlNode) === "Failure") {
+    const errs = toArray(root.Errors as Record<string, unknown> | Record<string, unknown>[]).map((e) => {
+      const code = textOf(e.ErrorCode as XmlNode);
+      const msg = textOf(e.LongMessage as XmlNode) ?? textOf(e.ShortMessage as XmlNode) ?? "bilinmeyen hata";
+      return `${code ? `[${code}] ` : ""}${textOf(e.ShortMessage as XmlNode) && textOf(e.LongMessage as XmlNode) ? `${textOf(e.ShortMessage as XmlNode)} — ` : ""}${msg}`;
+    });
+    throw new Error(`GetMyMessages hata: ${errs.join("; ") || "Ack=Failure"}`.slice(0, 500));
+  }
+  return root;
+}
+
+function myMessageNodes(root: Record<string, unknown>): Record<string, unknown>[] {
+  const container = (root.Messages ?? {}) as Record<string, unknown>;
+  return toArray(container.Message as Record<string, unknown> | Record<string, unknown>[]);
+}
+
+/** ReturnHeaders yanıtı (Failure/bozuk yanıt → Error fırlatır): yalnız GÖNDERENİ "eBay" olan mesajlar (büyük/küçük harf duyarsız, tam eşleşme) (saf). */
+export function parseEbayNoticeHeaders(xml: string): { headers: ParsedMyMessageHeader[]; totalPages: number } {
+  const root = parseMyMessagesRoot(xml);
+  const headers: ParsedMyMessageHeader[] = [];
+  for (const m of myMessageNodes(root)) {
+    const messageId = textOf(m.MessageID as XmlNode);
+    const sender = textOf(m.Sender as XmlNode);
+    if (!messageId || sender?.trim().toLowerCase() !== "ebay") continue;
+    headers.push({
+      messageId,
+      sender,
+      subject: textOf(m.Subject as XmlNode),
+      receivedAt: textOf(m.ReceiveDate as XmlNode),
+    });
+  }
+  const pages = Number(textOf(((root.PaginationResult ?? {}) as Record<string, unknown>).TotalNumberOfPages as XmlNode) ?? "1");
+  return { headers, totalPages: Number.isFinite(pages) ? pages : 1 };
+}
+
+/** ReturnMessages yanıtı: gövdeler düz metne çevrilir. Gönderen "eBay" değilse atlanır (saf). */
+export function parseMyMessageBodies(xml: string): ParsedMyMessage[] {
+  const root = parseMyMessagesRoot(xml);
+  const out: ParsedMyMessage[] = [];
+  for (const m of myMessageNodes(root)) {
+    const messageId = textOf(m.MessageID as XmlNode);
+    const sender = textOf(m.Sender as XmlNode);
+    if (!messageId || sender?.trim().toLowerCase() !== "ebay") continue;
+    const raw = textOf(m.Text as XmlNode) ?? textOf(m.Content as XmlNode) ?? "";
+    out.push({
+      messageId,
+      sender,
+      subject: textOf(m.Subject as XmlNode),
+      receivedAt: textOf(m.ReceiveDate as XmlNode),
+      body: htmlToPlainText(raw),
+    });
+  }
+  return out;
+}
+
 // ─── GetUser: geri bildirim puanı + kayıt tarihi ────────────────────────────────
 
 export interface ParsedUserInfo {

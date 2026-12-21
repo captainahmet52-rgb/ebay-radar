@@ -38,6 +38,40 @@ describe("riskyProductReason", () => {
     expect(riskyProductReason({ title })).toBeNull();
   });
 
+
+  it.each([
+    "SKYOAK Evolved Folding Reading Glasses",
+    "Blue Light Reading Glasses Women +1.50",
+    "Readers Glasses 3 Pack Spring Hinge",
+    "Foster Grant +1.5 Readers Square",
+    "Compact Magnetic 2.25 Diopter Readers",
+    "Daily Disposable Contact Lenses 30 Pack",
+    "Prescription Glasses Titanium Frame",
+    "Prescription Eyeglasses Men Round",
+  ])("gözlük/lens tıbbi cihaz: %s", (title) => {
+    expect(riskyProductReason({ title })).not.toBeNull();
+  });
+
+  it("gözlük kategorisi yakalanır", () => {
+    expect(riskyProductReason({ title: "Item", categoryPath: "Health & Beauty > Vision Care > Reading Glasses" })).toContain("kategori");
+    expect(riskyProductReason({ title: "Item", categoryPath: "Health & Beauty > Vision Care > Contact Lenses" })).toContain("kategori");
+  });
+
+  it.each([
+    "Polarized Sunglasses Men Driving UV400",
+    "Reading Glasses Case Hard Shell Zipper",
+    "Eyeglass Case Soft Pouch",
+    "Contact Lens Case Travel Kit",
+    "Drinking Glasses Set of 6 Tumblers",
+    "Wine Glasses Crystal 4 Pack",
+    "Magnifying Glass Reading Lamp",
+    "USB 3.0 SD Card Readers",
+    "RFID 2 Readers Door Access",
+    "Safety Glasses Clear Lens Anti Fog",
+  ])("gözlük benzeri masum ürün geçer: %s", (title) => {
+    expect(riskyProductReason({ title })).toBeNull();
+  });
+
   it("masum kategori yolu geçer (Food Storage, Kitchen)", () => {
     expect(
       riskyProductReason({ title: "Container Set", categoryPath: "Home & Garden > Kitchen, Dining & Bar > Food Storage" })

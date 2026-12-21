@@ -3,10 +3,12 @@
 // işlenir (Trading API kotası + AI maliyeti kontrollü); bir mağazanın hatası
 // diğerlerini durdurmaz. Ayrıntı: src/lib/ebay/buyer-messages.ts
 // Ardından "ürün gelmedi" (INR) vakaları: src/lib/delivery-photo/inquiries.ts
+// Ayrıca eBay'in KENDİ mesajları (kısıtlama/limit/politika): src/lib/ebay/notices.ts — hata mesaj akışını bozmaz.
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { prisma } from "@/lib/prisma";
 import { syncAccountMessages } from "@/lib/ebay/buyer-messages";
+import { syncAccountNotices } from "@/lib/ebay/notices";
 import { syncAccountInquiries } from "@/lib/delivery-photo/inquiries";
 import type { EbayMessagesJobData } from "@/lib/queues";
 
@@ -41,6 +43,14 @@ async function processEbayMessages(job: Job<EbayMessagesJobData>): Promise<void>
     take: 500,
   });
   for (const acc of all) {
+    // eBay'in kendi bildirimleri: tüm aktif mağazalar (pasif/needsReauth syncAccountNotices'ta elenir)
+    try {
+      const n = await syncAccountNotices(acc.id);
+      if (n.created) await job.log(`${acc.ebayUserId}: ${n.created} eBay bildirimi, ${n.alerted} uyarı, ${n.skippedOld} eski atlandı`);
+    } catch (err) {
+      console.warn(`[ebay-messages] ${acc.ebayUserId}: eBay bildirimleri alınamadı —`, err instanceof Error ? err.message : "hata");
+      await job.log(`${acc.ebayUserId}: eBay bildirimleri alınamadı — ${err instanceof Error ? err.message : String(err)}`);
+    }
     try {
       const s = await syncAccountInquiries(acc.id);
       if (s.found) await job.log(`${acc.ebayUserId}: ${s.found} vaka, ${s.answered} cevaplandı, ${s.escalated} insana`);

@@ -14,6 +14,7 @@ const RISKY_CATEGORY_SEGMENTS: readonly RegExp[] = [
   /\bvitamins? and (dietary|lifestyle|nutritional) supplements?\b/,
   /^(dietary|nutritional) supplements?$/,
   /^vitamins? and minerals$/,
+  /^(reading glasses|contact lenses)$/, // FDA tıbbi cihaz
 ];
 
 /** Başlık terimleri (kelime sınırlı). "vitamin", "food", "dental", "spice", "surgical" TEK BAŞINA yok — masum ürünleri keser. */
@@ -28,7 +29,16 @@ const RISKY_TITLE_TERMS: readonly string[] = [
   "dental (cement|composite|impression|adhesive|resin|bonding|materials?|instruments?|anesthetic)",
 ];
 
-const RISKY_TITLE_RE = new RegExp(`\\b(${RISKY_TITLE_TERMS.join("|")})\\b`, "i");
+// Gözlük/lens (FDA tıbbi cihaz): güneş gözlüğü, gözlük kabı, içme bardağı geçer.
+// "+1.5 readers" — "card readers" / "2 readers" gibi masumlardan ayrılsın diye + işareti ya da ondalık şart.
+const OPTICAL_TERMS: readonly string[] = [
+  "(readers?|reading) (eye)?glasses(?! (case|cases|holder|stand|chain|strap))",
+  "(?:(?<=\\+ ?)\\d(?:\\.\\d{1,2})?|\\d\\.\\d{1,2}) ?(?:x |diopter )?readers?",
+  "contact lens(?:es)?(?! (case|cases|holder|container|storage|applicator|remover))",
+  "prescription (eye)?glasses(?! (case|cases|holder|stand))", "prescription eyewear",
+];
+
+const RISKY_TITLE_RE = new RegExp(`\\b(${[...RISKY_TITLE_TERMS, ...OPTICAL_TERMS].join("|")})\\b`, "i");
 
 const normalize = (s: string) => s.toLowerCase().replace(/&/g, " and ").replace(/\s+/g, " ").trim();
 

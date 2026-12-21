@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 import { motion } from "framer-motion";
-import { MessageSquare, Send, Bot, AlertCircle, CheckCircle2, User } from "lucide-react";
+import { MessageSquare, Send, Bot, AlertCircle, CheckCircle2, User, ShieldAlert, ChevronDown } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { fetcher } from "@/lib/fetcher";
@@ -29,6 +30,22 @@ interface MsgPage {
   data: Msg[];
   meta: { nextCursor: string | null };
 }
+
+interface Notice {
+  id: string;
+  store: string;
+  subject: string | null;
+  body: string;
+  kind: string;
+  receivedAt: string;
+}
+
+const NOTICE_KIND: Record<string, { label: string; cls: string }> = {
+  restriction: { label: "Kısıtlama", cls: "bg-red-500/15 text-red-300" },
+  limit: { label: "Satış limiti", cls: "bg-amber-500/15 text-amber-300" },
+  policy: { label: "Politika", cls: "bg-amber-500/15 text-amber-300" },
+  other: { label: "Bilgi", cls: "bg-slate-500/15 text-slate-300" },
+};
 
 const CATEGORY_TR: Record<string, string> = {
   question: "Ürün sorusu",
@@ -72,6 +89,8 @@ export default function MessagesPage() {
           senin cevabını bekler.
         </p>
       </div>
+
+      <NoticesSection />
 
       {waiting > 0 && (
         <Card className="p-3 flex items-center gap-2 text-sm text-amber-200 border-amber-500/30">
@@ -120,6 +139,42 @@ export default function MessagesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function NoticesSection() {
+  const { data } = useSWR<{ data: Notice[] }>("/api/messages/notices", fetcher);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const notices = data?.data ?? [];
+  if (notices.length === 0) return null;
+  return (
+    <Card className="p-4 space-y-3 border-amber-500/30">
+      <h2 className="text-base font-semibold text-white flex items-center gap-2">
+        <ShieldAlert className="h-5 w-5 text-amber-400" /> eBay&apos;den gelen uyarılar
+      </h2>
+      <ul className="space-y-2">
+        {notices.map((n) => {
+          const k = NOTICE_KIND[n.kind] ?? NOTICE_KIND.other;
+          const open = openId === n.id;
+          return (
+            <li key={n.id} className="rounded-xl border border-white/10 p-3">
+              <button
+                type="button"
+                className="flex w-full flex-wrap items-center gap-2 text-left text-sm"
+                aria-expanded={open}
+                onClick={() => setOpenId(open ? null : n.id)}
+              >
+                <span className={cn("rounded-full px-2 py-0.5 text-xs", k.cls)}>{k.label}</span>
+                <span className="font-semibold text-white break-words min-w-0 flex-1">{n.subject ?? "(konu yok)"}</span>
+                <span className="text-xs text-slate-400">{n.store} · {formatDate(n.receivedAt)}</span>
+                <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", open && "rotate-180")} />
+              </button>
+              {open && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-300">{n.body}</p>}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
 

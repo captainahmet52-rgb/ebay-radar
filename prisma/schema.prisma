@@ -263,6 +263,7 @@ model EbayAccount {
   // Alıcı mesajları en son ne zaman çekildi (otomatik cevap döngüsü)
   messagesSyncedAt DateTime?
   buyerMessages    EbayBuyerMessage[]
+  notices          EbayNotice[]
   variationGroups  EbayVariationGroup[]
   listingEvents    ListingEvent[]
   cases            EbayCase[]
@@ -1472,6 +1473,26 @@ model EbayBuyerMessage {
 
   @@unique([ebayAccountId, messageId])
   @@index([ebayAccountId, status])
+}
+
+// eBay'in KENDİ mesajları (gönderen "eBay": kısıtlama, satış limiti, politika ihlali). Alıcı mesajlarından
+// AYRI tutulur — otomatik cevap botu bu tabloya asla dokunmaz. notifiedAt: uyarı bir kez gider.
+model EbayNotice {
+  id            String    @id @default(cuid())
+  ebayAccountId String
+  messageId     String
+  subject       String?
+  body          String    @db.Text
+  receivedAt    DateTime?
+  // restriction | limit | policy | other
+  kind          String
+  notifiedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  ebayAccount EbayAccount @relation(fields: [ebayAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([ebayAccountId, messageId])
+  @@index([ebayAccountId, createdAt])
 }
 
 // Amazon kargocusunun kapıda çektiği teslim fotoğrafı. "Paket gelmedi" diyen alıcıya

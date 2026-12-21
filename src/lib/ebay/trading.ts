@@ -16,12 +16,16 @@ import {
   parseShippingServiceDetails,
   parseTradingAck,
   parseMemberMessages,
+  parseEbayNoticeHeaders,
+  parseMyMessageBodies,
   parseUploadPictureResponse,
   parseGetUserResponse,
   xmlEscape,
   type ParsedListingsPage,
   type UploadedPicture,
   type ParsedMemberMessage,
+  type ParsedMyMessageHeader,
+  type ParsedMyMessage,
   type TradingAck,
   type ParsedShippingService,
   type ParsedUserInfo,
@@ -242,6 +246,61 @@ export async function getUnansweredQuestions(
     if (!hasMore) break;
   }
   return all;
+}
+
+const NOTICE_HEADER_PAGE_SIZE = 100;
+const NOTICE_HEADER_MAX_PAGES = 3;
+/** eBay GetMyMessages: ReturnMessages çağrısında en fazla 10 MessageID. */
+export const NOTICE_BODY_BATCH = 10;
+
+/**
+ * Gelen kutusundaki (FolderID 0) mesaj BAŞLIKLARINI çeker, yalnız göndereni "eBay" olanları döner
+ * (kısıtlama / limit / politika bildirimleri). Gövde için fetchEbayNoticeBodies kullanılır.
+ */
+export async function fetchEbayNoticeHeaders(
+  marketplace: string,
+  accessToken: string,
+  since: Date,
+  until: Date = new Date()
+): Promise<ParsedMyMessageHeader[]> {
+  const all: ParsedMyMessageHeader[] = [];
+  for (let page = 1; page <= NOTICE_HEADER_MAX_PAGES; page++) {
+    const body = `<?xml version="1.0" encoding="utf-8"?>
+<GetMyMessagesRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <DetailLevel>ReturnHeaders</DetailLevel>
+  <FolderID>0</FolderID>
+  <StartTime>${since.toISOString()}</StartTime>
+  <EndTime>${until.toISOString()}</EndTime>
+  <Pagination><EntriesPerPage>${NOTICE_HEADER_PAGE_SIZE}</EntriesPerPage><PageNumber>${page}</PageNumber></Pagination>
+</GetMyMessagesRequest>`;
+    const xml = await tradingCall("GetMyMessages", marketplace, accessToken, body);
+    const { headers, totalPages } = parseEbayNoticeHeaders(xml);
+    all.push(...headers);
+    if (page >= totalPages) break;
+  }
+  return all;
+}
+
+/** Verilen eBay mesajlarının gövdelerini (düz metne çevrilmiş) çeker; 10'arlı gruplar halinde. */
+export async function fetchEbayNoticeBodies(
+  marketplace: string,
+  accessToken: string,
+  messageIds: string[]
+): Promise<ParsedMyMessage[]> {
+  const out: ParsedMyMessage[] = [];
+  for (let i = 0; i < messageIds.length; i += NOTICE_BODY_BATCH) {
+    const ids = messageIds
+      .slice(i, i + NOTICE_BODY_BATCH)
+      .map((id) => `<MessageID>${xmlEscape(id)}</MessageID>`)
+      .join("");
+    const body = `<?xml version="1.0" encoding="utf-8"?>
+<GetMyMessagesRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <DetailLevel>ReturnMessages</DetailLevel>
+  <MessageIDs>${ids}</MessageIDs>
+</GetMyMessagesRequest>`;
+    out.push(...parseMyMessageBodies(await tradingCall("GetMyMessages", marketplace, accessToken, body)));
+  }
+  return out;
 }
 
 /** Alıcı sorusuna eBay mesajıyla cevap verir (AddMemberMessageRTQ). */
