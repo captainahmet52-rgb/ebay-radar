@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { MarketingShell, MARKETING_VIEWPORT } from "@/components/marketing/marketing-shell";
 import { LEGAL, SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -8,6 +9,8 @@ export const metadata: Metadata = {
   description: `${SITE.name} gizlilik politikası ve 6698 sayılı KVKK kapsamında aydınlatma metni.`,
   alternates: { canonical: "/privacy" },
 };
+
+export const viewport = MARKETING_VIEWPORT;
 
 // Yurt dışında yerleşik hizmet sağlayıcılar (KVKK md. 9 — aktarım şeffaflığı).
 // Yeni bir dış servis eklenince BURAYA da eklenmeli.
@@ -37,28 +40,29 @@ const RIGHTS = [
 function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
     <section id={id}>
-      <h2 className="text-xl font-semibold text-white">{title}</h2>
-      <div className="mt-2 space-y-2 text-slate-300">{children}</div>
+      <h2>{title}</h2>
+      <div className="mk-sec-body">{children}</div>
     </section>
   );
 }
 
 export default function PrivacyPage() {
   const mail = (
-    <a href={`mailto:${LEGAL.supportEmail}`} className="text-emerald-400 hover:underline">
+    <a href={`mailto:${LEGAL.supportEmail}`}>
       {LEGAL.supportEmail}
     </a>
   );
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-16 text-slate-200">
-      <Link href="/" className="text-sm text-emerald-400 hover:underline">
+    <MarketingShell>
+    <article className="wrap mk-legal">
+      <Link href="/" className="mk-back">
         ← Ana sayfa
       </Link>
-      <h1 className="mt-6 text-3xl font-bold text-white">Gizlilik Politikası ve KVKK Aydınlatma Metni</h1>
-      <p className="mt-2 text-sm text-slate-400">Son güncelleme: {LEGAL.updated}</p>
+      <h1>Gizlilik Politikası ve KVKK Aydınlatma Metni</h1>
+      <p className="mk-updated">Son güncelleme: {LEGAL.updated}</p>
 
-      <div className="mt-8 space-y-8 leading-relaxed">
+      <div className="mk-legal-body">
         <Section title="1. Veri Sorumlusu">
           <p>
             6698 sayılı Kişisel Verilerin Korunması Kanunu (&quot;KVKK&quot;) uyarınca kişisel
@@ -68,7 +72,7 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="2. İşlenen Kişisel Veriler">
-          <ul className="list-disc space-y-1 pl-6">
+          <ul>
             <li><strong>Kimlik/iletişim:</strong> e-posta adresi.</li>
             <li><strong>Hesap güvenliği:</strong> şifrenin geri döndürülemez özeti (şifrenin kendisi saklanmaz), oturum bilgisi.</li>
             <li><strong>Bağlı hesaplar:</strong> eBay, Amazon, Etsy, Shopify ve Meta erişim jetonları (AES-256-GCM ile şifreli).</li>
@@ -80,7 +84,7 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="3. İşleme Amaçları ve Hukuki Sebepler">
-          <ul className="list-disc space-y-1 pl-6">
+          <ul>
             <li>
               Hesabının açılması, otomasyon hizmetinin sunulması, bağlı mağazalarında senin adına işlem
               yapılması, ödeme ve kredi takibi — <em>sözleşmenin kurulması ve ifası (KVKK md. 5/2-c)</em>.
@@ -116,21 +120,21 @@ export default function PrivacyPage() {
             KVKK md. 9 hükümlerine uygun şekilde gerçekleştirilir. Ayrıca kanunen yetkili kamu
             kurumlarına, talep hâlinde aktarım yapılabilir.
           </p>
-          <div className="overflow-x-auto">
-            <table className="mt-2 w-full text-left text-sm">
-              <thead className="text-slate-400">
+          <div className="mk-table-wrap">
+            <table className="mk-table">
+              <thead>
                 <tr>
-                  <th className="py-2 pr-4 font-medium">Alıcı</th>
-                  <th className="py-2 pr-4 font-medium">Amaç</th>
-                  <th className="py-2 font-medium">Veri</th>
+                  <th scope="col">Alıcı</th>
+                  <th scope="col">Amaç</th>
+                  <th scope="col">Veri</th>
                 </tr>
               </thead>
               <tbody>
                 {PROCESSORS.map((p) => (
-                  <tr key={p.name} className="border-t border-slate-800 align-top">
-                    <td className="py-2 pr-4">{p.name}</td>
-                    <td className="py-2 pr-4">{p.purpose}</td>
-                    <td className="py-2">{p.data}</td>
+                  <tr key={p.name}>
+                    <td>{p.name}</td>
+                    <td>{p.purpose}</td>
+                    <td>{p.data}</td>
                   </tr>
                 ))}
               </tbody>
@@ -172,7 +176,7 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="10. KVKK Kapsamındaki Hakların (md. 11)">
-          <ul className="list-disc space-y-1 pl-6">
+          <ul>
             {RIGHTS.map((r) => (
               <li key={r}>{r}</li>
             ))}
@@ -186,13 +190,14 @@ export default function PrivacyPage() {
         </Section>
       </div>
 
-      <p className="mt-12 text-sm text-slate-500">
+      <p className="mk-legal-foot">
         Ayrıca bkz.{" "}
-        <Link href="/terms" className="text-emerald-400 hover:underline">
+        <Link href="/terms">
           Kullanım Şartları
         </Link>
         .
       </p>
-    </main>
+    </article>
+    </MarketingShell>
   );
 }

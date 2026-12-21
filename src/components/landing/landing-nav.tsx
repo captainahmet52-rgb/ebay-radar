@@ -5,8 +5,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { signOut, useSession } from "next-auth/react";
 
-/** Üst gezinme: kaydırınca bulanık zemin; oturum açıksa panele/çıkışa döner. */
-export function LandingNav() {
+export interface NavLinkItem {
+  href: string;
+  label: string;
+  current?: boolean;
+}
+
+/** Üst gezinme: kaydırınca bulanık zemin; oturum açıksa panele/çıkışa döner.
+ *  `links` verilmezse ana sayfanın bölüm bağlantıları görünür; alt sayfalar kendi listesini geçer. */
+export function LandingNav({ links }: { links?: readonly NavLinkItem[] }) {
   const { status } = useSession();
   const authed = status === "authenticated";
   const [scrolled, setScrolled] = useState(false);
@@ -26,11 +33,19 @@ export function LandingNav() {
           Lean Automation
         </Link>
         <nav className="nav-links" aria-label="Ana menü">
-          <a href="#yolculuk">Nasıl çalışır</a>
-          <a href="#panel">Platformlar</a>
-          <a href="#kurallar">Kurallarımız</a>
-          <Link href="/fiyatlar">Fiyatlar</Link>
-          <Link href="/blog" className="nav-extra">Blog</Link>
+          {links ? (
+            links.map((l) => (
+              <Link key={l.href} href={l.href} aria-current={l.current ? "page" : undefined}>{l.label}</Link>
+            ))
+          ) : (
+            <>
+              <a href="#yolculuk">Nasıl çalışır</a>
+              <a href="#panel">Platformlar</a>
+              <a href="#kurallar">Kurallarımız</a>
+              <Link href="/fiyatlar">Fiyatlar</Link>
+              <Link href="/blog" className="nav-extra">Blog</Link>
+            </>
+          )}
         </nav>
         <div className="nav-cta">
           {authed ? (

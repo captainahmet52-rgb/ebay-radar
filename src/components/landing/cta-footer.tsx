@@ -23,7 +23,7 @@ export function Cta() {
   );
 }
 
-/** Ana sayfaya özel alt bilgi (paylaşılan SiteFooter'a dokunulmaz). */
+/** Alt bilgi: ana sayfa ve tüm herkese açık alt sayfalar (MarketingShell) kullanır. */
 export function LandingFooter() {
   return (
     <footer>

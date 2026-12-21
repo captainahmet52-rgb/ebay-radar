@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { MarketingShell, MARKETING_VIEWPORT } from "@/components/marketing/marketing-shell";
 import { LEGAL, SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -9,31 +10,34 @@ export const metadata: Metadata = {
   alternates: { canonical: "/terms" },
 };
 
+export const viewport = MARKETING_VIEWPORT;
+
 function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-8">
-      <h2 className="text-xl font-semibold text-white">{title}</h2>
-      <div className="mt-2 space-y-2 text-slate-300">{children}</div>
+    <section id={id}>
+      <h2>{title}</h2>
+      <div className="mk-sec-body">{children}</div>
     </section>
   );
 }
 
 export default function TermsPage() {
   const mail = (
-    <a href={`mailto:${LEGAL.supportEmail}`} className="text-emerald-400 hover:underline">
+    <a href={`mailto:${LEGAL.supportEmail}`}>
       {LEGAL.supportEmail}
     </a>
   );
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-16 text-slate-200">
-      <Link href="/" className="text-sm text-emerald-400 hover:underline">
+    <MarketingShell>
+    <article className="wrap mk-legal">
+      <Link href="/" className="mk-back">
         ← Ana sayfa
       </Link>
-      <h1 className="mt-6 text-3xl font-bold text-white">Kullanım Şartları</h1>
-      <p className="mt-2 text-sm text-slate-400">Son güncelleme: {LEGAL.updated}</p>
+      <h1>Kullanım Şartları</h1>
+      <p className="mk-updated">Son güncelleme: {LEGAL.updated}</p>
 
-      <div className="mt-8 space-y-8 leading-relaxed">
+      <div className="mk-legal-body">
         <Section title="1. Taraflar ve Hizmet">
           <p>
             {SITE.name} ({SITE.url}), {LEGAL.controller} tarafından işletilen; Amazon, eBay, Etsy ve
@@ -58,7 +62,7 @@ export default function TermsPage() {
         </Section>
 
         <Section id="ucretler" title="4. Ücretler, Yenileme ve İptal">
-          <ul className="list-disc space-y-1 pl-6">
+          <ul>
             <li>
               <strong>Paket fiyatları</strong> fiyat sayfasında aylık olarak, vergiler ve ödeme
               kuruluşu masrafları hariç gösterilir.
@@ -138,13 +142,14 @@ export default function TermsPage() {
         </Section>
       </div>
 
-      <p className="mt-12 text-sm text-slate-500">
+      <p className="mk-legal-foot">
         Ayrıca bkz.{" "}
-        <Link href="/privacy" className="text-emerald-400 hover:underline">
+        <Link href="/privacy">
           Gizlilik Politikası ve KVKK Aydınlatma Metni
         </Link>
         .
       </p>
-    </main>
+    </article>
+    </MarketingShell>
   );
 }

@@ -35,12 +35,12 @@ function PasswordStrength({ password }: { password: string }) {
             key={i}
             className={cn(
               "h-1.5 flex-1 rounded-full transition-all duration-300",
-              i < score ? color : "bg-slate-700"
+              i < score ? color : "bg-[#DDD6EE]"
             )}
           />
         ))}
       </div>
-      <p className={cn("text-xs", score <= 1 ? "text-red-400" : score === 2 ? "text-amber-400" : score === 3 ? "text-blue-400" : "text-emerald-400")}>
+      <p className={cn("text-xs", score <= 1 ? "text-red-700" : score === 2 ? "text-amber-700" : score === 3 ? "text-blue-700" : "text-emerald-700")}>
         Şifre gücü: {label}
       </p>
     </div>
@@ -116,15 +116,15 @@ export default function RegisterPage() {
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-8 shadow-2xl"
+      className="auth-card"
     >
-      <div className="mb-8 text-center">
-        <h1 className="text-2xl font-bold text-white">Hesap Oluştur</h1>
-        <p className="text-slate-400 text-sm mt-2">Ücretsiz başla, istediğin zaman yükselt</p>
+      <div className="auth-head">
+        <h1>Hesap Oluştur</h1>
+        <p>Ücretsiz başla, istediğin zaman yükselt</p>
       </div>
 
       {referralCode && !success && (
-        <div className="mb-6 flex items-center justify-center gap-2 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm">
+        <div className="auth-ok">
           🎁 Davetle geldin — kayıt olunca <span className="font-semibold">+7 gün bonus</span> kazanırsın!
         </div>
       )}
@@ -135,9 +135,9 @@ export default function RegisterPage() {
           animate={{ opacity: 1, scale: 1 }}
           className="flex flex-col items-center gap-3 py-8 text-center"
         >
-          <CheckCircle className="h-12 w-12 text-emerald-400" />
-          <p className="text-white font-semibold">Hesabınız oluşturuldu!</p>
-          <p className="text-sm text-slate-400">Giriş sayfasına yönlendiriliyorsunuz...</p>
+          <CheckCircle className="h-12 w-12 auth-ok-icon" />
+          <p className="auth-success-title">Hesabınız oluşturuldu!</p>
+          <p className="auth-success-sub">Giriş sayfasına yönlendiriliyorsunuz...</p>
         </motion.div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -173,20 +173,19 @@ export default function RegisterPage() {
             required
           />
 
-          <label className="flex items-start gap-2.5 text-xs text-slate-400 cursor-pointer">
+          <label className="auth-check">
             <input
               type="checkbox"
               checked={acceptedTerms}
               onChange={(e) => setAcceptedTerms(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-slate-600 bg-slate-800 text-violet-500 focus:ring-violet-500 focus:ring-offset-slate-900"
             />
             <span>
               {/* KVKK: aydınlatma metni "kabul" edilmez, okunduğu bildirilir — sözleşmeden ayrı */}
-              <Link href="/terms" target="_blank" className="text-violet-400 hover:text-violet-300 underline">
+              <Link href="/terms" target="_blank" className="auth-link">
                 Kullanım Şartları
               </Link>
               &apos;nı kabul ediyorum. Kişisel verilerimin işlenmesine ilişkin{" "}
-              <Link href="/privacy" target="_blank" className="text-violet-400 hover:text-violet-300 underline">
+              <Link href="/privacy" target="_blank" className="auth-link">
                 KVKK Aydınlatma Metni
               </Link>
               &apos;ni okudum.
@@ -197,7 +196,7 @@ export default function RegisterPage() {
             <motion.div
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm"
+              className="auth-alert" role="alert"
             >
               <AlertCircle className="h-4 w-4 flex-shrink-0" />
               {error}
@@ -210,9 +209,9 @@ export default function RegisterPage() {
         </form>
       )}
 
-      <p className="text-center text-sm text-slate-400 mt-6">
+      <p className="auth-foot">
         Zaten hesabın var mı?{" "}
-        <Link href={loginHref} className="text-violet-400 hover:text-violet-300 font-medium transition-colors">
+        <Link href={loginHref} className="auth-link">
           Giriş yap
         </Link>
       </p>

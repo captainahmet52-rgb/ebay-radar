@@ -51,11 +51,11 @@ export default function LoginPage() {
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-8 shadow-2xl"
+      className="auth-card"
     >
-      <div className="mb-8 text-center">
-        <h1 className="text-2xl font-bold text-white">Giriş Yap</h1>
-        <p className="text-slate-400 text-sm mt-2">Hesabınıza erişin</p>
+      <div className="auth-head">
+        <h1>Giriş Yap</h1>
+        <p>Hesabınıza erişin</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -81,7 +81,7 @@ export default function LoginPage() {
           <button
             type="button"
             onClick={openSupportChat}
-            className="text-xs text-violet-400 hover:text-violet-300 transition-colors"
+            className="auth-link auth-link-btn"
           >
             Şifremi unuttum
           </button>
@@ -91,7 +91,7 @@ export default function LoginPage() {
           <motion.div
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm"
+            className="auth-alert" role="alert"
           >
             <AlertCircle className="h-4 w-4 flex-shrink-0" />
             {error}
@@ -103,9 +103,9 @@ export default function LoginPage() {
         </Button>
       </form>
 
-      <p className="text-center text-sm text-slate-400 mt-6">
+      <p className="auth-foot">
         Hesabın yok mu?{" "}
-        <Link href={registerHref} className="text-violet-400 hover:text-violet-300 font-medium transition-colors">
+        <Link href={registerHref} className="auth-link">
           Kayıt ol
         </Link>
       </p>
