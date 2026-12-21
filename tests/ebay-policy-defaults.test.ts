@@ -11,13 +11,12 @@ import {
   buildPaymentPolicy,
   buildReturnPolicy,
   leanLocationKey,
-  pickFulfillmentPolicyId,
   pickShippingService,
   policyProfileFor,
   type ShippingServiceInfo,
 } from "@/lib/ebay/policy-defaults";
 import { parseShippingServiceDetails } from "@/lib/ebay/trading-parser";
-import { isSetupComplete, needsFastPolicyBackfill } from "@/lib/ebay/account";
+import { isSetupComplete } from "@/lib/ebay/account";
 import { normalizeEbayMarketplaceId, resolveEbayMarketplace } from "@/lib/ebay-markets";
 
 function svc(code: string, over: Partial<ShippingServiceInfo> = {}): ShippingServiceInfo {
@@ -58,6 +57,7 @@ describe("politika gövdeleri", () => {
     expect(s).toMatchObject({ shippingServiceCode: "UK_OtherCourier48", freeShipping: true });
     expect(s.shippingCost.currency).toBe("GBP");
     expect(body.shippingOptions[0].optionType).toBe("DOMESTIC");
+    expect(body).toMatchObject({ globalShipping: false, pickupDropOff: false, freightShipping: false });
   });
 
   it("iade: 30 gün; refundMethod yalnız ABD'de", () => {
@@ -173,7 +173,7 @@ describe("buildSuggestionQuery", () => {
   });
 });
 
-describe("kargo politikası: standart ve hızlı (Prime) 2 gün", () => {
+describe("kargo politikası", () => {
   const us = policyProfileFor("EBAY_US");
 
   it("standart: 2 gün, 'Lean Automation - Shipping'", () => {
@@ -182,57 +182,4 @@ describe("kargo politikası: standart ve hızlı (Prime) 2 gün", () => {
     expect(body.handlingTime).toEqual({ value: 2, unit: "DAY" });
   });
 
-  it("hızlı: 2 gün, 'Lean Automation - Shipping Fast', aynı ücretsiz yurt içi servis", () => {
-    const fast = buildFulfillmentPolicy(us, "UPSGround", "fast");
-    const std = buildFulfillmentPolicy(us, "UPSGround", "standard");
-    expect(fast.name).toBe(POLICY_NAMES.fulfillmentFast);
-    expect(fast.name).toBe("Lean Automation - Shipping Fast");
-    expect(fast.handlingTime).toEqual({ value: 2, unit: "DAY" });
-    expect(fast.shippingOptions).toEqual(std.shippingOptions);
-    expect(fast.shippingOptions[0].shippingServices[0].freeShipping).toBe(true);
-  });
-
-  it("iki politikanın adı farklı (find-by-name çakışmaz)", () => {
-    expect(POLICY_NAMES.fulfillment).not.toBe(POLICY_NAMES.fulfillmentFast);
-  });
-});
-
-describe("pickFulfillmentPolicyId", () => {
-  const both = { fulfillmentPolicyId: "std", fulfillmentPolicyIdFast: "fast" };
-
-  it("Prime + hızlı politika var → hızlı", () => {
-    expect(pickFulfillmentPolicyId({ isPrime: true }, both)).toBe("fast");
-  });
-
-  it("Prime değil / bilinmiyor → standart", () => {
-    expect(pickFulfillmentPolicyId({ isPrime: false }, both)).toBe("std");
-    expect(pickFulfillmentPolicyId({ isPrime: null }, both)).toBe("std");
-    expect(pickFulfillmentPolicyId({}, both)).toBe("std");
-  });
-
-  it("Prime ama hızlı politika yok → standart", () => {
-    expect(pickFulfillmentPolicyId({ isPrime: true }, { fulfillmentPolicyId: "std", fulfillmentPolicyIdFast: null })).toBe("std");
-    expect(pickFulfillmentPolicyId({ isPrime: true }, { fulfillmentPolicyId: "std" })).toBe("std");
-  });
-});
-
-describe("needsFastPolicyBackfill", () => {
-  const now = new Date("2026-12-12T12:00:00Z");
-
-  it("hızlı politika varsa gerekmez", () => {
-    expect(needsFastPolicyBackfill({ fulfillmentPolicyIdFast: "f", policiesCheckedAt: null }, now)).toBe(false);
-  });
-
-  it("yoksa ve hiç kontrol edilmediyse veya 1 günden eskiyse gerekir", () => {
-    expect(needsFastPolicyBackfill({ fulfillmentPolicyIdFast: null, policiesCheckedAt: null }, now)).toBe(true);
-    expect(
-      needsFastPolicyBackfill({ fulfillmentPolicyIdFast: null, policiesCheckedAt: new Date("2026-12-10T00:00:00Z") }, now)
-    ).toBe(true);
-  });
-
-  it("yoksa ama az önce denendiyse tekrar denenmez (her yayında API'ye gitme)", () => {
-    expect(
-      needsFastPolicyBackfill({ fulfillmentPolicyIdFast: null, policiesCheckedAt: new Date("2026-12-12T08:00:00Z") }, now)
-    ).toBe(false);
-  });
 });

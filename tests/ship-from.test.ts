@@ -120,8 +120,8 @@ describe("usTestCooldown", () => {
 
 describe("needsSetupBackfill", () => {
   const now = new Date("2026-12-12T12:00:00Z");
-  const full = { fulfillmentPolicyIdFast: "f", merchantLocationKeyTr: "LEAN-TR" };
-  it("hızlı politika ve TR konum tamamsa gerekmez", () => {
+  const full = { merchantLocationKeyTr: "LEAN-TR" };
+  it("TR konum ve yakın kontrol tamamsa gerekmez", () => {
     expect(needsSetupBackfill({ ...full, policiesCheckedAt: null }, now)).toBe(false);
   });
   it("TR konum yoksa ve hiç kontrol edilmediyse gerekir", () => {

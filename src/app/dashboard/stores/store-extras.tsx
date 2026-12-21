@@ -21,7 +21,7 @@ export interface StoreExtrasAccount {
   adsSyncedAt: string | null;
   ads: { campaignReady: boolean; adCount: number | null; eligible: number; lastDetail: string | null; lastRunAt: string | null };
   shipFrom: ShipFromInfo;
-  policies: { fulfillment: boolean; fulfillmentFast: boolean; payment: boolean; returns: boolean; location: boolean };
+  policies: { fulfillment: boolean; payment: boolean; returns: boolean; location: boolean };
 }
 
 interface AdsProps {
@@ -164,7 +164,6 @@ function PoliciesSection({ a }: { a: StoreExtrasAccount }) {
   const p = a.policies;
   const rows: Array<{ ok: boolean; label: string; detail: string }> = [
     { ok: p.fulfillment, label: POLICY_NAMES.fulfillment, detail: `kargoya verme ${LEAN_POLICY_RULES.handlingDays} iş günü, ücretsiz kargo` },
-    { ok: p.fulfillmentFast, label: POLICY_NAMES.fulfillmentFast, detail: `Prime ürünler: ${LEAN_POLICY_RULES.handlingDaysFast} iş günü` },
     { ok: p.payment, label: POLICY_NAMES.payment, detail: "hemen ödeme zorunlu" },
     { ok: p.returns, label: POLICY_NAMES.return, detail: `${LEAN_POLICY_RULES.returnDays} gün${LEAN_POLICY_RULES.returnShippingPayer === "SELLER" ? " ücretsiz" : ""} iade` },
     { ok: p.location, label: "Depo konumu", detail: "ürünün çıktığı yer" },

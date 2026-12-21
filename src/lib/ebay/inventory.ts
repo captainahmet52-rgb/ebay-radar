@@ -22,7 +22,6 @@ import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { checkPoliciesValid, getPolicyIds } from "@/lib/ebay/account";
 import { EbayReauthRequiredError, reauthListingError } from "@/lib/ebay/reauth";
-import { pickFulfillmentPolicyId } from "@/lib/ebay/policy-defaults";
 import { getRequiredAspects, suggestCategoryIdFor } from "@/lib/ebay/taxonomy";
 import { identifierFields, loadCompetitorHintsFor } from "@/lib/ebay/competitor-hints";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
@@ -290,8 +289,7 @@ export async function publishListing(
           availableQuantity: qty,
           categoryId,
           listingPolicies: {
-            // Prime ürün → hızlı (2 gün) politika; yoksa/bilinmiyorsa standart (2 gün)
-            fulfillmentPolicyId: pickFulfillmentPolicyId(product, policies),
+            fulfillmentPolicyId: policies.fulfillmentPolicyId,
             paymentPolicyId: policies.paymentPolicyId,
             returnPolicyId: policies.returnPolicyId,
           },

@@ -29,23 +29,6 @@ export function isSetupComplete(account: {
   );
 }
 
-/** Hızlı politika eksikse yeniden denemeden önce beklenecek süre (ms) — her yayında API'ye gitme. */
-const FAST_BACKFILL_RETRY_MS = 24 * 3600 * 1000;
-
-/**
- * Kurulum tam ama Prime (hızlı) politikası yok mu — ve son kontrolün üstünden yeterli
- * süre geçti mi? (saf) Eski bağlanmış mağazalar ilk yayında bir kez tamamlanır;
- * kurulamıyorsa günde bir denenir (her yayında değil).
- */
-export function needsFastPolicyBackfill(
-  account: { fulfillmentPolicyIdFast: string | null; policiesCheckedAt: Date | null },
-  now: Date = new Date()
-): boolean {
-  if (account.fulfillmentPolicyIdFast) return false;
-  if (!account.policiesCheckedAt) return true;
-  return now.getTime() - account.policiesCheckedAt.getTime() > FAST_BACKFILL_RETRY_MS;
-}
-
 /** getPolicyIds sonucu: kurulum + bu yayında offer'a yazılacak KONUM (TR/US kararı verilmiş). */
 export interface ResolvedSetup extends SellerSetup {
   /** resolveShipFrom kararı: ilan hangi konumlu açılacak */
@@ -82,7 +65,6 @@ export async function loadSellerSetup(
     select: {
       marketplace: true,
       fulfillmentPolicyId: true,
-      fulfillmentPolicyIdFast: true,
       policiesCheckedAt: true,
       paymentPolicyId: true,
       returnPolicyId: true,
@@ -100,7 +82,6 @@ export async function loadSellerSetup(
   if (isSetupComplete(account)) {
     const current: SellerSetup = {
       fulfillmentPolicyId: account.fulfillmentPolicyId as string,
-      fulfillmentPolicyIdFast: account.fulfillmentPolicyIdFast,
       paymentPolicyId: account.paymentPolicyId as string,
       returnPolicyId: account.returnPolicyId as string,
       merchantLocationKey: account.merchantLocationKey as string,

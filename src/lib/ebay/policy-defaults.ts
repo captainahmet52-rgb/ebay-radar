@@ -10,8 +10,6 @@
 export const LEAN_POLICY_RULES = {
   /** Kargoya verme süresi (iş günü). Amazon siparişi + teslim için güvenli pay. */
   handlingDays: 2,
-  /** Prime ürünler için hızlı kargoya verme süresi (iş günü). */
-  handlingDaysFast: 2,
   /** Ücretsiz kargo — kargo bedeli ilan fiyatına dahil. */
   freeShipping: true,
   /** İade süresi (gün). */
@@ -24,8 +22,6 @@ export const LEAN_POLICY_RULES = {
 
 export const POLICY_NAMES = {
   fulfillment: "Lean Automation - Shipping",
-  /** Prime ürünler: aynı ücretsiz kargo, 2 gün kargoya verme. */
-  fulfillmentFast: "Lean Automation - Shipping Fast",
   payment: "Lean Automation - Payment",
   return: "Lean Automation - Returns",
 } as const;
@@ -136,9 +132,6 @@ export function decideReturnPolicyUpdate(existing: ExistingReturnPolicy, p: Mark
   return { update: true, reasons, body: buildReturnPolicy(p, Math.max(days, LEAN_POLICY_RULES.returnDays)) };
 }
 
-/** Kargo politikası türü: standart veya hızlı/Prime (2026-12-21'den beri ikisi de 2 gün hazırlık). */
-export type FulfillmentVariant = "standard" | "fast";
-
 export interface ExistingFulfillmentPolicy {
   handlingTime?: { value?: number | null; unit?: string | null } | null;
   shippingOptions?: Array<{
@@ -149,16 +142,14 @@ export interface ExistingFulfillmentPolicy {
 
 export function buildFulfillmentPolicy(
   p: MarketPolicyProfile,
-  shippingServiceCode: string,
-  variant: FulfillmentVariant = "standard"
+  shippingServiceCode: string
 ) {
-  const fast = variant === "fast";
   return {
-    name: fast ? POLICY_NAMES.fulfillmentFast : POLICY_NAMES.fulfillment,
+    name: POLICY_NAMES.fulfillment,
     marketplaceId: p.marketplaceId,
     categoryTypes: CATEGORY_TYPES,
     handlingTime: {
-      value: fast ? LEAN_POLICY_RULES.handlingDaysFast : LEAN_POLICY_RULES.handlingDays,
+      value: LEAN_POLICY_RULES.handlingDays,
       unit: "DAY",
     },
     shippingOptions: [
@@ -175,6 +166,10 @@ export function buildFulfillmentPolicy(
         ],
       },
     ],
+    // eBay PUT isteğinde bu alanlar yoksa isteği reddeder.
+    globalShipping: false,
+    pickupDropOff: false,
+    freightShipping: false,
   };
 }
 
@@ -185,11 +180,10 @@ export type FulfillmentPolicyDecision =
 export function decideFulfillmentPolicyUpdate(
   existing: ExistingFulfillmentPolicy,
   p: MarketPolicyProfile,
-  shippingServiceCode: string,
-  variant: FulfillmentVariant = "standard"
+  shippingServiceCode: string
 ): FulfillmentPolicyDecision {
   const reasons: string[] = [];
-  const days = variant === "fast" ? LEAN_POLICY_RULES.handlingDaysFast : LEAN_POLICY_RULES.handlingDays;
+  const days = LEAN_POLICY_RULES.handlingDays;
   if (existing.handlingTime?.value !== days || existing.handlingTime?.unit !== "DAY") {
     reasons.push("kargoya verme süresi güncel değil");
   }
@@ -200,21 +194,7 @@ export function decideFulfillmentPolicyUpdate(
     reasons.push("yurt içi ücretsiz kargo servisi güncel değil");
   }
   if (reasons.length === 0) return { update: false };
-  return { update: true, reasons, body: buildFulfillmentPolicy(p, shippingServiceCode, variant) };
-}
-
-/**
- * İlan için kargo politikası seçimi (saf): Prime ürün + hızlı politika varsa hızlı,
- * aksi halde standart. Prime bilinmiyorsa (null/undefined) standart — güvenli taraf.
- */
-export function pickFulfillmentPolicyId(
-  product: { isPrime?: boolean | null },
-  policies: { fulfillmentPolicyId: string; fulfillmentPolicyIdFast?: string | null }
-): string {
-  if (product.isPrime === true && policies.fulfillmentPolicyIdFast) {
-    return policies.fulfillmentPolicyIdFast;
-  }
-  return policies.fulfillmentPolicyId;
+  return { update: true, reasons, body: buildFulfillmentPolicy(p, shippingServiceCode) };
 }
 
 export function buildLocation(p: MarketPolicyProfile) {

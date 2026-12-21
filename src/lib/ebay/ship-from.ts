@@ -38,12 +38,12 @@ export function pickOfferLocationKey(shipFrom: ShipFrom, keys: { us: string; tr:
 
 const DAY_MS = 24 * 3600 * 1000;
 
-/** Eksik TR konumu / hızlı politika için kurulum tamamlamayı en fazla günde 1 kez dene (saf). */
+/** Eksik TR konumu için kurulum tamamlamayı en fazla günde 1 kez dene (saf). */
 export function needsSetupBackfill(
-  account: { fulfillmentPolicyIdFast: string | null; merchantLocationKeyTr: string | null; policiesCheckedAt: Date | null },
+  account: { merchantLocationKeyTr: string | null; policiesCheckedAt: Date | null },
   now: Date = new Date()
 ): boolean {
-  if (account.fulfillmentPolicyIdFast && account.merchantLocationKeyTr) return false;
+  if (account.merchantLocationKeyTr) return false;
   if (!account.policiesCheckedAt) return true;
   return now.getTime() - account.policiesCheckedAt.getTime() > DAY_MS;
 }

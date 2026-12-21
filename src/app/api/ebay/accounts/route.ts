@@ -42,7 +42,6 @@ export const GET = requireAuth(async (_req, { userId }) => {
           adsSyncedAt: true,
           oauthScopeVersion: true,
           fulfillmentPolicyId: true,
-          fulfillmentPolicyIdFast: true,
           paymentPolicyId: true,
           returnPolicyId: true,
           merchantLocationKey: true,
@@ -85,7 +84,7 @@ export const GET = requireAuth(async (_req, { userId }) => {
     const avgPriceById = new Map(activeRows.map((r) => [r.ebayAccountId, r._avg.currentPrice]));
     const adStats = await getAdStats(accounts.map((a) => a.id));
     const now = new Date();
-    const data = accounts.map(({ adCampaignId, fulfillmentPolicyId, fulfillmentPolicyIdFast, paymentPolicyId, returnPolicyId, merchantLocationKey, shipFromMode, canListFromUs, usTestAt, usTestResult, merchantLocationKeyTr, ...a }) => {
+    const data = accounts.map(({ adCampaignId, fulfillmentPolicyId, paymentPolicyId, returnPolicyId, merchantLocationKey, shipFromMode, canListFromUs, usTestAt, usTestResult, merchantLocationKeyTr, ...a }) => {
       // Limitler henüz okunmadıysa (limitsCheckedAt yok) öneri yok — worker kullanıcı ayarına düşer
       const plan: UploadPlan | null = a.limitsCheckedAt
         ? recommendUploadPlan({
@@ -119,7 +118,6 @@ export const GET = requireAuth(async (_req, { userId }) => {
         },
         policies: {
           fulfillment: Boolean(fulfillmentPolicyId),
-          fulfillmentFast: Boolean(fulfillmentPolicyIdFast),
           payment: Boolean(paymentPolicyId),
           returns: Boolean(returnPolicyId),
           location: Boolean(merchantLocationKey),

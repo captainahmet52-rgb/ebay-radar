@@ -10,7 +10,6 @@ import { getPolicyIds } from "@/lib/ebay/account";
 const base = {
   marketplace: "EBAY_US",
   fulfillmentPolicyId: "F1",
-  fulfillmentPolicyIdFast: "F2",
   paymentPolicyId: "P1",
   returnPolicyId: "R1",
   merchantLocationKey: "LEAN-EBAY_US",
@@ -48,7 +47,7 @@ describe("getPolicyIds konum kararı", () => {
   it("TR gerekli ve anahtar yok → hemen kurar", async () => {
     findUnique.mockResolvedValue({ ...base, merchantLocationKeyTr: null });
     ensureSellerSetup.mockResolvedValue({
-      fulfillmentPolicyId: "F1", fulfillmentPolicyIdFast: "F2", paymentPolicyId: "P1", returnPolicyId: "R1",
+      fulfillmentPolicyId: "F1", paymentPolicyId: "P1", returnPolicyId: "R1",
       merchantLocationKey: "LEAN-EBAY_US", merchantLocationKeyTr: "LEAN-TR",
     });
     const r = await getPolicyIds("a1");
@@ -58,7 +57,7 @@ describe("getPolicyIds konum kararı", () => {
   it("TR kurulamazsa Türkçe hata verir, ABD'ye SESSİZCE düşmez", async () => {
     findUnique.mockResolvedValue({ ...base, merchantLocationKeyTr: null });
     ensureSellerSetup.mockResolvedValue({
-      fulfillmentPolicyId: "F1", fulfillmentPolicyIdFast: "F2", paymentPolicyId: "P1", returnPolicyId: "R1",
+      fulfillmentPolicyId: "F1", paymentPolicyId: "P1", returnPolicyId: "R1",
       merchantLocationKey: "LEAN-EBAY_US", merchantLocationKeyTr: null,
     });
     await expect(getPolicyIds("a1")).rejects.toThrow(/Türkiye çıkış konumu/);

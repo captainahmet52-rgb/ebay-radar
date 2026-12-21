@@ -145,6 +145,15 @@ describe("eBay metni", () => {
     });
   });
 
+  it("NUMBER aspect değerlerini formata göre süzer", () => {
+    const int32 = aspect("Durability Guarantee", { aspectDataType: "NUMBER", aspectFormat: "int32" });
+    const number = aspect("Measurement", { aspectDataType: "NUMBER" });
+    expect(finalizeAspects({ "Durability Guarantee": ["Permanent adhesive", "12", "1.5"], Measurement: "1.5" }, [int32, number], null)).toEqual({
+      "Durability Guarantee": ["12"],
+      Measurement: ["1.5"],
+    });
+  });
+
   it("model yanıtını ayrıştırır, Amazon adını siler, başlığı 80 karaktere çeker", () => {
     const longTitle = "JISULIFE Neck Fan Amazon " + "Portable Bladeless Rechargeable ".repeat(5);
     const text = JSON.stringify({

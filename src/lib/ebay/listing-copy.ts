@@ -93,6 +93,12 @@ function describeAspect(a: CategoryAspect): string {
     return `- ${a.localizedAspectName}${req}${multi}: choose ONLY from [${values.slice(0, MAX_VALUES_SHOWN).join(" | ")}]`;
   }
   const examples = values.length ? ` e.g. ${values.slice(0, 8).join(", ")}` : "";
+  if (a.aspectConstraint.aspectDataType === "NUMBER") {
+    const numberRule = a.aspectConstraint.aspectFormat === "int32"
+      ? "whole number only, digits without unit or text; omit if unknown"
+      : "number only, digits without unit or text; omit if unknown";
+    return `- ${a.localizedAspectName}${req}${multi}: ${numberRule}${examples}`;
+  }
   return `- ${a.localizedAspectName}${req}${multi}: free text${examples}`;
 }
 
@@ -192,6 +198,10 @@ export function finalizeAspects(
       values = values
         .map((v) => allowed.find((a) => a.toLowerCase() === v.toLowerCase()))
         .filter((v): v is string => Boolean(v));
+    }
+    if (def.aspectConstraint.aspectDataType === "NUMBER") {
+      const pattern = def.aspectConstraint.aspectFormat === "int32" ? /^\d+$/ : /^\d+(\.\d+)?$/;
+      values = values.filter((v) => pattern.test(v));
     }
     if (def.aspectConstraint.itemToAspectCardinality !== "MULTI") values = values.slice(0, 1);
     if (values.length) out[def.localizedAspectName] = values;

@@ -11,7 +11,6 @@ import { prisma } from "@/lib/prisma";
 import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { loadSellerSetup } from "@/lib/ebay/account";
-import { pickFulfillmentPolicyId } from "@/lib/ebay/policy-defaults";
 import { getRequiredAspects, suggestCategoryId } from "@/lib/ebay/taxonomy";
 import { buildAspects } from "@/lib/ebay/inventory";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
@@ -257,7 +256,7 @@ async function executeTest(accountId: string, marketplace: string, markTouched: 
       availableQuantity: 1,
       categoryId: content.categoryId,
       listingPolicies: {
-        fulfillmentPolicyId: pickFulfillmentPolicyId(picked.product, setup),
+        fulfillmentPolicyId: setup.fulfillmentPolicyId,
         paymentPolicyId: setup.paymentPolicyId,
         returnPolicyId: setup.returnPolicyId,
       },

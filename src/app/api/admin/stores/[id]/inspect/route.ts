@@ -43,7 +43,6 @@ export const GET = requireAdmin(async (_req, { params }) => {
         createdAt: true,
         tokenExpiresAt: true,
         fulfillmentPolicyId: true,
-        fulfillmentPolicyIdFast: true,
         paymentPolicyId: true,
         returnPolicyId: true,
         policiesCheckedAt: true,
@@ -65,13 +64,12 @@ export const GET = requireAdmin(async (_req, { params }) => {
     });
     if (!acc) return NextResponse.json({ error: "eBay hesabı bulunamadı" }, { status: 404 });
 
-    const { user, fulfillmentPolicyId, fulfillmentPolicyIdFast, paymentPolicyId, returnPolicyId, merchantLocationKey, ...rest } = acc;
+    const { user, fulfillmentPolicyId, paymentPolicyId, returnPolicyId, merchantLocationKey, ...rest } = acc;
     const account = {
       ...rest,
       ownerEmail: maskEmail(user?.email),
       policies: {
         fulfillmentPolicyId: Boolean(fulfillmentPolicyId),
-        fulfillmentPolicyIdFast: Boolean(fulfillmentPolicyIdFast),
         paymentPolicyId: Boolean(paymentPolicyId),
         returnPolicyId: Boolean(returnPolicyId),
       },

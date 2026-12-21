@@ -172,7 +172,7 @@ model EbayAccount {
   returnPolicyId          String?
   merchantLocationKey     String?
   policiesCheckedAt       DateTime?
-  // Prime ürünler için hızlı (2 gün) kargo politikası; diğerleri fulfillmentPolicyId (3 gün)
+  // 2026-12-21'den beri kullanılmıyor (eBay aynı içerikte iki kargo politikasına izin vermiyor)
   fulfillmentPolicyIdFast String?
   // Lean iade politikası sürümü: 0 = iade politikası güncel kural (ücretsiz iade) için henüz doğrulanmadı.
   // syncReturnPolicy başarılı olunca RETURN_POLICY_VERSION yazılır (günlük "limits" işi, 1 kez).
