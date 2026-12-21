@@ -27,6 +27,7 @@ import {
   UNCOUNTED_LISTING_STATUSES,
 } from "@/lib/ebay/upload-plan";
 import { notifyLimitReachedOncePerDay } from "@/lib/ebay/selling-limits";
+import { isLimitPaused, limitPauseReason } from "@/lib/ebay/limit-pause";
 import { reauthAutoUploadMessage } from "@/lib/ebay/reauth";
 import { nextDailyTarget } from "@/lib/ebay/upload-strategy";
 import { recentlyRotatedAsins } from "@/lib/listing-health/rotated-asins";
@@ -136,6 +137,10 @@ async function buildQuotas(
       notes.push(`${original.ebayUserId}: Hesap Kalkanı yüklemeyi durdurdu${original.shieldReason ? ` (${original.shieldReason})` : ""}`);
       continue;
     }
+    if (original.limitPausedUntil && isLimitPaused(original.limitPausedUntil)) {
+      notes.push(`${original.ebayUserId}: ${limitPauseReason(original.limitPausedUntil)}`);
+      continue;
+    }
     const account = await applyAutoIncrease(original, user.uploadDailyLimit);
     const active = activeById.get(account.id) ?? 0;
     const avgPrice = avgById.get(account.id) ?? null;
@@ -157,6 +162,7 @@ async function buildQuotas(
       limitAmount: account.sellingLimitAmount,
       avgEbayPrice: avgPrice,
       shieldMode: account.shieldMode,
+      limitPausedUntil: account.limitPausedUntil,
     });
     if (shielded && remaining === 0) notes.push(`${account.ebayUserId}: Hesap Kalkanı (dikkatli mod) günlük tavanı yarıya indirdi`);
     if (remaining > 0) quotas.push({ account, remaining, pooled });

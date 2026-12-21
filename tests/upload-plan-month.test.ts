@@ -108,6 +108,12 @@ describe("Hesap Kalkanı", () => {
     expect(accountUploadQuota({ ...common, shieldMode: "paused" })).toBe(0);
     expect(accountUploadQuota({ ...common, shieldMode: "careful" })).toBe(100);
   });
+
+  it("accountUploadQuota: eBay aylık limit duraklaması tarihine kadar 0, sonra normal", () => {
+    const common = { storeRemaining: 100, dailyRemaining: Number.POSITIVE_INFINITY, limitQty: null, activeListings: 0 };
+    expect(accountUploadQuota({ ...common, limitPausedUntil: new Date(Date.now() + 86_400_000) })).toBe(0);
+    expect(accountUploadQuota({ ...common, limitPausedUntil: new Date(Date.now() - 1000) })).toBe(100);
+  });
 });
 
 describe("allocateEvenly", () => {

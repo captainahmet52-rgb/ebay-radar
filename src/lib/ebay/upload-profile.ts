@@ -3,6 +3,7 @@
 // satır çekilmez (bkz. src/lib/depot-stats.ts).
 
 import { prisma } from "@/lib/prisma";
+import { isLimitPaused, limitPauseReason } from "@/lib/ebay/limit-pause";
 import {
   countReadyByBand,
   countReadyDepot,
@@ -172,6 +173,9 @@ function warningsFor(o: Owned, categories: CategoryStat[], readyCount: number): 
   }
   if (readyCount === 0) out.push("Bu filtrelerle yüklenmeye hazır ürün yok — kategori/fiyat bandını genişlet.");
   if (o.account.shieldMode === "paused") out.push("Hesap Kalkanı yüklemeyi durdurdu — sebep düzelene kadar yeni ürün yüklenmez.");
+  if (o.account.limitPausedUntil && isLimitPaused(o.account.limitPausedUntil)) {
+    out.push(`${limitPauseReason(o.account.limitPausedUntil)} — o zamana kadar yeni ürün yüklenmez.`);
+  }
   if (o.account.shieldMode === "careful") out.push("Hesap Kalkanı dikkatli modda — günlük yükleme yarıya indirildi.");
   return out;
 }

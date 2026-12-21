@@ -232,6 +232,7 @@ model EbayAccount {
   healthCheckedAt         DateTime?
   shieldMode              String    @default("normal") // normal | careful (yükleme yarıya) | paused (yükleme durur)
   shieldReason            String?
+  limitPausedUntil        DateTime? // eBay aylık tutar limiti doldu (25002): bu tarihe kadar yeni yükleme/yayınlama yok
   casesSyncedAt           DateTime?
   // ─── İlan çıkış konumu (TR hesaplar TR konumlu listelenir; ara depo belgesi /
   // ABD şirketi eBay'ce onaylanınca US konumuna geçilir). Kargo politikası DEĞİŞMEZ.

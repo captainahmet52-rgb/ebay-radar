@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { pollProductQueue } from "@/lib/queues";
 import { chunk, DB_CHUNK, QUEUE_CHUNK } from "@/lib/batch";
 import { effectiveLimitQty, maxUploadsByRoom, UNCOUNTED_LISTING_STATUSES } from "@/lib/ebay/upload-plan";
+import { isLimitPaused, limitPauseReason } from "@/lib/ebay/limit-pause";
 import { MAX_APPROVAL_BATCH } from "@/lib/ebay/upload-strategy";
 
 export const PENDING_STATUS = "pending_approval";
@@ -127,7 +128,7 @@ async function approvalRoomByAccount(
   const [accounts, rows] = await Promise.all([
     prisma.ebayAccount.findMany({
       where: { id: { in: [...accountIds] }, userId },
-      select: { id: true, isActive: true, shieldMode: true, sellingLimitQty: true, sellingLimitAmount: true },
+      select: { id: true, isActive: true, shieldMode: true, limitPausedUntil: true, sellingLimitQty: true, sellingLimitAmount: true },
     }),
     prisma.listing.groupBy({
       by: ["ebayAccountId"],
@@ -141,6 +142,7 @@ async function approvalRoomByAccount(
   for (const a of accounts) {
     if (!a.isActive) { out.set(a.id, { room: 0, reason: "Mağaza pasif" }); continue; }
     if (a.shieldMode === "paused") { out.set(a.id, { room: 0, reason: "Hesap Kalkanı yüklemeyi durdurdu" }); continue; }
+    if (a.limitPausedUntil && isLimitPaused(a.limitPausedUntil)) { out.set(a.id, { room: 0, reason: limitPauseReason(a.limitPausedUntil) }); continue; }
     const act = activeById.get(a.id);
     const eff = effectiveLimitQty(a.sellingLimitQty, a.sellingLimitAmount, act?.avg ?? null);
     const room = maxUploadsByRoom(eff.qty, act?.n ?? 0);

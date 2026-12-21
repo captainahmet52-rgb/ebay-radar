@@ -83,6 +83,20 @@ describe("approveListings", () => {
     expect(addBulk).not.toHaveBeenCalled();
   });
 
+  it("eBay aylık limit duraklaması sürerken onaylanmaz, tarih geçince normal", async () => {
+    listingFindMany.mockResolvedValueOnce([pending("l1")]);
+    accountFindMany.mockResolvedValueOnce([account({ limitPausedUntil: new Date(Date.now() + 86_400_000) })]);
+    const r = await approveListings("u1", ["l1"]);
+    expect(r.approved).toBe(0);
+    expect(r.blocked[0].reason).toMatch(/^eBay aylık satış tutarı limiti doldu, .+ tarihinde devam eder$/);
+    expect(listingUpdateMany).not.toHaveBeenCalled();
+
+    listingFindMany.mockResolvedValueOnce([pending("l1")]);
+    accountFindMany.mockResolvedValueOnce([account({ limitPausedUntil: new Date(Date.now() - 1000) })]);
+    listingUpdateMany.mockResolvedValue({ count: 1 });
+    expect((await approveListings("u1", ["l1"])).approved).toBe(1);
+  });
+
   it("pasif mağazadaki ilanlar onaylanmaz", async () => {
     listingFindMany.mockResolvedValueOnce([pending("l1")]);
     accountFindMany.mockResolvedValueOnce([account({ isActive: false })]);

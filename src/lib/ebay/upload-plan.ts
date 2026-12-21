@@ -3,6 +3,7 @@
 // eBay yeni/küçük mağazalara aylık adet + tutar limiti koyar (Sell Account API /privilege).
 // Limite çarpan satıcı yeni ilan açamaz; bu yüzden otomatik yüklemenin günlük hızı
 // limite göre ayarlanır. Satıcı isterse elle değiştirir (EbayAccount.dailyUploadLimit).
+import { isLimitPaused } from "@/lib/ebay/limit-pause";
 
 /** Aylık adet limitine göre taban günlük yükleme (satır: üst sınır → günlük). */
 const BASE_TABLE: readonly { maxQty: number; daily: number; tier: UploadTier }[] = [
@@ -248,8 +249,10 @@ export function accountUploadQuota(p: {
   avgEbayPrice?: number | null;
   /** Hesap Kalkanı: paused → hiçbir koşulda yükleme yok (ortak havuzdan bile). */
   shieldMode?: string | null;
+  /** eBay aylık tutar limiti doldu (25002): bu tarihe kadar yükleme yok. */
+  limitPausedUntil?: Date | null;
 }): number {
-  if (p.shieldMode === "paused") return 0;
+  if (p.shieldMode === "paused" || isLimitPaused(p.limitPausedUntil)) return 0;
   const eff = effectiveLimitQty(p.limitQty, p.limitAmount ?? null, p.avgEbayPrice);
   const byRoom = maxUploadsByRoom(eff.qty, p.activeListings);
   return Math.max(0, Math.min(p.storeRemaining, p.dailyRemaining, byRoom));

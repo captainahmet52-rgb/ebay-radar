@@ -4,10 +4,14 @@ const mocks = vi.hoisted(() => ({
   findFirst: vi.fn(),
   create: vi.fn(),
   opsStore: new Map<string, unknown>(),
+  listingFind: vi.fn(),
+  accountFind: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    listing: { findUnique: mocks.listingFind },
+    ebayAccount: { findUnique: mocks.accountFind },
     adminNotification: { findFirst: mocks.findFirst, create: mocks.create },
     user: { findMany: vi.fn(async () => []) },
   },
@@ -18,7 +22,8 @@ vi.mock("@/lib/ops/settings", () => ({
 }));
 
 import { createIfNotDuplicate, ownerLevelFor } from "@/lib/admin-notify";
-import { attachFailureAlert, cleanRoutePath, siteErrorText, workerFailureText } from "@/lib/ops/failure-alerts";
+import { attachFailureAlert, cleanRoutePath, humanizeFailure, siteErrorText } from "@/lib/ops/failure-alerts";
+import { formatPauseDate, nextMonthStartUtc } from "@/lib/ebay/limit-pause";
 import { sanitizeAlertText } from "@/lib/ops/alert-text";
 import { onRequestError } from "@/instrumentation";
 
@@ -37,6 +42,8 @@ beforeEach(() => {
   mocks.findFirst.mockReset();
   mocks.create.mockReset();
   mocks.create.mockResolvedValue({});
+  mocks.listingFind.mockReset();
+  mocks.accountFind.mockReset();
   fetchMock.mockReset();
   fetchMock.mockResolvedValue({ ok: true });
   vi.stubGlobal("fetch", fetchMock);
@@ -93,11 +100,11 @@ describe("worker failed dinleyicisi", () => {
     w.handlers.failed({ name: "job", attemptsMade: 1, opts: { attempts: 1 } }, err);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const text = sentTexts()[0];
-    expect(text).toContain("poll-orders/job başarısız:");
+    expect(text).toContain("eBay sipariş çekme olmadı.");
     expect(text).not.toContain("ali@example.com");
     expect(text).not.toContain(secret);
     expect(text).not.toContain("key=");
-    const msgPart = text.split("başarısız: ")[1];
+    const msgPart = text.split("olmadı.\n")[1];
     expect(msgPart.length).toBeLessThanOrEqual(200);
   });
 
@@ -127,9 +134,66 @@ describe("worker failed dinleyicisi", () => {
   });
 
   it("metin biçimi", () => {
-    expect(workerFailureText("q", "j", new Error("boom"))).toBe("q/j başarısız: boom");
-    expect(workerFailureText("q", "q", new Error("boom"))).toBe("q başarısız: boom");
+    expect(humanizeFailure("q", "j", new Error("boom"))?.text).toBe("q olmadı.\nboom");
     expect(sanitizeAlertText("a".repeat(500)).length).toBeLessThanOrEqual(200);
+  });
+
+  it("listingId'den mağaza + ürün bağlamı alır; arama hatası bildirimi bozmaz", async () => {
+    const w = { ...fakeWorker(), name: "publish-listing" };
+    attachFailureAlert(w as never);
+    mocks.listingFind.mockResolvedValueOnce({ ebayAccount: { ebayUserId: "magaza_x" }, product: { title: "Çok uzun bir ürün adı ".repeat(5), asin: "B0" } });
+    w.handlers.failed({ name: "j", data: { listingId: "l1" }, attemptsMade: 1, opts: { attempts: 1 } }, new Error(EBAY_25002));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(mocks.listingFind).toHaveBeenCalled();
+    expect(sentTexts()[0]).toContain("magaza_x: Çok uzun");
+    mocks.listingFind.mockRejectedValueOnce(new Error("db"));
+    w.handlers.failed({ name: "j", data: { listingId: "l2" }, attemptsMade: 1, opts: { attempts: 1 } }, new Error(EBAY_25019));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(sentTexts()[1]).toContain("İlan yayınlama olmadı.");
+  });
+});
+
+const EBAY_25002 =
+  'eBay API hatası [POST /sell/inventory/v1/offer/425421977011/publish]: 400 Bad Request — {"errors":[{"errorId":25002,"message":"A user error has occurred. This listing would cause you to exceed the amount you can list. You can list up to USD 72.98 more in total sales this month. Please c';
+const EBAY_25019 =
+  'eBay API hatası [PUT /x]: 400 Bad Request — {"errors":[{"errorId":25019,"message":"Cannot revise listing. The item cannot be listed or modified. The title and/or description may contain improper words, or the listing or seller may be in violat';
+
+describe("humanizeFailure", () => {
+  it("SP-API yapılandırılmadı → bildirim yok", () => {
+    expect(humanizeFailure("amazon-poll-orders", "x", new Error("SP-API yapılandırılmadı — sipariş çekilemez (API en sonda bağlanacak)"))).toBeNull();
+  });
+
+  it("25002 limit dolu: Türkçe, 72,98 $, mağaza + ürün, 24 saat susturma", () => {
+    const h = humanizeFailure("publish-listing", "publish-listing", new Error(EBAY_25002), { store: "magaza_x", product: "Su şişesi" });
+    expect(h?.text).toBe(
+      "magaza_x: Su şişesi — İlan yayınlama olmadı.\nMağazanın bu ayki eBay satış tutarı limiti doldu (72,98 $ daha listelenebilir). Ay dönünce yükleme devam eder. " +
+        `Bu mağazaya yükleme ${formatPauseDate(nextMonthStartUtc())} tarihine kadar durduruldu.`,
+    );
+    expect(h?.dedupeKey).toBe("ebay.25002.magaza_x");
+    expect(h?.dedupeMs).toBe(24 * 60 * 60 * 1000);
+    expect(humanizeFailure("publish-listing", undefined, new Error(EBAY_25002))?.dedupeKey).toBe("ebay.25002.publish-listing");
+  });
+
+  it("25019 mağaza kısıtlaması", () => {
+    const h = humanizeFailure("update-listing", undefined, new Error(EBAY_25019), { store: "m" });
+    expect(h?.text).toBe(
+      "m: İlan güncelleme olmadı.\neBay bu ilanı engelledi (kod 25019). Genelde mağaza kısıtlaması: eBay Mesajlar'daki kısıtlama yazısına bakılmalı.",
+    );
+    expect(h?.dedupeKey).toBe("ebay.25019.m");
+  });
+
+  it("bilinmeyen eBay kodu: ilk ~120 karakter İngilizce mesaj, normal susturma", () => {
+    const h = humanizeFailure("publish-listing", undefined, new Error(`x {"errorId":99,"message":"${"Bad thing ".repeat(30)}"}`));
+    expect(h?.text).toMatch(/^İlan yayınlama olmadı\.\neBay hatası \(kod 99\): Bad thing /);
+    expect(h!.text.split("\n")[1].length).toBeLessThanOrEqual(150);
+    expect(h?.dedupeKey).toMatch(/^worker\.publish-listing\./);
+    expect(h?.dedupeMs).toBe(30 * 60 * 1000);
+  });
+
+  it("eBay dışı hata: temizlenmiş mesaj, bilinmeyen kuyruk adı korunur", () => {
+    const h = humanizeFailure("etsy-x", "j", new Error("boom ali@example.com"));
+    expect(h?.text).toBe("etsy-x olmadı.\nboom [e-posta]");
+    expect(h?.dedupeKey).toMatch(/^worker\.etsy-x\./);
   });
 });
 

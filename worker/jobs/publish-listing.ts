@@ -25,10 +25,23 @@ import { resetEbayImages } from "@/lib/ebay/listing-media";
 import { publishVariationGroup } from "@/lib/ebay/variations";
 import { EbayReauthRequiredError, reauthListingError } from "@/lib/ebay/reauth";
 import { isStoreOperational } from "@/lib/ebay/listing-eligibility";
+import { isEbayAmountLimitError, isLimitPaused, limitPauseReason, nextMonthStartUtc } from "@/lib/ebay/limit-pause";
+import { reportWorkerFailure } from "@/lib/ops/failure-alerts";
 import { prisma } from "@/lib/prisma";
 import { publishListingQueue, type PublishListingJobData } from "@/lib/queues";
 
 const MEDIA_RETRY_DELAY_MS = 90_000;
+const MAX_DELAY_MS = 2 ** 31 - 1; // BullMQ gecikme tavanı (~24 gün); varınca tekrar kontrol edilir
+
+/** Limit bitene kadar ilanı yeniden kuyruğa at (hata sayma, ilana dokunma). */
+async function deferUntil(job: Job<PublishListingJobData>, until: Date): Promise<void> {
+  const { listingId, ebayAccountId } = job.data;
+  await publishListingQueue.add(
+    "publish-listing",
+    { listingId, ebayAccountId, holds: job.data.holds },
+    { delay: Math.min(Math.max(until.getTime() - Date.now(), 0), MAX_DELAY_MS), jobId: `publish-listing-${listingId}-limit-${Date.now()}` }
+  );
+}
 
 async function setListingError(listingId: string, message: string): Promise<void> {
   await prisma.listing
@@ -61,10 +74,16 @@ async function processPublishListing(job: Job<PublishListingJobData>): Promise<v
   // durumuna dokunma, hata sayma. Mağaza açılınca requeuePendingListings işi yeniden kuyruğa atar.
   const account = await prisma.ebayAccount.findUnique({
     where: { id: ebayAccountId },
-    select: { isActive: true, needsReauth: true },
+    select: { isActive: true, needsReauth: true, limitPausedUntil: true },
   });
   if (!isStoreOperational(account)) {
     await job.log(`Mağaza kapalı veya bağlantısı kopuk — yayın atlandı: listing=${listingId}`);
+    return;
+  }
+  // eBay aylık tutar limiti dolu: eBay'e gitme, ilan beklemede kalır, limit bitince tekrar denenir (alarm yok)
+  if (account?.limitPausedUntil && isLimitPaused(account.limitPausedUntil)) {
+    await deferUntil(job, account.limitPausedUntil);
+    await job.log(`${limitPauseReason(account.limitPausedUntil)} — yayın ertelendi: listing=${listingId}`);
     return;
   }
   try {
@@ -96,6 +115,15 @@ async function processPublishListing(job: Job<PublishListingJobData>): Promise<v
         { delay: MEDIA_RETRY_DELAY_MS, jobId: `publish-listing-${listingId}-media-${Date.now()}` }
       );
       await job.log(`${err.message} — ${MEDIA_RETRY_DELAY_MS / 1000} sn sonra tekrar`);
+      return;
+    }
+    if (isEbayAmountLimitError(err)) {
+      // Aylık tutar limiti doldu: mağazayı ay sonuna kadar durdur, ilan beklemede kalsın, tek bildirim
+      const until = nextMonthStartUtc();
+      await prisma.ebayAccount.update({ where: { id: ebayAccountId }, data: { limitPausedUntil: until } });
+      await setListingError(listingId, `${limitPauseReason(until)}; ilan o zaman otomatik yayınlanır.`);
+      await deferUntil(job, until);
+      await reportWorkerFailure("publish-listing", job.name, err, job.data);
       return;
     }
     if (err instanceof VeroBlockedError) throw new UnrecoverableError(err.message);
