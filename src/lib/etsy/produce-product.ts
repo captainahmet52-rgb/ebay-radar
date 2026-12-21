@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { createJob, findJobByClientRef, getJob, isSharkApiConfigured } from "@/lib/sharkapi";
-import { parseEtsyCopy, sniffImageMime } from "@/lib/etsy/photo-core";
+import { ETSY_TEXT_MODEL, parseEtsyCopy, sniffImageMime } from "@/lib/etsy/photo-core";
 import { saveEtsyImage } from "@/lib/etsy/media";
 import { fallbackEtsyConcept } from "@/lib/etsy/fallback-copy";
 import { etsyImageCount } from "@/lib/etsy/plans";
@@ -71,7 +71,7 @@ async function openaiJson<T>(prompt: string): Promise<T> {
   const response = await postJson<{ choices?: { message?: { content?: string } }[] }>(
     "https://api.openai.com/v1/chat/completions",
     { Authorization: `Bearer ${required("VITE_OPENAI_API_KEY", process.env.OPENAI_API_KEY)}` },
-    { model: "gpt-4o-mini", response_format: { type: "json_object" }, messages: [{ role: "system", content: prompt }] },
+    { ...ETSY_TEXT_MODEL, response_format: { type: "json_object" }, messages: [{ role: "system", content: prompt }] },
   );
   const content = response.choices?.[0]?.message?.content;
   if (!content) throw new Error("AI metin yanıtı boş");

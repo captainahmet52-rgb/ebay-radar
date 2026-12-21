@@ -24,6 +24,8 @@ export const SCENE_COUNT = 4;
 export const MAX_SCENE_ATTEMPTS = 2;
 export const SCENE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 export const MAX_COPY_ATTEMPTS = 3;
+// Kısa metin işi; düşünme token'ı çıktı sınırını yer.
+export const ETSY_TEXT_MODEL = { model: "gpt-6-luna", reasoning_effort: "none" } as const;
 
 export type ImageMime = "image/jpeg" | "image/png" | "image/webp";
 

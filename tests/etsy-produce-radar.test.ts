@@ -75,6 +75,10 @@ describe("Etsy üretim akışı: Radar fikri", () => {
     expect(m.prisma.etsyIdea.create.mock.calls[0][0].data.subject).toBe("Round Owl");
     expect(console.warn).toHaveBeenCalledWith("[etsy/produce] Radar fikri alınamadı, yedek yola geçildi:", "Radar HTTP 500");
     expect((globalThis.fetch as any).mock.calls.some((c: any[]) => String(c[0]).includes("openai"))).toBe(true);
+    const openAiCall = (globalThis.fetch as any).mock.calls.find((c: any[]) => String(c[0]).includes("openai"));
+    const requestBody = JSON.parse(openAiCall[1].body);
+    expect(requestBody).toMatchObject({ model: "gpt-6-luna", reasoning_effort: "none", response_format: { type: "json_object" } });
+    expect(requestBody).not.toHaveProperty("max_tokens");
   });
 
   it("USD mağazada Radar ve OpenAI düşerse hazır liste kullanılmaz, fikir/görsel işi başlamaz", async () => {

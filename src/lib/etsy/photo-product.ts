@@ -20,6 +20,7 @@ import { ETSY_CUSTOM_CATEGORY } from "@/lib/etsy-catalog";
 import { createJob, getJob, isFinalStatus, isSharkApiConfigured, SharkApiError } from "@/lib/sharkapi";
 import {
   MAX_COPY_ATTEMPTS,
+  ETSY_TEXT_MODEL,
   MAX_SCENE_ATTEMPTS,
   PHOTO_MAX_BYTES,
   PHOTO_MIN_BYTES,
@@ -37,7 +38,6 @@ import {
   type SceneJob,
 } from "@/lib/etsy/photo-core";
 
-const MODEL = "gpt-4o-mini";
 const SCENE_DOWNLOAD_MAX_BYTES = 15 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 60_000;
 
@@ -149,8 +149,8 @@ async function generateCopy(originalUrl: string, note: string | null): Promise<E
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 2000,
+      ...ETSY_TEXT_MODEL,
+      max_completion_tokens: 2000,
       response_format: { type: "json_object" },
       messages: [
         {
