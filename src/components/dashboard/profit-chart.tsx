@@ -88,7 +88,7 @@ export function ProfitChart({ data }: ProfitChartProps) {
               tick={{ fill: "var(--muted, #64748b)", fontSize: 11 }}
               axisLine={false}
               tickLine={false}
-              tickFormatter={(v) => `$${(v / 1000).toFixed(1)}k`}
+              tickFormatter={(v) => (v >= 1000 ? `$${(v / 1000).toFixed(1)}k` : `$${Math.round(v)}`)}
             />
             <Tooltip content={<CustomTooltip />} cursor={{ stroke: "rgba(124,58,237,0.3)", strokeWidth: 2 }} />
             <Area

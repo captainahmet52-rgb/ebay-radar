@@ -66,7 +66,11 @@ export function StatsCard({
 }: StatsCardProps) {
   const numericValue = typeof value === "number" ? value : 0;
   const counted = useCountUp(numericValue);
-  const displayValue = typeof value === "number" ? counted : value;
+  // Tam sayı düz (71), küsuratlı tutar iki hane ($1,840.50)
+  const displayValue =
+    typeof value === "number"
+      ? counted.toLocaleString("en-US", Number.isInteger(counted) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : value;
 
   // Hareket azaltma tercihinde de sayaç ve solma çalışır; yalnız kayma (y) kapanır (CSS değil, kısa süre)
   return (
