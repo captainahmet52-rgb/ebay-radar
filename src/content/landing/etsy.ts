@@ -12,7 +12,7 @@ export const ETSY_LANDING: LandingPageContent = {
   lead:
     "EtsyBot, Etsy mağazanın tekrar eden işlerini hafifletir: fotoğraftan ürün metni ve görselleri hazırlar, ürünleri yükleme sırasına alır, siparişleri panelinde toplar ve sipariş gönderim akışını adım adım yönetir.",
   statusNote:
-    "EtsyBot geliştirme aşamasındadır; panel ve eklenti akışları adım adım açılmaktadır. Güncel durum için canlı destekle iletişime geçebilirsin.",
+    "EtsyBot açıktır; mağazanı panelden ekleyip eklentiyi kurarak başlayabilirsin. Kurulumda takılırsan canlı desteğe yazabilirsin.",
   sections: [
     {
       heading: "Etsy'de zaman alan işler nerede birikiyor?",
@@ -76,7 +76,7 @@ export const ETSY_LANDING: LandingPageContent = {
     },
     {
       q: "EtsyBot şu an kullanılabilir mi?",
-      a: "EtsyBot geliştirme aşamasındadır; panel ve eklenti akışları adım adım açılmaktadır. Hangi özelliklerin hesabında açık olduğunu canlı destekten öğrenebilirsin. eBay motoru ise tam aktiftir.",
+      a: "Evet, EtsyBot açıktır. Mağazanı panelden ekleyip eklentiyi kurarak başlayabilirsin. Kurulumda takılırsan canlı desteğe yazabilirsin.",
     },
     {
       q: "Fotoğraftan Ürün nasıl çalışır?",

@@ -22,7 +22,7 @@ export const FAQ: FaqItem[] = [
   },
   {
     q: "Hangi pazar yerleri destekleniyor?",
-    a: "eBay otomasyonu (eBayBot) tam aktiftir ve mağazanı hemen bağlayabilirsin. Amazon (AmazonBot) ve Shopify (ShopifyBot) motoru hazır, resmi API onayları tamamlanınca açılacak. Etsy (EtsyBot) entegrasyonu geliştirme aşamasındadır.",
+    a: "eBay (eBayBot) ve Etsy (EtsyBot) otomasyonu açıktır, mağazanı hemen bağlayabilirsin. Amazon (AmazonBot) ve Shopify (ShopifyBot) hazırlanıyor, resmi API onayları tamamlanınca açılacak.",
   },
   {
     q: "Fiyatlandırma nasıl?",
