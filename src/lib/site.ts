@@ -32,7 +32,7 @@ export const LEGAL = {
   email: "captainahmet52@gmail.com",
   /** Destek / iletişim adresi (sitede, panelde, ödeme sağlayıcı incelemesinde gösterilir). Markalı posta kutusu gelince SADECE burası değişir. */
   supportEmail: "destek@leanautomation.pro",
-  updated: "14 Aralık 2026",
+  updated: "21 Aralık 2026",
 } as const;
 
 export const absoluteUrl =(path = ""): string =>

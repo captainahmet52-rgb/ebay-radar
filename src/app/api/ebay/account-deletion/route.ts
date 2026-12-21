@@ -19,7 +19,9 @@ function safeEqual(a: string, b: string): boolean {
  *
  * GET: eBay doğrulama — ?challenge_code=XXX gelir; yanıt:
  *   challengeResponse = SHA256(challengeCode + verificationToken + endpoint)
- * POST: kullanıcı veri silme bildirimi gelir → 200 dönülür (ve ilgili eBay verisi silinir).
+ * POST: kullanıcı veri silme bildirimi gelir. Doğrulanmışsa satıcı hesabı (EbayAccount) ve o eBay
+ *   kullanıcısı alıcıysa saklanan alıcı verisi (biten siparişlerin adresi, mesajlar) silinir/anonimleşir;
+ *   silme hata verirse 500 dönülür ki eBay yeniden denesin. Doğrulanmamış/bozuk istek 200 alır, silinmez.
  *
  * eBay panelinde "Verification token" ve bu endpoint URL'i girilir; aynı değerler .env'de olmalı:
  *   EBAY_DELETION_VERIFICATION_TOKEN, EBAY_DELETION_ENDPOINT
@@ -77,16 +79,24 @@ export async function POST(req: NextRequest) {
     } | null;
     const username = body?.notification?.data?.username;
     const ebayUserId = body?.notification?.data?.userId;
+    // Kişisel veri (kullanıcı adı/userId) loga yazılmaz.
     console.info(
       "[ebay-deletion] Silme bildirimi:",
-      username ?? ebayUserId ?? "bilinmiyor",
       verified ? "(doğrulandı)" : "(DOĞRULANMADI — silme atlandı)"
     );
 
     // Yalnızca doğrulanmış bildirimlerde yıkıcı silme yapılır.
-    if (verified && ebayUserId) {
-      const { prisma } = await import("@/lib/prisma");
-      await prisma.ebayAccount.deleteMany({ where: { ebayUserId } }).catch(() => {});
+    if (verified) {
+      try {
+        const { prisma } = await import("@/lib/prisma");
+        const { eraseBuyerData } = await import("@/lib/ebay/buyer-erasure");
+        if (ebayUserId) await prisma.ebayAccount.deleteMany({ where: { ebayUserId } });
+        await eraseBuyerData([username, ebayUserId].filter((v): v is string => Boolean(v)));
+      } catch (err) {
+        // Hata yutulmaz: 500 dönülür, eBay bildirimi yeniden dener.
+        console.error("[ebay-deletion] Silme başarısız:", err instanceof Error ? err.message : "bilinmeyen hata");
+        return new NextResponse(null, { status: 500 });
+      }
     }
   } catch {
     // gövde parse edilemese de eBay'e 200 dönmeliyiz

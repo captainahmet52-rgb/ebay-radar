@@ -82,7 +82,7 @@ export default function RegisterPage() {
       return;
     }
     if (!acceptedTerms) {
-      setError("Devam etmek için Kullanım Şartları ve Gizlilik Politikası'nı onaylamalısın.");
+      setError("Devam etmek için Kullanım Şartları'nı kabul etmelisin.");
       return;
     }
 
@@ -180,17 +180,20 @@ export default function RegisterPage() {
               onChange={(e) => setAcceptedTerms(e.target.checked)}
             />
             <span>
-              {/* KVKK: aydınlatma metni "kabul" edilmez, okunduğu bildirilir — sözleşmeden ayrı */}
+              {/* KVKK: aydınlatma metni kabul edilmez, onay kutusundan ayrı gösterilir. */}
               <Link href="/terms" target="_blank" className="auth-link">
                 Kullanım Şartları
               </Link>
-              &apos;nı kabul ediyorum. Kişisel verilerimin işlenmesine ilişkin{" "}
-              <Link href="/privacy" target="_blank" className="auth-link">
-                KVKK Aydınlatma Metni
-              </Link>
-              &apos;ni okudum.
+              &apos;nı kabul ediyorum.
             </span>
           </label>
+
+          <p className="auth-foot">
+            Kişisel verilerinin nasıl işlendiği:{" "}
+            <Link href="/privacy" target="_blank" className="auth-link">
+              KVKK Aydınlatma Metni
+            </Link>
+          </p>
 
           {error && (
             <motion.div

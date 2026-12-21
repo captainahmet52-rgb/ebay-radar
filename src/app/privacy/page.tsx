@@ -16,12 +16,18 @@ export const viewport = MARKETING_VIEWPORT;
 // Yeni bir dış servis eklenince BURAYA da eklenmeli.
 const PROCESSORS: Array<{ name: string; purpose: string; data: string }> = [
   { name: "Sunucu / barındırma sağlayıcısı (yurt dışı veri merkezi)", purpose: "Uygulamanın ve veritabanının çalıştırılması", data: "Tüm hesap ve kullanım verileri" },
-  { name: "Anthropic (ABD)", purpose: "Yapay zeka ile ürün metni, reklam ve video senaryosu üretimi", data: "Ürün başlıkları ve kategorileri (kişisel veri gönderilmez)" },
+  { name: "Anthropic (ABD)", purpose: "Yapay zeka ile ürün metni, reklam ve video senaryosu üretimi; eBay alıcı mesajlarını sınıflandırma ve yanıt taslağı", data: "Ürün başlıkları ve kategorileri; alıcı mesajının konusu ve metni (alıcının kullanıcı adı ayrıca gönderilmez)" },
+  { name: "OpenAI (ABD)", purpose: "Etsy ürün fikri, başlık, açıklama ve etiket üretimi", data: "Ürün bilgileri; fotoğraftan ürün üretiminde yüklediğin fotoğraf ve notun" },
+  { name: "SharkAPI", purpose: "Etsy ürün görseli üretimi", data: "Ürün tarifi ve görselleri; yüklediğin ürün fotoğrafı" },
   { name: "fal.ai (ABD)", purpose: "AI ürün görseli ve video üretimi", data: "Ürün görselleri; UGC video için yüklediğin fotoğraf" },
   { name: "ElevenLabs (ABD)", purpose: "Video seslendirme", data: "Video konuşma metni" },
   { name: "eBay, Amazon, Etsy, Shopify, Meta (ABD/AB)", purpose: "Bağladığın hesaplar üzerinden listeleme, sipariş ve reklam işlemleri", data: "Erişim jetonları, ürün, sipariş ve reklam verileri" },
   { name: "CJ Dropshipping, AliExpress (Çin)", purpose: "Tedarik ve siparişin alıcıya gönderilmesi", data: "Sipariş içeriği ve alıcının teslimat bilgileri" },
   { name: "Kargo takip servisleri (kargo firmaları, takip doğrulama)", purpose: "Kargo durumunun takibi", data: "Takip numarası ve kargo firması" },
+  { name: "Ship to More", purpose: "Etsy siparişleri için kargo etiketi oluşturma", data: "Alıcının adı, teslimat adresi ve telefonu" },
+  { name: "Telegram (yurt dışı)", purpose: "Bağladığında sana bildirim gönderilmesi", data: "Telegram sohbet kimliğin ve bildirim içeriği (alıcının kullanıcı adı ve mesajı yer alabilir)" },
+  { name: "Apify", purpose: "Herkese açık rakip reklamlarının taranması", data: "Arama kelimesi (kişisel veri gönderilmez)" },
+  { name: "YouTube (ABD)", purpose: "Eğitim videolarının oynatılması", data: "IP adresi ve tarayıcı bilgisi" },
   { name: "tawk.to (yurt dışı)", purpose: "Canlı destek sohbeti — yalnız sen sohbeti açınca yüklenir", data: "Sohbet içeriği, IP adresi, tarayıcı bilgisi" },
 ];
 
@@ -73,7 +79,7 @@ export default function PrivacyPage() {
 
         <Section title="2. İşlenen Kişisel Veriler">
           <ul>
-            <li><strong>Kimlik/iletişim:</strong> e-posta adresi.</li>
+            <li><strong>Kimlik/iletişim:</strong> e-posta adresi; Telegram bağlarsan Telegram sohbet kimliğin.</li>
             <li><strong>Hesap güvenliği:</strong> şifrenin geri döndürülemez özeti (şifrenin kendisi saklanmaz), oturum bilgisi.</li>
             <li><strong>Bağlı hesaplar:</strong> eBay, Amazon, Etsy, Shopify ve Meta erişim jetonları (AES-256-GCM ile şifreli).</li>
             <li><strong>İşlem verileri:</strong> ürün, listeleme, fiyat, sipariş, reklam ve kredi hareketleri.</li>
@@ -164,7 +170,7 @@ export default function PrivacyPage() {
             Hesap verilerin hesabın açık olduğu sürece saklanır; hesabın silindiğinde kişisel verilerin
             ve pazar yeri jetonların silinir, anonim hâle getirilir ya da mevzuatın zorunlu kıldığı
             süre (ör. ticari kayıtlar) dolana kadar erişimi kısıtlı şekilde saklanır. eBay üzerinden gelen
-            hesap silme bildirimleri otomatik işlenir. Güvenlik kayıtları makul bir süre sonra silinir.
+            hesap silme bildirimleri otomatik işlenir. Güvenlik kayıtları makul bir süre sonra silinir. Günlük yedekler 30 gün sonra silinir.
           </p>
         </Section>
 
