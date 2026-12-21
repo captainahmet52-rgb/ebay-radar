@@ -64,6 +64,15 @@ describe("parseEbayNoticeHeaders", () => {
 });
 
 describe("parseMyMessageBodies", () => {
+  // 2026-12-21 canlı hata: gerçek eBay mesajları kaçışlı HTML'dir, kütüphanenin 1000 entity sınırını aşar.
+  it("binlerce kaçışlı HTML etiketi içeren mesajı okur", () => {
+    const html = "&lt;p&gt;Your account is on hold&lt;/p&gt;".repeat(2000);
+    const [m] = parseMyMessageBodies(
+      `<GetMyMessagesResponse><Ack>Success</Ack><Messages><Message><MessageID>1</MessageID><Sender>eBay</Sender><Text>${html}</Text></Message></Messages></GetMyMessagesResponse>`
+    );
+    expect(m.body).toContain("Your account is on hold");
+  });
+
   it("strips html, scripts, styles and masks emails", () => {
     const [a] = parseMyMessageBodies(BODIES_XML);
     expect(a.messageId).toBe("900001");

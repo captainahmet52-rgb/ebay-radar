@@ -21,6 +21,8 @@ const parser = new XMLParser({
   parseTagValue: false,
   parseAttributeValue: false,
   trimValues: true,
+  // Varsayılan sınır yanıt başına 1000 entity; eBay mesaj gövdesi kaçışlı HTML olduğundan 20 binden fazla içerebiliyor.
+  processEntities: { enabled: true, maxTotalExpansions: 1_000_000 },
 });
 
 export interface ParsedEbayListing {
@@ -350,8 +352,8 @@ function parseMyMessagesRoot(xml: string): Record<string, unknown> {
   let parsed: Record<string, unknown>;
   try {
     parsed = parser.parse(xml) as Record<string, unknown>;
-  } catch {
-    throw new Error("GetMyMessages yanıtı ayrıştırılamadı (geçersiz XML)");
+  } catch (err) {
+    throw new Error(`GetMyMessages yanıtı ayrıştırılamadı: ${err instanceof Error ? err.message : "geçersiz XML"}`);
   }
   const root = parsed.GetMyMessagesResponse as Record<string, unknown> | undefined;
   if (!root || typeof root !== "object") throw new Error("GetMyMessages yanıtı ayrıştırılamadı (beklenen düğüm yok)");
