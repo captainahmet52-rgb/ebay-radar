@@ -290,7 +290,7 @@ export async function publishListing(
           availableQuantity: qty,
           categoryId,
           listingPolicies: {
-            // Prime ürün → hızlı (2 gün) politika; yoksa/bilinmiyorsa standart (3 gün)
+            // Prime ürün → hızlı (2 gün) politika; yoksa/bilinmiyorsa standart (2 gün)
             fulfillmentPolicyId: pickFulfillmentPolicyId(product, policies),
             paymentPolicyId: policies.paymentPolicyId,
             returnPolicyId: policies.returnPolicyId,

@@ -49,7 +49,7 @@ export function buildMessagePrompt(msg: ParsedMemberMessage, language: "en" | "d
     "",
     "STORE FACTS (only these may be stated):",
     `- Handling time: ships within ${LEAN_POLICY_RULES.handlingDays} business days after payment.`,
-    "- Free standard shipping, tracking number is uploaded to eBay when shipped.",
+    "- Free shipping, tracking number is uploaded to eBay when shipped.",
     `- Returns accepted within ${LEAN_POLICY_RULES.returnDays} days through eBay's return process.`,
     "",
     `ITEM: ${msg.itemTitle ?? "unknown"}`,

@@ -107,6 +107,12 @@ describe("pickShippingService", () => {
   it("liste boşsa tercih listesinin ilki", () => {
     expect(pickShippingService(au, [])).toBe(au.preferredServices[0]);
   });
+
+  it("ABD'de EXPEDITED servisi STANDARD servisine tercih eder", () => {
+    expect(pickShippingService(policyProfileFor("EBAY_US"), [
+      svc("ShippingMethodStandard"), svc("ShippingMethodExpress", { category: "EXPEDITED" }),
+    ])).toBe("ShippingMethodExpress");
+  });
 });
 
 describe("parseShippingServiceDetails", () => {
@@ -167,13 +173,13 @@ describe("buildSuggestionQuery", () => {
   });
 });
 
-describe("kargo politikası: standart 3 gün / hızlı (Prime) 2 gün", () => {
+describe("kargo politikası: standart ve hızlı (Prime) 2 gün", () => {
   const us = policyProfileFor("EBAY_US");
 
-  it("standart: 3 gün, 'Lean Automation - Shipping'", () => {
+  it("standart: 2 gün, 'Lean Automation - Shipping'", () => {
     const body = buildFulfillmentPolicy(us, "UPSGround");
     expect(body.name).toBe("Lean Automation - Shipping");
-    expect(body.handlingTime).toEqual({ value: 3, unit: "DAY" });
+    expect(body.handlingTime).toEqual({ value: 2, unit: "DAY" });
   });
 
   it("hızlı: 2 gün, 'Lean Automation - Shipping Fast', aynı ücretsiz yurt içi servis", () => {

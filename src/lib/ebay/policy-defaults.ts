@@ -9,7 +9,7 @@
 /** Tüm pazarlarda ortak kurallar (Amazon → eBay dropshipping). */
 export const LEAN_POLICY_RULES = {
   /** Kargoya verme süresi (iş günü). Amazon siparişi + teslim için güvenli pay. */
-  handlingDays: 3,
+  handlingDays: 2,
   /** Prime ürünler için hızlı kargoya verme süresi (iş günü). */
   handlingDaysFast: 2,
   /** Ücretsiz kargo — kargo bedeli ilan fiyatına dahil. */
@@ -37,7 +37,7 @@ export interface MarketPolicyProfile {
   currency: string;
   /** Depo konumu — ürün o ülkedeki Amazon deposundan çıkar. */
   location: { city: string; stateOrProvince: string; country: string };
-  /** Tercih sırasıyla yurt içi standart kargo servis kodları. */
+  /** Tercih sırasıyla yurt içi kargo servis kodları (2 gün hazırlık + servis süresi = 3-5 iş günü). */
   preferredServices: string[];
 }
 
@@ -46,7 +46,7 @@ export const MARKET_POLICY_PROFILES: Record<string, MarketPolicyProfile> = {
     marketplaceId: "EBAY_US",
     currency: "USD",
     location: { city: "Hebron", stateOrProvince: "KY", country: "US" },
-    preferredServices: ["ShippingMethodStandard", "USPSGroundAdvantage", "UPSGround", "USPSPriority"],
+    preferredServices: ["ShippingMethodExpress", "ShippingMethodStandard", "USPSGroundAdvantage", "UPSGround", "USPSPriority"],
   },
   EBAY_GB: {
     marketplaceId: "EBAY_GB",
@@ -58,7 +58,7 @@ export const MARKET_POLICY_PROFILES: Record<string, MarketPolicyProfile> = {
     marketplaceId: "EBAY_AU",
     currency: "AUD",
     location: { city: "Sydney", stateOrProvince: "NSW", country: "AU" },
-    preferredServices: ["AU_StandardDelivery", "AU_Regular", "AU_RegularParcelWithTracking"],
+    preferredServices: ["AU_ExpressDelivery", "AU_StandardDelivery", "AU_Regular", "AU_RegularParcelWithTracking"],
   },
   EBAY_DE: {
     marketplaceId: "EBAY_DE",
@@ -93,9 +93,9 @@ export function buildPaymentPolicy(p: MarketPolicyProfile) {
 /**
  * İade politikası sürümü. Mağazanın Lean iade politikası bu kurala göre doğrulanınca
  * EbayAccount.returnPolicyVersion buna eşitlenir; kural değişirse sayıyı artır → günlük iş
- * tüm mağazalarda politikayı yeniden doğrular. (1 = ücretsiz iade, 30 gün, 2026-12-14)
+ * tüm mağazalarda politikayı yeniden doğrular. (2 = iade + kargo politikaları, 3–5 iş günü teslimat, 2026-12-21)
  */
-export const RETURN_POLICY_VERSION = 1;
+export const RETURN_POLICY_VERSION = 2;
 
 export function buildReturnPolicy(p: MarketPolicyProfile, returnDays: number = LEAN_POLICY_RULES.returnDays) {
   return {
@@ -136,8 +136,16 @@ export function decideReturnPolicyUpdate(existing: ExistingReturnPolicy, p: Mark
   return { update: true, reasons, body: buildReturnPolicy(p, Math.max(days, LEAN_POLICY_RULES.returnDays)) };
 }
 
-/** Kargo politikası türü: standart (3 gün) veya hızlı/Prime (2 gün). */
+/** Kargo politikası türü: standart veya hızlı/Prime (2026-12-21'den beri ikisi de 2 gün hazırlık). */
 export type FulfillmentVariant = "standard" | "fast";
+
+export interface ExistingFulfillmentPolicy {
+  handlingTime?: { value?: number | null; unit?: string | null } | null;
+  shippingOptions?: Array<{
+    optionType?: string | null;
+    shippingServices?: Array<{ shippingServiceCode?: string | null; freeShipping?: boolean | null }> | null;
+  }> | null;
+}
 
 export function buildFulfillmentPolicy(
   p: MarketPolicyProfile,
@@ -168,6 +176,31 @@ export function buildFulfillmentPolicy(
       },
     ],
   };
+}
+
+export type FulfillmentPolicyDecision =
+  | { update: false }
+  | { update: true; reasons: string[]; body: ReturnType<typeof buildFulfillmentPolicy> };
+
+export function decideFulfillmentPolicyUpdate(
+  existing: ExistingFulfillmentPolicy,
+  p: MarketPolicyProfile,
+  shippingServiceCode: string,
+  variant: FulfillmentVariant = "standard"
+): FulfillmentPolicyDecision {
+  const reasons: string[] = [];
+  const days = variant === "fast" ? LEAN_POLICY_RULES.handlingDaysFast : LEAN_POLICY_RULES.handlingDays;
+  if (existing.handlingTime?.value !== days || existing.handlingTime?.unit !== "DAY") {
+    reasons.push("kargoya verme süresi güncel değil");
+  }
+  const options = existing.shippingOptions;
+  const services = options?.[0]?.shippingServices;
+  if (options?.length !== 1 || options[0]?.optionType !== "DOMESTIC" ||
+      services?.[0]?.shippingServiceCode !== shippingServiceCode || services[0]?.freeShipping !== true) {
+    reasons.push("yurt içi ücretsiz kargo servisi güncel değil");
+  }
+  if (reasons.length === 0) return { update: false };
+  return { update: true, reasons, body: buildFulfillmentPolicy(p, shippingServiceCode, variant) };
 }
 
 /**

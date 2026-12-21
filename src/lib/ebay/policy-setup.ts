@@ -20,8 +20,11 @@ import {
   buildTrLocation,
   buildTrLocationWithPostal,
   decideReturnPolicyUpdate,
+  decideFulfillmentPolicyUpdate,
   RETURN_POLICY_VERSION,
   type ExistingReturnPolicy,
+  type ExistingFulfillmentPolicy,
+  type FulfillmentVariant,
   leanLocationKey,
   pickShippingService,
   policyProfileFor,
@@ -153,8 +156,29 @@ export async function reconcileReturnPolicy(
   }
 }
 
+export async function reconcileFulfillmentPolicy(
+  client: EbayClient,
+  record: PolicyRecord,
+  profile: MarketPolicyProfile,
+  serviceCode: string,
+  variant: FulfillmentVariant
+): Promise<ReturnPolicySyncResult> {
+  const id = record[KIND_META.fulfillment.idKey];
+  if (typeof id !== "string") return "failed";
+  const decision = decideFulfillmentPolicyUpdate(record as ExistingFulfillmentPolicy, profile, serviceCode, variant);
+  if (!decision.update) return "ok";
+  try {
+    await client.put(`${ACCOUNT_API}/fulfillment_policy/${encodeURIComponent(id)}`, decision.body);
+    console.log(`[ebay/policy-setup] ${variant === "fast" ? "hızlı kargo" : "standart kargo"} politikası güncellendi (${profile.marketplaceId}): ${decision.reasons.join(", ")}`);
+    return "updated";
+  } catch (err) {
+    console.warn(`[ebay/policy-setup] kargo politikası güncellenemedi (${profile.marketplaceId}):`, err instanceof Error ? err.message.slice(0, 300) : err);
+    return "failed";
+  }
+}
+
 /**
- * Kurulumu TAM mağazalar için: Lean iade politikasını güncel kurala getirir ve başarılıysa
+ * Kurulumu TAM mağazalar için: Lean iade ve kargo politikalarını güncel kurala getirir ve başarılıysa
  * EbayAccount.returnPolicyVersion = RETURN_POLICY_VERSION yazar (günlük "limits" işi çağırır → bir kez).
  * Politika henüz yoksa ("missing") sürüm yazılmaz — kurulum yolu onu ücretsiz iadeyle oluşturur.
  * ASLA fırlatmaz.
@@ -170,8 +194,16 @@ export async function syncReturnPolicy(ebayAccountId: string): Promise<ReturnPol
     const token = await getValidToken(ebayAccountId);
     const client = new EbayClient(token, undefined, () => getValidToken(ebayAccountId));
     const record = await findPolicyRecord(client, "return", profile.marketplaceId);
-    if (!record) return "missing";
-    const result = await reconcileReturnPolicy(client, record, profile);
+    const fulfillment = await findPolicyRecord(client, "fulfillment", profile.marketplaceId);
+    const fulfillmentFast = await findPolicyRecord(client, "fulfillmentFast", profile.marketplaceId);
+    if (!record || !fulfillment) return "missing";
+    const serviceCode = await shippingServiceFor(profile, token);
+    const results: ReturnPolicySyncResult[] = [
+      await reconcileReturnPolicy(client, record, profile),
+      await reconcileFulfillmentPolicy(client, fulfillment, profile, serviceCode, "standard"),
+    ];
+    if (fulfillmentFast) results.push(await reconcileFulfillmentPolicy(client, fulfillmentFast, profile, serviceCode, "fast"));
+    const result: ReturnPolicySyncResult = results.includes("failed") ? "failed" : results.includes("updated") ? "updated" : "ok";
     if (result !== "failed") {
       await prisma.ebayAccount.update({ where: { id: ebayAccountId }, data: { returnPolicyVersion: RETURN_POLICY_VERSION } });
     }
@@ -259,6 +291,7 @@ export async function ensureSellerSetup(ebayAccountId: string): Promise<SellerSe
   // İade politikası güncel kurala (ücretsiz iade) doğrulandı mı? Yeni oluşturulan her zaman uyar;
   // mevcut olan reconcileReturnPolicy ile güncellenir. Doğrulanamazsa sürüm yazılmaz → günlük iş dener.
   let returnVerified = false;
+  let fulfillmentFailed = false;
   // Kargo servis listesi tek sefer çekilir (standart + hızlı politika aynı servisi kullanır)
   let serviceCode: Promise<string> | null = null;
   const sharedService = () => (serviceCode ??= shippingServiceFor(profile, token));
@@ -279,13 +312,15 @@ export async function ensureSellerSetup(ebayAccountId: string): Promise<SellerSe
         }
       ),
       findOrCreatePolicy(client, "fulfillment", mp, async () =>
-        buildFulfillmentPolicy(profile, await sharedService(), "standard")
+        buildFulfillmentPolicy(profile, await sharedService(), "standard"),
+        async (record) => { if (await reconcileFulfillmentPolicy(client, record, profile, await sharedService(), "standard") === "failed") fulfillmentFailed = true; }
       ),
       ensureLocation(client, profile),
       ensureTrLocation(client, mp),
       // Hızlı politika kurulamazsa bağlantıyı/yayını BOZMA — ilanlar standart politikayla gider
       findOrCreatePolicy(client, "fulfillmentFast", mp, async () =>
-        buildFulfillmentPolicy(profile, await sharedService(), "fast")
+        buildFulfillmentPolicy(profile, await sharedService(), "fast"),
+        async (record) => { if (await reconcileFulfillmentPolicy(client, record, profile, await sharedService(), "fast") === "failed") fulfillmentFailed = true; }
       ).catch((err: unknown) => {
         console.warn(
           `[ebay/policy-setup] hızlı kargo politikası kurulamadı (${mp}):`,
@@ -312,7 +347,7 @@ export async function ensureSellerSetup(ebayAccountId: string): Promise<SellerSe
       // TR konum bu seferlik kurulamadıysa eski (varsa) anahtarı null'la EZME
       merchantLocationKeyTr: merchantLocationKeyTr ?? undefined,
       policiesCheckedAt: new Date(),
-      ...(returnVerified ? { returnPolicyVersion: RETURN_POLICY_VERSION } : {}),
+      ...(returnVerified && !fulfillmentFailed ? { returnPolicyVersion: RETURN_POLICY_VERSION } : {}),
     },
   });
   return setup;
