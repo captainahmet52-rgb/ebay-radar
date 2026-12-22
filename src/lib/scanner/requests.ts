@@ -114,7 +114,8 @@ export async function leaseRequests(agent: ScannerAgentRow, limit: number) {
   const take = Math.min(Math.max(limit, 1), 20);
   // Ürün sayfası istekleri: önce sipariş doğrulaması, sonra ilan hazırlığı, sonra gerisi (her katta en eski önce)
   const kinds: RequestKind[] = kind === "ebay_sales" && versionAtLeast(agent.version, EBAY_SEARCH_MIN_EXTENSION_VERSION) ? ["ebay_search", "ebay_sales"] : [kind];
-  const tiers: { kind: RequestKind; source?: Prisma.ScanRequestWhereInput["source"] }[] = kinds.flatMap((k) =>
+  type Tier = { kind: RequestKind; source?: Prisma.ScanRequestWhereInput["source"] };
+  const tiers = kinds.flatMap((k): Tier[] =>
     k === "product" ? [{ kind: k, source: "order" }, { kind: k, source: "listing" }, { kind: k, source: { notIn: URGENT_SOURCES } }] :
     k === "ebay_sales" ? [{ kind: k, source: "sold_search" }, { kind: k, source: { not: "sold_search" } }] : [{ kind: k }]
   );

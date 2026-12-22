@@ -5,7 +5,7 @@ const findFirst = vi.fn();
 const update = vi.fn();
 let rows: any[] = [];
 vi.mock("@/lib/prisma", () => ({ prisma: { scanRequest: {
-  findMany: async ({ where, take }: any) => rows.filter((r) => Object.entries(where).every(([k, v]: any) => k === "OR" ? v.some((q: any) => Object.entries(q).every(([a, b]) => a === "status" ? r.status === b : a === "leasedUntil" ? r.leasedUntil < b.lt : r[a] === b)) : typeof v === "object" && v !== null ? ("not" in v ? r[k] !== v.not : "notIn" in v ? !v.notIn.includes(r[k]) : "in" in v ? v.in.includes(r[k]) : false) : r[k] === v)).slice(0, take || 999).map((r) => ({ id: r.id })),
+  findMany: async ({ where, take }: any) => rows.filter((r) => Object.entries(where).every(([k, v]: any) => k === "OR" ? v.some((q: any) => Object.entries(q).every(([a, b]: any) => a === "status" ? r.status === b : a === "leasedUntil" ? r.leasedUntil < b.lt : r[a] === b)) : typeof v === "object" && v !== null ? ("not" in v ? r[k] !== v.not : "notIn" in v ? !v.notIn.includes(r[k]) : "in" in v ? v.in.includes(r[k]) : false) : r[k] === v)).slice(0, take || 999).map((r) => ({ id: r.id })),
   updateMany: async ({ where, data }: any) => { for (const r of rows) if (r.id && (!where.id || where.id.in.includes(r.id))) Object.assign(r, data); return { count: 0 }; },
   findFirst: (...a: any[]) => findFirst(...a), update: (...a: any[]) => update(...a),
 } }, depotProduct: { updateMany: vi.fn() } }));
