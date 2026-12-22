@@ -1528,31 +1528,12 @@ function runAutomationStep(listingData) {
             return;
         }
         // ============================================================
-        // tools/listings sayfası — "Add a listing" butonunu bekle
+        // tools/listings sayfası — doğrudan listing editor'a git
         // ============================================================
         if (path.startsWith("/your/shops/me/tools/listings")) {
-            console.log("[EtsyFlow] Waiting for Add a listing button...");
-            waitForAnySelector([
-                'a[aria-label="Add a listing"]',
-                'a[href="/your/shops/me/listing-editor/create"]',
-                "a.wt-btn.wt-btn--primary.wt-btn--small",
-                'a[data-testid*="add"]',
-                'button[data-testid*="add"]',
-            ], 12000).then((addListingButton) => {
-                if (addListingButton) {
-                    console.log("[EtsyFlow] On tools/listings page, clicking Add a listing...");
-                    strongClick(addListingButton);
-                    setTimeout(() => {
-                        console.log("[EtsyFlow] Re-running step after Add a listing click...");
-                        window.__etsyFlowRunning = false;
-                        runAutomationStep();
-                    }, 1500);
-                }
-                else {
-                    console.warn("[EtsyFlow] Add a listing button not found on listings page.");
-                    window.__etsyFlowRunning = false;
-                }
-            });
+            console.log('[EtsyFlow] On tools/listings page, opening listing editor directly...');
+            window.__etsyFlowRunning = false;
+            window.location.href = 'https://www.etsy.com/your/shops/me/listing-editor/create';
             return;
         }
         if (path.startsWith("/your/shops/me/listing-editor/create")) {
