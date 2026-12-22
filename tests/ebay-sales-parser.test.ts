@@ -12,6 +12,7 @@ const P = (globalThis as unknown as {
     parseQty(t: string): number | null;
     parseHistory(t: Table, now?: number): Parsed;
     classifyPage(s: Record<string, unknown>): string;
+    nextGapMs(input: { doneSinceBreak: number; breakAt: number }, rnd?: () => number): { ms: number; isBreak: boolean; nextBreakAt: number };
   };
 }).LeanEbayParser;
 
@@ -19,6 +20,24 @@ const NOW = Date.parse("2026-12-20T12:00:00Z");
 const VAR_HEADERS = ["User ID", "Variation", "Buy it now price", "Quantity", "Date of purchase"];
 const PLAIN_HEADERS = ["User ID", "Buy it now price", "Quantity", "Date of purchase"];
 
+describe("nextGapMs", () => {
+  const seq = (...v: number[]) => {
+    let i = 0;
+    return () => v[i++];
+  };
+  it("normal aralÄ±k sÄ±nÄ±rlarÄ±nÄ± kapsar ve breakAt deÄŸerini korur", () => {
+    expect(P.nextGapMs({ doneSinceBreak: 0, breakAt: 12 }, seq(0.5, 0))).toEqual({ ms: 90_000, isBreak: false, nextBreakAt: 12 });
+    expect(P.nextGapMs({ doneSinceBreak: 0, breakAt: 12 }, seq(0.5, 0.999999))).toEqual({ ms: 210_000, isBreak: false, nextBreakAt: 12 });
+  });
+  it("%12 dalgÄ±n bekleme aralÄ±ÄŸÄ±nÄ± kullanÄ±r", () => {
+    expect(P.nextGapMs({ doneSinceBreak: 1, breakAt: 12 }, seq(0.1, 0)).ms).toBe(240_000);
+    expect(P.nextGapMs({ doneSinceBreak: 1, breakAt: 12 }, seq(0.1, 0.999999)).ms).toBe(420_000);
+  });
+  it("mola tetikler, yeni eÅŸiÄŸi 12-20 seÃ§er", () => {
+    expect(P.nextGapMs({ doneSinceBreak: 12, breakAt: 12 }, seq(0, 0))).toEqual({ ms: 480_000, isBreak: true, nextBreakAt: 12 });
+    expect(P.nextGapMs({ doneSinceBreak: 12, breakAt: 12 }, seq(0.999999, 0.999999))).toEqual({ ms: 900_000, isBreak: true, nextBreakAt: 20 });
+  });
+});
 describe("parseEbayDate", () => {
   it("PST −8, PDT −7 → UTC", () => {
     expect(P.parseEbayDate("19 Dec 2026 at 4:24:07am PST")).toBe("2026-12-19T12:24:07.000Z");

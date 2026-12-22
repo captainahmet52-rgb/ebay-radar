@@ -10,8 +10,6 @@ const TICK = "lean-tick";
 const HEARTBEAT = "lean-heartbeat";
 const HEARTBEAT_MIN = 2;
 const DAILY_CAP = 300; // UTC günü (sunucudaki utcDay ile aynı)
-const GAP_MIN_MS = 3.5 * 60_000; // işler arası rastgele 3,5-6 dk
-const GAP_MAX_MS = 6 * 60_000;
 const EMPTY_QUEUE_MS = 10 * 60_000;
 const WAIT_SERVER_MS = 2 * 60_000; // sunucu "active" değilken yeniden sorma aralığı
 const RETRY_NET_MS = 3 * 60_000;
@@ -284,7 +282,12 @@ async function runOnce() {
     await addEvent(d.error ? `${item.value}: gönderilemedi (${d.error})` : `${item.value}: ${out.result.state === "none" ? "satış yok" : out.result.sales.length + " satır"}`);
   }
   await setStatus("Sıradaki iş bekleniyor");
-  return schedule(rand(GAP_MIN_MS, GAP_MAX_MS));
+  const { doneSinceBreak = 0, breakAt: storedBreakAt } = await store.get(["doneSinceBreak", "breakAt"]);
+  const breakAt = storedBreakAt || Math.floor(rand(12, 21));
+  const gap = LeanEbayParser.nextGapMs({ doneSinceBreak, breakAt });
+  await store.set({ doneSinceBreak: gap.isBreak ? 0 : doneSinceBreak + 1, breakAt: gap.nextBreakAt });
+  if (gap.isBreak) await addEvent(`Kısa mola: ${Math.round(gap.ms / 60_000)} dk`);
+  return schedule(gap.ms);
 }
 
 // Üst üste tick engeli: bellekte bayrak + saklamada bayat olabilen kilit (servis çalışanı ölürse 5 dk sonra düşer)

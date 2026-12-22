@@ -12,6 +12,21 @@
   const TZ_HOURS = { PST: -8, PDT: -7, GMT: 0, BST: 1 };
   const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
   const DAY_MS = 86400000;
+  const GAP_MIN_MS = 90_000;
+  const GAP_MAX_MS = 210_000;
+  const SLOW_GAP_MIN_MS = 240_000;
+  const SLOW_GAP_MAX_MS = 420_000;
+  const SLOW_CHANCE = 0.12;
+  const BREAK_MIN_MS = 8 * 60_000;
+  const BREAK_MAX_MS = 15 * 60_000;
+  const BREAK_EVERY_MIN = 12;
+  const BREAK_EVERY_MAX = 20;
+  const randInt = (rnd, min, max) => min + Math.floor(rnd() * (max - min + 1));
+  function nextGapMs({ doneSinceBreak, breakAt }, rnd = Math.random) {
+    if (doneSinceBreak >= breakAt) return { ms: randInt(rnd, BREAK_MIN_MS, BREAK_MAX_MS), isBreak: true, nextBreakAt: randInt(rnd, BREAK_EVERY_MIN, BREAK_EVERY_MAX) };
+    const slow = rnd() < SLOW_CHANCE;
+    return { ms: randInt(rnd, slow ? SLOW_GAP_MIN_MS : GAP_MIN_MS, slow ? SLOW_GAP_MAX_MS : GAP_MAX_MS), isBreak: false, nextBreakAt: breakAt };
+  }
 
   // "19 Dec 2026 at 4:24:07am PST" ya da "Dec 19, 2026 at 4:24:07am PST" → ISO (UTC); okunamazsa null
   const DATE_RE = new RegExp(
@@ -128,5 +143,5 @@
     return "unknown";
   }
 
-  globalThis.LeanEbayParser = { parseEbayDate, parsePrice, parseQty, parseHistory, classifyPage, WINDOW_DAYS, MAX_ROWS };
+  globalThis.LeanEbayParser = { parseEbayDate, parsePrice, parseQty, parseHistory, classifyPage, nextGapMs, WINDOW_DAYS, MAX_ROWS };
 })();
