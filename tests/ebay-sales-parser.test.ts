@@ -11,12 +11,31 @@ const P = (globalThis as unknown as {
     parsePrice(t: string): number | null;
     parseQty(t: string): number | null;
     parseHistory(t: Table, now?: number): Parsed;
+    groupSoldCards(cards: { itemId: string; title: string; price: number | null }[]): { itemId: string; title: string; price: number | null; sold: number }[];
+    parseSoldSearch(input: { cards: { itemId: string; title: string; price: number | null }[]; total: number | null; noResults: boolean }): { ok: boolean; result?: { state: string; total: number | null; items: { itemId: string; title: string; price: number | null; sold: number }[] } };
     classifyPage(s: Record<string, unknown>): string;
     nextGapMs(input: { doneSinceBreak: number; breakAt: number }, rnd?: () => number): { ms: number; isBreak: boolean; nextBreakAt: number };
   };
 }).LeanEbayParser;
 
 const NOW = Date.parse("2026-12-20T12:00:00Z");
+
+describe("sold search parser", () => {
+  it("filters invalid cards, groups duplicates and takes the first available price", () => {
+    const cards = [
+      { itemId: "123456789", title: "Vintage Blue Ceramic Mug", price: null },
+      { itemId: "123456789", title: "Vintage Blue Ceramic Mug New Listing", price: 12.5 },
+      { itemId: "987654321", title: "Vintage Blue Ceramic Mug", price: 10 },
+      { itemId: "123456", title: "Fake product listing", price: 4 },
+      { itemId: "222222222", title: "Shop on eBay", price: 1 },
+    ];
+    expect(P.groupSoldCards(cards)).toEqual([{ itemId: "123456789", title: "Vintage Blue Ceramic Mug", price: 12.5, sold: 3 }]);
+  });
+  it("parses no results and rejects empty unmarked pages", () => {
+    expect(P.parseSoldSearch({ cards: [], total: 0, noResults: true })).toEqual({ ok: true, result: { state: "none", total: 0, items: [] } });
+    expect(P.parseSoldSearch({ cards: [], total: null, noResults: false }).ok).toBe(false);
+  });
+});
 const VAR_HEADERS = ["User ID", "Variation", "Buy it now price", "Quantity", "Date of purchase"];
 const PLAIN_HEADERS = ["User ID", "Buy it now price", "Quantity", "Date of purchase"];
 

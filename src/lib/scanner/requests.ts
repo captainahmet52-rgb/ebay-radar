@@ -8,13 +8,27 @@ import { prisma } from "@/lib/prisma";
 import { chunk } from "@/lib/batch";
 import { recordWork, type ScannerAgentRow } from "@/lib/scanner/agents";
 import { sanitizeEbaySales } from "@/lib/scanner/ebay-sales";
+import { sanitizeEbaySearch } from "@/lib/scanner/ebay-search";
 
-export type RequestKind = "product" | "keyword" | "ebay_sales";
+export type RequestKind = "product" | "keyword" | "ebay_sales" | "ebay_search";
 export const ROLE_KIND: Record<string, RequestKind | undefined> = { product: "product", asin: "keyword", ebay_sales: "ebay_sales" };
 
 /** Radar'ın ?kind= değeri → kuyruk türü; bilinmeyen değer ürün verisine düşer (eski davranış). */
 export function kindFromParam(v: string | null): RequestKind {
-  return v === "keyword" || v === "ebay_sales" ? v : "product";
+  return v === "keyword" || v === "ebay_sales" || v === "ebay_search" ? v : "product";
+}
+
+export function versionAtLeast(version: string | null | undefined, min: string): boolean {
+  if (!version) return false;
+  const parse = (v: string) => {
+    const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v);
+    return m ? m.slice(1).map(Number) : null;
+  };
+  const a = parse(version);
+  const b = parse(min);
+  if (!a || !b) return false;
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return true;
 }
 const LEASE_MS = 15 * 60_000;
 /** Aynı istek bu kadar süre içinde tekrar gelirse yeniden taranmaz (sonuç taze). */
@@ -37,6 +51,7 @@ export function cleanValue(kind: RequestKind, v: string): string | null {
   if (kind === "ebay_sales") return /^\d{9,15}$/.test(t) ? t : null;
   if (kind === "product") return /^[A-Z0-9]{10}$/i.test(t) ? t.toUpperCase() : null;
   const k = t.replace(/\s+/g, " ").toLowerCase();
+  if (kind === "ebay_search" && k.includes(",")) return null;
   return k.length >= 2 && k.length <= 80 ? k : null;
 }
 
@@ -47,6 +62,7 @@ export interface EnqueueOptions {
 
 /** Sipariş > ilan > diğerleri: bekleyen satırın kaynağı yalnız yukarı çıkar, order asla listing'e inmez. */
 const URGENT_SOURCES = ["order", "listing"];
+const EBAY_SEARCH_MIN_EXTENSION_VERSION = "1.2.1"; // eBay arama kartı ayrıştırıcısı bu sürümde tamamlandı.
 
 export async function enqueueRequests(kind: RequestKind, market: string, values: string[], source = "radar", opts: EnqueueOptions = {}) {
   const clean = [...new Set(values.map((v) => cleanValue(kind, v)).filter((v): v is string => Boolean(v)))];
@@ -69,7 +85,9 @@ export async function enqueueRequests(kind: RequestKind, market: string, values:
       data: { status: "pending", attempts: 0, error: null, leasedBy: null, leasedUntil: null, createdAt: new Date() },
     });
     queued += reset.count;
-    if (URGENT_SOURCES.includes(source)) {
+    if (source === "sold_search" && kind === "ebay_sales") {
+      await prisma.scanRequest.updateMany({ where: { kind, market, value: { in: part }, status: "pending", source: { not: "sold_search" } }, data: { source: "sold_search" } });
+    } else if (URGENT_SOURCES.includes(source)) {
       await prisma.scanRequest.updateMany({
         where: {
           kind,
@@ -90,14 +108,16 @@ export async function leaseRequests(agent: ScannerAgentRow, limit: number) {
   if (!kind) return [];
   const now = new Date();
   const where: Prisma.ScanRequestWhereInput = {
-    kind,
     market: agent.market,
     OR: [{ status: "pending" }, { status: "leased", leasedUntil: { lt: now } }],
   };
   const take = Math.min(Math.max(limit, 1), 20);
   // Ürün sayfası istekleri: önce sipariş doğrulaması, sonra ilan hazırlığı, sonra gerisi (her katta en eski önce)
-  const tiers: Prisma.ScanRequestWhereInput[] =
-    kind === "product" ? [{ source: "order" }, { source: "listing" }, { source: { notIn: URGENT_SOURCES } }] : [{}];
+  const kinds: RequestKind[] = kind === "ebay_sales" && versionAtLeast(agent.version, EBAY_SEARCH_MIN_EXTENSION_VERSION) ? ["ebay_search", "ebay_sales"] : [kind];
+  const tiers: { kind: RequestKind; source?: Prisma.ScanRequestWhereInput["source"] }[] = kinds.flatMap((k) =>
+    k === "product" ? [{ kind: k, source: "order" }, { kind: k, source: "listing" }, { kind: k, source: { notIn: URGENT_SOURCES } }] :
+    k === "ebay_sales" ? [{ kind: k, source: "sold_search" }, { kind: k, source: { not: "sold_search" } }] : [{ kind: k }]
+  );
   const ids: string[] = [];
   for (const tier of tiers) {
     if (ids.length >= take) break;
@@ -172,6 +192,11 @@ export async function submitRequestResults(agent: ScannerAgentRow, results: Requ
         ok = false;
         error = "sonuç şeması geçersiz";
       }
+    }
+    if (ok && row.kind === "ebay_search") {
+      const clean = sanitizeEbaySearch(r.result);
+      if (clean) result = clean;
+      else { ok = false; error = "sonuç şeması geçersiz"; }
     }
     if (ok) {
       await prisma.scanRequest.update({

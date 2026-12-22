@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-type Row = { id: string; kind: string; market: string; value: string; status: string; leasedBy: string | null; leasedUntil: Date | null; attempts: number; createdAt: Date };
+type Row = { id: string; kind: string; market: string; value: string; status: string; source: string; leasedBy: string | null; leasedUntil: Date | null; attempts: number; createdAt: Date };
 let rows: Row[] = [];
 const scanFindFirst = vi.fn();
 const scanUpdate = vi.fn();
@@ -11,6 +11,8 @@ function matches(r: Row, w: Record<string, unknown>): boolean {
     if (k === "OR") return (v as Record<string, unknown>[]).some((o) => matches(r, o));
     if (k === "id" && v && typeof v === "object" && "in" in v) return (v as { in: string[] }).in.includes(r.id);
     if (k === "leasedUntil" && v && typeof v === "object" && "lt" in v) return r.leasedUntil !== null && r.leasedUntil < (v as { lt: Date }).lt;
+    if (k === "source" && v && typeof v === "object" && "not" in v) return r.source !== (v as { not: string }).not;
+    if (k === "source" && v && typeof v === "object" && "notIn" in v) return !(v as { notIn: string[] }).notIn.includes(r.source);
     return (r as unknown as Record<string, unknown>)[k] === v;
   });
 }
@@ -46,7 +48,7 @@ import { captchaNoticeTexts, ROLE_LABEL, SCANNER_ROLES } from "@/lib/scanner/age
 import { sanitizeEbaySales } from "@/lib/scanner/ebay-sales";
 import { cleanValue, kindFromParam, leaseRequests, ROLE_KIND, submitRequestResults } from "@/lib/scanner/requests";
 
-const mkRow = (id: string, over: Partial<Row> = {}): Row => ({ id, kind: "ebay_sales", market: "US", value: "123456789012", status: "pending", leasedBy: null, leasedUntil: null, attempts: 0, createdAt: new Date(Number(id.replace(/\D/g, "")) || 1), ...over });
+const mkRow = (id: string, over: Partial<Row> = {}): Row => ({ id, kind: "ebay_sales", market: "US", value: "123456789012", status: "pending", source: "radar", leasedBy: null, leasedUntil: null, attempts: 0, createdAt: new Date(Number(id.replace(/\D/g, "")) || 1), ...over });
 const agent = (id: string, role = "ebay_sales", market = "US") => ({ id, role, market }) as never;
 
 describe("kind / rol eşlemesi", () => {

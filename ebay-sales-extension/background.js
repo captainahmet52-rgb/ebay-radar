@@ -170,9 +170,44 @@ async function readTab(tabId) {
   return res && res.result;
 }
 
+// Arama sayfası özeti; kart metninden satıcı/alıcı bilgisi okunmaz.
+function readSearchDom() {
+  const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const body = clean(document.body ? document.body.innerText : "");
+  const head = Array.from(document.querySelectorAll("h1, h2")).map((x) => clean(x.textContent)).find(Boolean) || "";
+  const totalMatch = /([\d,]+)\+?\s+results\b/i.exec(head);
+  const cards = [];
+  let stopped = false;
+  const list = document.querySelector("ul.srp-results");
+  const cardsList = list ? Array.from(list.querySelectorAll(":scope > li")) : Array.from(document.querySelectorAll(".srp-river-results li"));
+  for (const li of cardsList) {
+    const text = clean(li.innerText);
+    if (/results matching fewer words/i.test(text)) { stopped = true; continue; }
+    if (stopped) continue;
+    const link = li.querySelector('a[href*="/itm/"]');
+    const match = link && /\/itm\/(?:[^/?]+\/)?(\d{9,15})(?:[/?#]|$)/.exec(link.href);
+    if (!match) continue;
+    const titleNode = Array.from(li.querySelectorAll(".s-item__title, .s-card__title, [role=heading]")).find((node) => clean(node.textContent));
+    const title = clean(titleNode ? titleNode.textContent : "").replace(/New Listing|Opens in a new window or tab/gi, "").trim();
+    const priceNode = li.querySelector(".s-item__price, .s-card__price") || li.querySelector("[class*=price]");
+    const priceText = clean(priceNode && priceNode.textContent);
+    const priceMatch = /[$£]\s*([\d,]+(?:\.\d{1,2})?)/.exec(priceText);
+    const price = priceMatch ? Number(priceMatch[1].replace(/,/g, "")) : null;
+    cards.push({ itemId: match[1], title, price: Number.isFinite(price) ? price : null });
+    if (cards.length >= 240) break;
+  }
+  return { url: location.href, title: clean(document.title).slice(0, 120), bodyHead: body.slice(0, 1500).toLowerCase(), total: totalMatch ? Number(totalMatch[1].replace(/,/g, "")) : null, noResults: /no exact matches found|0 results found/i.test(body), cards };
+}
+
+async function readSearchTab(tabId) {
+  const [res] = await chrome.scripting.executeScript({ target: { tabId }, func: readSearchDom });
+  return res && res.result;
+}
+
 // ---------- tek iş ----------
 // Döner: { kind: "ok"|"fail"|"captcha"|"login", ... }
 async function processItem(item, market) {
+  if (item.kind === "ebay_search") return processSearch(item, market);
   if (!ITEM_RE.test(String(item.value))) return { kind: "fail", error: "geçersiz ilan numarası" };
   const url = (MARKET_HOST[market] || MARKET_HOST.US) + "/bin/purchaseHistory?item=" + item.value;
   const tab = await getTab();
@@ -195,6 +230,26 @@ async function processItem(item, market) {
   if (type === "signin") return { kind: "login" };
   if (type !== "history") return { kind: "fail", error: "sayfa tanınmadı" };
   const parsed = globalThis.LeanEbayParser.parseHistory({ headers: snap.headers, rows: snap.rows, noPurchases: snap.noPurchases }, Date.now());
+  return parsed.ok ? { kind: "ok", result: parsed.result } : { kind: "fail", error: parsed.error };
+}
+
+async function processSearch(item, market) {
+  const keyword = String(item.value || "");
+  if (keyword.length < 2 || keyword.length > 80 || keyword.includes(",")) return { kind: "fail", error: "geçersiz arama kelimesi" };
+  const url = (MARKET_HOST[market] || MARKET_HOST.US) + "/sch/i.html?_nkw=" + encodeURIComponent(keyword) + "&LH_Sold=1&LH_Complete=1&LH_PrefLoc=1&LH_ItemCondition=1000&_ipg=240&rt=nc";
+  const tab = await getTab();
+  if (!(await navigate(tab.id, url))) return { kind: "fail", error: "sayfa zamanında açılmadı" };
+  let snap = null;
+  let type = "unknown";
+  for (let i = 0; i < 3; i++) {
+    await sleep(rand(1800, 3200));
+    try { snap = await readSearchTab(tab.id); } catch { return { kind: "fail", error: "sayfa okunamadı" }; }
+    type = LeanEbayParser.classifyPage({ ...snap, hasTable: false, heading: "" });
+    if (type !== "unknown" || snap.noResults || snap.cards.length) break;
+  }
+  if (type === "captcha") return { kind: "captcha", tabId: tab.id };
+  if (type === "signin") return { kind: "login" };
+  const parsed = LeanEbayParser.parseSoldSearch(snap);
   return parsed.ok ? { kind: "ok", result: parsed.result } : { kind: "fail", error: parsed.error };
 }
 
@@ -279,7 +334,7 @@ async function runOnce() {
     const d = await api("/api/scanner/requests/results", { results: [{ id: item.id, ok: true, result: out.result }] }).catch((e) => ({ error: e.message }));
     await bumpCount();
     await store.set({ failStreak: 0 });
-    await addEvent(d.error ? `${item.value}: gönderilemedi (${d.error})` : `${item.value}: ${out.result.state === "none" ? "satış yok" : out.result.sales.length + " satır"}`);
+    await addEvent(d.error ? `${item.value}: gönderilemedi (${d.error})` : item.kind === "ebay_search" ? `${item.value}: ${out.result.items.length} ürün` : `${item.value}: ${out.result.state === "none" ? "satış yok" : out.result.sales.length + " satır"}`);
   }
   await setStatus("Sıradaki iş bekleniyor");
   const { doneSinceBreak = 0, breakAt: storedBreakAt } = await store.get(["doneSinceBreak", "breakAt"]);

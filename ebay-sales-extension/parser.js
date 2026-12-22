@@ -121,6 +121,34 @@
     return { ok: true, result: { state: "ok", sales: sales.slice(0, MAX_ROWS) } };
   }
 
+  function groupSoldCards(cards) {
+    const groups = [];
+    const byId = new Map();
+    const byTitle = new Map();
+    for (const card of (Array.isArray(cards) ? cards : []).slice(0, 240)) {
+      const itemId = String(card && card.itemId || "");
+      const title = norm(card && card.title).replace(/New Listing|Opens in a new window or tab/gi, "").trim();
+      if (!/^\d{9,15}$/.test(itemId) || itemId === "123456" || title.length < 8 || /^shop on ebay$/i.test(title)) continue;
+      const titleKey = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/).slice(0, 6).join(" ");
+      let group = byId.get(itemId) || byTitle.get(titleKey);
+      if (!group) {
+        group = { itemId, title, price: card.price == null ? null : card.price, sold: 0 };
+        groups.push(group);
+      } else if (group.price == null && card.price != null) group.price = card.price;
+      group.sold++;
+      byId.set(itemId, group);
+      byTitle.set(titleKey, group);
+    }
+    return groups.sort((a, b) => b.sold - a.sold).slice(0, 60);
+  }
+
+  function parseSoldSearch(input) {
+    const s = input || {};
+    if (s.noResults) return { ok: true, result: { state: "none", total: s.total == null ? null : s.total, items: [] } };
+    if (!Array.isArray(s.cards) || s.cards.length === 0) return { ok: false, error: "arama kartı bulunamadı" };
+    return { ok: true, result: { state: "ok", total: s.total == null ? null : s.total, items: groupSoldCards(s.cards) } };
+  }
+
   /**
    * Sayfa türü (DOM'suz özetten): "captcha" | "signin" | "history" | "unknown".
    * snap: { url, title, heading, hasTable, bodyHead (küçük harf; tablo yokken ilk ~1500 karakter) }
@@ -143,5 +171,5 @@
     return "unknown";
   }
 
-  globalThis.LeanEbayParser = { parseEbayDate, parsePrice, parseQty, parseHistory, classifyPage, nextGapMs, WINDOW_DAYS, MAX_ROWS };
+  globalThis.LeanEbayParser = { parseEbayDate, parsePrice, parseQty, parseHistory, groupSoldCards, parseSoldSearch, classifyPage, nextGapMs, WINDOW_DAYS, MAX_ROWS };
 })();
