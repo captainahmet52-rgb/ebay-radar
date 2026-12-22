@@ -10,7 +10,8 @@ import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
 import { EtsyImagePromptsSchema } from "@/lib/schemas/etsy-image-prompts";
 import { resolveEtsyImagePrompts } from "@/lib/etsy/image-prompts";
 import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
-import { ETSY_SIMPLE_MANUFACTURING_GUIDANCE } from "@/lib/etsy/manufacturing-guidance";
+import { ETSY_3D_PRINT_RULES, ETSY_PLA_SURFACE_RULES, ETSY_REAL_PHOTO_RULES, ETSY_SIMPLE_MANUFACTURING_GUIDANCE } from "@/lib/etsy/manufacturing-guidance";
+import { PROMPT_MAX } from "@/lib/sharkapi";
 import { fetchRadarConcept, isRadarConceptConfigured } from "@/lib/etsy/radar-concept";
 
 export type EtsyIdea = { subject: string; details: string };
@@ -202,6 +203,28 @@ export interface EtsyDraftInput {
   concept?: GeneratedConcept;
 }
 
+export function buildFirstImagePrompt(input: { category: string; imageCount: 5 | 10; shape: string; idea: EtsyIdea; imageDirection: string }): string {
+  const build = (direction: string, details: string) => input.category === "3D"
+    ? `Image 1 of ${input.imageCount}. Create an original, physically printable variation of the exact 3D product type shown in the attached approved reference. Use the reference for the product category, scale, material and functional structure only; do not copy its decorative design or colorway. Apply this reserved product idea as the visual design: ${input.idea.subject}. ${details}. Seller photo direction (camera, lighting and scene only): ${direction}. Ignore conflicting direction to copy decorative design, exact colors or unchanged appearance. The result must express the reserved idea, remain the same product type, with plausible geometry and complete product visible. No extra products, logos, text or watermark. EXACT product type, original idea variation.`
+    : `Image 1 of ${input.imageCount}. Create an original Etsy product variation of ${input.shape}. If reference attached, use only for product type, function, approximate scale and material; do not copy decorative design, pattern, colors or style. Apply this reserved product idea: ${input.idea.subject}. ${details}. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} Seller photo direction (camera, lighting and scene only): ${direction}. Ignore conflicting direction to copy exact appearance. Keep same product type and physical plausibility. No extra products, logos, text or watermark.`;
+  const rules = input.category === "3D" ? `${ETSY_REAL_PHOTO_RULES} ${ETSY_PLA_SURFACE_RULES} ${ETSY_3D_PRINT_RULES}` : `${ETSY_REAL_PHOTO_RULES}`;
+  return fitPrompt((direction, details) => `${build(direction, details)} ${rules}`, input.imageDirection, input.idea.details);
+}
+
+/** Kurallar ve ürün fikri kesilmez; PROMPT_MAX aşılırsa önce satıcı/sahne yönü, sonra idea.details kırpılır. */
+function fitPrompt(build: (direction: string, details: string) => string, direction: string, details: string): string {
+  let out = build(direction, details);
+  if (out.length > PROMPT_MAX) {
+    direction = direction.slice(0, Math.max(0, direction.length - (out.length - PROMPT_MAX)));
+    out = build(direction, details);
+  }
+  if (out.length > PROMPT_MAX) {
+    details = details.slice(0, Math.max(0, details.length - (out.length - PROMPT_MAX)));
+    out = build(direction, details);
+  }
+  return out.slice(0, PROMPT_MAX);
+}
+
 export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title: string; description: string; tags: string[]; images: string[] }> {
   if (input.category === "Digital") throw new Error("Dijital ürün üretimi henüz desteklenmiyor");
   if (input.category === "3D" && !input.referenceImage) throw new Error("3D katalog ürünü için onaylı referans görsel gerekli");
@@ -214,9 +237,7 @@ export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title:
   const concept = input.concept ?? await generateConcept({ category: input.category, subCategory: input.subCategory, runId: input.runId, previousTitles: input.previousTitles });
   const { idea, copy } = concept;
   const reference = input.referenceImage || (isBrooch ? "https://leanautomation.pro/etsy/references/punch-brooch.jpg" : undefined);
-  const firstPrompt = input.category === "3D"
-    ? `Image 1 of ${imageCount}. Create an original, physically printable variation of the exact 3D product type shown in the attached approved reference. Use the reference for the product category, scale, material and functional structure only; do not copy its decorative design or colorway. Apply this reserved product idea as the visual design: ${idea.subject}. ${idea.details}. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} Seller photo direction (camera, lighting and scene only): ${imagePrompts[0]}. Ignore any conflicting instruction in that seller direction that asks to copy the reference's decorative design, exact colors or unchanged appearance. The result must clearly express the reserved idea while remaining the same product type, with plausible geometry and a complete product visible. No extra products, logos, text or watermark. EXACT product type, original idea variation.`
-    : `Image 1 of ${imageCount}. Create an original Etsy product variation of ${shape}. If an approved reference is attached, use it only to understand the product type, functional structure, approximate scale and material; do not copy its decorative design, pattern, colors or style. Apply this reserved product idea as the visual design: ${idea.subject}. ${idea.details}. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} Seller photo direction (camera, lighting and scene only): ${imagePrompts[0]}. Ignore any conflicting instruction in that seller direction that asks to copy the reference's exact appearance. The result must clearly express the reserved idea while remaining the same product type and physically plausible. No extra products, logos, text or watermark.`;
+  const firstPrompt = buildFirstImagePrompt({ category: input.category, imageCount, shape, idea, imageDirection: imagePrompts[0] });
   const firstRef = input.category === "3D" ? `etsy:${input.runId}:3d:0` : `etsy:${input.runId}:main`;
   const first = await sharkImage(firstPrompt, reference, firstRef);
   const mainImage = await permanentImage(first);
@@ -226,8 +247,8 @@ export async function generateEtsyDraft(input: EtsyDraftInput): Promise<{ title:
     const pair = await Promise.all(selected.slice(i, i + 2).map(async (scene, offset) => {
       const index = i + offset;
       const editPrompt = input.category === "3D"
-        ? `Edit the first generated product image of ${profile.subject}. Use that first image as the sole product reference. Keep the EXACT shape, part count, openings, colors, proportions and visible surface unchanged. Photo direction: ${scene}. Change only the camera view, lighting and surroundings. No redesign, extra parts, text or watermark.`
-        : `Edit this first generated image of ${profile.subject}. Keep the product and its physical features completely unchanged. Photo direction: ${scene}. Change only the camera view, lighting and surroundings. No text or watermark.`;
+        ? `Edit the first generated product image of ${profile.subject}. Use it as sole reference; keep EXACT shape, parts, openings, colors, proportions and surface. Photo direction: ${scene}. Change camera, lighting and surroundings only. No redesign, extra parts, text or watermark. ${ETSY_REAL_PHOTO_RULES} ${ETSY_PLA_SURFACE_RULES}`
+        : `Edit this first generated image of ${profile.subject}. Keep product and physical features unchanged. Photo direction: ${scene}. Change camera, lighting and surroundings only. No text or watermark. ${ETSY_REAL_PHOTO_RULES}`;
       const image = await sharkImage(editPrompt, mainImage, input.category === "3D" ? `etsy:${input.runId}:3d:${index + 1}` : `etsy:${input.runId}:scene:${index}`);
       return permanentImage(image);
     }));

@@ -18,6 +18,7 @@ vi.mock("@/lib/etsy/radar-concept", () => ({ isRadarConceptConfigured: m.radarCo
 vi.mock("@/lib/etsy/quota", () => ({ etsyQuota: vi.fn().mockResolvedValue({ remaining: 5 }) }));
 vi.mock("@/lib/etsy/media", () => ({ saveEtsyImage: vi.fn().mockResolvedValue("/media/x.png") }));
 vi.mock("@/lib/sharkapi", () => ({
+  PROMPT_MAX: 4000,
   isSharkApiConfigured: () => true,
   findJobByClientRef: vi.fn().mockResolvedValue(null),
   createJob: m.createJob,

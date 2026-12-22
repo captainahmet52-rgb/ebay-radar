@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ createJob: vi.fn(), saveImage: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 vi.mock("@/lib/sharkapi", () => ({
   createJob: mocks.createJob, findJobByClientRef: vi.fn().mockResolvedValue(null),
-  getJob: vi.fn(), isSharkApiConfigured: () => true,
+  getJob: vi.fn(), isSharkApiConfigured: () => true, PROMPT_MAX: 4000,
 }));
 vi.mock("@/lib/etsy/media", () => ({ saveEtsyImage: mocks.saveImage }));
 vi.mock("@/lib/etsy/fallback-copy", () => ({ fallbackEtsyConcept: () => ({
@@ -55,7 +55,7 @@ describe("Etsy image prompt production", () => {
     expect(mocks.createJob).toHaveBeenCalledTimes(10);
     expect(mocks.createJob.mock.calls[0][0].prompt).toContain("realistic product");
     expect(mocks.createJob.mock.calls[0][0].prompt).toContain("original idea variation");
-    expect(mocks.createJob.mock.calls[0][0].prompt).toContain("Ignore any conflicting instruction");
+    expect(mocks.createJob.mock.calls[0][0].prompt).toContain("Ignore conflicting direction to copy decorative design");
     mocks.createJob.mock.calls.forEach(([input], index) => {
       expect(input.prompt).toContain(prompts[index]);
       expect(input.prompt).toContain("EXACT");

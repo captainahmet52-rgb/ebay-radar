@@ -29,16 +29,16 @@ export function suggestEtsyImagePrompts(category: string, subCategory: string, c
   const product = etsyProductPrompt(category, subCategory);
   const identity = `Use the approved reference only to understand the product type, function and material of the ${product.subject}. Apply the reserved product idea as an original, simple supplier-friendly design; do not copy decorative details, patterns, colors or style. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} Do not invent another item, brand, material claim or included accessory. No text or watermark.`;
   const scenes = [
-    "Main hero photograph on a quiet neutral backdrop, three-quarter angle, complete item visible, soft daylight.",
+    "Main hero photograph in an ordinary lived-in home, three-quarter angle, complete item visible, natural window light.",
     "Second angle showing its real side or back and the construction details, with the same scale and color.",
     "Close detail view of the actual surface and workmanship, with the whole product still recognizable.",
     "Natural home setting that suits this item, with a restrained background and no distracting props.",
-    "Alternative lifestyle composition in soft light, changing only the camera viewpoint and surroundings.",
+    "Alternative lifestyle composition in a real home with natural window light, changing only the camera viewpoint and surroundings.",
     "Simple gift display without inventing packaging or additional pieces.",
-    "Low angle photograph on a contrasting matte surface, preserving all product details.",
+    "Low angle photograph on an ordinary home surface, preserving all product details in natural window light.",
     "Daylight scale view beside one ordinary neutral prop, without obscuring the product.",
-    "Clean editorial composition showing every piece in the set and its actual texture.",
-    "Final alternate crop with gentle side light and the same product identity.",
+    "Everyday home composition showing every piece in the set and its actual texture.",
+    "Final alternate crop with soft window light and the same product identity.",
   ];
   return scenes.slice(0, count).map((scene, index) => `Image ${index + 1} of ${count}. ${identity} ${scene}`);
 }
