@@ -1772,12 +1772,33 @@ function runAutomationStep(listingData) {
     }
 
     if (path.startsWith("/your/shops/me/listing-editor/create")) {
+      try {
+        sessionStorage.removeItem("etsyFlowDetour");
+      } catch {}
       console.log("[EtsyFlow] On listing-editor/create but no known sub-step matched yet, retrying...");
       setTimeout(() => {
         window.__etsyFlowRunning = false;
         runAutomationStep();
       }, 1000);
       return;
+    }
+
+    if (path.startsWith("/your/shops/me/")) {
+      try {
+        const stored = sessionStorage.getItem("etsyFlowDetour");
+        const detour = stored ? JSON.parse(stored) : null;
+        const recentCount = detour && Date.now() - detour.at < 10 * 60 * 1000 ? Number(detour.count) || 0 : 0;
+        if (recentCount < 3) {
+          sessionStorage.setItem("etsyFlowDetour", JSON.stringify({ count: recentCount + 1, at: Date.now() }));
+          console.log(`[EtsyFlow] Etsy ara sayfası atlanıyor: ${path}`);
+          window.__etsyFlowRunning = false;
+          window.location.href = "https://www.etsy.com/your/shops/me/listing-editor/create";
+          return;
+        }
+        console.warn(`[EtsyFlow] Etsy ara sayfası yönlendirme sınırına ulaştı: ${path}`);
+      } catch (e) {
+        console.warn("[EtsyFlow] Etsy ara sayfası yönlendirme durumu okunamadı:", e);
+      }
     }
 
     console.log("[EtsyFlow] No known step matched on this page.");

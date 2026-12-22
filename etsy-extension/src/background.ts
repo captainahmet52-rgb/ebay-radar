@@ -171,7 +171,7 @@ async function pingLean() {
   const response = await fetchWithTimeout(`${API_BASE}/api/etsy/extension/ping`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${etsyFlowLeanKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ clientId: etsyFlowClientId, version: '3.1.0' })
+    body: JSON.stringify({ clientId: etsyFlowClientId, version: '3.1.1' })
   });
   if (!response.ok) throw new Error(`Lean bağlantısı HTTP ${response.status}`);
 }
