@@ -1,0 +1,9 @@
+Lean Etsy Radar kurulumu
+
+1. Zip dosyasını aç.
+2. Chrome'da chrome://extensions adresini aç ve Geliştirici modu'nu etkinleştir.
+3. Paketlenmemiş öğe yükle'ye basıp etsy-radar-extension klasörünü seç.
+4. Sitedeki yönetici hesabıyla eBay panelindeki Eklenti sayfasından anahtar üret.
+5. Eklentiye anahtarı yapıştırıp Kaydet'e, sonra Başlat'a bas.
+
+Bu Chrome'u küçült ama kapatma. Doğrulama çıkarsa elle geç.

@@ -10,6 +10,7 @@ export const radarQuerySchema = z.object({
   tab: z.enum(["products", "shops"]).default("products"),
   sort: z.enum(["bestseller", "searches", "reviews", "newest", "rising", "daily", "total"]).optional(),
   onlyBestseller: z.enum(["0", "1"]).default("0"), onlyYoungFast: z.enum(["0", "1"]).default("0"),
+  only200: z.enum(["0", "1"]).default("0"),
   q: z.string().max(60).default(""), page: z.coerce.number().int().min(1).max(500).default(1),
 }).superRefine((value, ctx) => {
   const catalog = categories.find((item) => item.name === value.category);
@@ -36,6 +37,13 @@ export function isYoungFast(input: { openedYear: number | null; dailySales: numb
   return input.openedYear !== null && now.getFullYear() - input.openedYear <= 1 &&
     input.dailySales !== null && input.dailySales >= 5;
 }
+export function yearSalesOf(input: { totalSales: number | null; openedYear: number | null; dailySales: number | null }, now = new Date()): number | null {
+  if (input.totalSales === null) return null;
+  if (input.openedYear === now.getFullYear()) return input.totalSales;
+  if (input.dailySales !== null) return Math.min(input.totalSales, Math.round(input.dailySales * 365));
+  if (input.openedYear !== null) return Math.round(input.totalSales / (now.getFullYear() - input.openedYear + 1));
+  return null;
+}
 
 export async function loadRadar(query: RadarQuery): Promise<RadarResponse> {
   const { category, subCategory, tab, page } = query;
@@ -45,6 +53,7 @@ export async function loadRadar(query: RadarQuery): Promise<RadarResponse> {
     ...(query.q ? { title: { contains: query.q, mode: "insensitive" as const } } : {}) };
   const shopScope = category ? { categories: { some: { category } } } : {};
   const shopWhere = { ...shopScope, ...(query.onlyYoungFast === "1" ? { youngFast: true } : {}),
+    ...(query.only200 === "1" ? { yearSales: { gte: 200 } } : {}),
     ...(query.q ? { shopName: { contains: query.q, mode: "insensitive" as const } } : {}) };
   const productSort: RadarProductSort = (query.sort === "searches" || query.sort === "reviews" ||
     query.sort === "newest" || query.sort === "rising") ? query.sort : "bestseller";

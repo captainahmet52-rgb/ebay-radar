@@ -2083,6 +2083,8 @@ model EtsyRadarShop {
   reviewCount Int?
   location    String?
   openedYear  Int?
+  yearSales   Int?
+  checkedAt   DateTime?
   dailySales  Float?
   youngFast   Boolean  @default(false)
   discoveredAt DateTime @default(now())
@@ -2092,6 +2094,8 @@ model EtsyRadarShop {
   @@index([dailySales])
   @@index([totalSales])
   @@index([discoveredAt])
+  @@index([yearSales])
+  @@index([checkedAt])
 }
 
 model EtsyRadarShopCategory {

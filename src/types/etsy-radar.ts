@@ -10,7 +10,7 @@ export interface RadarProduct {
 }
 export interface RadarShop {
   shopName: string; location: string | null; openedYear: number | null;
-  totalSales: number | null; dailySales: number | null; rating: number | null;
+  totalSales: number | null; dailySales: number | null; yearSales: number | null; rating: number | null;
   reviewCount: number | null; discoveredAt: string; youngFast: boolean;
   products: { listingId: string; title: string; imageUrl: string }[];
 }
