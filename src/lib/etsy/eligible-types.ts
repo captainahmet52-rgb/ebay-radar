@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY } from "@/lib/etsy-catalog";
-import { hasEtsyCatalogPrice } from "@/lib/etsy/catalog-availability";
+import { convertCurrency } from "@/lib/exchange-rate";
+import { hasEtsyCatalogPrice, type CatalogPriceValues } from "@/lib/etsy/catalog-availability";
 import { selectableTypes } from "@/lib/etsy/store-selection";
 
 export function eligibleTypesWhere(input: { category: string; productTypes?: readonly string[] | null; currency: string }): Prisma.EtsyCatalogPriceWhereInput {
@@ -10,8 +11,16 @@ export function eligibleTypesWhere(input: { category: string; productTypes?: rea
     subCategory: { in: selectableTypes(input.category, input.productTypes) },
     active: true,
     referenceImage: { not: null },
-    OR: input.currency === "TRY" ? [{ priceTry: { gt: 0 } }] : [{ priceUsd: { gt: 0 } }],
+    OR: input.currency === "TRY" ? [{ priceTry: { gt: 0 } }, { priceUsd: { gt: 0 } }] : [{ priceUsd: { gt: 0 } }],
   };
+}
+
+/** Mağazanın para biriminde satış fiyatı: girilmiş TL fiyatı önceliklidir, yoksa dolar fiyatı güncel kurla tam liraya çevrilir. */
+export async function etsySalePrice(pricing: CatalogPriceValues | null | undefined, currency: string): Promise<number | null> {
+  if (!pricing || !hasEtsyCatalogPrice(pricing, currency)) return null;
+  if (currency !== "TRY") return pricing.priceUsd;
+  if (pricing.priceTry) return pricing.priceTry;
+  return Math.round(await convertCurrency(pricing.priceUsd ?? 0, "USD", "TRY"));
 }
 
 /** Seçim üretime hazır mı? Hazırsa null, değilse satıcıya gösterilecek mesaj. */

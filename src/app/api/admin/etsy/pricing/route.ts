@@ -24,7 +24,7 @@ export const PUT = requireAdmin(async (req) => {
       update: { priceTry, priceUsd, ...(costUsd !== undefined ? { costUsd } : {}), ...(shippingUsd !== undefined ? { shippingUsd } : {}), active },
     });
     const unavailableCurrencies = [
-      ...(priceTry === null ? ["TRY"] : []),
+      ...(priceTry === null && priceUsd === null ? ["TRY"] : []),
       ...(priceUsd === null ? ["USD"] : []),
     ];
     if (unavailableCurrencies.length > 0) {

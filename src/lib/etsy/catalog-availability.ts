@@ -3,9 +3,12 @@ export interface CatalogPriceValues {
   priceUsd: number | null;
 }
 
+const isPrice = (price: number | null | undefined): price is number => typeof price === "number" && Number.isFinite(price) && price > 0;
+
+/** TL fiyatı girilmemişse dolar fiyatı kurla çevrilir (bkz. etsySalePrice); bu yüzden TL mağazada dolar fiyatı da yeterli. */
 export function hasEtsyCatalogPrice(pricing: CatalogPriceValues | null | undefined, currency: string): boolean {
-  const price = currency === "TRY" ? pricing?.priceTry : currency === "USD" ? pricing?.priceUsd : null;
-  return typeof price === "number" && Number.isFinite(price) && price > 0;
+  if (currency === "TRY") return isPrice(pricing?.priceTry) || isPrice(pricing?.priceUsd);
+  return currency === "USD" && isPrice(pricing?.priceUsd);
 }
 
 export function hasAnyEtsyCatalogPrice(pricing: CatalogPriceValues | null | undefined): boolean {

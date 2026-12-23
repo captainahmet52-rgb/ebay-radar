@@ -5,6 +5,7 @@ import { Check, Search } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 import { ETSY_CATALOG, ETSY_CUSTOM_CATEGORY, ETSY_CUSTOM_SUBCATEGORY, ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
+import { hasEtsyCatalogPrice } from "@/lib/etsy/catalog-availability";
 import type { CatalogPricingResponse } from "@/app/api/etsy/catalog-pricing/route";
 
 export interface EtsyProductSelection { category: string; subCategory: string; productTypes: string[] }
@@ -67,10 +68,10 @@ function PickerBody({ onClose, storeName, currency, initial, confirmLabel = "Kay
 
   const custom = category === ETSY_CUSTOM_CATEGORY;
   const types: readonly string[] = findCatalogCategory(category)?.subCategories ?? [];
-  // Yalnız üretime hazır ürünler: bu para biriminde fiyatı ve referans görseli olanlar.
+  // Yalnız üretime hazır ürünler: fiyatı ve referans görseli olanlar.
   const ready = types.filter((name) => {
     const entry = prices?.[`${category}:${name}`];
-    return Boolean(entry?.referenceImage) && ((currency === "TRY" ? entry?.priceTry : entry?.priceUsd) ?? 0) > 0;
+    return Boolean(entry?.referenceImage) && hasEtsyCatalogPrice({ priceTry: entry?.priceTry ?? null, priceUsd: entry?.priceUsd ?? null }, currency);
   });
   const visible = ready.filter((name) => lower(name).includes(lower(query.trim())));
   const chosen = picked.filter((name) => ready.includes(name));

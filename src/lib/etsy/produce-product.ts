@@ -13,7 +13,7 @@ import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY } from "@/lib/etsy-catalog
 import { ETSY_3D_PRINT_RULES, ETSY_PLA_SURFACE_RULES, ETSY_REAL_PHOTO_RULES, ETSY_SIMPLE_MANUFACTURING_GUIDANCE } from "@/lib/etsy/manufacturing-guidance";
 import { PROMPT_MAX } from "@/lib/sharkapi";
 import { fetchRadarConcept, isRadarConceptConfigured } from "@/lib/etsy/radar-concept";
-import { eligibleTypesWhere } from "@/lib/etsy/eligible-types";
+import { eligibleTypesWhere, etsySalePrice } from "@/lib/etsy/eligible-types";
 
 export type EtsyIdea = { subject: string; details: string };
 type Copy = { title: string; description: string; tags: string[] };
@@ -258,7 +258,7 @@ export async function produceEtsyProduct(storeId: string, runId: string): Promis
   if (store.category === ETSY_CUSTOM_CATEGORY) throw new Error("Kendi Ürünlerim mağazasında üretim fotoğraf yükleme kuyruğundan yapılır");
   const productionSubCategory = await resolveProductionType(store, runId);
   const pricing = await prisma.etsyCatalogPrice.findUnique({ where: { category_subCategory: { category: store.category, subCategory: productionSubCategory } } });
-  const price = store.currency === "TRY" ? pricing?.priceTry : pricing?.priceUsd;
+  const price = await etsySalePrice(pricing, store.currency);
   if (!pricing?.active || !price || price <= 0) throw new Error("Kategori satış fiyatı tanımlı değil");
   if (store.category === "3D" && !pricing.referenceImage) throw new Error("3D katalog ürünü için onaylı referans görsel gerekli");
   const quota = await etsyQuota(store);
