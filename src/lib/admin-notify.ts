@@ -70,7 +70,7 @@ export async function notifyExchangeRateStale(detail: string): Promise<void> {
   await createIfNotDuplicate({
     type: "exchange_rate_stale",
     title: "⚠️ Döviz kuru güncellenemiyor",
-    message: `Fiyat hesaplamaları güncel olmayan kurla yapılıyor. ${detail}`,
+    message: detail,
   });
 }
 
