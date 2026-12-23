@@ -15,11 +15,11 @@ const REF: Record<string, string> = {
   "Crochet:Dönence": "https://i.imgur.com/OhQUVC0.png",
   "Punch Needle:Tek Taraflı Anahtarlık": "https://i.imgur.com/BylRW0J.jpeg",
   "Punch Needle:Broş": "https://i.imgur.com/U6fV6RE.jpeg",
-  "Punch Needle:Bardak altlığı": "https://i.imgur.com/jlSdh1P.jpeg",
-  "Punch Needle:Mousepad": "https://i.imgur.com/ksxNcs6.jpeg",
+  "Punch Needle:4'lü bardak altlığı": "https://i.imgur.com/jlSdh1P.jpeg",
+  "Punch Needle:2'li mousepad seti": "https://i.imgur.com/ksxNcs6.jpeg",
   "Punch Needle:Yastık kılıfı": "https://i.imgur.com/U8xprZx.jpeg",
   "Tshirt:POD tasarımları": "https://i.imgur.com/I8XJvng.png",
-  "Cam Saat:Farklı temalı iç tasarımlar": "https://i.imgur.com/VeEmrsh.jpeg",
+  "Cam Kesim:Cam saat": "https://i.imgur.com/VeEmrsh.jpeg",
   "Metal Wall Art:Metal Pano": "https://i.imgur.com/RHuivHX.jpeg",
 };
 
@@ -105,12 +105,12 @@ export default function EtsyKategorilerPage() {
 
               {activeCategory.subCategories.length > 20 && <div className="mb-4">
                 <label htmlFor="etsy-catalog-search" className="sr-only">Ürün tipi ara</label>
-                <input id="etsy-catalog-search" value={productQuery} onChange={(event) => setProductQuery(event.target.value)} placeholder="3D ürün ara..." className="w-full max-w-sm rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-stone-100 outline-none focus:border-orange-500" />
+                <input id="etsy-catalog-search" value={productQuery} onChange={(event) => setProductQuery(event.target.value)} placeholder="Ürün ara..." className="w-full max-w-sm rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-stone-100 outline-none focus:border-orange-500" />
                 <p className="mt-1 text-xs text-stone-500">{visibleProducts.length} ürün gösteriliyor</p>
               </div>}
 
               <p className="mb-4 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs leading-relaxed text-stone-300">
-                ABD kargo tutarları ürün bazında tahmindir. Kazanç hesabı Listflow’daki %15 Etsy kesintisi varsayımıyla yapılır; ödeme işleme, kur çevrimi, ilan ücreti, vergi ve ek giderler gerçek kazancı değiştirebilir.
+                ABD kargo tutarları ürün bazında tahmindir. Kazanç hesabı %15 Etsy kesintisi varsayımıyla yapılır; ödeme işleme, kur çevrimi, ilan ücreti, vergi ve ek giderler gerçek kazancı değiştirebilir.
               </p>
 
               {!pricing && !pricingError && <p role="status" className="mb-4 text-sm text-stone-400">Katalog fiyatları yükleniyor…</p>}

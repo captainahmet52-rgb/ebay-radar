@@ -19,7 +19,7 @@ type Copy = { title: string; description: string; tags: string[] };
 type GeneratedConcept = { idea: EtsyIdea; copy: Copy };
 type ReservedIdea = GeneratedConcept & { id: string };
 
-const COMPLEX_DESIGN_TERMS = /intricate|ornate|filigree|delicate|tiny|micro|fine detail|thin (spike|limb|wall|edge)|fragile|deep undercut|complex pattern|many (small|separate)|layered relief|dense texture|highly detailed/i;
+export const COMPLEX_DESIGN_TERMS = /intricate|ornate|filigree|delicate|tiny|micro|fine detail|thin (spike|limb|wall|edge)|fragile|deep undercut|complex pattern|many (small|separate)|layered relief|dense texture|highly detailed/i;
 
 function assertSupplierFriendlyIdea(idea: EtsyIdea): EtsyIdea {
   const subject = idea.subject.trim();

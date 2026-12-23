@@ -1,28 +1,16 @@
 import { normalizeTags, type EtsyCopy } from "@/lib/etsy/photo-core";
 import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
-import { ETSY_3D_PRODUCT_PROMPTS } from "@/lib/etsy/3d-product-prompts";
+import { ETSY_PRODUCT_PROMPTS } from "@/lib/etsy/product-prompts";
 import { ETSY_SIMPLE_MANUFACTURING_GUIDANCE } from "@/lib/etsy/manufacturing-guidance";
 
 type Concept = { subject: string; details: string; copy: EtsyCopy };
 
-const PRODUCTS: Record<string, Record<string, string>> = {
-  "Punch Needle": {
-    "Tek Taraflı Anahtarlık": "punch needle keychain",
-    "Yastık kılıfı": "punch needle pillow cover",
-    "Bardak altlığı": "punch needle coaster",
-    Broş: "punch needle brooch set",
-    Mousepad: "punch needle mouse pad",
-  },
-  Crochet: {
-    Anahtarlık: "crochet keychain",
-    Amigurumi: "crochet amigurumi figure",
-    Dönence: "crochet nursery mobile",
-  },
-  "3D": Object.fromEntries(Object.entries(ETSY_3D_PRODUCT_PROMPTS).map(([name, prompt]) => [name, prompt.subject])),
-  Tshirt: { "POD tasarımları": "graphic t-shirt" },
-  "Cam Saat": { "Farklı temalı iç tasarımlar": "glass wall clock" },
-  "Metal Wall Art": { "Metal Pano": "metal wall art panel" },
-};
+const PRODUCTS: Record<string, Record<string, string>> = Object.fromEntries(
+  Object.entries(ETSY_PRODUCT_PROMPTS).map(([category, prompts]) => [
+    category,
+    Object.fromEntries(Object.entries(prompts).map(([subCategory, prompt]) => [subCategory, prompt.subject])),
+  ]),
+);
 
 const THEMES = [
   { name: "Botanical Garden", detail: "a simple bold leaf emblem with broad smooth curves and one large central shape in sage green, ivory and terracotta", tag: "botanical style" },
@@ -89,7 +77,7 @@ const FLAT_FORMS: StructuralForm[] = [
 function structuralForms(category: string, subCategory: string): StructuralForm[] {
   const text = `${category} ${subCategory}`;
   const animalProduct = /anahtarlık|figür|amigurumi|oyuncak|kukla|hayvan|büst/i.test(text);
-  if (category === "Punch Needle" || category === "Tshirt") return FLAT_FORMS;
+  if (["Punch Needle", "Tshirt", "Tufted", "Cam Kesim", "Metal Wall Art"].includes(category)) return FLAT_FORMS;
   return animalProduct ? ANIMAL_FORMS : GENERIC_FORMS;
 }
 
@@ -98,8 +86,13 @@ const MATERIAL: Record<string, string> = {
   Crochet: "visible crochet stitches and soft yarn texture",
   "3D": "a clean smooth 3D printed surface",
   Tshirt: "a crisp graphic print on a plain T-shirt",
-  "Cam Saat": "a decorated center beneath glass with clear clock hands",
+  "Cam Kesim": "printed tempered glass with polished edges",
   "Metal Wall Art": "a clean laser-cut metal silhouette",
+  Tufted: "durable tufted yarn with a firm backing",
+  Rattan: "firm handwoven natural rattan",
+  Makrome: "durable knotted cotton cord",
+  "Ahşap ve Mermer": "sealed solid wood and polished marble",
+  "Gümüş Takı": "polished 925 sterling silver",
 };
 
 const CATEGORY_TAGS: Record<string, string[]> = {
@@ -107,8 +100,13 @@ const CATEGORY_TAGS: Record<string, string[]> = {
   Crochet: ["crochet gift", "yarn craft", "crochet decor", "soft toy gift"],
   "3D": ["3d printed", "desk accessory", "modern gift", "printed decor"],
   Tshirt: ["graphic tee", "wearable art", "printed shirt", "casual outfit"],
-  "Cam Saat": ["glass wall clock", "wall clock", "interior accent", "clock decor"],
-  "Metal Wall Art": ["metal wall art", "wall decor", "metal panel", "statement decor"],
+  "Cam Kesim": ["printed glass", "tempered glass", "glass home decor", "glass gift"],
+  "Metal Wall Art": ["metal decor", "steel home decor", "laser cut metal", "metal gift"],
+  Tufted: ["tufted decor", "yarn textile", "tufted gift", "textile gift"],
+  Rattan: ["rattan decor", "woven decor", "rattan home", "woven gift"],
+  Makrome: ["macrame decor", "cotton knotwork", "macrame gift", "woven accessory"],
+  "Ahşap ve Mermer": ["natural home decor", "artisan furniture", "natural materials", "home storage"],
+  "Gümüş Takı": ["silver necklace", "sterling silver", "silver jewelry", "silver pendant"],
 };
 
 function conceptFor(runId: string, category: string, subCategory: string, product: string, previousTitles: string[]) {

@@ -10,14 +10,13 @@ const SPECIAL: Record<string, string> = {
 };
 
 function asciiWords(value: string): string {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/ı/g, "i").replace(/İ/g, "I").replace(/[^A-Za-z ]/g, " ").replace(/\s+/g, " ").trim();
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i")
+    .replace(/[^A-Za-z ]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function radarKeyword(category: string, subCategory: string): string | null {
   const catalog = ETSY_CATALOG.find((item) => item.name === category);
-  if (!catalog || category === ETSY_CUSTOM_CATEGORY || category === "Digital" ||
-      !catalog.subCategories.includes(subCategory)) return null;
+  if (!catalog || category === ETSY_CUSTOM_CATEGORY || category === "Digital" || !catalog.subCategories.includes(subCategory)) return null;
   if (category === "3D") {
     const subject = ETSY_3D_PRODUCT_PROMPTS[subCategory as keyof typeof ETSY_3D_PRODUCT_PROMPTS]?.subject;
     const phrase = subject ? asciiWords(subject.replace(/^3D printed /i, "")) : asciiWords(subCategory);
