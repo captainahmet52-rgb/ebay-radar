@@ -11,17 +11,13 @@ import type { PriceStrategy } from "@/lib/ebay/upload-strategy";
 import { ApprovalList } from "./approval-list";
 import type { ActionResult } from "./use-settings";
 import type { ProfilePatch } from "./use-store-profile";
-import { C, Hint, SaveNote, SectionTitle, cardStyle, segBtnStyle } from "./styles";
+import { C, Hint, SaveNote, cardStyle, segBtnStyle } from "./styles";
+import { Label } from "../depot/ui";
 
 const STRATEGY_OPTIONS: { value: PriceStrategy; label: string }[] = [
   { value: "cheap", label: "Ucuz önce" },
   { value: "mixed", label: "Karışık" },
   { value: "expensive", label: "Pahalı önce" },
-];
-
-const APPROVAL_OPTIONS: { value: "manual" | "auto"; label: string }[] = [
-  { value: "manual", label: "Ben onaylayayım" },
-  { value: "auto", label: "Otomatik yüklensin" },
 ];
 
 interface Props {
@@ -40,9 +36,7 @@ function Segmented<T extends string>(props: {
 }) {
   return (
     <div role="group" aria-label={props.label} style={{ marginBottom: 12 }}>
-      <div style={{ fontSize: "0.75rem", color: C.muted, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>
-        {props.label}
-      </div>
+      <Label>{props.label}</Label>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {props.options.map((o) => (
           <button
@@ -74,8 +68,7 @@ export function ChoicesCard({ storeName, view, loadError, onSave }: Props) {
   }
 
   return (
-    <section style={cardStyle} aria-labelledby="choices-title">
-      <div id="choices-title"><SectionTitle text="Nasıl yüklensin?" /></div>
+    <section style={cardStyle} aria-label="Fiyat stratejisi ve onay">
       {storeName && <Hint>Bu iki seçim “{storeName}” mağazası için geçerli.</Hint>}
 
       {!storeName ? (
@@ -87,25 +80,26 @@ export function ChoicesCard({ storeName, view, loadError, onSave }: Props) {
       ) : (
         <div style={{ marginTop: 10 }}>
           <Segmented
-            label="Fiyat sırası"
+            label="FİYAT STRATEJİSİ"
             options={STRATEGY_OPTIONS}
             value={view.profile.uploadPriceStrategy}
             disabled={busy}
             onPick={(v) => save({ uploadPriceStrategy: v })}
           />
           {view.plan.strategyHint && <div style={{ fontSize: "0.75rem", color: C.accent2, margin: "-6px 0 12px" }}>{view.plan.strategyHint}</div>}
-          <Segmented
-            label="Onay"
-            options={APPROVAL_OPTIONS}
-            value={view.profile.uploadApprovalMode}
-            disabled={busy}
-            onPick={(v) => save({ uploadApprovalMode: v })}
-          />
-          <Hint>
-            {view.profile.uploadApprovalMode === "manual"
-              ? "Hazırlanan ilanlar eBay'e gitmeden bekler; sen onaylayınca yayınlanır."
-              : "Hazırlanan ilanlar doğrudan eBay'e yayınlanır."}
-          </Hint>
+          <Label>ONAY</Label>
+          {([
+            { value: "manual" as const, title: "Her gün göreyim, ben onaylayayım", detail: "Ürünler hazırlanır, sen onaylayınca yayınlanır." },
+            { value: "auto" as const, title: "Hepsini onaylıyorum, otomatik yüklensin", detail: "Hazırlanan ilanlar doğrudan yayına gider." },
+          ]).map((option) => {
+            const active = view.profile.uploadApprovalMode === option.value;
+            return <button key={option.value} type="button" aria-pressed={active} disabled={busy}
+              onClick={() => !active && save({ uploadApprovalMode: option.value })}
+              style={{ width: "100%", display: "flex", alignItems: "flex-start", gap: 10, textAlign: "left", padding: 12, marginBottom: 8, borderRadius: 14, cursor: "pointer", color: C.text, border: `1px solid ${active ? C.accent2 : "transparent"}`, background: "transparent" }}>
+              <span aria-hidden style={{ color: active ? C.accent2 : C.muted, fontWeight: 700 }}>{active ? "✓" : "○"}</span>
+              <span><strong style={{ display: "block", fontSize: 13 }}>{option.title}</strong><span style={{ display: "block", color: C.muted, fontSize: 12, marginTop: 3 }}>{option.detail}</span></span>
+            </button>;
+          })}
         </div>
       )}
 

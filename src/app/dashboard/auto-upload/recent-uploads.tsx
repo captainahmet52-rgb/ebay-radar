@@ -4,36 +4,19 @@
 
 import { useState } from "react";
 import { formatRunDate } from "@/lib/auto-upload-view";
-import { CheckCircle, Hourglass, Inbox, XCircle } from "./icons";
+import { Inbox } from "./icons";
 import type { UploadLog } from "./types";
-import { C, SectionTitle, cardStyle } from "./styles";
+import { C } from "./styles";
+import { Inner, Panel } from "../depot/ui";
 
 const PREVIEW_COUNT = 5;
-
-function StatusBadge({ status }: { status: string }) {
-  const map: Record<string, { bg: string; color: string; label: string; icon: React.ReactNode }> = {
-    success: { bg: "var(--tag-50, rgba(61,220,132,0.15))", color: "var(--tag-700, #3ddc84)", label: "Başarılı", icon: <CheckCircle /> },
-    partial: { bg: "var(--cap-50, rgba(240,165,0,0.15))", color: "var(--cap-700, #f0a500)", label: "Kısmi", icon: <Hourglass /> },
-    failed: { bg: "var(--rose-50, rgba(255,107,107,0.15))", color: "var(--rose-700, #ff6b6b)", label: "Hata", icon: <XCircle /> },
-  };
-  const s = map[status] ?? map.partial;
-  return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 10px", borderRadius: 20, background: s.bg, color: s.color, fontSize: "0.75rem", fontWeight: 600 }}>
-      {s.icon} {s.label}
-    </span>
-  );
-}
-
-const th: React.CSSProperties = { textAlign: "left", padding: "8px 10px", borderBottom: `1px solid ${C.border}`, fontWeight: 600 };
-const num: React.CSSProperties = { padding: "10px", textAlign: "center" };
 
 export function RecentUploads({ logs, total }: { logs: UploadLog[]; total: number }) {
   const [all, setAll] = useState(false);
   const rows = all ? logs : logs.slice(0, PREVIEW_COUNT);
 
   return (
-    <section style={{ ...cardStyle, marginBottom: 0 }} aria-labelledby="recent-title">
-      <div id="recent-title"><SectionTitle text={`Son yüklemeler (${total})`} /></div>
+    <Panel title="Yükleme geçmişi" right={`${total} toplam`}>
 
       {logs.length === 0 ? (
         <div style={{ textAlign: "center", padding: "1.5rem 0", color: C.muted }}>
@@ -42,34 +25,11 @@ export function RecentUploads({ logs, total }: { logs: UploadLog[]; total: numbe
         </div>
       ) : (
         <>
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
-              <thead>
-                <tr style={{ color: C.muted, fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                  <th style={th}>Tarih</th>
-                  <th style={th}>Durum</th>
-                  <th style={{ ...th, textAlign: "center" }}>Yüklenen</th>
-                  <th style={{ ...th, textAlign: "center" }}>Atlanan</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((log) => (
-                  <tr key={log.id} style={{ borderBottom: "1px solid var(--line, rgba(255,255,255,0.04))" }}>
-                    <td style={{ padding: "10px", color: C.muted, whiteSpace: "nowrap" }}>{formatRunDate(log.ranAt)}</td>
-                    <td style={{ padding: "10px" }}>
-                      <StatusBadge status={log.status} />
-                      {log.errorMessage && (
-                        <div style={{ fontSize: "0.72rem", color: C.muted, marginTop: 3, maxWidth: 260, lineHeight: 1.3, overflowWrap: "anywhere" }}>
-                          {log.errorMessage}
-                        </div>
-                      )}
-                    </td>
-                    <td style={{ ...num, color: C.success, fontWeight: 600 }}>{log.productsUploaded}</td>
-                    <td style={{ ...num, color: C.muted }}>{log.productsSkipped}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div style={{ display: "grid", gap: 8 }}>
+            {rows.map((log) => <Inner key={log.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+              <span style={{ color: C.muted, fontSize: 12, whiteSpace: "nowrap" }}>{formatRunDate(log.ranAt)}</span>
+              <div style={{ textAlign: "right" }}><div style={{ color: log.status === "success" ? C.success : log.status === "failed" ? C.danger : C.warning, fontSize: 13, fontWeight: 600 }}>{log.productsUploaded} yüklendi · {log.productsSkipped} atlandı</div>{log.errorMessage && <div style={{ color: C.muted, fontSize: 11, marginTop: 4, overflowWrap: "anywhere" }}>{log.errorMessage}</div>}</div>
+            </Inner>)}
           </div>
           {logs.length > PREVIEW_COUNT && (
             <button
@@ -83,6 +43,6 @@ export function RecentUploads({ logs, total }: { logs: UploadLog[]; total: numbe
           )}
         </>
       )}
-    </section>
+    </Panel>
   );
 }

@@ -5,12 +5,12 @@
 //    Kayıt: öneri/elle değer varsa MAĞAZAYA (dailyUploadLimit), yoksa genel limite. Karar: dailyTargetView().
 
 import { useEffect, useState } from "react";
-import { dailyTargetView, monthlyLimitUsage } from "@/lib/auto-upload-view";
-import { limitSummaryTr } from "@/lib/ebay/upload-plan";
+import { dailyTargetView } from "@/lib/auto-upload-view";
 import type { ActionResult } from "./use-settings";
 import { patchStorePlan } from "./use-store-profile";
 import type { PlanAccount } from "./types";
-import { C, Hint, SaveNote, SectionTitle, cardStyle, inputStyle, primaryBtnStyle } from "./styles";
+import { C, Hint, SaveNote, cardStyle, inputStyle, primaryBtnStyle } from "./styles";
+import { Label } from "../depot/ui";
 
 const MIN_DAILY = 1;
 const MAX_DAILY = 500;
@@ -73,18 +73,17 @@ export function DailyTargetCard({ account, userDailyLimit, shieldMode, onSaveUse
     );
   const resetToRecommended = () => account && run(() => patchStorePlan(account.id, { dailyUploadLimit: null }));
 
-  const usage = account ? monthlyLimitUsage(account.sellingLimitQty, account.activeListings) : null;
-  const limitText = account ? limitSummaryTr(account.sellingLimitQty, account.sellingLimitAmount, account.sellingLimitCurrency) : null;
+  const recommended = view.recommended;
 
   const hint =
     view.mode === "no-store" ? "eBay mağazanı bağlayınca günlük ürün sayısı eBay limitine göre otomatik ayarlanır."
     : view.mode === "fallback" ? "eBay limitin henüz okunmadı — okununca otomatik ayarlanır."
-    : view.mode === "auto" ? (account?.plan?.reasonTr ?? limitText ?? "Sayı eBay satış limitine göre otomatik belirlenir.")
+    : view.mode === "auto" ? (account?.plan?.reasonTr ?? "Sayı eBay satış limitine göre otomatik belirlenir.")
     : "Elle ayarladığın sayı kullanılıyor; istersen eBay limitine göre önerilene dönebilirsin.";
 
   return (
     <section style={cardStyle} aria-labelledby="daily-title">
-      <div id="daily-title"><SectionTitle text="Günde kaç ürün?" /></div>
+      <div id="daily-title"><Label>GÜNLÜK HEDEF · önerilen {recommended ?? "—"}</Label></div>
 
       {view.mode === "no-store" ? (
         <div style={{ fontSize: "2rem", fontWeight: 800, color: C.text, lineHeight: 1.1 }}>Otomatik</div>
@@ -124,22 +123,6 @@ export function DailyTargetCard({ account, userDailyLimit, shieldMode, onSaveUse
             )}
           </div>
         </>
-      )}
-
-      {usage && (
-        <div style={{ marginTop: 12 }}>
-          <div
-            role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={usage.pct}
-            aria-label="eBay aylık limit doluluğu"
-            style={{ height: 6, borderRadius: 6, background: C.border, overflow: "hidden" }}
-          >
-            <div style={{ width: `${usage.pct}%`, height: "100%", background: usage.nearLimit ? C.warning : C.accent }} />
-          </div>
-          <div style={{ fontSize: "0.75rem", color: usage.nearLimit ? C.warning : C.muted, marginTop: 4 }}>
-            eBay aylık limit: {usage.used} / {usage.limit} ürün dolu (%{usage.pct})
-            {usage.nearLimit && " — limit dolmak üzere, yeni ürün yüklenmez"}
-          </div>
-        </div>
       )}
 
       <Hint>{hint}</Hint>

@@ -25,22 +25,22 @@ const noticeBox = (tone: "warn" | "info"): React.CSSProperties => ({
 });
 
 const linkBtn: React.CSSProperties = {
-  background: "none", border: "none", padding: 0, color: C.accent2, cursor: "pointer", textDecoration: "underline", fontSize: "0.78rem",
+  background: "none", border: "none", padding: 0, color: C.accent, cursor: "pointer", textDecoration: "underline", fontSize: "0.78rem",
 };
 
 export function AdvancedMarket({ draft, storeMarketplace, set }: Props) {
   const cross = isCrossMarket(draft.uploadSourceMarket, draft.uploadEbaySite);
   const sym = SOURCE_CURRENCY_SYMBOL[draft.uploadSourceMarket] ?? "$";
   const storeSource = storeMarketplace ? sourceMarketForEbaySite(storeMarketplace) : null;
-  const followsStore = !storeMarketplace || !storeSource || (draft.uploadEbaySite === storeMarketplace && draft.uploadSourceMarket === storeSource);
+  // Yalnız eBay tarafı karşılaştırılır: farklı Amazon kaynağı bilinçli çapraz rotadır, onun uyarısı aşağıda.
+  const followsStore = !storeMarketplace || !storeSource || draft.uploadEbaySite === storeMarketplace;
   const storeOpen = storeMarketplace !== null && !isMarketplaceDisabled(storeMarketplace);
 
   return (
     <>
-      <SectionTitle text="Pazar" />
       {!followsStore && storeOpen && storeMarketplace && storeSource && (
         <div style={noticeBox("warn")}>
-          Seçili mağaza {storeMarketplace.replace("EBAY_", "eBay ")} pazarında ama yükleme ayarı farklı.{" "}
+          Seçili mağaza {storeMarketplace.replace("EBAY_", "eBay ")} pazarında ama yükleme eBay pazarı farklı.{" "}
           <button
             type="button"
             style={linkBtn}

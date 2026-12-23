@@ -46,7 +46,7 @@ export function OnboardingCard({ status }: OnboardingCardProps) {
       title: "Otomatik Listele & Fiyatla",
       desc: "Oto-Yükleme'yi aç; sistem fiyatı pazara göre hesaplar, listeler, stok/fiyatı sürekli takip eder.",
       done: status.autoUploadEnabled,
-      href: "/dashboard/auto-upload",
+      href: "/dashboard/depot",
       cta: "Ayarla",
     },
     {

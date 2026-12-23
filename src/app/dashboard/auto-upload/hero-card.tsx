@@ -1,13 +1,13 @@
 "use client";
 
-// 1) Üst kart: tek büyük Başlat/Durdur düğmesi + gerçek ayarlardan üretilen düz durum cümlesi.
+// 1) Otomasyon kartının başı: Başlat/Durdur düğmesi + gerçek ayarlardan üretilen düz durum cümlesi.
 
 import { useState } from "react";
 import { heroStatusTr } from "@/lib/auto-upload-view";
 import { PlayFill, Power } from "./icons";
 import type { ActionResult } from "./use-settings";
 import type { Settings, UploadLog } from "./types";
-import { C, SaveNote, cardStyle, outlineBtnStyle } from "./styles";
+import { C, SaveNote, outlineBtnStyle } from "./styles";
 
 interface Props {
   settings: Settings;
@@ -15,8 +15,6 @@ interface Props {
   onToggle: (enabled: boolean) => Promise<ActionResult>;
   onRunNow: () => Promise<ActionResult>;
 }
-
-const STEPS = ["Hedefi seç", "Kârı ayarla", "Başlat"];
 
 export function HeroCard({ settings, lastLog, onToggle, onRunNow }: Props) {
   const [busy, setBusy] = useState<"toggle" | "run" | null>(null);
@@ -40,49 +38,34 @@ export function HeroCard({ settings, lastLog, onToggle, onRunNow }: Props) {
   });
 
   return (
-    <section
-      aria-label="Otomasyon durumu"
-      style={{
-        ...cardStyle,
-        padding: "1.25rem",
-        background: enabled ? "rgba(0,255,204,0.06)" : "rgba(255,107,107,0.06)",
-        border: `1px solid ${enabled ? "rgba(0,255,204,0.25)" : "rgba(255,107,107,0.25)"}`,
-      }}
-    >
-      <ol style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", listStyle: "none", padding: 0, margin: "0 0 0.75rem", fontSize: "0.75rem", color: C.muted }}>
-        {STEPS.map((s, i) => (
-          <li key={s}>
-            <span style={{ color: C.accent, fontWeight: 700 }}>{i + 1}</span> {s}
-          </li>
-        ))}
-      </ol>
-
-      <button
-        type="button"
-        onClick={() => act("toggle")}
-        disabled={busy !== null}
-        aria-pressed={enabled}
-        style={{
-          width: "100%",
-          minHeight: 52,
-          borderRadius: 10,
-          fontSize: "1.05rem",
-          fontWeight: 800,
-          cursor: busy ? "default" : "pointer",
-          opacity: busy ? 0.6 : 1,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 8,
-          border: enabled ? `1px solid ${C.danger}` : "none",
-          background: enabled ? "transparent" : C.accent2,
-          color: enabled ? C.danger : "var(--on-accent, #000)",
-        }}
-      >
-        <Power /> {busy === "toggle" ? "Kaydediliyor..." : enabled ? "Otomasyonu Durdur" : "Otomasyonu Başlat"}
-      </button>
-
-      <p style={{ margin: "0.75rem 0 0", fontSize: "0.9rem", color: C.text, lineHeight: 1.5 }}>{status}</p>
+    <section aria-label="Otomasyon durumu" style={{ padding: "4px 0 12px" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <p style={{ margin: 0, flex: "1 1 240px", fontSize: 13, color: C.text, lineHeight: 1.5 }}>{status}</p>
+        <button
+          type="button"
+          onClick={() => act("toggle")}
+          disabled={busy !== null}
+          aria-pressed={enabled}
+          style={{
+            minHeight: 40,
+            borderRadius: 999,
+            padding: "6px 14px",
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: busy ? "default" : "pointer",
+            opacity: busy ? 0.6 : 1,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+            border: `1px solid ${C.success}`,
+            background: "transparent",
+            color: C.success,
+          }}
+        >
+          <Power /> {busy === "toggle" ? "Kaydediliyor..." : enabled ? "Durdur" : "Otomasyonu başlat"}
+        </button>
+      </div>
 
       <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
         <button type="button" onClick={() => act("run")} disabled={busy !== null} style={{ ...outlineBtnStyle, opacity: busy ? 0.6 : 1 }}>

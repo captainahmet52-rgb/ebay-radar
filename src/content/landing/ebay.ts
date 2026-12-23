@@ -56,9 +56,9 @@ export const EBAY_LANDING: LandingPageContent = {
       ],
     },
     {
-      heading: "Oto Yükleme: bir kez ayarla, her gün kendiliğinden listelensin",
+      heading: "Ürün Deposu: bir kez ayarla, her gün kendiliğinden listelensin",
       paragraphs: [
-        "Oto Yükleme ekranında mağazan için kuralları belirlersin: hedef kâr marjı, minimum ve maksimum fiyat, günlük yükleme limiti, yorum sayısı, puan ve teslimat filtreleri. Mağaza profilinde en çok beş kategori ve bir fiyat bandı seçebilir, öncelik vermek istediğin bir tema belirleyebilirsin. İlanların doğrudan yayına çıkmasını istemezsen onay modunu açıp her ilanı kendin onaylarsın.",
+        "Ürün Deposu ekranında mağazan için kuralları belirlersin: hedef kâr marjı, minimum ve maksimum fiyat, günlük yükleme limiti, yorum sayısı, puan ve teslimat filtreleri. Mağaza profilinde en çok beş kategori ve bir fiyat bandı seçebilir, öncelik vermek istediğin bir tema belirleyebilirsin. İlanların doğrudan yayına çıkmasını istemezsen onay modunu açıp her ilanı kendin onaylarsın.",
         "Günlük limit ve kurallar, mağazanı yeni başlayan bir hesabın kaldıramayacağı hızda şişirmemek için vardır. Yüklemeyi dilediğin an durdurabilir veya devam ettirebilirsin.",
       ],
     },

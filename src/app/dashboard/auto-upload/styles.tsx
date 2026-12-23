@@ -31,12 +31,10 @@ export const selectStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
+/** "Otomasyon" kartının bir bölümü (Ürün Deposu sayfası); üst çizgi bölümleri ayırır. */
 export const cardStyle: React.CSSProperties = {
-  background: "var(--surface, rgba(255,255,255,0.02))",
-  border: `1px solid ${C.border}`,
-  borderRadius: 10,
-  padding: "1rem",
-  marginBottom: "0.75rem",
+  borderTop: `1px solid ${C.border}`,
+  padding: "18px 0",
 };
 
 /** Ana buton (eski "Kaydet" butonunun görünümü). */

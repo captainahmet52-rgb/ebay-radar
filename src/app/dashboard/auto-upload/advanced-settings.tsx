@@ -6,28 +6,19 @@
 
 import { useState } from "react";
 import { needsHourPicker, SCHEDULE_OPTIONS } from "@/lib/auto-upload-view";
-import type { UploadProfileView } from "@/lib/ebay/upload-profile";
-import { AdvancedMarket } from "./advanced-market";
-import { StoreAdvanced } from "./store-advanced";
 import type { ActionResult } from "./use-settings";
-import type { ProfilePatch } from "./use-store-profile";
 import type { Settings } from "./types";
 import { C, FieldLabel, Hint, SaveNote, SectionTitle, cardStyle, inputStyle, primaryBtnStyle, selectStyle } from "./styles";
 
 export const ADVANCED_KEYS: (keyof Settings)[] = [
   "uploadSchedule", "uploadScheduleHour", "uploadMinAmazonPrice", "uploadMaxAmazonPrice",
-  "uploadSoldWithinDays", "uploadSourceMarket", "uploadEbaySite", "uploadQuantity", "crossExtraFixed",
+  "uploadSoldWithinDays", "uploadQuantity",
 ];
 
 interface Props {
   draft: Settings;
   set: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
   onSave: () => Promise<ActionResult>;
-  storeName: string | null;
-  storeMarketplace: string | null;
-  view: UploadProfileView | null;
-  loadError: string | null;
-  onSaveStore: (patch: ProfilePatch) => Promise<ActionResult>;
 }
 
 const divider: React.CSSProperties = { borderTop: `1px solid ${C.border}`, margin: "16px 0 12px" };
@@ -114,9 +105,6 @@ export function AdvancedSettings(p: Props) {
           </div>
 
           <div style={divider} />
-          <AdvancedMarket draft={draft} storeMarketplace={p.storeMarketplace} set={set} />
-
-          <div style={divider} />
           <SectionTitle text="Stok adedi" />
           <input aria-label="Stok adedi" type="number" style={{ ...inputStyle, maxWidth: 140 }} min={1} value={draft.uploadQuantity}
             onChange={(e) => set("uploadQuantity", parseInt(e.target.value, 10) || 1)} />
@@ -128,14 +116,6 @@ export function AdvancedSettings(p: Props) {
             </button>
             <SaveNote note={note} />
           </div>
-
-          {p.storeName && (
-            <>
-              <div style={divider} />
-              <SectionTitle text={`Mağaza: ${p.storeName}`} />
-              <StoreAdvanced view={p.view} loadError={p.loadError} onSave={p.onSaveStore} />
-            </>
-          )}
         </div>
       )}
     </section>

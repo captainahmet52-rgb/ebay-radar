@@ -109,7 +109,7 @@ export const EBAY_SATIS_LIMITI_POST: BlogPost = {
     {
       heading: "Otomasyon limit yönetiminde nasıl yardımcı olur?",
       paragraphs: [
-        "Limiti verimli kullanmanın bir kısmı, ilanları akıllı seçmek ve hızını kontrol etmektir. Lean Automation'da Oto Yükleme ekranında günlük yükleme limiti, kâr marjı, fiyat bandı ve ürün filtreleri belirlersin; böylece mağazanı yeni başlayan bir hesabın kaldıramayacağı bir hızda şişirmezsin. İlanların doğrudan yayına çıkmasını istemezsen onay modunu açarsın. Hesap Kalkanı da satıcı standartlarına yaklaşıldığında yüklemeyi yavaşlatır ya da durdurur.",
+        "Limiti verimli kullanmanın bir kısmı, ilanları akıllı seçmek ve hızını kontrol etmektir. Lean Automation'da Ürün Deposu ekranında günlük yükleme limiti, kâr marjı, fiyat bandı ve ürün filtreleri belirlersin; böylece mağazanı yeni başlayan bir hesabın kaldıramayacağı bir hızda şişirmezsin. İlanların doğrudan yayına çıkmasını istemezsen onay modunu açarsın. Hesap Kalkanı da satıcı standartlarına yaklaşıldığında yüklemeyi yavaşlatır ya da durdurur.",
         "Ancak şunu açıkça söyleyelim: bu araçlar eBay'in limitlerini aşmaya ya da değiştirmeye yardım etmez. Limit eBay'in kararıdır ve nasıl uygulanacağını platform belirler. Lean Automation yalnızca kendi tarafındaki yükleme hızını kontrol etmene yardım eder. Ayrıntıları eBay dropshipping otomasyonu sayfasında bulabilirsin; mağaza başına 7 gün boyunca 50 ürüne kadar ücretsiz deneyebilirsin.",
       ],
     },

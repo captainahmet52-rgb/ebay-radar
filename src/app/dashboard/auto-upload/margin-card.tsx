@@ -7,7 +7,8 @@ import { useState } from "react";
 import { examplePriceLineTr } from "@/lib/auto-upload-view";
 import type { ActionResult } from "./use-settings";
 import type { Settings } from "./types";
-import { C, Hint, SaveNote, SectionTitle, cardStyle, inputStyle, primaryBtnStyle } from "./styles";
+import { C, Hint, SaveNote, cardStyle, inputStyle, primaryBtnStyle } from "./styles";
+import { Label } from "../depot/ui";
 
 const SLIDER_MIN = 5;
 const SLIDER_MAX = 60;
@@ -45,7 +46,7 @@ export function MarginCard({ draft, savedMargin, onChange, onSave }: Props) {
 
   return (
     <section style={cardStyle} aria-labelledby="margin-title">
-      <div id="margin-title"><SectionTitle text="Kâr marjı" /></div>
+      <div id="margin-title"><Label>KÂR MARJI</Label></div>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
         <input
           type="range" aria-label="Kâr marjı yüzdesi" min={SLIDER_MIN} max={SLIDER_MAX} step={1}

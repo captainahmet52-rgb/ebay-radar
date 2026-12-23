@@ -179,6 +179,20 @@ export function monthlyLimitUsage(limitQty: number | null, activeListings: numbe
   };
 }
 
+/** Ayın bugünü dahil kalan gün sayısı (yerel takvim). */
+export function daysLeftInMonth(now: Date): number {
+  return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+}
+
+/** Listing durumunu Türkçe etikete çevirir; bilinmeyen durum korunur. */
+export function listingStatusTr(status: string): string {
+  const labels: Record<string, string> = {
+    active: "Yayında", paused: "Duraklatıldı", pending_approval: "Onay bekliyor",
+    ended: "Sona erdi", draft: "Taslak",
+  };
+  return labels[status] ?? status;
+}
+
 // ─── "Günde kaç ürün?" kartı görünümü ────────────────────────────────────────
 
 export type DailyTargetMode = "no-store" | "auto" | "manual" | "fallback";

@@ -10,7 +10,7 @@ import { useSession } from "next-auth/react";
 import {
   Activity, Anchor, CreditCard, DownloadCloud, Gift, Handshake, HelpCircle, LayoutDashboard,
   LifeBuoy, List, MessageSquare, Package, PlayCircle, Chrome, Send, Settings, Shield, ShieldCheck,
-  ShoppingCart, Store, Upload,
+  ShoppingCart, Store, Warehouse,
 } from "lucide-react";
 import { PlatformShell, type ShellNavGroup, type ShellNavItem } from "@/components/layout/platform-shell";
 import { TrialBanner } from "@/components/layout/trial-banner";
@@ -102,7 +102,7 @@ export function EbayShell({ children }: { children: React.ReactNode }) {
         { href: "/dashboard/cases", label: "Talepler (Cases)", icon: LifeBuoy },
         { href: "/dashboard/messages", label: "Mesajlar", icon: MessageSquare },
         { href: "/dashboard/stock-log", label: "Stok & Fiyat", icon: Activity },
-        { href: "/dashboard/auto-upload", label: "Oto Yükleme", icon: Upload },
+        { href: "/dashboard/depot", label: "Ürün Deposu", icon: Warehouse },
         { href: "/dashboard/extension", label: "Eklenti", icon: Chrome },
         { href: "/dashboard/pricing", label: "Paketler", icon: CreditCard },
         { href: "/dashboard/referral", label: "Davet Et", icon: Gift },

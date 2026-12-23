@@ -1,15 +1,32 @@
 import { describe, expect, it } from "vitest";
 import {
   dailyTargetView,
+  daysLeftInMonth,
   ebaySiteForSourceMarket,
   examplePriceLineTr,
   heroStatusTr,
   lastRunTr,
+  listingStatusTr,
   monthlyLimitUsage,
   needsHourPicker,
   scheduleTempoTr,
   sourceMarketForEbaySite,
 } from "@/lib/auto-upload-view";
+
+describe("depot view helpers", () => {
+  it("counts the current day through the last day of the local month", () => {
+    expect(daysLeftInMonth(new Date(2026, 0, 1))).toBe(31);
+    expect(daysLeftInMonth(new Date(2026, 0, 31))).toBe(1);
+    expect(daysLeftInMonth(new Date(2026, 1, 1))).toBe(28);
+    expect(daysLeftInMonth(new Date(2024, 1, 1))).toBe(29);
+  });
+
+  it("translates known listing statuses and preserves unknown values", () => {
+    expect(listingStatusTr("active")).toBe("Yayında");
+    expect(listingStatusTr("pending_approval")).toBe("Onay bekliyor");
+    expect(listingStatusTr("custom_status")).toBe("custom_status");
+  });
+});
 import { ebayPriceForAmazon } from "@/lib/ebay/upload-strategy";
 import { EBAY_MARKETPLACES } from "@/lib/ebay-markets";
 

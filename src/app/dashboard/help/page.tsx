@@ -21,7 +21,7 @@ const PAGES = [
   { icon: DownloadCloud, name: "İlan İçe Aktar", desc: "Zaten eBay'de yayında olan ilanlarını (başka bir araçla veya elle açtıkların) sisteme aktarır. SKU'daki ASIN'den Amazon ürününe eşleştirir ve SADECE sen onayladıkça stok/fiyat takibine alır. Gölge modu: sen 'takibi aç' demeden hiçbir ilana dokunulmaz." },
   { icon: Package, name: "Ürünler", desc: "Depona eklediğin Amazon ürünleri (ASIN bazlı). Sistem bunların fiyat/stok verisini çeker; buradan eBay'e listeye gönderebilirsin." },
   { icon: ShoppingCart, name: "Siparişler", desc: "Gelen siparişler. Sipariş anında Amazon stok/fiyatı canlı doğrulanır; uygunsa işlenir, kargo takip numarası eklenir." },
-  { icon: Upload, name: "Oto Yükleme", desc: "Otomatik listeleme kuralların: kâr marjı, min/max fiyat, günlük limit, yorum/puan/teslimat filtreleri. Bir kez ayarla, sistem her gün kendisi listeler." },
+  { icon: Upload, name: "Ürün Deposu", desc: "Otomatik listeleme kuralların: kâr marjı, min/max fiyat, günlük limit, yorum/puan/teslimat filtreleri. Bir kez ayarla, sistem her gün kendisi listeler." },
   { icon: Chrome, name: "Eklenti", desc: "Chrome eklentisi. Amazon'da gezerken ürünlerin ASIN'lerini tek tıkla toplar; kopyalayıp panele yapıştırırsın." },
   { icon: CreditCard, name: "Paketler", desc: "Abonelik planların. Ürün sayısı, mağaza sayısı ve günlük yükleme limiti pakete göre değişir (Starter → Enterprise)." },
   { icon: Gift, name: "Davet Et", desc: "Davet kodunu paylaş; davet ettiğin kişi kaydolunca ikiniz de bonus süre kazanırsınız." },
