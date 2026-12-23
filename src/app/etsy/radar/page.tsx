@@ -1,3 +1,5 @@
+"use client";
+
 import { EtsyReady } from "@/components/etsy/shared";
 import { RadarView } from "@/components/etsy/radar/radar-view";
 
