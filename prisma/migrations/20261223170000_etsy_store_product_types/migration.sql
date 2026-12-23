@@ -1,0 +1,1 @@
+ALTER TABLE "EtsyStore" ADD COLUMN "productTypes" TEXT[] DEFAULT ARRAY[]::TEXT[];

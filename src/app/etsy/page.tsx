@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ArrowRight, CheckCircle2, CircleDashed, Clock3, Package, Plus, ShoppingBag, Sparkles, Store } from "lucide-react";
 import { EtsyReady, PageHeader } from "@/components/etsy/shared";
 import type { EtsyOverview } from "@/types/etsyflow";
+import { storeSelectionLabel } from "@/lib/etsy/store-selection";
 
 function Dashboard({ data }: { data: EtsyOverview }) {
   const waiting = data.summary.waitingProducts;
@@ -103,7 +104,7 @@ function Dashboard({ data }: { data: EtsyOverview }) {
           <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-white">Mağaza durumu</h2><p className="mt-1 text-xs text-stone-400">Üretim için gerekli adımlar</p></div><Store className="h-5 w-5 text-orange-400" /></div>
           {firstStore ? (
             <div className="mt-5 space-y-4">
-              <div className="rounded-xl bg-white/5 p-4"><p className="truncate text-sm font-semibold text-white">{firstStore.name}</p><p className="mt-1 text-xs text-stone-400">{firstStore.category} · {firstStore.sub_category}</p></div>
+              <div className="rounded-xl bg-white/5 p-4"><p className="truncate text-sm font-semibold text-white">{firstStore.name}</p><p className="mt-1 text-xs text-stone-400">{firstStore.category} · {storeSelectionLabel(firstStore.sub_category, firstStore.product_types)}</p></div>
               <div className="flex items-center justify-between border-b border-white/10 pb-3 text-sm"><span className="text-stone-400">Paket</span><span className={firstStore.payment_status === "paid" ? "font-medium text-emerald-300" : "font-medium text-amber-300"}>{firstStore.payment_status === "paid" ? "Aktif" : "Aktivasyon bekliyor"}</span></div>
               <div className="flex items-center justify-between border-b border-white/10 pb-3 text-sm"><span className="text-stone-400">Otomasyon</span><span className={firstStore.automation_active ? "font-medium text-emerald-300" : "font-medium text-stone-300"}>{firstStore.automation_active ? "Açık" : "Kapalı"}</span></div>
               <Link href="/etsy/stores" className="inline-flex items-center gap-2 text-sm font-semibold text-orange-300 hover:text-orange-200 focus-visible:outline-2 focus-visible:outline-orange-400">Mağazayı yönet <ArrowRight className="h-4 w-4" /></Link>

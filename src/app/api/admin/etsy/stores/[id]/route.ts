@@ -5,6 +5,7 @@ import { etsyPlan } from "@/lib/etsy/plans";
 import { EtsyStorePlanSchema } from "@/lib/schemas/etsy-plan";
 import { resolveEtsyImagePrompts } from "@/lib/etsy/image-prompts";
 import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY } from "@/lib/etsy-catalog";
+import { eligibleTypesWhere } from "@/lib/etsy/eligible-types";
 
 export const PATCH = requireAdmin(async (req, ctx) => {
   const parsed = EtsyStorePlanSchema.safeParse(await req.json().catch(() => null));
@@ -32,10 +33,7 @@ export const PATCH = requireAdmin(async (req, ctx) => {
       if (current.category === ETSY_CUSTOM_CATEGORY) {
         // Kendi Ürünlerim mağazaları fotoğraf kuyruğundan üretir; katalog fiyatı gerekmez.
       } else if (current.subCategory === ETSY_MIXED_SUBCATEGORY) {
-        const ready = await prisma.etsyCatalogPrice.count({ where: {
-          category: current.category, active: true, referenceImage: { not: null },
-          ...(current.currency === "TRY" ? { priceTry: { gt: 0 } } : { priceUsd: { gt: 0 } }),
-        } });
+        const ready = await prisma.etsyCatalogPrice.count({ where: eligibleTypesWhere({ category: current.category, productTypes: current.productTypes, currency: current.currency }) });
         if (!ready) return NextResponse.json({ error: "Karışık üretim için en az bir fiyatı ve referans görseli hazır ürün gerekli" }, { status: 409 });
       } else {
         const pricing = await prisma.etsyCatalogPrice.findUnique({ where: { category_subCategory: { category: current.category, subCategory: current.subCategory } } });
@@ -50,7 +48,7 @@ export const PATCH = requireAdmin(async (req, ctx) => {
         paymentStatus: parsed.data.paymentStatus,
         plan: parsed.data.plan,
         extraImages: parsed.data.extraImages,
-        imagePrompts: current.category === "Digital" ? current.imagePrompts : resolveEtsyImagePrompts(current.category, current.subCategory, current.imagePrompts, 10),
+        imagePrompts: current.category === "Digital" ? current.imagePrompts : current.subCategory === ETSY_MIXED_SUBCATEGORY ? [] : resolveEtsyImagePrompts(current.category, current.subCategory, current.imagePrompts, 10),
         planPeriodStart: parsed.data.paymentStatus === "paid" ? (newPeriod ? now : current.planPeriodStart) : null,
         planExpiresAt: expiresAt,
         intervalHours: plan.intervalHours,

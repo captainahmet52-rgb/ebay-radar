@@ -165,6 +165,6 @@ export function findCatalogCategory(name: string): EtsyCatalogCategory | undefin
 export function isValidCatalogPair(category: string, subCategory: string): boolean {
   if (category === ETSY_CUSTOM_CATEGORY) return subCategory === ETSY_CUSTOM_SUBCATEGORY;
   return subCategory === ETSY_MIXED_SUBCATEGORY
-    ? category === "3D" && Boolean(findCatalogCategory(category)?.subCategories.length)
+    ? category !== "Digital" && Boolean(findCatalogCategory(category)?.subCategories.length)
     : (findCatalogCategory(category)?.subCategories ?? []).includes(subCategory);
 }

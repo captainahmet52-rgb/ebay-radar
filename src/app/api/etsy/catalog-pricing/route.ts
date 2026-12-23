@@ -12,7 +12,7 @@ export async function GET() {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
   try {
-    const rows = await prisma.etsyCatalogPrice.findMany();
+    const rows = await prisma.etsyCatalogPrice.findMany({ where: { active: true } });
     const prices: Record<string, CatalogPriceEntry> = {};
     for (const row of rows) {
       prices[`${row.category}:${row.subCategory}`] = {

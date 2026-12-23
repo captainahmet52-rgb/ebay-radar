@@ -20,11 +20,13 @@ export function suggestEtsyImagePrompts(category: string, subCategory: string, c
     ];
     return scenes.slice(0, count).map((scene, index) => `Image ${index + 1} of ${count}. Use the seller's uploaded product photo as the exact product reference. ${scene} No redesign, recolor, extra parts, text, logos or watermark.`);
   }
+  if (subCategory === ETSY_MIXED_SUBCATEGORY) {
+    const first = findCatalogCategory(category)?.subCategories[0];
+    if (!first) throw new Error(`Bilinmeyen Etsy kategorisi: ${category}`);
+    return suggestEtsyImagePrompts(category, first, count);
+  }
   if (category === "3D") {
-    const resolved = subCategory === ETSY_MIXED_SUBCATEGORY
-      ? findCatalogCategory(category)?.subCategories[0]
-      : subCategory;
-    return etsy3dImagePrompts(resolved ?? subCategory, count);
+    return etsy3dImagePrompts(subCategory, count);
   }
   const product = etsyProductPrompt(category, subCategory);
   const identity = `Use the approved reference only to understand the product type, function and material of the ${product.subject}. Apply the reserved product idea as an original, simple supplier-friendly design; do not copy decorative details, patterns, colors or style. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} Do not invent another item, brand, material claim or included accessory. No text or watermark.`;

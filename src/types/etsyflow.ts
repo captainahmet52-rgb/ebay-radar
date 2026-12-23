@@ -9,6 +9,7 @@ export interface EtsyStore {
   store_number: string | null;
   category: string | null;
   sub_category: string | null;
+  product_types?: string[];
   currency: string;
   status: string; // active | inactive | paused
   /** Chrome eklentisine girilen eşleştirme kodu (varsa) */

@@ -9,10 +9,11 @@ import { etsyQuota } from "@/lib/etsy/quota";
 import { etsyProductPrompt } from "@/lib/etsy/product-prompts";
 import { EtsyImagePromptsSchema } from "@/lib/schemas/etsy-image-prompts";
 import { resolveEtsyImagePrompts } from "@/lib/etsy/image-prompts";
-import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
+import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY } from "@/lib/etsy-catalog";
 import { ETSY_3D_PRINT_RULES, ETSY_PLA_SURFACE_RULES, ETSY_REAL_PHOTO_RULES, ETSY_SIMPLE_MANUFACTURING_GUIDANCE } from "@/lib/etsy/manufacturing-guidance";
 import { PROMPT_MAX } from "@/lib/sharkapi";
 import { fetchRadarConcept, isRadarConceptConfigured } from "@/lib/etsy/radar-concept";
+import { eligibleTypesWhere } from "@/lib/etsy/eligible-types";
 
 export type EtsyIdea = { subject: string; details: string };
 type Copy = { title: string; description: string; tags: string[] };
@@ -31,17 +32,10 @@ function assertSupplierFriendlyIdea(idea: EtsyIdea): EtsyIdea {
   return { subject, details };
 }
 
-async function resolveProductionType(store: { category: string; subCategory: string; currency: string }, runId: string): Promise<string> {
+async function resolveProductionType(store: { category: string; subCategory: string; currency: string; productTypes: string[] }, runId: string): Promise<string> {
   if (store.subCategory !== ETSY_MIXED_SUBCATEGORY) return store.subCategory;
-  const types = findCatalogCategory(store.category)?.subCategories ?? [];
   const eligible = await prisma.etsyCatalogPrice.findMany({
-    where: {
-      category: store.category,
-      subCategory: { in: [...types] },
-      active: true,
-      referenceImage: { not: null },
-      OR: store.currency === "TRY" ? [{ priceTry: { gt: 0 } }] : [{ priceUsd: { gt: 0 } }],
-    },
+    where: eligibleTypesWhere(store),
     select: { subCategory: true },
     orderBy: { subCategory: "asc" },
   });
@@ -280,7 +274,7 @@ export async function produceEtsyProduct(storeId: string, runId: string): Promis
       concept: reserved,
       referenceImage: store.category === "3D" ? pricing.referenceImage : store.referenceImage,
       imageCount: etsyImageCount(store.extraImages),
-      imagePrompts: resolveEtsyImagePrompts(store.category, productionSubCategory, store.imagePrompts, etsyImageCount(store.extraImages)),
+      imagePrompts: resolveEtsyImagePrompts(store.category, productionSubCategory, store.subCategory === ETSY_MIXED_SUBCATEGORY ? [] : store.imagePrompts, etsyImageCount(store.extraImages)),
     });
     if ((await etsyQuota(store)).remaining === 0) throw new Error("Etsy paketinin ürün hakkı üretim sırasında doldu; görseller kontrol için saklandı");
     const product = await prisma.etsyProduct.create({

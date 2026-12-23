@@ -113,4 +113,16 @@ describe("Etsy üretim akışı: Radar fikri", () => {
     await expect(produceEtsyProduct("s1", "run1")).rejects.toThrow("refused");
     expect(console.error).toHaveBeenCalled();
   });
+
+  it("karışık mağazada yalnız seçilen ürünler üretilir, kayıtlı eski tarif kullanılmaz", async () => {
+    m.prisma.etsyStore.findUnique.mockResolvedValue({
+      ...(await m.prisma.etsyStore.findUnique()), subCategory: "__MIXED__", productTypes: ["Amigurumi", "Dönence"],
+      imagePrompts: Array.from({ length: 5 }, (_, i) => `ESKI TARIF anahtarlık sahnesi ${i}`),
+    });
+    m.prisma.etsyCatalogPrice.findMany.mockResolvedValue([{ subCategory: "Dönence" }]);
+    await expect(produceEtsyProduct("s1", "run1")).resolves.toBe("p1");
+    expect(m.prisma.etsyCatalogPrice.findMany.mock.calls[0][0].where.subCategory.in.toSorted()).toEqual(["Amigurumi", "Dönence"]);
+    expect(m.prisma.etsyProduct.create.mock.calls[0][0].data.subCategory).toBe("Dönence");
+    expect(JSON.stringify(m.createJob.mock.calls)).not.toContain("ESKI TARIF");
+  });
 });

@@ -1521,6 +1521,7 @@ model EtsyStore {
   name             String
   category         String
   subCategory      String
+  productTypes     String[]      @default([])
   currency         String        @default("TRY")
   status           String        @default("active")
   clientId         String        @unique

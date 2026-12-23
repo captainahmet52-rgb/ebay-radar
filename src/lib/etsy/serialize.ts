@@ -9,6 +9,7 @@ export function etsyStoreView(store: EtsyStore): EtsyStoreView {
     store_number: null,
     category: store.category,
     sub_category: store.subCategory,
+    product_types: store.productTypes,
     currency: store.currency,
     status: store.status,
     client_id: store.clientId,
