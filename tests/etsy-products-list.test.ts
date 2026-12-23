@@ -53,4 +53,12 @@ describe("Etsy product pagination", () => {
     expect(response.status).toBe(400);
     expect(mocks.findMany).not.toHaveBeenCalled();
   });
+
+  it("limits waiting to queued and active upload states", async () => {
+    await GET(request("?filter=waiting"), context);
+    expect(mocks.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ AND: [
+      { status: { not: "archived" } }, { status: { not: "error" } },
+      { uploadStatus: { in: ["waiting", "processing", "uploading"] } },
+    ] }) }));
+  });
 });

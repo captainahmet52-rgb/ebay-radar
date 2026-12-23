@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils";
 import type { EtsyProduct, EtsyStore } from "@/types/etsyflow";
 
 const uploadBadge: Record<string, { label: string; cls: string }> = {
-  waiting: { label: "Bekliyor", cls: "text-yellow-400 bg-yellow-400/10 border-yellow-400/30" },
+  waiting: { label: "Sırada", cls: "text-yellow-400 bg-yellow-400/10 border-yellow-400/30" },
   processing: { label: "İşleniyor", cls: "text-blue-400 bg-blue-400/10 border-blue-400/30" },
   uploading: { label: "Yükleniyor", cls: "text-blue-400 bg-blue-400/10 border-blue-400/30" },
-  uploaded: { label: "Yüklendi", cls: "text-green-400 bg-green-400/10 border-green-400/30" },
+  uploaded: { label: "Paylaşıldı", cls: "text-green-400 bg-green-400/10 border-green-400/30" },
   cancelled: { label: "İptal", cls: "text-slate-500 bg-slate-800 border-slate-700" },
 };
 
@@ -29,6 +29,9 @@ export default function EtsyProductsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<EtsyProduct | null>(null);
+  const [selection, setSelection] = useState<{ all: boolean; ids: Set<string> }>({ all: false, ids: new Set() });
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [notice, setNotice] = useState("");
   const requestId = useRef(0);
 
   useEffect(() => {
@@ -73,9 +76,38 @@ export default function EtsyProductsPage() {
   };
 
   const changeFilter = (next: FilterKey) => {
+    setSelection({ all: false, ids: new Set() });
     setFilter(next);
     setPage(1);
   };
+  const clearSelection = () => setSelection({ all: false, ids: new Set() });
+  const toggleProduct = (id: string) => setSelection((current) => {
+    if (current.all) return { all: false, ids: new Set(products.filter((item) => item.id !== id).map((item) => item.id)) };
+    const ids = new Set(current.ids);
+    if (ids.has(id)) ids.delete(id); else if (ids.size < 200) ids.add(id);
+    return { all: false, ids };
+  });
+  const selectedCount = selection.all ? total : selection.ids.size;
+  const deleteSelected = async () => {
+    const count = selectedCount;
+    if (!count) return;
+    const mayIncludeUploaded = selection.all ? filter === "all" || filter === "uploaded" : products.some((p) => selection.ids.has(p.id) && p.upload_status === "uploaded");
+    const detail = mayIncludeUploaded ? " Etsy'de yayında olan ilanlar silinmez, yalnız bu listeden kalkar." : "";
+    if (!window.confirm(`${count} ürün silinsin mi? Bu işlem geri alınamaz.${detail}`)) return;
+    setBulkBusy(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/etsy/products", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(selection.all ? { all: true, filter, query: search } : { ids: [...selection.ids] }) });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body?.data) throw new Error(body?.error ?? "Ürünler silinemedi");
+      clearSelection(); setNotice(`${body.data.deleted} ürün silindi${body.data.skipped ? ` · ${body.data.skipped} ürün şu an yüklendiği için silinmedi` : ""}`);
+      // Sayfa değişince liste zaten yeniden çekilir; eski sayfanın isteği yeni sayfayı ezmesin.
+      if (page === 1) await loadProducts(); else setPage(1);
+      reload();
+    } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Ürünler silinemedi"); }
+    finally { setBulkBusy(false); }
+  };
+  useEffect(() => { clearSelection(); }, [filter, search, page]);
 
   return (
     <EtsyReady>
@@ -118,8 +150,8 @@ export default function EtsyProductsPage() {
                 {(
                   [
                     ["all", "Tümü"],
-                    ["waiting", "Bekleyenler"],
-                    ["uploaded", "Yüklenenler"],
+                    ["waiting", "Sırada"],
+                    ["uploaded", "Paylaşıldı"],
                     ["failed", `Hatalı${failedCount > 0 ? ` (${failedCount})` : ""}`],
                   ] as [FilterKey, string][]
                 ).map(([id, label]) => (
@@ -144,8 +176,15 @@ export default function EtsyProductsPage() {
             {/* Ürün Listesi */}
             <div className="mb-3 flex items-center justify-between text-xs text-stone-400">
               <span>{total.toLocaleString("tr-TR")} ürün</span>
+              <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-slate-700 px-3 text-sm font-semibold text-white">
+                <input type="checkbox" checked={selection.all} disabled={loading || bulkBusy || total === 0} onChange={() => (selection.all ? clearSelection() : setSelection({ all: true, ids: new Set() }))} className="h-4 w-4 accent-orange-500" /> Tümünü seç
+              </label>
               {loading && <span className="inline-flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Yükleniyor</span>}
             </div>
+            {selectedCount > 0 && <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-white">
+              <span>{selectedCount} ürün seçildi</span><button type="button" disabled={bulkBusy} onClick={() => void deleteSelected()} style={{ color: "#fff" }} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-red-600 px-3 font-semibold disabled:opacity-50">{bulkBusy && <Loader2 className="h-4 w-4 animate-spin" />} Seçilenleri sil ({selectedCount})</button><button type="button" disabled={bulkBusy} onClick={clearSelection} className="min-h-10 px-2">Vazgeç</button>
+            </div>}
+            {notice && <p role={notice.includes("silinemedi") ? "alert" : "status"} className="mb-3 text-sm text-stone-300">{notice}</p>}
             {error && <p role="alert" className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 sm:p-4">
               {loading ? (
@@ -163,6 +202,8 @@ export default function EtsyProductsPage() {
                       store={storeOf(p.store_id)}
                       onOpen={() => setSelected(p)}
                       onChanged={onChanged}
+                      checked={selection.all || selection.ids.has(p.id)}
+                      onToggle={() => toggleProduct(p.id)}
                     />
                   ))}
                 </div>
@@ -219,11 +260,15 @@ function ProductCard({
   store,
   onOpen,
   onChanged,
+  checked,
+  onToggle,
 }: {
   product: EtsyProduct;
   store: EtsyStore | undefined;
   onOpen: () => void;
   onChanged: () => void;
+  checked: boolean;
+  onToggle: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const isFailed = product.status === "error";
@@ -268,12 +313,15 @@ function ProductCard({
   return (
     <div
       className={cn(
-        "flex flex-col rounded-2xl border overflow-hidden transition-all duration-300 group",
+        "relative flex flex-col rounded-2xl border overflow-hidden transition-all duration-300 group",
         isFailed
           ? "border-red-500/30 bg-red-500/5 hover:border-red-500/50"
           : "border-slate-800 bg-slate-950/40 hover:border-[#f1641e]/30 hover:bg-slate-900/60"
       )}
     >
+      <label className="absolute z-10 m-2 flex min-h-10 min-w-10 items-center justify-center rounded-lg bg-slate-950/80" onClick={(event) => event.stopPropagation()}>
+        <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${product.title} ürününü seç`} className="h-5 w-5 accent-orange-500" />
+      </label>
       <button onClick={onOpen} className="aspect-[4/5] bg-slate-800 overflow-hidden relative border-b border-slate-800/50 text-left">
         {product.images?.[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
