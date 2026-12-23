@@ -139,7 +139,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 20000, retries = 
 }
 async function fetchProductFromLean(clientId) {
     if (!clientId)
-        throw new Error('Client ID gerekli.');
+        throw new Error('Mağaza kimliği gerekli.');
     const { etsyFlowLeanKey } = await getState();
     if (!etsyFlowLeanKey)
         throw new Error('Lean anahtarı gerekli.');
@@ -155,7 +155,7 @@ async function pingLean() {
     const response = await fetchWithTimeout(`${API_BASE}/api/etsy/extension/ping`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${etsyFlowLeanKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientId: etsyFlowClientId, version: '3.1.2' })
+        body: JSON.stringify({ clientId: etsyFlowClientId, version: '3.2.0' })
     });
     if (!response.ok)
         throw new Error(`Lean bağlantısı HTTP ${response.status}`);

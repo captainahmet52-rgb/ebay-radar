@@ -230,6 +230,7 @@ function ProductCard({
   // "processing"/"uploading" sırasında eklenti üzerinde çalışıyor olabilir —
   // o anda requeue/sil butonlarını göstermiyoruz (yarış durumu, denetim 2026-08-06).
   const isInFlight = product.upload_status === "processing" || product.upload_status === "uploading";
+  const isStuck = isInFlight && Date.now() - new Date(product.updated_at).getTime() >= 30 * 60 * 1000;
   const isUploaded = product.upload_status === "uploaded" && !isFailed;
   const badge = isFailed
     ? { label: "Hata", cls: "text-red-400 bg-red-400/10 border-red-400/30" }
@@ -248,7 +249,12 @@ function ProductCard({
   }
 
   async function del() {
-    if (!window.confirm("Bu ürünü silmek istediğine emin misin?")) return;
+    const confirmText = isUploaded
+      ? "Bu ürün yalnız buradaki listenden kalkar. Etsy'deki ilanın yayında kalır; onu Etsy'den ayrıca silmelisin."
+      : isStuck
+        ? "Yükleme yarım kalmış olabilir. Önce Etsy'de bu ürün var mı kontrol et."
+        : "Bu ürünü silmek istediğine emin misin?";
+    if (!window.confirm(confirmText)) return;
     setBusy(true);
     try {
       await callProductApi(product.id, "DELETE");
@@ -328,13 +334,13 @@ function ProductCard({
               >
                 Detaylar
               </button>
-              {!isUploaded && !isInFlight && (
+              {(!isInFlight || isStuck) && (
                 <button
                   onClick={del}
                   className="py-2.5 px-3 bg-red-500/10 border border-red-500/20 text-red-400 text-[11px] font-black rounded-xl hover:bg-red-500/20 transition-all"
-                  title="Sil"
+                  title={isUploaded ? "Listeden kaldır" : "Sil"}
                 >
-                  <X className="w-3.5 h-3.5" />
+                  {isUploaded ? "Listeden kaldır" : <X className="w-3.5 h-3.5" />}
                 </button>
               )}
             </>
@@ -358,9 +364,17 @@ function ProductDetailModal({
 }) {
   const [busy, setBusy] = useState(false);
   const images = useMemo(() => product.images ?? [], [product.images]);
+  const isUploaded = product.upload_status === "uploaded";
+  const isInFlight = product.upload_status === "processing" || product.upload_status === "uploading";
+  const isStuck = isInFlight && Date.now() - new Date(product.updated_at).getTime() >= 30 * 60 * 1000;
 
   async function del() {
-    if (!window.confirm("Bu ürünü silmek istediğine emin misin?")) return;
+    const confirmText = isUploaded
+      ? "Bu ürün yalnız buradaki listenden kalkar. Etsy'deki ilanın yayında kalır; onu Etsy'den ayrıca silmelisin."
+      : isStuck
+        ? "Yükleme yarım kalmış olabilir. Önce Etsy'de bu ürün var mı kontrol et."
+        : "Bu ürünü silmek istediğine emin misin?";
+    if (!window.confirm(confirmText)) return;
     setBusy(true);
     try {
       await callProductApi(product.id, "DELETE");
@@ -462,13 +476,13 @@ function ProductDetailModal({
                   Etsy&apos;de Görüntüle ↗
                 </a>
               )}
-              <button
+              {(!isInFlight || isStuck) && <button
                 onClick={del}
                 disabled={busy}
                 className="py-4 px-5 bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-black rounded-2xl hover:bg-red-500/20 transition-all disabled:opacity-50"
               >
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Sil"}
-              </button>
+                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : isUploaded ? "Listeden kaldır" : "Sil"}
+              </button>}
               <button
                 onClick={onClose}
                 className="py-4 px-5 bg-slate-800 text-slate-300 text-xs font-black rounded-2xl hover:bg-slate-700 transition-all"

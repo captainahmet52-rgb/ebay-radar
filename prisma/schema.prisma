@@ -2047,3 +2047,67 @@ model PartnerCoachReport {
 
   @@unique([userId, day])
 }
+
+model EtsyRadarListing {
+  listingId   String   @id
+  category    String
+  subCategory String
+  title       String
+  price       Float?
+  currency    String?
+  imageUrl    String?
+  shopName    String
+  rating      Float?
+  reviewCount Int?
+  bestseller  Boolean  @default(false)
+  popular     Boolean  @default(false)
+  searchCount Int      @default(1)
+  score       Float    @default(0)
+  isAd        Boolean  @default(false)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @updatedAt
+
+  @@index([category, subCategory, lastSeenAt])
+  @@index([category, score])
+  @@index([category, reviewCount])
+  @@index([category, searchCount])
+  @@index([category, firstSeenAt])
+  @@index([shopName])
+}
+
+model EtsyRadarShop {
+  shopName    String   @id
+  totalSales  Int?
+  rating      Float?
+  reviewCount Int?
+  location    String?
+  openedYear  Int?
+  dailySales  Float?
+  youngFast   Boolean  @default(false)
+  discoveredAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  categories  EtsyRadarShopCategory[]
+
+  @@index([dailySales])
+  @@index([totalSales])
+  @@index([discoveredAt])
+}
+
+model EtsyRadarShopCategory {
+  shopName String
+  category String
+  shop     EtsyRadarShop @relation(fields: [shopName], references: [shopName], onDelete: Cascade)
+
+  @@id([shopName, category])
+  @@index([category])
+}
+
+model EtsyRadarShopDay {
+  id         String @id @default(cuid())
+  shopName   String
+  day        String
+  totalSales Int
+
+  @@unique([shopName, day])
+  @@index([shopName, day])
+}

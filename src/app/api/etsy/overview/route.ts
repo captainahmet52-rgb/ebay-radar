@@ -19,14 +19,14 @@ export async function GET() {
     });
     const [stores, products, orders, totalProducts, waitingProducts, uploadedProducts, failedProducts, totalOrders] = await Promise.all([
       prisma.etsyStore.findMany({ where: { userId: session.user.id }, orderBy: { createdAt: "desc" } }),
-      prisma.etsyProduct.findMany({ where: { userId: session.user.id }, orderBy: { createdAt: "desc" }, take: 100 }),
+      prisma.etsyProduct.findMany({ where: { userId: session.user.id, status: { not: "archived" } }, orderBy: { createdAt: "desc" }, take: 100 }),
       user?.etsyProfileId
         ? prisma.etsyShopOrder.findMany({ where: { etsyProfileId: user.etsyProfileId }, orderBy: { createdAt: "desc" }, take: 100 })
         : Promise.resolve([]),
-      prisma.etsyProduct.count({ where: { userId: session.user.id } }),
-      prisma.etsyProduct.count({ where: { userId: session.user.id, status: { not: "error" }, uploadStatus: "waiting" } }),
-      prisma.etsyProduct.count({ where: { userId: session.user.id, status: { not: "error" }, uploadStatus: "uploaded" } }),
-      prisma.etsyProduct.count({ where: { userId: session.user.id, status: "error" } }),
+      prisma.etsyProduct.count({ where: { userId: session.user.id, status: { not: "archived" } } }),
+      prisma.etsyProduct.count({ where: { userId: session.user.id, status: { notIn: ["error", "archived"] }, uploadStatus: "waiting" } }),
+      prisma.etsyProduct.count({ where: { userId: session.user.id, status: { not: "archived" }, uploadStatus: "uploaded" } }),
+      prisma.etsyProduct.count({ where: { userId: session.user.id, AND: [{ status: "error" }, { status: { not: "archived" } }] } }),
       user?.etsyProfileId
         ? prisma.etsyShopOrder.count({ where: { etsyProfileId: user.etsyProfileId } })
         : Promise.resolve(0),

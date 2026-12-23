@@ -12,10 +12,13 @@ export const GET = requireAuth(async (req, { userId }) => {
   const { page, filter, query } = parsed.data;
   const where: Prisma.EtsyProductWhereInput = {
     userId,
-    ...(filter === "failed" ? { status: "error" }
-      : filter === "uploaded" ? { status: { not: "error" }, uploadStatus: "uploaded" }
-      : filter === "waiting" ? { status: { not: "error" }, uploadStatus: { not: "uploaded" } }
-      : {}),
+    AND: [
+      { status: { not: "archived" } },
+      ...(filter === "failed" ? [{ status: "error" }]
+        : filter === "uploaded" ? [{ status: { not: "error" } }, { uploadStatus: "uploaded" }]
+        : filter === "waiting" ? [{ status: { not: "error" } }, { uploadStatus: { not: "uploaded" } }]
+        : []),
+    ],
     ...(query ? { OR: [
       { title: { contains: query, mode: "insensitive" } },
       { store: { name: { contains: query, mode: "insensitive" } } },

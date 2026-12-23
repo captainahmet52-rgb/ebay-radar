@@ -1,8 +1,9 @@
 "use client";
 
 import {
-  LayoutDashboard, Grid3X3, Store, Package, ClipboardList, Camera, Server, PlayCircle,
+  LayoutDashboard, Grid3X3, Store, Package, ClipboardList, Camera, Server, PlayCircle, Radar,
 } from "lucide-react";
+import { Suspense } from "react";
 import { useSession } from "next-auth/react";
 import { EtsyDataProvider } from "@/components/etsy/shared";
 import { AuthGate } from "@/components/layout/auth-gate";
@@ -15,6 +16,7 @@ const GROUPS: ShellNavGroup[] = [
       { href: "/etsy", label: "Genel bakış", icon: LayoutDashboard, exact: true },
       { href: "/etsy/kategoriler", label: "Ürün kataloğu", icon: Grid3X3 },
       { href: "/etsy/products", label: "Ürünlerim", icon: Package },
+      { href: "/etsy/radar", label: "Etsy Radarı", icon: Radar },
     ],
   },
   {
@@ -47,7 +49,8 @@ export function EtsyShell({ children }: { children: React.ReactNode }) {
     <AuthGate>
       <EtsyDataProvider email={session?.user?.email ?? null}>
         <PlatformShell platform="etsy" groups={GROUPS} tabs={TABS} signOutCallbackUrl="/">
-          {children}
+          {/* useSearchParams kullanan sayfalar (radar, mağazalar) derlemede Suspense ister */}
+          <Suspense fallback={null}>{children}</Suspense>
         </PlatformShell>
       </EtsyDataProvider>
     </AuthGate>

@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Check, Copy, KeyRound, Package, Plus, Store as StoreIcon, Trash2 } from "lucide-react";
 import { EtsyReady, useEtsyData, PageHeader } from "@/components/etsy/shared";
-import { ETSY_CATALOG, ETSY_CURRENCIES, ETSY_CUSTOM_CATEGORY, ETSY_CUSTOM_SUBCATEGORY, ETSY_MIXED_LABEL, ETSY_MIXED_SUBCATEGORY, findCatalogCategory } from "@/lib/etsy-catalog";
+import { ETSY_CATALOG, ETSY_CURRENCIES, ETSY_CUSTOM_CATEGORY, ETSY_CUSTOM_SUBCATEGORY, ETSY_MIXED_LABEL, ETSY_MIXED_SUBCATEGORY, findCatalogCategory, isValidCatalogPair } from "@/lib/etsy-catalog";
 import type { EtsyStore } from "@/types/etsyflow";
 import { ExtensionKeyCard } from "@/components/etsy/extension-key-card";
 import { EtsyImagePromptEditor } from "@/components/etsy/image-prompt-editor";
@@ -14,10 +15,14 @@ const inputClass = "w-full rounded-xl border border-white/10 bg-slate-950 px-3.5
 
 export default function EtsyStoresPage() {
   const { reload } = useEtsyData();
-  const [showForm, setShowForm] = useState(false);
+  const searchParams = useSearchParams();
+  const initialCategory = searchParams.get("kategori") ?? "";
+  const initialSubCategory = searchParams.get("altKategori") ?? "";
+  const hasRadarSelection = isValidCatalogPair(initialCategory, initialSubCategory);
+  const [showForm, setShowForm] = useState(hasRadarSelection);
   const [name, setName] = useState("");
-  const [category, setCategory] = useState("");
-  const [subCategory, setSubCategory] = useState("");
+  const [category, setCategory] = useState(hasRadarSelection ? initialCategory : "");
+  const [subCategory, setSubCategory] = useState(hasRadarSelection ? initialSubCategory : "");
   const [currency, setCurrency] = useState<(typeof ETSY_CURRENCIES)[number]>("TRY");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);

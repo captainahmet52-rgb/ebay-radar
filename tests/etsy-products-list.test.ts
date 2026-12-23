@@ -32,8 +32,11 @@ describe("Etsy product pagination", () => {
     expect(mocks.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
         userId: "seller-1",
-        status: { not: "error" },
-        uploadStatus: "uploaded",
+        AND: [
+          { status: { not: "archived" } },
+          { status: { not: "error" } },
+          { uploadStatus: "uploaded" },
+        ],
         OR: [
           { title: { contains: "brooch", mode: "insensitive" } },
           { store: { name: { contains: "brooch", mode: "insensitive" } } },

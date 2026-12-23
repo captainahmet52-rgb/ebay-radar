@@ -14,7 +14,7 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
   const parsed = PatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 });
   try {
-    const product = await prisma.etsyProduct.findFirst({ where: { id, userId: session.user.id } });
+    const product = await prisma.etsyProduct.findFirst({ where: { id, userId: session.user.id, status: { not: "archived" } } });
     if (!product) return NextResponse.json({ error: "Ürün bulunamadı" }, { status: 404 });
     if (product.uploadStatus === "uploaded") return NextResponse.json({ error: "Yüklenmiş ürün değiştirilemez" }, { status: 409 });
     if (product.uploadStatus === "processing" || product.uploadStatus === "uploading") {
@@ -39,11 +39,20 @@ export async function DELETE(_req: Request, ctx: RouteCtx) {
   if (!session?.user?.id) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
   const { id } = await ctx.params;
   try {
-    const product = await prisma.etsyProduct.findFirst({ where: { id, userId: session.user.id } });
+    const product = await prisma.etsyProduct.findFirst({ where: { id, userId: session.user.id, status: { not: "archived" } } });
     if (!product) return NextResponse.json({ error: "Ürün bulunamadı" }, { status: 404 });
-    if (product.uploadStatus === "uploaded") return NextResponse.json({ error: "Önce Etsy'den kaldır" }, { status: 409 });
-    await prisma.etsyProduct.delete({ where: { id } });
-    return NextResponse.json({ ok: true });
+    const inFlight = product.uploadStatus === "processing" || product.uploadStatus === "uploading";
+    if (inFlight && Date.now() - product.updatedAt.getTime() < 30 * 60 * 1000) {
+      return NextResponse.json({ error: "Ürün şu anda yükleniyor, biraz sonra dene" }, { status: 409 });
+    }
+    await prisma.etsyProduct.update({
+      where: { id },
+      data: {
+        status: "archived",
+        ...(product.uploadStatus === "waiting" ? { uploadStatus: "cancelled" } : {}),
+      },
+    });
+    return NextResponse.json({ ok: true, ...(product.uploadStatus === "uploaded" ? { archived: true } : {}) });
   } catch (err) {
     console.error("[etsy/products DELETE]", err);
     return NextResponse.json({ error: "Ürün silinemedi" }, { status: 500 });
