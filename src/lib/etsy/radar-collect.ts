@@ -3,6 +3,7 @@ import { ETSY_CATALOG, ETSY_CUSTOM_CATEGORY } from "@/lib/etsy-catalog";
 import { prisma } from "@/lib/prisma";
 import { dailySalesFromDays, isYoungFast, radarScore, yearSalesOf } from "@/lib/etsy/radar-query";
 import { radarKeyword } from "@/lib/etsy/radar-keywords";
+import { CHINA_CATALOG, isChinaCategory } from "@/lib/etsy/china-catalog";
 
 const nullable = <T extends z.ZodType>(schema: T) => schema.nullable();
 const nonnegative = z.number().int().min(0).max(2_000_000_000);
@@ -22,6 +23,7 @@ export const radarCollectSchema = z.union([search, shop]);
 export async function collectPlan() {
   const pairs = ETSY_CATALOG.filter((c) => c.name !== ETSY_CUSTOM_CATEGORY && c.name !== "Digital")
     .flatMap(({ name, subCategories }) => subCategories.filter((sub) => radarKeyword(name, sub)).map((sub) => ({ category: name, subCategory: sub, query: radarKeyword(name, sub)! })));
+  pairs.push(...CHINA_CATALOG.flatMap(({ name, searches }) => searches.map((s) => ({ category: name, subCategory: s.name, query: s.query }))));
   const now = Date.now();
   const shops = await prisma.etsyRadarShop.findMany({ where: { OR: [{ checkedAt: null }, { totalSales: { gte: 200 }, checkedAt: { lt: new Date(now - 20 * 3600000) } }, { checkedAt: { lt: new Date(now - 30 * 86400000) } }] },
     orderBy: [{ checkedAt: { sort: "asc", nulls: "first" } }, { discoveredAt: "asc" }], take: 30, select: { shopName: true } });
@@ -34,7 +36,8 @@ export async function saveSearch(input: z.infer<typeof search>) {
   const existing = await prisma.etsyRadarListing.findMany({ where: { listingId: { in: ids } } });
   const byId = new Map(existing.map((x) => [x.listingId, x]));
   const creates = listings.filter((x) => !byId.has(x.listingId)).map((x) => ({ ...x, category: input.category, subCategory: input.subCategory, score: radarScore({ ...x, searchCount: 1 }) }));
-  const updates = listings.filter((x) => byId.has(x.listingId)).map((x) => { const old = byId.get(x.listingId)!; const merged = { ...x, price: x.price ?? old.price, imageUrl: x.imageUrl ?? old.imageUrl, rating: x.rating ?? old.rating, reviewCount: x.reviewCount ?? old.reviewCount }; return prisma.etsyRadarListing.update({ where: { listingId: x.listingId }, data: { ...merged, category: old.category, subCategory: old.subCategory, searchCount: old.searchCount + 1, score: radarScore({ ...merged, searchCount: old.searchCount + 1 }) } }); });
+  const updates = listings.filter((x) => byId.has(x.listingId)).map((x) => { const old = byId.get(x.listingId)!; const merged = { ...x, price: x.price ?? old.price, imageUrl: x.imageUrl ?? old.imageUrl, rating: x.rating ?? old.rating, reviewCount: x.reviewCount ?? old.reviewCount }; // Bizim katalog Çin'i ezer; yoksa ürün müşteri radarından kaybolur.
+    const kept = isChinaCategory(old.category) && !isChinaCategory(input.category) ? input : old; return prisma.etsyRadarListing.update({ where: { listingId: x.listingId }, data: { ...merged, category: kept.category, subCategory: kept.subCategory, searchCount: old.searchCount + 1, score: radarScore({ ...merged, searchCount: old.searchCount + 1 }) } }); });
   const qualified = listings.filter((x) => x.bestseller || x.popular || (x.reviewCount ?? 0) >= 20);
   const names = [...new Set(qualified.map((x) => x.shopName))];
   await prisma.$transaction([prisma.etsyRadarListing.createMany({ data: creates, skipDuplicates: true }), ...updates,

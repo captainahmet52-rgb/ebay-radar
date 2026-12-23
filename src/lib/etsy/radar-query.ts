@@ -1,11 +1,13 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { ETSY_CATALOG, ETSY_CUSTOM_CATEGORY } from "@/lib/etsy-catalog";
+import { CHINA_CATALOG, CHINA_CATEGORY_NAMES } from "@/lib/etsy/china-catalog";
 import { prisma } from "@/lib/prisma";
 import type { RadarResponse, RadarProductSort, RadarShopSort } from "@/types/etsy-radar";
 
 const categories = ETSY_CATALOG.filter((item) => item.name !== ETSY_CUSTOM_CATEGORY && item.name !== "Digital");
 export const radarQuerySchema = z.object({
+  section: z.enum(["ours", "china"]).default("ours"),
   category: z.string().optional().default(""), subCategory: z.string().optional().default(""),
   tab: z.enum(["products", "shops"]).default("products"),
   sort: z.enum(["bestseller", "searches", "reviews", "newest", "rising", "daily", "total"]).optional(),
@@ -13,7 +15,9 @@ export const radarQuerySchema = z.object({
   only200: z.enum(["0", "1"]).default("0"),
   q: z.string().max(60).default(""), page: z.coerce.number().int().min(1).max(500).default(1),
 }).superRefine((value, ctx) => {
-  const catalog = categories.find((item) => item.name === value.category);
+  const sectionCategories = value.section === "china"
+    ? CHINA_CATALOG.map((item) => ({ name: item.name, subCategories: item.searches.map((s) => s.name) })) : categories;
+  const catalog = sectionCategories.find((item) => item.name === value.category);
   if (value.category && !catalog) ctx.addIssue({ code: "custom", path: ["category"], message: "Invalid category" });
   if (value.subCategory && (!catalog || !catalog.subCategories.includes(value.subCategory))) {
     ctx.addIssue({ code: "custom", path: ["subCategory"], message: "Invalid subcategory" });
@@ -47,11 +51,12 @@ export function yearSalesOf(input: { totalSales: number | null; openedYear: numb
 
 export async function loadRadar(query: RadarQuery): Promise<RadarResponse> {
   const { category, subCategory, tab, page } = query;
-  const scope = { ...(category ? { category } : {}), ...(subCategory ? { subCategory } : {}) };
+  const sectionCategory = query.section === "china" ? { in: CHINA_CATEGORY_NAMES } : { notIn: CHINA_CATEGORY_NAMES };
+  const scope = { category: category || sectionCategory, ...(subCategory ? { subCategory } : {}) };
   const where = { ...scope, ...(query.sort === "rising" ? { firstSeenAt: { gte: new Date(Date.now() - 30 * 86400000) } } : {}),
     ...(query.onlyBestseller === "1" ? { bestseller: true } : {}),
     ...(query.q ? { title: { contains: query.q, mode: "insensitive" as const } } : {}) };
-  const shopScope = category ? { categories: { some: { category } } } : {};
+  const shopScope = { categories: { some: { category: category || sectionCategory } } };
   const shopWhere = { ...shopScope, ...(query.onlyYoungFast === "1" ? { youngFast: true } : {}),
     ...(query.only200 === "1" ? { yearSales: { gte: 200 } } : {}),
     ...(query.q ? { shopName: { contains: query.q, mode: "insensitive" as const } } : {}) };
@@ -71,7 +76,7 @@ export async function loadRadar(query: RadarQuery): Promise<RadarResponse> {
         shopName: true, category: true, subCategory: true, rating: true, reviewCount: true,
         bestseller: true, popular: true, isAd: true, searchCount: true } }) : Promise.resolve([]),
     prisma.etsyRadarListing.count({ where }), prisma.etsyRadarShop.count({ where: shopWhere }),
-    prisma.etsyRadarListing.groupBy({ by: ["category"], where: {}, _count: { _all: true } }),
+    prisma.etsyRadarListing.groupBy({ by: ["category"], where: { category: sectionCategory }, _count: { _all: true } }),
     prisma.etsyRadarListing.aggregate({ where: scope, _max: { lastSeenAt: true } }),
     prisma.etsyRadarListing.count({ where: { ...scope, bestseller: true } }),
     prisma.etsyRadarShop.count({ where: { ...shopScope, youngFast: true } }),
@@ -86,7 +91,8 @@ export async function loadRadar(query: RadarQuery): Promise<RadarResponse> {
     title: string; imageUrl: string | null }>>(Prisma.sql`SELECT "shopName", "listingId", "title", "imageUrl"
       FROM (SELECT "shopName", "listingId", "title", "imageUrl", ROW_NUMBER() OVER
       (PARTITION BY "shopName" ORDER BY "score" DESC, "listingId" ASC) AS rn
-      FROM "EtsyRadarListing" WHERE "shopName" IN (${Prisma.join(shopNames)}) AND "imageUrl" IS NOT NULL)
+      FROM "EtsyRadarListing" WHERE "shopName" IN (${Prisma.join(shopNames)}) AND "imageUrl" IS NOT NULL
+      AND "category" ${query.section === "china" ? Prisma.sql`IN` : Prisma.sql`NOT IN`} (${Prisma.join(CHINA_CATEGORY_NAMES)}))
       ranked WHERE rn <= 8`) : [];
   const shopProducts = new Map<string, typeof productRows>();
   for (const row of productRows) shopProducts.set(row.shopName, [...(shopProducts.get(row.shopName) ?? []), row]);

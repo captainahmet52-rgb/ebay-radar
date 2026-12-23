@@ -1,4 +1,5 @@
 import { ETSY_CATALOG, ETSY_CUSTOM_CATEGORY } from "@/lib/etsy-catalog";
+import { CHINA_CATALOG } from "@/lib/etsy/china-catalog";
 import { ETSY_PRODUCT_PROMPTS } from "@/lib/etsy/product-prompts";
 
 function asciiWords(value: string): string {
@@ -9,6 +10,8 @@ function asciiWords(value: string): string {
 }
 
 export function radarKeyword(category: string, subCategory: string): string | null {
+  const china = CHINA_CATALOG.find((item) => item.name === category);
+  if (china) return china.searches.find((item) => item.name === subCategory)?.query ?? null;
   const catalog = ETSY_CATALOG.find((item) => item.name === category);
   if (!catalog || category === ETSY_CUSTOM_CATEGORY || category === "Digital" || !catalog.subCategories.includes(subCategory)) return null;
   const subject = ETSY_PRODUCT_PROMPTS[category]?.[subCategory]?.subject;

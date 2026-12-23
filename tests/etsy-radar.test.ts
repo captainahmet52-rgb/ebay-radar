@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ETSY_CATALOG, ETSY_CUSTOM_CATEGORY } from "@/lib/etsy-catalog";
+import { CHINA_CATALOG } from "@/lib/etsy/china-catalog";
 import { radarKeyword } from "@/lib/etsy/radar-keywords";
 import { dailySalesFromDays, isYoungFast, radarQuerySchema, radarScore } from "@/lib/etsy/radar-query";
 
@@ -13,6 +14,19 @@ describe("Etsy radar keyword catalog", () => {
     expect(new Set(words).size).toBe(words.length);
     expect(pairs.filter((pair) => pair.category === "3D").every(({ category, sub }) =>
       radarKeyword(category, sub)?.startsWith("3D printed "))).toBe(true);
+  });
+});
+
+describe("Çin kataloğu", () => {
+  it("adlar ve aramalar bizim katalogla çakışmaz", () => {
+    const names = ETSY_CATALOG.map((entry) => entry.name);
+    expect(CHINA_CATALOG.filter((entry) => names.includes(entry.name))).toEqual([]);
+    const ours = ETSY_CATALOG.flatMap((entry) => entry.subCategories.map((sub) => radarKeyword(entry.name, sub)?.toLowerCase()));
+    const queries = CHINA_CATALOG.flatMap((entry) => entry.searches.map((s) => s.query));
+    expect(new Set(queries).size).toBe(queries.length);
+    expect(queries.every((q) => q.length >= 2 && q.length <= 80 && /^[\x20-\x7E]+$/.test(q) && !ours.includes(q.toLowerCase()))).toBe(true);
+    expect(CHINA_CATALOG.every((entry) => entry.searches.every((s) => radarKeyword(entry.name, s.name) === s.query))).toBe(true);
+    expect(radarKeyword(CHINA_CATALOG[0].name, "yok")).toBeNull();
   });
 });
 

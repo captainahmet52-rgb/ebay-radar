@@ -2,19 +2,29 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { Search, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/etsy/shared";
 import { ETSY_CATALOG } from "@/lib/etsy-catalog";
+import { CHINA_CATALOG } from "@/lib/etsy/china-catalog";
 import type { RadarResponse, RadarTab } from "@/types/etsy-radar";
 import { ProductCard, ShopCard } from "@/components/etsy/radar/cards";
 
 const categories = ETSY_CATALOG.filter((item) => item.name !== "Digital" && item.name !== "Kendi Ürünlerim");
+const chinaCategories = CHINA_CATALOG.map((item) => ({ name: item.name, subCategories: item.searches.map((s) => s.name) }));
 const focusClass = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400";
 
 export function RadarView() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const { data: session, status } = useSession();
+  const isAdmin = session?.user?.role === "admin";
+  const section = isAdmin && params.get("section") === "china" ? "china" : "ours";
+  const china = section === "china";
+  const sectionCategories = china ? chinaCategories : categories;
+  // Oturum yüklenirken Çin bağlantısı yanlışlıkla bizim bölümü istemesin.
+  const waiting = status === "loading" && params.get("section") === "china";
   const [response, setResponse] = useState<RadarResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -26,7 +36,7 @@ export function RadarView() {
   const onlyBestseller = params.get("onlyBestseller") === "1";
   const onlyYoungFast = params.get("onlyYoungFast") === "1";
   const only200 = params.get("only200") === "1";
-  const selectedCategory = categories.find((item) => item.name === category);
+  const selectedCategory = sectionCategories.find((item) => item.name === category);
 
   useEffect(() => {
     setQuery(params.get("q") ?? "");
@@ -48,8 +58,11 @@ export function RadarView() {
   }, [query, params, updateParams]);
 
   useEffect(() => {
+    if (waiting) return;
     const controller = new AbortController();
     const search = new URLSearchParams(params.toString());
+    if (section === "china") search.set("section", section);
+    else search.delete("section");
     setLoading(true);
     setError(false);
     fetch(`/api/etsy/radar?${search.toString()}`, { signal: controller.signal })
@@ -61,16 +74,19 @@ export function RadarView() {
       .catch((reason: unknown) => { if (!(reason instanceof DOMException && reason.name === "AbortError")) setError(true); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [params, retryKey]);
+  }, [params, retryKey, section, waiting]);
 
   const updateQuery = (value: string) => setQuery(value);
-  const clearFilters = () => { setQuery(""); router.push(pathname, { scroll: false }); };
+  const clearFilters = () => { setQuery(""); router.push(china ? `${pathname}?section=china` : pathname, { scroll: false }); };
 
   return <main className="min-w-0 space-y-5 pb-8">
-    <PageHeader title="Etsy Radarı" subtitle="Etsy'de neyin sattığını gör, o türden kendi tasarımını üret." />
-    <p className="rounded-xl border border-orange-300/15 bg-orange-400/[0.04] px-4 py-3 text-xs leading-5 text-stone-400">Radardaki ürünün kopyası değil, o türden sana özel yeni bir tasarım üretilir.</p>
+    <PageHeader title="Etsy Radarı" subtitle={china ? "Etsy'de çok satan, Çin'den bulunabilecek ürünler." : "Etsy'de neyin sattığını gör, o türden kendi tasarımını üret."} />
+    <p className="rounded-xl border border-orange-300/15 bg-orange-400/[0.04] px-4 py-3 text-xs leading-5 text-stone-400">{china ? "Bu bölümü şimdilik yalnız yönetici görür." : "Radardaki ürünün kopyası değil, o türden sana özel yeni bir tasarım üretilir."}</p>
+    {isAdmin && <div role="group" aria-label="Bölüm" className="flex gap-2">
+      {([["ours", "Bizim ürünler", pathname], ["china", "Çin", `${pathname}?section=china&only200=1`]] as const).map(([value, label, href]) => <button key={value} aria-pressed={section === value} onClick={() => router.push(href, { scroll: false })} className={`rounded-xl border px-3 py-2 text-xs font-semibold ${focusClass} ${section === value ? "border-orange-400/50 bg-orange-400/10 text-orange-200" : "border-white/10 bg-white/[0.025] text-stone-300"}`}>{label}</button>)}
+    </div>}
     <section aria-label="Kategori" className="flex min-w-0 flex-wrap gap-2">
-      {[{ name: "", productCount: response?.summary.categories.reduce((sum, item) => sum + item.productCount, 0) ?? 0 }, ...categories.map((item) => ({ name: item.name, productCount: response?.summary.categories.find((entry) => entry.name === item.name)?.productCount ?? 0 }))].map((item) => (
+      {[{ name: "", productCount: response?.summary.categories.reduce((sum, item) => sum + item.productCount, 0) ?? 0 }, ...sectionCategories.map((item) => ({ name: item.name, productCount: response?.summary.categories.find((entry) => entry.name === item.name)?.productCount ?? 0 }))].map((item) => (
         <button key={item.name || "all"} aria-pressed={category === item.name} onClick={() => updateParams({ category: item.name || null, subCategory: null }, true)} className={`rounded-xl border px-3 py-2 text-xs font-semibold ${focusClass} ${category === item.name ? "border-orange-400/50 bg-orange-400/10 text-orange-200" : "border-white/10 bg-white/[0.025] text-stone-300"}`}>
           {item.name || "Tümü"} <span className="ml-1 text-stone-500">{item.productCount}</span>
         </button>
@@ -90,7 +106,7 @@ export function RadarView() {
         {tab === "products" ? <button aria-pressed={onlyBestseller} onClick={() => updateParams({ onlyBestseller: onlyBestseller ? null : "1" }, true)} className={`min-h-10 rounded-xl border px-3 text-xs font-semibold ${focusClass} ${onlyBestseller ? "border-orange-400/50 bg-orange-400/10 text-orange-200" : "border-white/10 text-stone-300"}`}>Yalnız Bestseller</button> : <><button aria-pressed={onlyYoungFast} onClick={() => updateParams({ onlyYoungFast: onlyYoungFast ? null : "1" }, true)} className={`min-h-10 rounded-xl border px-3 text-xs font-semibold ${focusClass} ${onlyYoungFast ? "border-orange-400/50 bg-orange-400/10 text-orange-200" : "border-white/10 text-stone-300"}`}>Yeni ve hızlı</button><button aria-pressed={only200} onClick={() => updateParams({ only200: only200 ? null : "1" }, true)} className={`min-h-10 rounded-xl border px-3 text-xs font-semibold ${focusClass} ${only200 ? "border-orange-400/50 bg-orange-400/10 text-orange-200" : "border-white/10 text-stone-300"}`}>Son 1 yılda 200+ satış</button></>}
       </div>
     </section>
-    {loading ? <Skeletons /> : error ? <div role="alert" className="rounded-2xl border border-red-400/20 bg-slate-900 p-6 text-center"><p className="text-sm text-red-200">Radar verileri yüklenemedi.</p><button onClick={() => setRetryKey((value) => value + 1)} className={`mt-3 inline-flex items-center gap-2 text-sm text-orange-200 ${focusClass}`}><RefreshCw className="h-4 w-4" /> Tekrar dene</button></div> : response && response.summary.categories.reduce((sum, item) => sum + item.productCount, 0) === 0 && response.summary.shops === 0 ? <Empty text="Radar yeni kuruluyor. Ürün ve mağazalar toplandıkça burada görünecek." /> : response && response.total === 0 ? <div className="rounded-2xl border border-dashed border-white/15 px-5 py-10 text-center text-sm text-stone-400">Bu seçimde sonuç yok<button onClick={clearFilters} className={`ml-2 font-semibold text-orange-200 ${focusClass}`}>Süzgeci temizle</button></div> : response && <>
+    {loading ? <Skeletons /> : error ? <div role="alert" className="rounded-2xl border border-red-400/20 bg-slate-900 p-6 text-center"><p className="text-sm text-red-200">Radar verileri yüklenemedi.</p><button onClick={() => setRetryKey((value) => value + 1)} className={`mt-3 inline-flex items-center gap-2 text-sm text-orange-200 ${focusClass}`}><RefreshCw className="h-4 w-4" /> Tekrar dene</button></div> : response && response.summary.categories.reduce((sum, item) => sum + item.productCount, 0) === 0 && response.summary.shops === 0 ? <Empty text={china ? "Çin ürünleri henüz toplanmadı. Etsy Radar eklentisi çalıştıkça burada görünecek." : "Radar yeni kuruluyor. Ürün ve mağazalar toplandıkça burada görünecek."} /> : response && response.total === 0 ? <div className="rounded-2xl border border-dashed border-white/15 px-5 py-10 text-center text-sm text-stone-400">Bu seçimde sonuç yok<button onClick={clearFilters} className={`ml-2 font-semibold text-orange-200 ${focusClass}`}>Süzgeci temizle</button></div> : response && <>
       {tab === "products" ? <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-5">{response.products.map((product) => <ProductCard key={product.listingId} product={product} category={category || product.category} subCategory={subCategory || product.subCategory} />)}</div> : <div className="space-y-3">{response.shops.map((shop) => <ShopCard key={shop.shopName} shop={shop} />)}</div>}
       <Pagination page={response.page} pageSize={response.pageSize} total={response.total} onPage={(next) => updateParams({ page: String(next) })} />
     </>}

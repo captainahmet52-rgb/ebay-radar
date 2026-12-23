@@ -2,10 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { MapPin, Package, Star } from "lucide-react";
 import type { RadarProduct, RadarShop } from "@/types/etsy-radar";
+import { isChinaCategory } from "@/lib/etsy/china-catalog";
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400";
 
 export function ProductCard({ product, category, subCategory }: { product: RadarProduct; category: string; subCategory: string }) {
+  const china = isChinaCategory(product.category);
   const produceHref = `/etsy/stores?kategori=${encodeURIComponent(category)}&altKategori=${encodeURIComponent(subCategory)}`;
   return <article className="min-w-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-slate-900">
     <div className="relative aspect-square overflow-hidden bg-white/[0.04]">
@@ -20,8 +22,8 @@ export function ProductCard({ product, category, subCategory }: { product: Radar
       <p className="mt-1 flex min-h-4 items-center gap-1 text-[10px] text-stone-400">{product.rating !== null && <><Star className="h-3 w-3 fill-orange-300 text-orange-300" />{product.rating.toFixed(1)}</>}{product.reviewCount !== null && <span>({product.reviewCount.toLocaleString("tr-TR")})</span>}</p>
       <p className="mt-1 text-[10px] text-stone-500">{product.searchCount.toLocaleString("tr-TR")} aramada</p>
       <div className="mt-3 flex flex-col gap-2 border-t border-white/[0.07] pt-3">
-        <a href={`https://www.etsy.com/listing/${encodeURIComponent(product.listingId)}`} target="_blank" rel="noopener noreferrer" className={`text-center text-[11px] font-semibold text-stone-300 hover:text-white ${focus}`}>Etsy&#39;de aç</a>
-        <Link href={produceHref} className={`inline-flex min-h-9 items-center justify-center rounded-lg bg-orange-500 px-2 text-center text-[11px] font-bold text-slate-950 hover:bg-orange-400 ${focus}`}>Bu türden üret</Link>
+        <a href={`https://www.etsy.com/listing/${encodeURIComponent(product.listingId)}`} target="_blank" rel="noopener noreferrer" className={`text-center text-[11px] font-semibold text-stone-300 hover:text-white ${focus}`}>{china ? "Etsy'de incele" : "Etsy'de aç"}</a>
+        {!china && <Link href={produceHref} className={`inline-flex min-h-9 items-center justify-center rounded-lg bg-orange-500 px-2 text-center text-[11px] font-bold text-slate-950 hover:bg-orange-400 ${focus}`}>Bu türden üret</Link>}
       </div>
     </div>
   </article>;
