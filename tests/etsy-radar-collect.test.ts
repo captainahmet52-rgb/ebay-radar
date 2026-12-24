@@ -9,7 +9,7 @@ const { auth, db } = vi.hoisted(() => ({ auth: vi.fn(), db: {
 } }));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 import { GET, POST } from "@/app/api/etsy/radar/collect/route";
-import { CHINA_CATEGORY_NAMES } from "@/lib/etsy/china-catalog";
+import { CHINA_CATALOG, CHINA_CATEGORY_NAMES, isChinaCategory } from "@/lib/etsy/china-catalog";
 import { yearSalesOf } from "@/lib/etsy/radar-query";
 const req = (method: "GET" | "POST", body?: unknown) => new NextRequest("http://localhost/api/etsy/radar/collect", { method, headers: { authorization: "Bearer lean_ext_abcdefghijklmnopqrstuvwxyz" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 beforeEach(() => { vi.resetAllMocks(); db.extensionToken.findUnique.mockResolvedValue({ id: "t", userId: "u", revokedAt: null }); db.user.findUnique.mockResolvedValue({ role: "admin" }); db.extensionToken.update.mockResolvedValue({}); db.etsyRadarShop.findMany.mockResolvedValue([]); db.etsyRadarListing.findMany.mockResolvedValue([]); db.etsyRadarMatch.findMany.mockResolvedValue([]); db.$transaction.mockResolvedValue([]); });
@@ -47,6 +47,17 @@ describe("Etsy radar collect", () => {
   it("calculates annual sales estimates", () => { const now = new Date("2026-12-23"); expect(yearSalesOf({ totalSales: null, openedYear: null, dailySales: null }, now)).toBeNull(); expect(yearSalesOf({ totalSales: 20, openedYear: 2026, dailySales: null }, now)).toBe(20); expect(yearSalesOf({ totalSales: 100, openedYear: 2020, dailySales: 1 }, now)).toBe(100); expect(yearSalesOf({ totalSales: 700, openedYear: 2020, dailySales: null }, now)).toBe(100); expect(yearSalesOf({ totalSales: 700, openedYear: null, dailySales: null }, now)).toBeNull(); });
   it("applies only200 in the shop query", async () => { const { loadRadar, radarQuerySchema } = await import("@/lib/etsy/radar-query"); db.etsyRadarListing.count.mockResolvedValue(0); db.etsyRadarListing.groupBy.mockResolvedValue([]); db.etsyRadarListing.aggregate.mockResolvedValue({ _max: { lastSeenAt: null } }); db.etsyRadarShop.count.mockResolvedValue(0); await loadRadar(radarQuerySchema.parse({ tab: "shops", only200: "1" })); expect(db.etsyRadarShop.count).toHaveBeenCalledWith({ where: { categories: { some: { category: { notIn: CHINA_CATEGORY_NAMES } } }, yearSales: { gte: 200 } } }); });
   it("plan Çin aramalarını içerir", async () => { const plan = await (await GET(req("GET"))).json(); expect(plan.searches).toContainEqual({ category: "Takı", subCategory: "Kolye", query: "dainty necklace" }); });
+  it("her bizim aramadan sonra bir Çin araması gelir; eklenti nereden başlarsa başlasın hepsi bir turda biter", async () => {
+    const { searches } = await (await GET(req("GET"))).json() as { searches: { category: string; subCategory: string; query: string }[] };
+    const total = CHINA_CATALOG.flatMap((entry) => entry.searches).length;
+    expect(searches.every((item, i) => isChinaCategory(item.category) === (i % 2 === 1))).toBe(true);
+    const own = searches.filter((_, i) => i % 2 === 0).map((item) => `${item.category}/${item.subCategory}`);
+    expect(new Set(own).size).toBe(own.length);
+    for (let start = 0; start + 2 * total <= searches.length; start++) {
+      const queries = searches.slice(start, start + 2 * total).filter((item) => isChinaCategory(item.category)).map((item) => item.query);
+      expect(new Set(queries).size).toBe(total);
+    }
+  });
   it.each([
     ["Takı", "Kolye", "Crochet", "Amigurumi", "Crochet", "Amigurumi"],
     ["Crochet", "Amigurumi", "Takı", "Kolye", "Crochet", "Amigurumi"],

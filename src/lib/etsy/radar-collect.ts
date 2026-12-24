@@ -22,9 +22,11 @@ const shop = z.union([
 export const radarCollectSchema = z.union([search, shop, matchResultSchema]);
 
 export async function collectPlan() {
-  const pairs = ETSY_CATALOG.filter((c) => c.name !== ETSY_CUSTOM_CATEGORY && c.name !== "Digital")
+  const own = ETSY_CATALOG.filter((c) => c.name !== ETSY_CUSTOM_CATEGORY && c.name !== "Digital")
     .flatMap(({ name, subCategories }) => subCategories.filter((sub) => radarKeyword(name, sub)).map((sub) => ({ category: name, subCategory: sub, query: radarKeyword(name, sub)! })));
-  pairs.push(...CHINA_CATALOG.flatMap(({ name, searches }) => searches.map((s) => ({ category: name, subCategory: s.name, query: s.query }))));
+  const china = CHINA_CATALOG.flatMap(({ name, searches }) => searches.map((s) => ({ category: name, subCategory: s.name, query: s.query })));
+  // Eklenti kayıtlı indeksten devam eder; Çin aramaları listenin tamamına yayılmalı.
+  const pairs = own.flatMap((pair, i) => [pair, china[i % china.length]]);
   const now = Date.now();
   const shops = await prisma.etsyRadarShop.findMany({ where: { OR: [{ checkedAt: null }, { totalSales: { gte: 200 }, checkedAt: { lt: new Date(now - 20 * 3600000) } }, { checkedAt: { lt: new Date(now - 30 * 86400000) } }] },
     orderBy: [{ checkedAt: { sort: "asc", nulls: "first" } }, { discoveredAt: "asc" }], take: 30, select: { shopName: true } });
