@@ -83,7 +83,7 @@ export interface NewPhotoProduct {
   photo: Uint8Array;
   note: string | null;
   price: number;
-  sourceKey?: string; // "aliexpress:<productId>"
+  sourceKey?: string; // "aliexpress:<productId>" | "1688:<productId>"
 }
 
 export type CreateResult = { ok: true; id: string; scheduledAt: string } | { ok: false; error: string; status: number };
@@ -249,7 +249,9 @@ interface ReadyRow {
 }
 
 async function insertEtsyProduct(row: ReadyRow, images: string[]): Promise<string> {
-  const aliexpressId = row.sourceKey?.startsWith("aliexpress:") ? row.sourceKey.slice("aliexpress:".length) : null;
+  const [source, supplierId] = row.sourceKey?.split(":") ?? [];
+  const supplierUrl = source === "1688" ? `https://detail.1688.com/offer/${supplierId}.html`
+    : source === "aliexpress" ? `https://www.aliexpress.com/item/${supplierId}.html` : null;
   const product = await prisma.etsyProduct.create({
     data: {
       userId: row.userId,
@@ -260,7 +262,7 @@ async function insertEtsyProduct(row: ReadyRow, images: string[]): Promise<strin
       price: row.price,
       currency: row.currency,
       images,
-      sourceUrl: aliexpressId ? `https://www.aliexpress.com/item/${aliexpressId}.html` : row.originalUrl,
+      sourceUrl: supplierUrl ?? row.originalUrl,
       status: "pending",
       uploadStatus: "waiting",
     },

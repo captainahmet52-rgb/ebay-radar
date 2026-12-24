@@ -5,9 +5,10 @@ import { chinaSearch, isChinaCategory } from "@/lib/etsy/china-catalog";
 import { rankItems } from "@/lib/etsy/match-rank";
 import { brandRisk } from "@/lib/etsy/brand-risk";
 import { loadVeroBrands } from "@/lib/ebay/vero";
+import type { ResearchSource } from "@/types/etsy-radar";
 
 const SOURCE = "aliexpress";
-export const matchKeySchema = z.string().regex(/^(\d{5,15}|ara-[a-z-]{2,60})$/);
+export const matchKeySchema = z.string().regex(/^(\d{5,15}|ara-[a-z-]{2,60}|arastir-[0-9a-f-]{36})$/);
 const DROP = new Set(["personalized", "personalised", "custom", "customized", "handmade", "unique", "gift", "gifts", "for", "her", "him", "mom", "dad"]);
 
 export function matchQuery(title: string, fallback: string): string {
@@ -41,8 +42,14 @@ export async function requestMatch(listingId: string) {
   return loadMatch(listingId);
 }
 
-export function pendingMatches() {
-  return prisma.etsyRadarMatch.findMany({ where: { status: "pending" }, orderBy: { requestedAt: "asc" }, take: 5, select: { id: true, source: true, query: true } });
+export async function pendingMatches(sources: ResearchSource[]) {
+  const find = (researchId: null | { not: null }) => prisma.etsyRadarMatch.findMany({
+    where: { status: "pending", source: { in: sources }, researchId },
+    orderBy: { requestedAt: "asc" }, take: 5, select: { id: true, source: true, query: true },
+  });
+  // Tek ürün araması, 11 ifadelik araştırmanın arkasında beklemesin.
+  const single = await find(null);
+  return single.length ? single : find({ not: null });
 }
 
 export const matchResultSchema = z.object({
@@ -52,7 +59,7 @@ export const matchResultSchema = z.object({
     imageUrl: z.string().max(500).regex(/^https:\/\/[a-z0-9.-]+\.(alicdn|aliexpress-media)\.com\//).nullable(),
     price: z.number().min(0).max(1e7).nullable(), currency: z.string().regex(/^[A-Z]{3}$/).nullable(),
     soldCount: z.number().int().min(0).max(2_000_000_000).nullable(),
-  })).max(40),
+  })).max(60),
 });
 
 export async function saveMatch(input: z.infer<typeof matchResultSchema>) {

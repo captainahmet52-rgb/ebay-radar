@@ -1,25 +1,56 @@
 (function () {
   "use strict";
+  const sleep = (min, spread) => new Promise((resolve) => setTimeout(resolve, min + Math.random() * spread));
+  // Gizli sekmede zamanlayıcılar 1 sn'ye yavaşlar; sınırlar adım sayısıyla değil saatle ölçülür.
+  async function waitFor(selector, ms) {
+    const end = Date.now() + ms;
+    while (!document.querySelector(selector) && Date.now() < end) await sleep(300, 200);
+  }
+  // Kartlar kaydırdıkça yüklenir: sayfa sonunda 3 adım yeni kart gelmeyene, 60 karta ya da 40 sn'ye kadar.
+  async function loadCards(parser) {
+    const end = Date.now() + 40000;
+    let count = 0, still = 0;
+    while (Date.now() < end && still < 3 && count < 60) {
+      window.scrollBy(0, window.innerHeight * 0.8);
+      await sleep(500, 400);
+      const now = parser.parseSearch(document).length;
+      const bottom = window.scrollY + window.innerHeight >= document.body.scrollHeight - 2;
+      still = bottom && now <= count ? still + 1 : 0;
+      count = Math.max(count, now);
+    }
+  }
+  async function browse() {
+    const steps = 4 + Math.floor(Math.random() * 5);
+    for (let i = 0; i < steps; i++) {
+      window.scrollTo(0, Math.min(document.body.scrollHeight, (i + 1) * window.innerHeight));
+      await sleep(250, 350);
+    }
+  }
+  async function loadReviews() {
+    await waitFor('[class*="reviewer--rating--"], [class*="reviewer--reviews--"], [class*="reviewer--sold--"], #nav-review', 15000);
+    const section = document.querySelector("#nav-review");
+    if (!section) return;
+    section.scrollIntoView();
+    await waitFor('[class*="filter--filterItem--"]', 10000);
+  }
   chrome.runtime.sendMessage({ type: "PAGE_READY", url: location.href });
   chrome.runtime.onMessage.addListener((message) => {
     if (!message || message.type !== "READ") return;
-    const match = message.job.type === "match";
-    const parser = match ? globalThis.LeanAliParse : globalThis.LeanEtsyParse;
+    const match = message.job.type === "match", review = message.job.type === "review";
+    const parser = match ? (message.job.source === "1688" ? globalThis.Lean1688Parse : globalThis.LeanAliParse) : review ? globalThis.LeanAliParse : globalThis.LeanEtsyParse;
     if (!parser) return;
     (async () => {
-      await new Promise((resolve) => setTimeout(resolve, 2000 + Math.random() * 2000));
-      const steps = 4 + Math.floor(Math.random() * 5);
-      for (let i = 0; i < steps; i++) {
-        window.scrollTo(0, Math.min(document.body.scrollHeight, (i + 1) * window.innerHeight));
-        await new Promise((resolve) => setTimeout(resolve, 250 + Math.random() * 350));
-      }
+      await sleep(2000, 2000);
+      if (match) await loadCards(parser);
+      else if (review) await loadReviews();
+      else await browse();
       window.scrollTo(0, 0);
-      const blocked = parser.isBlocked(document);
-      const result = blocked ? { blocked: true } : match
-        ? { type: "match", matchId: message.job.matchId, items: parser.parseSearch(document) }
-        : message.job.type === "search"
-          ? { type: "search", category: message.job.category, subCategory: message.job.subCategory, listings: parser.parseSearch(document) }
-          : { type: "shop", shopName: message.job.shopName, ...parser.parseShop(document) };
+      let result;
+      if (parser.isBlocked(document)) result = { blocked: true };
+      else if (match) result = { type: "match", matchId: message.job.matchId, items: parser.parseSearch(document) };
+      else if (review) result = { type: "review", productId: message.job.productId, ...(parser.parseReview(document) || { failed: true }) };
+      else if (message.job.type === "search") result = { type: "search", category: message.job.category, subCategory: message.job.subCategory, listings: parser.parseSearch(document) };
+      else result = { type: "shop", shopName: message.job.shopName, ...parser.parseShop(document) };
       chrome.runtime.sendMessage({ type: "PAGE_RESULT", jobId: message.job.id, result });
     })();
   });

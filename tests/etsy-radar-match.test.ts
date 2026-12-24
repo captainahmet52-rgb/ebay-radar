@@ -12,7 +12,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: db }));
 
 import { GET, POST } from "@/app/api/etsy/radar/matches/route";
 import { GET as planGet, POST as collect } from "@/app/api/etsy/radar/collect/route";
-import { loadMatch, matchKeySchema, matchQuery, requestMatch, saveMatch } from "@/lib/etsy/radar-match";
+import { loadMatch, matchKeySchema, matchQuery, pendingMatches, requestMatch, saveMatch } from "@/lib/etsy/radar-match";
 import { CHINA_CATALOG, chinaSearchKey } from "@/lib/etsy/china-catalog";
 
 const ctx = { params: Promise.resolve({}) };
@@ -95,6 +95,22 @@ describe("Etsy radar benzer arama", () => {
     const keys = CHINA_CATALOG.flatMap((category) => category.searches).map((search) => chinaSearchKey(search.query));
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys.filter((key) => !matchKeySchema.safeParse(key).success)).toEqual([]);
+  });
+  it("accepts a research key but finds no single match for it", async () => {
+    const key = "arastir-11111111-1111-4111-8111-111111111111";
+    expect(matchKeySchema.safeParse(key).success).toBe(true);
+    expect(await requestMatch(key)).toBeNull();
+    expect(await (await get(`?listingId=${key}`)).json()).toEqual({});
+    expect(db.etsyRadarMatch.upsert).not.toHaveBeenCalled();
+  });
+  it("serves single searches before research rows", async () => {
+    db.etsyRadarMatch.findMany.mockResolvedValueOnce([{ id: "single" }]);
+    expect(await pendingMatches(["aliexpress"])).toEqual([{ id: "single" }]);
+    expect(db.etsyRadarMatch.findMany).toHaveBeenCalledTimes(1);
+    db.etsyRadarMatch.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "research" }]);
+    expect(await pendingMatches(["1688"])).toEqual([{ id: "research" }]);
+    expect(db.etsyRadarMatch.findMany.mock.calls[1][0].where).toMatchObject({ researchId: null, source: { in: ["1688"] } });
+    expect(db.etsyRadarMatch.findMany.mock.calls[2][0].where.researchId).toEqual({ not: null });
   });
   it("guards the matches route", async () => {
     expect((await get("?listingId=abc")).status).toBe(400);

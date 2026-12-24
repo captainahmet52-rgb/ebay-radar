@@ -2128,8 +2128,39 @@ model EtsyRadarMatch {
   requestedAt DateTime  @default(now())
   finishedAt  DateTime?
   items       EtsyRadarMatchItem[]
+  // Yalnız "Araştır" satırlarında dolu; label = ifadenin Türkçe anlamı.
+  researchId  String?
+  label       String?
+  research    EtsyRadarResearch? @relation(fields: [researchId], references: [id], onDelete: Cascade)
 
   @@unique([listingId, source])
+  @@index([status, requestedAt])
+  @@index([researchId])
+}
+
+model EtsyRadarResearch {
+  id        String           @id @default(cuid())
+  userId    String
+  source    String
+  term      String
+  createdAt DateTime         @default(now())
+  matches   EtsyRadarMatch[]
+
+  @@index([userId, source, createdAt])
+}
+
+model EtsyRadarReview {
+  id               String    @id @default(cuid())
+  source           String
+  productId        String
+  status           String    @default("pending")
+  rating           Float?
+  reviewCount      Int?
+  photoReviewCount Int?
+  requestedAt      DateTime  @default(now())
+  finishedAt       DateTime?
+
+  @@unique([source, productId])
   @@index([status, requestedAt])
 }
 

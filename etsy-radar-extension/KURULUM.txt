@@ -8,3 +8,4 @@ Lean Etsy Radar kurulumu
 
 Bu Chrome'u küçült ama kapatma. Doğrulama çıkarsa elle geç.
 AliExpress araması için de aynı Chrome kullanılır; doğrulama çıkarsa elle geç.
+1688 araması için bu Chrome'da 1688.com'a kendi hesabınla bir kez giriş yap; giriş isterse eklenti 1688'i bekletir, diğer işler sürer.

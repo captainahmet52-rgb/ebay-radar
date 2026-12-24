@@ -1,4 +1,4 @@
-// AliExpress arama sonucunu yöneticinin kendi Etsy mağazasına "fotoğraftan ürün" akışıyla gönderir.
+// AliExpress / 1688 arama sonucunu yöneticinin kendi Etsy mağazasına "fotoğraftan ürün" akışıyla gönderir.
 import { prisma } from "@/lib/prisma";
 import { convertCurrency } from "@/lib/exchange-rate";
 import { createPhotoProduct, downloadImage } from "@/lib/etsy/photo-product";
@@ -22,14 +22,23 @@ export type SendMatchResult =
 
 const DUPLICATE = { ok: false, error: "Bu ürün bu mağazaya zaten gönderildi", status: 409 } as const;
 
-/** AliExpress küçük resim ekini atar. */
+/** AliExpress / 1688 küçük resim ekini atar. */
 export function fullImageUrl(url: string): string {
   return url.replace(/(\.(?:jpe?g|png|webp))_.*$/i, "$1");
 }
 
 export async function sendMatchItem(input: SendMatchInput): Promise<SendMatchResult> {
+  const researchId = input.listingId.startsWith("arastir-") ? input.listingId.slice("arastir-".length) : null;
   const item = await prisma.etsyRadarMatchItem.findFirst({
-    where: { productId: input.productId, match: { listingId: input.listingId, source: "aliexpress" } },
+    where: {
+      productId: input.productId,
+      match: researchId
+        ? { research: { id: researchId, userId: input.userId } }
+        : { listingId: input.listingId, source: "aliexpress" },
+    },
+    // Aynı ürün birden çok ifadede olabilir; ekranda görünen (ilk ifade) gönderilir.
+    orderBy: { match: { listingId: "asc" } },
+    include: { match: { select: { source: true } } },
   });
   if (!item) return { ok: false, error: "Ürün bulunamadı", status: 404 };
   if (!item.imageUrl || item.price === null || !item.currency) {
@@ -37,7 +46,7 @@ export async function sendMatchItem(input: SendMatchInput): Promise<SendMatchRes
   }
   const store = await prisma.etsyStore.findFirst({ where: { id: input.storeId, userId: input.userId }, select: { currency: true } });
   if (!store) return { ok: false, error: "Mağaza bulunamadı", status: 404 };
-  const sourceKey = `aliexpress:${input.productId}`;
+  const sourceKey = `${item.match.source}:${input.productId}`;
   const existing = await prisma.etsyPhotoProduct.findFirst({ where: { etsyStoreId: input.storeId, sourceKey }, select: { id: true } });
   if (existing) return DUPLICATE;
 

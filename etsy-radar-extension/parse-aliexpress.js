@@ -47,9 +47,25 @@
       }
       seen.add(productId);
       items.push({ productId, title, imageUrl, price, currency, soldCount });
-      if (items.length === 40) break;
+      if (items.length === 60) break;
     }
     return items;
+  }
+  const firstNumber = (value) => { const m = value.match(/\d[\d.,]*/); return m ? Number(m[0].replace(/[.,]/g, "")) : null; };
+  // null: ürün sayfası yüklenmedi ya da yorum sayısı okunamadı.
+  function parseReview(doc) {
+    const counter = doc.querySelector('[class*="reviewer--reviews--"]');
+    if (!counter) {
+      const loaded = doc.querySelector('h1[data-pl="product-title"], [class*="reviewer--sold--"], [class*="price--current"]');
+      return loaded ? { rating: null, reviewCount: 0, photoReviewCount: 0 } : null;
+    }
+    const reviewCount = firstNumber(text(counter));
+    if (reviewCount === null) return null;
+    const value = text(doc.querySelector('[class*="reviewer--rating--"]')).replace(/\s/g, "").replace(",", ".");
+    const rating = value && Number(value) >= 0 && Number(value) <= 5 ? Number(value) : null;
+    const photo = Array.from(doc.querySelectorAll('[class*="filter--filterItem--"]')).find((el) => el.querySelector('[class*="comet-icon-photo"]'));
+    const count = photo ? text(photo).match(/\((\d[\d.,]*)\)/) : null;
+    return { rating, reviewCount, photoReviewCount: count ? firstNumber(count[1]) : reviewCount ? null : 0 };
   }
   function isBlocked(doc) {
     const location = doc.location || {};
@@ -59,5 +75,5 @@
     if (pattern.test(doc.title || "")) return true;
     return !cardsOf(doc).length && pattern.test(doc.body ? (doc.body.innerText || doc.body.textContent || "") : "");
   }
-  globalThis.LeanAliParse = { parseSearch, isBlocked };
+  globalThis.LeanAliParse = { parseSearch, parseReview, isBlocked };
 })();

@@ -32,6 +32,13 @@ describe("tedarikçi ürününün yayınlanması", () => {
     expect(data.images).not.toContain(row.originalUrl);
     expect(data.sourceUrl).toBe("https://www.aliexpress.com/item/1005001.html");
   });
+  it("links the 1688 offer and hides the supplier photo", async () => {
+    db.etsyPhotoProduct.findUnique.mockResolvedValue({ ...row, sourceKey: "1688:7001002" });
+    expect(await advancePhotoProduct("p")).toBe("queued");
+    const { data } = db.etsyProduct.create.mock.calls[0][0];
+    expect(data.images).not.toContain(row.originalUrl);
+    expect(data.sourceUrl).toBe("https://detail.1688.com/offer/7001002.html");
+  });
   it("keeps the seller's own photo first for own products", async () => {
     db.etsyPhotoProduct.findUnique.mockResolvedValue({ ...row, sourceKey: null, sceneJobs: scenes.slice(0, 4) });
     expect(await advancePhotoProduct("p")).toBe("queued");

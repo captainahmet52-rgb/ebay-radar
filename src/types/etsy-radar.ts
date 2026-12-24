@@ -25,8 +25,23 @@ export interface RadarResponse {
 export interface RadarMatchItem {
   productId: string; title: string; imageUrl: string | null; price: number | null;
   currency: string | null; soldCount: number | null; risk: string | null;
+  source?: ResearchSource; phraseId?: string; priceUsd?: number | null; sent?: boolean;
+  review?: RadarReview | null;
 }
 export interface RadarMatch {
   listingId: string; query: string; status: "pending" | "done" | "failed";
   requestedAt: string; items: RadarMatchItem[];
 }
+// null alan = ürün sayfasında okunamadı; reviewCount 0 = henüz yorum yok.
+export interface RadarReview {
+  status: RadarMatch["status"]; rating: number | null; reviewCount: number | null; photoReviewCount: number | null;
+}
+export type ResearchSource = "aliexpress" | "1688";
+export interface ResearchSummary {
+  id: string; source: ResearchSource; term: string; createdAt: string; done: number; total: number; products: number;
+}
+export interface ResearchList { items: ResearchSummary[]; remaining: number; limit: number; }
+export interface ResearchPhrase {
+  id: string; query: string; label: string | null; status: RadarMatch["status"]; count: number;
+}
+export interface ResearchDetail { research: ResearchSummary; phrases: ResearchPhrase[]; items: RadarMatchItem[]; }

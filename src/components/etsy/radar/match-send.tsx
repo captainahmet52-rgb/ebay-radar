@@ -100,9 +100,9 @@ export function useSendMatches(listingId: string) {
   };
 }
 
-type Sender = ReturnType<typeof useSendMatches>;
+export type Sender = ReturnType<typeof useSendMatches>;
 
-function SendToolbar({ items, sender }: { items: MatchItem[]; sender: Sender }) {
+export function SendToolbar({ items, sender, selectAll = true }: { items: MatchItem[]; sender: Sender; selectAll?: boolean }) {
   const { store, selected, sending, progress } = sender;
   if (!store) {
     return (
@@ -127,17 +127,22 @@ function SendToolbar({ items, sender }: { items: MatchItem[]; sender: Sender }) 
           Fiyat kaç katı olsun?
           <input type="number" min={1} max={20} step={0.1} value={sender.multiplier} disabled={sending} onChange={(event) => sender.setMultiplier(event.target.value)} className={`w-36 ${field}`} />
         </label>
-        <button type="button" disabled={sending} onClick={() => sender.setSelected(allSelected ? [] : eligible)} className={button}>
-          {allSelected ? "Seçimi kaldır" : "Tümünü seç"}
-        </button>
+        {selectAll && (
+          <button type="button" disabled={sending} onClick={() => sender.setSelected(allSelected ? [] : eligible)} className={button}>
+            {allSelected ? "Seçimi kaldır" : "Tümünü seç"}
+          </button>
+        )}
         <button type="button" disabled={!selected.length || !sender.validFactor || sending} onClick={() => void sender.send()} className={`${button} bg-orange-400/15 text-orange-100`}>
           {progress ? `Gönderiliyor ${progress.current}/${progress.total}` : `Mağazama gönder (${selected.length})`}
         </button>
       </div>
       <p className="text-xs text-stone-400">
-        {selected.length} ürün için toplam {selected.length * (store.extra_images ? 9 : 5)} görsel üretilecek. AliExpress fiyatı kargosuz olabilir; katsayıyı ona göre seç.
+        {selected.length} ürün için toplam {selected.length * (store.extra_images ? 9 : 5)} görsel üretilecek.{" "}
+        {items[0]?.source === "1688"
+          ? "1688 fiyatı toptandır: kargo ve aracı ücreti hariç, en az adet şartı olabilir. Katsayıyı ona göre seç."
+          : "AliExpress fiyatı kargosuz olabilir; katsayıyı ona göre seç."}
       </p>
-      {riskyUnsentCount > 0 && (
+      {selectAll && riskyUnsentCount > 0 && (
         <p className="text-xs text-amber-200">
           {riskyUnsentCount} riskli ürün “Tümünü seç”e alınmadı. Göndermeden önce başlık ve resimlere yine de bak.
         </p>
@@ -146,33 +151,49 @@ function SendToolbar({ items, sender }: { items: MatchItem[]; sender: Sender }) 
   );
 }
 
-export function SendGrid({ items, sender }: { items: MatchItem[]; sender: Sender }) {
+export function SendError({ sender }: { sender: Sender }) {
+  return sender.sendError ? <p role="alert" className="text-sm text-red-200">{sender.sendError}</p> : null;
+}
+
+// selectable: mağaza yokken de seçim kutusu çıkar (yorum getirmek için).
+export function SendCards({ items, sender, selectable = false, className = "grid grid-cols-2 gap-3 sm:grid-cols-3" }: { items: MatchItem[]; sender: Sender; selectable?: boolean; className?: string }) {
   const { store } = sender;
+  return (
+    <div className={className}>
+      {items.map((item) => (
+        <MatchCard
+          key={item.productId}
+          item={item}
+          send={store || selectable ? {
+            factor: sender.validFactor ? sender.factor : null,
+            storeCurrency: store?.currency ?? "",
+            checked: sender.selected.includes(item.productId),
+            disabled: sender.sending || sender.isSent(item.productId),
+            message: sender.resultOf(item.productId),
+            onToggle: (checked) => sender.toggle(item.productId, checked),
+          } : null}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function SendQueued({ sender }: { sender: Sender }) {
+  if (sender.queued <= 0) return null;
+  return (
+    <p role="status">
+      {sender.queued} ürün sıraya alındı. İlerlemeyi <Link className="text-orange-200 underline" href="/etsy/fotograftan-urun">Kendi Ürünlerim</Link> sayfasında görürsün.
+    </p>
+  );
+}
+
+export function SendGrid({ items, sender }: { items: MatchItem[]; sender: Sender }) {
   return (
     <>
       <SendToolbar items={items} sender={sender} />
-      {sender.sendError && <p role="alert" className="text-sm text-red-200">{sender.sendError}</p>}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {items.map((item) => (
-          <MatchCard
-            key={item.productId}
-            item={item}
-            send={store ? {
-              factor: sender.validFactor ? sender.factor : null,
-              storeCurrency: store.currency,
-              checked: sender.selected.includes(item.productId),
-              disabled: sender.sending || sender.isSent(item.productId),
-              message: sender.resultOf(item.productId),
-              onToggle: (checked) => sender.toggle(item.productId, checked),
-            } : null}
-          />
-        ))}
-      </div>
-      {sender.queued > 0 && (
-        <p role="status">
-          {sender.queued} ürün sıraya alındı. İlerlemeyi <Link className="text-orange-200 underline" href="/etsy/fotograftan-urun">Kendi Ürünlerim</Link> sayfasında görürsün.
-        </p>
-      )}
+      <SendError sender={sender} />
+      <SendCards items={items} sender={sender} />
+      <SendQueued sender={sender} />
     </>
   );
 }

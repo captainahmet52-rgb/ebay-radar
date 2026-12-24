@@ -22,10 +22,10 @@ vi.mock("@/lib/etsy/photo-product", () => ({ createPhotoProduct: create, downloa
 vi.mock("@/lib/etsy/identity", () => ({ getOrCreateEtsyProfileId: vi.fn().mockResolvedValue("p") }));
 
 import { POST } from "@/app/api/etsy/radar/matches/send/route";
-import { sendMatchItem } from "@/lib/etsy/radar-send";
+import { fullImageUrl, sendMatchItem } from "@/lib/etsy/radar-send";
 
 const input = { userId: "u", etsyProfileId: "p", listingId: "ara-cake-topper", productId: "1000001", storeId: "s", multiplier: 3 };
-const item = { title: "Acme Cake Topper", imageUrl: "https://ae01.alicdn.com/kf/a.jpg_220x220.jpg", price: 2, currency: "USD" };
+const item = { title: "Acme Cake Topper", imageUrl: "https://ae01.alicdn.com/kf/a.jpg_220x220.jpg", price: 2, currency: "USD", match: { source: "aliexpress" } };
 const post = (multiplier: number) =>
   POST(
     new NextRequest("http://localhost/api/etsy/radar/matches/send", {
@@ -56,6 +56,21 @@ describe("Etsy radar mağazaya gönderme", () => {
     expect(create.mock.calls[0][0]).toMatchObject({ price: 5.56, sourceKey: "aliexpress:1000001" });
     expect(create.mock.calls[0][0].note).toContain("Acme Cake Topper");
     expect(enqueue.mock.calls[0][0]).toBe("row");
+  });
+  it("sends a 1688 item from the user's own research", async () => {
+    db.etsyRadarMatchItem.findFirst.mockResolvedValue({ ...item, currency: "CNY", match: { source: "1688" } });
+    expect(await sendMatchItem({ ...input, listingId: "arastir-r1" })).toMatchObject({ ok: true });
+    expect(db.etsyRadarMatchItem.findFirst.mock.calls[0][0].where.match).toEqual({ research: { id: "r1", userId: "u" } });
+    expect(create.mock.calls[0][0].sourceKey).toBe("1688:1000001");
+  });
+  it("answers 404 for another user's research", async () => {
+    db.etsyRadarMatchItem.findFirst.mockResolvedValue(null);
+    expect(await sendMatchItem({ ...input, userId: "other", listingId: "arastir-r1" })).toMatchObject({ ok: false, status: 404 });
+    expect(create).not.toHaveBeenCalled();
+  });
+  it("strips the 1688 thumbnail suffix", () => {
+    const base = "https://cbu01.alicdn.com/img/ibank/O1CN01_!!39-0-cib.jpg";
+    expect(fullImageUrl(`${base}_460x460q100.jpg_.webp`)).toBe(base);
   });
   it("refuses a duplicate before downloading", async () => {
     db.etsyPhotoProduct.findFirst.mockResolvedValue({ id: "old" });

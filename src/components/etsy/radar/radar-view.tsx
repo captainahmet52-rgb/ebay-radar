@@ -9,10 +9,21 @@ import { CHINA_CATALOG } from "@/lib/etsy/china-catalog";
 import type { RadarResponse, RadarTab } from "@/types/etsy-radar";
 import { ProductCard, ShopCard } from "@/components/etsy/radar/cards";
 import { AliSearch } from "@/components/etsy/radar/ali-search";
+import { ResearchView } from "@/components/etsy/radar/research-view";
 
 const categories = ETSY_CATALOG.filter((item) => item.name !== "Digital" && item.name !== "Kendi Ürünlerim");
 const chinaCategories = CHINA_CATALOG.map((item) => ({ name: item.name, subCategories: item.searches.map((s) => s.name) }));
 const focusClass = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400";
+
+// Dizi: "1688" gibi sayı görünümlü anahtar nesnede en başa geçip sırayı bozar.
+// panel olmayan bölümler radar kataloğunu (/api/etsy/radar) gösterir.
+const SECTIONS = [
+  { id: "ours", label: "Bizim ürünler", search: "", subtitle: "Etsy'de neyin sattığını gör, o türden kendi tasarımını üret." },
+  { id: "china", label: "Çin", search: "?section=china&only200=1", subtitle: "Etsy'de çok satan, Çin'den bulunabilecek ürünler." },
+  { id: "ali", label: "AliExpress", search: "?section=ali", subtitle: "AliExpress'te türe göre en çok satan ürünler.", panel: <AliSearch /> },
+  { id: "ali-ara", label: "AliExpress'te Araştır", search: "?section=ali-ara", subtitle: "Bir kelime yaz, AliExpress'teki ürünleri tek klasörde topla.", panel: <ResearchView key="aliexpress" source="aliexpress" /> },
+  { id: "1688", label: "1688'de Ara", badge: "Önerilen", search: "?section=1688", subtitle: "Bir kelime yaz, 1688'deki toptan ürünleri tek klasörde topla.", panel: <ResearchView key="1688" source="1688" /> },
+];
 
 export function RadarView() {
   const router = useRouter();
@@ -27,11 +38,14 @@ export function RadarView() {
       .catch(() => { if (alive) setIsAdmin(false); });
     return () => { alive = false; };
   }, []);
-  const section = isAdmin === true && params.get("section") === "ali" ? "ali" : isAdmin === true && params.get("section") === "china" ? "china" : "ours";
+  const requested = SECTIONS.find((item) => item.id === params.get("section")) ?? SECTIONS[0];
+  const active = isAdmin === true ? requested : SECTIONS[0];
+  const section = active.id;
+  const usesRadar = !active.panel;
   const china = section === "china";
   const sectionCategories = china ? chinaCategories : categories;
   // Oturum yüklenirken Çin bağlantısı yanlışlıkla bizim bölümü istemesin.
-  const waiting = isAdmin === null && (params.get("section") === "china" || params.get("section") === "ali");
+  const waiting = isAdmin === null && requested.id !== "ours";
   const [response, setResponse] = useState<RadarResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -65,7 +79,7 @@ export function RadarView() {
   }, [query, params, updateParams]);
 
   useEffect(() => {
-    if (waiting || section === "ali") return;
+    if (waiting || !usesRadar) return;
     const controller = new AbortController();
     const search = new URLSearchParams(params.toString());
     if (section === "china") search.set("section", section);
@@ -81,18 +95,29 @@ export function RadarView() {
       .catch((reason: unknown) => { if (!(reason instanceof DOMException && reason.name === "AbortError")) setError(true); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [params, retryKey, section, waiting]);
+  }, [params, retryKey, section, usesRadar, waiting]);
 
   const updateQuery = (value: string) => setQuery(value);
   const clearFilters = () => { setQuery(""); router.push(china ? `${pathname}?section=china` : pathname, { scroll: false }); };
 
   return <main className="min-w-0 space-y-5 pb-8">
-    <PageHeader title="Etsy Radarı" subtitle={section === "ali" ? "AliExpress'te türe göre en çok satan ürünler." : china ? "Etsy'de çok satan, Çin'den bulunabilecek ürünler." : "Etsy'de neyin sattığını gör, o türden kendi tasarımını üret."} />
-    <p className="rounded-xl border border-orange-300/15 bg-orange-400/[0.04] px-4 py-3 text-xs leading-5 text-stone-400">{china || section === "ali" ? "Bu bölümü şimdilik yalnız yönetici görür." : "Radardaki ürünün kopyası değil, o türden sana özel yeni bir tasarım üretilir."}</p>
-    {isAdmin && <div role="group" aria-label="Bölüm" className="flex gap-2">
-      {([["ours", "Bizim ürünler", pathname], ["china", "Çin", `${pathname}?section=china&only200=1`], ["ali", "AliExpress", `${pathname}?section=ali`]] as const).map(([value, label, href]) => <button key={value} aria-pressed={section === value} onClick={() => router.push(href, { scroll: false })} className={`rounded-xl border px-3 py-2 text-xs font-semibold ${focusClass} ${section === value ? "border-orange-400/50 bg-orange-400/10 text-orange-200" : "border-white/10 bg-white/[0.025] text-stone-300"}`}>{label}</button>)}
+    <PageHeader title="Etsy Radarı" subtitle={active.subtitle} />
+    <p className="rounded-xl border border-orange-300/15 bg-orange-400/[0.04] px-4 py-3 text-xs leading-5 text-stone-400">{section !== "ours" ? "Bu bölümü şimdilik yalnız yönetici görür." : "Radardaki ürünün kopyası değil, o türden sana özel yeni bir tasarım üretilir."}</p>
+    {isAdmin && <div role="group" aria-label="Bölüm" className="flex flex-wrap gap-2">
+      {SECTIONS.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          aria-pressed={section === item.id}
+          onClick={() => router.push(`${pathname}${item.search}`, { scroll: false })}
+          className={`rounded-xl border px-3 py-2 text-xs font-semibold ${focusClass} ${section === item.id ? "border-orange-400/50 bg-orange-400/10 text-orange-200" : "border-white/10 bg-white/[0.025] text-stone-300"}`}
+        >
+          {item.label}
+          {item.badge && <span className="ml-2 rounded-full bg-orange-400/20 px-2 py-0.5 text-[10px] text-orange-100">{item.badge}</span>}
+        </button>
+      ))}
     </div>}
-    {section === "ali" ? <AliSearch /> : <>
+    {active.panel ?? <>
     <section aria-label="Kategori" className="flex min-w-0 flex-wrap gap-2">
       {[{ name: "", productCount: response?.summary.categories.reduce((sum, item) => sum + item.productCount, 0) ?? 0 }, ...sectionCategories.map((item) => ({ name: item.name, productCount: response?.summary.categories.find((entry) => entry.name === item.name)?.productCount ?? 0 }))].map((item) => (
         <button key={item.name || "all"} aria-pressed={category === item.name} onClick={() => updateParams({ category: item.name || null, subCategory: null }, true)} className={`rounded-xl border px-3 py-2 text-xs font-semibold ${focusClass} ${category === item.name ? "border-orange-400/50 bg-orange-400/10 text-orange-200" : "border-white/10 bg-white/[0.025] text-stone-300"}`}>

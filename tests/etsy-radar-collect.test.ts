@@ -5,7 +5,7 @@ const { auth, db } = vi.hoisted(() => ({ auth: vi.fn(), db: {
   extensionToken: { findUnique: vi.fn(), update: vi.fn() }, user: { findUnique: vi.fn() },
   etsyRadarShop: { count: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), createMany: vi.fn(), updateMany: vi.fn(), upsert: vi.fn() },
   etsyRadarListing: { count: vi.fn(), groupBy: vi.fn(), aggregate: vi.fn(), findMany: vi.fn(), createMany: vi.fn(), update: vi.fn() },
-  etsyRadarShopCategory: { createMany: vi.fn() }, etsyRadarShopDay: { findMany: vi.fn(), upsert: vi.fn() }, etsyRadarMatch: { findMany: vi.fn() }, $transaction: vi.fn(),
+  etsyRadarShopCategory: { createMany: vi.fn() }, etsyRadarShopDay: { findMany: vi.fn(), upsert: vi.fn() }, etsyRadarMatch: { findMany: vi.fn() }, etsyRadarReview: { findMany: vi.fn(), updateMany: vi.fn(), create: vi.fn() }, $transaction: vi.fn(),
 } }));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 import { GET, POST } from "@/app/api/etsy/radar/collect/route";
@@ -46,6 +46,38 @@ describe("Etsy radar collect", () => {
   it("rejects invalid extension credentials and malformed bodies", async () => { db.extensionToken.findUnique.mockResolvedValue(null); expect((await GET(req("GET"))).status).toBe(401); db.extensionToken.findUnique.mockResolvedValue({ id: "t", userId: "u", revokedAt: null }); expect((await POST(req("POST", { type: "bad" }))).status).toBe(400); });
   it("calculates annual sales estimates", () => { const now = new Date("2026-12-23"); expect(yearSalesOf({ totalSales: null, openedYear: null, dailySales: null }, now)).toBeNull(); expect(yearSalesOf({ totalSales: 20, openedYear: 2026, dailySales: null }, now)).toBe(20); expect(yearSalesOf({ totalSales: 100, openedYear: 2020, dailySales: 1 }, now)).toBe(100); expect(yearSalesOf({ totalSales: 700, openedYear: 2020, dailySales: null }, now)).toBe(100); expect(yearSalesOf({ totalSales: 700, openedYear: null, dailySales: null }, now)).toBeNull(); });
   it("applies only200 in the shop query", async () => { const { loadRadar, radarQuerySchema } = await import("@/lib/etsy/radar-query"); db.etsyRadarListing.count.mockResolvedValue(0); db.etsyRadarListing.groupBy.mockResolvedValue([]); db.etsyRadarListing.aggregate.mockResolvedValue({ _max: { lastSeenAt: null } }); db.etsyRadarShop.count.mockResolvedValue(0); await loadRadar(radarQuerySchema.parse({ tab: "shops", only200: "1" })); expect(db.etsyRadarShop.count).toHaveBeenCalledWith({ where: { categories: { some: { category: { notIn: CHINA_CATEGORY_NAMES } } }, yearSales: { gte: 200 } } }); });
+  it.each([
+    ["", ["aliexpress"]],
+    ["?sources=", ["aliexpress"]],
+    ["?sources=temu", ["aliexpress"]],
+    ["?sources=aliexpress,1688", ["aliexpress", "1688"]],
+    ["?sources=1688", ["1688"]],
+  ])("planda kaynak süzgeci %s", async (query, sources) => {
+    const request = new NextRequest(`http://localhost/api/etsy/radar/collect${query}`, { headers: { authorization: "Bearer lean_ext_abcdefghijklmnopqrstuvwxyz" } });
+    expect((await GET(request)).status).toBe(200);
+    expect(db.etsyRadarMatch.findMany.mock.calls[0][0].where.source).toEqual({ in: sources });
+  });
+  it("yorum sırasını yalnız reviews=1 ile verir", async () => {
+    expect(await (await GET(req("GET"))).json()).not.toHaveProperty("reviews");
+    expect(db.etsyRadarReview.findMany).not.toHaveBeenCalled();
+    db.etsyRadarReview.findMany.mockResolvedValue([{ productId: "1000001" }]);
+    const request = new NextRequest("http://localhost/api/etsy/radar/collect?reviews=1", { headers: { authorization: "Bearer lean_ext_abcdefghijklmnopqrstuvwxyz" } });
+    expect((await (await GET(request)).json()).reviews).toEqual([{ productId: "1000001" }]);
+    expect(db.etsyRadarReview.findMany.mock.calls[0][0]).toMatchObject({ where: { source: "aliexpress", status: "pending" }, orderBy: { requestedAt: "asc" }, take: 5 });
+  });
+  it("yorum sonucunu yalnız var olan satıra yazar; başarısızlıkta eski değerler kalır", async () => {
+    db.etsyRadarReview.updateMany.mockResolvedValue({ count: 1 });
+    const done = await POST(req("POST", { type: "review", productId: "1000001", rating: 4.5, reviewCount: 0, photoReviewCount: null }));
+    expect(await done.json()).toEqual({ ok: true, saved: 1 });
+    await POST(req("POST", { type: "review", productId: "1000001", failed: true }));
+    const [saved, failed] = db.etsyRadarReview.updateMany.mock.calls.map((call) => call[0]);
+    expect(saved).toEqual({ where: { source: "aliexpress", productId: "1000001" }, data: { status: "done", rating: 4.5, reviewCount: 0, photoReviewCount: null, finishedAt: expect.any(Date) } });
+    expect(failed.data).toEqual({ status: "failed", finishedAt: expect.any(Date) });
+    expect(db.etsyRadarReview.create).not.toHaveBeenCalled();
+    for (const bad of [{ rating: 6, reviewCount: 1, photoReviewCount: 1 }, { rating: 4 }]) {
+      expect((await POST(req("POST", { type: "review", productId: "1000001", ...bad }))).status).toBe(400);
+    }
+  });
   it("plan Çin aramalarını içerir", async () => { const plan = await (await GET(req("GET"))).json(); expect(plan.searches).toContainEqual({ category: "Takı", subCategory: "Kolye", query: "dainty necklace" }); });
   it("her bizim aramadan sonra bir Çin araması gelir; eklenti nereden başlarsa başlasın hepsi bir turda biter", async () => {
     const { searches } = await (await GET(req("GET"))).json() as { searches: { category: string; subCategory: string; query: string }[] };

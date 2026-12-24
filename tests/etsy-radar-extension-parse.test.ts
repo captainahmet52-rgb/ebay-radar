@@ -62,28 +62,138 @@ describe("AliExpress parser", () => {
   });
 });
 
+describe("AliExpress review parser", () => {
+  type Review = { rating: number | null; reviewCount: number; photoReviewCount: number | null } | null;
+  const ctx: { LeanAliParse?: { parseReview(d: unknown): Review } } = {};
+  new Function("globalThis", readFileSync(new URL("../etsy-radar-extension/parse-aliexpress.js", import.meta.url), "utf8"))(ctx);
+  const node = (textContent: string, photo = false) => ({ textContent, querySelector: () => photo ? {} : null });
+  const page = ({ rating = "", reviews = "", loaded = true, filters = [] as ReturnType<typeof node>[] }) => ({
+    querySelector: (s: string) => s.startsWith("h1") ? (loaded ? node("x") : null) : s.includes("reviewer--reviews") ? (reviews ? node(reviews) : null) : rating ? node(rating) : null,
+    querySelectorAll: () => filters,
+  });
+  const parse = (options: Parameters<typeof page>[0]) => ctx.LeanAliParse!.parseReview(page(options));
+
+  it("reads rating, review count and photo review count", () => {
+    expect(parse({ rating: " 5 . 0 ", reviews: "13 Yorum", filters: [node("Tümü (13)"), node("(4)", true)] })).toEqual({ rating: 5, reviewCount: 13, photoReviewCount: 4 });
+    expect(parse({ rating: "4.7", reviews: "1.234 Yorum" })).toEqual({ rating: 4.7, reviewCount: 1234, photoReviewCount: null });
+    expect(parse({ rating: "97", reviews: "1,234 Reviews" })).toEqual({ rating: null, reviewCount: 1234, photoReviewCount: null });
+  });
+  it("tells no reviews apart from a page that did not load", () => {
+    expect(parse({})).toEqual({ rating: null, reviewCount: 0, photoReviewCount: 0 });
+    expect(parse({ loaded: false })).toBeNull();
+  });
+});
+
+describe("1688 parser", () => {
+  type Parser = { parseSearch(d: unknown): { soldCount: number | null }[]; isBlocked(d: unknown): boolean };
+  const ctx: { Lean1688Parse?: Parser } = {};
+  new Function("globalThis", readFileSync(new URL("../etsy-radar-extension/parse-1688.js", import.meta.url), "utf8"))(ctx);
+  const parser = ctx.Lean1688Parse!;
+  const node = (textContent: string, src?: string) => ({ textContent, getAttribute: () => src ?? null });
+  const card = (id: string, { price = "¥1.5", sold = ["分享再减7元", "5800+件"], image = "//cbu01.alicdn.com/img/a.jpg" } = {}) => ({
+    getAttribute: () => `https://detail.1688.com/offer/${id}.html?x=1`,
+    querySelector: (s: string) => s.includes("titleText") ? node("宠物三角巾") : s.includes("mainImg") ? node("", image) : s.includes("priceItem") ? node(price) : null,
+    querySelectorAll: () => sold.map((value) => node(value)),
+  });
+  const page = (cards: unknown[], { body = "", hostname = "s.1688.com", pathname = "/selloffer/offer_search.htm" } = {}) =>
+    ({ title: "1688", body: { innerText: body }, location: { hostname, pathname }, querySelector: () => null, querySelectorAll: () => cards });
+
+  it("parses split price and image, keeps a bad field null and skips duplicates", () => {
+    const first = card("773440147376");
+    const bad = card("773440147377", { price: "¥ 面议", image: "https://evil.example/a.jpg", sold: [] });
+    expect(parser.parseSearch(page([first, first, bad]))).toEqual([
+      { productId: "773440147376", title: "宠物三角巾", imageUrl: "https://cbu01.alicdn.com/img/a.jpg", price: 1.5, currency: "CNY", soldCount: 5800 },
+      { productId: "773440147377", title: "宠物三角巾", imageUrl: null, price: null, currency: null, soldCount: null },
+    ]);
+  });
+  it.each([["5800+件", 5800], ["1.2万+件", 12000], ["全网4000+件", 4000], ["40.000'den fazla ürün", 40000], ["500+ ürün", 500], ["2万+件", 20000]])("reads sold count %s", (value, expected) => {
+    expect(parser.parseSearch(page([card("773440147376", { sold: [value] })]))[0].soldCount).toBe(expected);
+  });
+  it("detects login and verification pages only", () => {
+    expect(parser.isBlocked(page([], { hostname: "login.1688.com" }))).toBe(true);
+    expect(parser.isBlocked(page([], { pathname: "/x/punish" }))).toBe(true);
+    expect(parser.isBlocked(page([], { body: "请登录" }))).toBe(true);
+    expect(parser.isBlocked(page([card("773440147376")], { body: "请登录" }))).toBe(false);
+    expect(parser.isBlocked(page([]))).toBe(false);
+  });
+});
+
 describe("Etsy radar background", () => {
-  it("runs a match job in one remembered tab and fails it on timeout", async () => {
+  function setup(match: Record<string, string> | null, extra: object = {}) {
     const stored: Record<string, unknown> = { apiKey: "k" };
-    const posted: unknown[] = [], sent: unknown[] = [];
+    const posted: unknown[] = [], sent: unknown[] = [], requested: string[] = [], opened: string[] = [];
+    const tab = { id: 7, url: "https://tr.aliexpress.com/" };
     let onMessage!: (m: unknown, s: unknown, r: (x: unknown) => void) => void;
     let onAlarm!: (a: unknown) => Promise<void>;
     const chrome = {
       // Gerçek Chrome gibi: varsayılan nesnesi verilince yalnız o anahtarlar döner.
       storage: { local: { get: async (keys: string | Record<string, unknown>) => typeof keys === "string" ? { [keys]: stored[keys] } : Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, k in stored ? stored[k] : v])), set: async (v: object) => { Object.assign(stored, v); } }, onChanged: { addListener: () => {} } },
-      tabs: { create: async () => ({ id: 7 }), get: async () => ({ id: 7, url: "https://tr.aliexpress.com/" }), update: async () => {}, sendMessage: (_: number, m: unknown) => { sent.push(m); } },
+      tabs: { create: async () => ({ id: 7 }), get: async () => tab, update: async (_: number, v: { url: string }) => { opened.push(v.url); tab.url = v.url; }, sendMessage: (_: number, m: unknown) => { sent.push(m); } },
       alarms: { clear: async () => {}, create: () => {}, onAlarm: { addListener: (f: typeof onAlarm) => { onAlarm = f; } } },
       runtime: { onMessage: { addListener: (f: typeof onMessage) => { onMessage = f; } }, onStartup: { addListener: () => {} }, onInstalled: { addListener: () => {} } },
     };
-    const fetch = async (_: string, init: { body?: string }) => { if (init.body) posted.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ matches: [{ id: "m1", query: "name necklace" }] }) }; };
+    const fetch = async (url: string, init: { body?: string }) => { requested.push(url); if (init.body) posted.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ matches: match ? [match] : [], ...extra }) }; };
     new Function("chrome", "fetch", readFileSync(new URL("../etsy-radar-extension/background.js", import.meta.url), "utf8"))(chrome, fetch);
     const send = (m: unknown, s: unknown = {}) => new Promise((resolve) => onMessage(m, s, resolve));
-    await send({ type: "START" });
-    await send({ type: "PAGE_READY" }, { tab: { id: 7 } });
-    expect(sent[0]).toMatchObject({ type: "READ", job: { type: "match", matchId: "m1" } });
-    stored.waitingSince = Date.now() - 91000;
-    await onAlarm({ name: "lean-radar-next" });
-    expect(posted).toEqual([{ type: "match", matchId: "m1", items: [] }]);
-    expect(stored.job).toBeNull();
+    const ready = () => send({ type: "PAGE_READY" }, { tab: { id: 7 } });
+    const alarm = () => onAlarm({ name: "lean-radar-next" });
+    const timeout = () => { stored.waitingSince = Date.now() - 91000; return alarm(); };
+    return { stored, posted, sent, requested, opened, tab, send, ready, alarm, timeout };
+  }
+  const match1688 = { id: "m2", query: "陶瓷 杯", source: "1688" };
+
+  const queue = { reviews: [{ productId: "1005001" }], searches: [{ query: "mug", category: "c", subCategory: "s" }] };
+
+  it("takes a match before a review and a review before a search", async () => {
+    const first = setup({ id: "m1", query: "name necklace" }, queue);
+    await first.send({ type: "START" });
+    expect(first.stored.job).toMatchObject({ type: "match" });
+    expect(first.requested[0]).toMatch(/\?sources=aliexpress,1688&reviews=1$/);
+    const second = setup(null, queue);
+    await second.send({ type: "START" });
+    expect(second.stored.job).toMatchObject({ type: "review", productId: "1005001" });
+    expect(second.opened).toEqual(["https://www.aliexpress.com/item/1005001.html"]);
+  });
+  it("reports a timed out review as failed", async () => {
+    const t = setup(null, queue);
+    await t.send({ type: "START" });
+    await t.timeout();
+    expect(t.posted).toEqual([{ type: "review", productId: "1005001", failed: true }]);
+    expect(t.stored.job).toBeNull();
+  });
+  it("runs a match job in one remembered tab and fails it on timeout", async () => {
+    const t = setup({ id: "m1", query: "name necklace" });
+    await t.send({ type: "START" });
+    await t.ready();
+    expect(t.sent[0]).toMatchObject({ type: "READ", job: { type: "match", matchId: "m1", source: "aliexpress" } });
+    await t.timeout();
+    expect(t.posted).toEqual([{ type: "match", matchId: "m1", items: [] }]);
+    expect(t.stored.job).toBeNull();
+  });
+  it("opens the 1688 search with encoded Chinese and passes the source to READ", async () => {
+    const t = setup(match1688);
+    await t.send({ type: "START" });
+    await t.ready();
+    expect(t.opened).toEqual([`https://s.1688.com/selloffer/offer_search.htm?keywords=${encodeURIComponent("陶瓷 杯")}&charset=utf8`]);
+    expect(t.sent[0]).toMatchObject({ type: "READ", job: { source: "1688" } });
+  });
+  it("pauses only 1688 when it asks for login", async () => {
+    const t = setup(match1688);
+    await t.send({ type: "START" });
+    await t.send({ type: "PAGE_RESULT", jobId: (t.stored.job as { id: string }).id, result: { blocked: true } }, { tab: { id: 7 } });
+    expect(t.stored).toMatchObject({ running: true, skip1688: true, job: null });
+    expect(t.posted).toEqual([]);
+    t.requested.length = 0;
+    await t.alarm();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(t.requested[0]).toMatch(/\?sources=aliexpress&reviews=1$/);
+  });
+  it("pauses instead of failing when the 1688 tab timed out on a login page", async () => {
+    const t = setup(match1688);
+    await t.send({ type: "START" });
+    t.tab.url = "https://login.1688.com/member/signin.htm";
+    await t.timeout();
+    expect(t.stored).toMatchObject({ running: true, skip1688: true, job: null });
+    expect(t.posted).toEqual([]);
   });
 });
