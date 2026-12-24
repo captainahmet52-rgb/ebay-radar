@@ -22,3 +22,11 @@ export interface RadarResponse {
   summary: RadarSummary; tab: RadarTab; products: RadarProduct[]; shops: RadarShop[];
   total: number; page: number; pageSize: number;
 }
+export interface RadarMatchItem {
+  productId: string; title: string; imageUrl: string | null; price: number | null;
+  currency: string | null; soldCount: number | null;
+}
+export interface RadarMatch {
+  listingId: string; query: string; status: "pending" | "done" | "failed";
+  requestedAt: string; items: RadarMatchItem[];
+}

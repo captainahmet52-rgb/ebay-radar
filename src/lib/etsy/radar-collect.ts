@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { dailySalesFromDays, isYoungFast, radarScore, yearSalesOf } from "@/lib/etsy/radar-query";
 import { radarKeyword } from "@/lib/etsy/radar-keywords";
 import { CHINA_CATALOG, isChinaCategory } from "@/lib/etsy/china-catalog";
+import { matchResultSchema, pendingMatches } from "@/lib/etsy/radar-match";
 
 const nullable = <T extends z.ZodType>(schema: T) => schema.nullable();
 const nonnegative = z.number().int().min(0).max(2_000_000_000);
@@ -18,7 +19,7 @@ const shop = z.union([
   z.object({ type: z.literal("shop"), shopName: z.string().regex(/^[A-Za-z0-9]{3,30}$/), totalSales: nonnegative,
     rating: nullable(z.number().min(0).max(5)), reviewCount: nullable(nonnegative), location: nullable(z.string().max(120)), openedYear: nullable(z.number().int().min(2005).max(new Date().getFullYear())) }),
 ]);
-export const radarCollectSchema = z.union([search, shop]);
+export const radarCollectSchema = z.union([search, shop, matchResultSchema]);
 
 export async function collectPlan() {
   const pairs = ETSY_CATALOG.filter((c) => c.name !== ETSY_CUSTOM_CATEGORY && c.name !== "Digital")
@@ -27,7 +28,7 @@ export async function collectPlan() {
   const now = Date.now();
   const shops = await prisma.etsyRadarShop.findMany({ where: { OR: [{ checkedAt: null }, { totalSales: { gte: 200 }, checkedAt: { lt: new Date(now - 20 * 3600000) } }, { checkedAt: { lt: new Date(now - 30 * 86400000) } }] },
     orderBy: [{ checkedAt: { sort: "asc", nulls: "first" } }, { discoveredAt: "asc" }], take: 30, select: { shopName: true } });
-  return { searches: pairs, shops: shops.map((x) => x.shopName) };
+  return { searches: pairs, shops: shops.map((x) => x.shopName), matches: await pendingMatches() };
 }
 
 export async function saveSearch(input: z.infer<typeof search>) {

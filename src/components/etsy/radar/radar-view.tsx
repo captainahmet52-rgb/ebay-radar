@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useSession } from "next-auth/react";
 import { Search, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/etsy/shared";
 import { ETSY_CATALOG } from "@/lib/etsy-catalog";
@@ -18,13 +17,20 @@ export function RadarView() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const { data: session, status } = useSession();
-  const isAdmin = session?.user?.role === "admin";
-  const section = isAdmin && params.get("section") === "china" ? "china" : "ours";
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/kaptan/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { kaptan?: "admin" | "operator" | null } | null) => { if (alive) setIsAdmin(d?.kaptan === "admin"); })
+      .catch(() => { if (alive) setIsAdmin(false); });
+    return () => { alive = false; };
+  }, []);
+  const section = isAdmin === true && params.get("section") === "china" ? "china" : "ours";
   const china = section === "china";
   const sectionCategories = china ? chinaCategories : categories;
   // Oturum yüklenirken Çin bağlantısı yanlışlıkla bizim bölümü istemesin.
-  const waiting = status === "loading" && params.get("section") === "china";
+  const waiting = isAdmin === null && params.get("section") === "china";
   const [response, setResponse] = useState<RadarResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);

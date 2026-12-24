@@ -1,0 +1,77 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+const { auth, db } = vi.hoisted(() => ({ auth: vi.fn(), db: {
+  extensionToken: { findUnique: vi.fn(), update: vi.fn() }, user: { findUnique: vi.fn() },
+  etsyRadarListing: { findUnique: vi.fn() }, etsyRadarShop: { findMany: vi.fn() },
+  etsyRadarMatch: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+  etsyRadarMatchItem: { deleteMany: vi.fn(), createMany: vi.fn() }, $transaction: vi.fn(),
+} }));
+vi.mock("@/lib/auth", () => ({ auth }));
+vi.mock("@/lib/prisma", () => ({ prisma: db }));
+
+import { GET, POST } from "@/app/api/etsy/radar/matches/route";
+import { GET as planGet, POST as collect } from "@/app/api/etsy/radar/collect/route";
+import { matchQuery, requestMatch, saveMatch } from "@/lib/etsy/radar-match";
+
+const ctx = { params: Promise.resolve({}) };
+const get = (query: string) => GET(new NextRequest(`http://localhost/api/etsy/radar/matches${query}`), ctx);
+const post = (listingId: string) => POST(new NextRequest("http://localhost/api/etsy/radar/matches", { method: "POST", body: JSON.stringify({ listingId }) }), ctx);
+const ext = (method: "GET" | "POST", body?: unknown) => new NextRequest("http://localhost/api/etsy/radar/collect", { method, headers: { authorization: "Bearer lean_ext_abcdefghijklmnopqrstuvwxyz" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+const item = (productId: string) => ({ productId, title: "Item", imageUrl: null, price: 1, currency: "USD", soldCount: null });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv("ADMIN_EMAIL", "admin@example.com");
+  auth.mockResolvedValue({ user: { id: "u", email: "admin@example.com" } });
+  db.extensionToken.findUnique.mockResolvedValue({ id: "t", userId: "u", revokedAt: null });
+  db.extensionToken.update.mockResolvedValue({});
+  db.user.findUnique.mockResolvedValue({ role: "admin" });
+});
+
+describe("Etsy radar benzer arama", () => {
+  it("builds the query from the first title segment", () => {
+    expect(matchQuery("Personalized Dainty Name Necklace for Her, Gift for Mom", "x")).toBe("Dainty Name Necklace");
+    expect(matchQuery("Mom's mug - ceramic", "x")).toBe("Moms mug");
+    expect(matchQuery("one two three four five six seven eight", "x")).toBe("one two three four five six seven");
+    expect(matchQuery("Custom Gift | Necklace", "dainty necklace")).toBe("dainty necklace");
+  });
+  it("rejects a non-China listing", async () => {
+    db.etsyRadarListing.findUnique.mockResolvedValue({ category: "Crochet", subCategory: "Amigurumi", title: "Bear toy" });
+    expect(await requestMatch("10001")).toBeNull();
+    expect(db.etsyRadarMatch.upsert).not.toHaveBeenCalled();
+  });
+  it("keeps a pending row in its place", async () => {
+    db.etsyRadarListing.findUnique.mockResolvedValue({ category: "Takı", subCategory: "Kolye", title: "Name Necklace" });
+    await requestMatch("10001");
+    expect(db.etsyRadarMatch.upsert.mock.calls[0][0].update).toEqual({});
+    expect(db.etsyRadarMatch.updateMany.mock.calls[0][0].where.status).toEqual({ not: "pending" });
+  });
+  it("dedupes results, keeps old items on empty and ignores unknown ids", async () => {
+    expect(await saveMatch({ type: "match", matchId: "no", items: [item("1000001")] })).toBe(0);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    db.etsyRadarMatch.findUnique.mockResolvedValue({ id: "m" });
+    expect(await saveMatch({ type: "match", matchId: "m", items: [item("1000001"), item("1000001"), item("1000002")] })).toBe(2);
+    expect(db.etsyRadarMatchItem.createMany.mock.calls[0][0].data.map((x: { position: number }) => x.position)).toEqual([0, 1]);
+    vi.clearAllMocks();
+    db.etsyRadarMatch.findUnique.mockResolvedValue({ id: "m" });
+    expect(await saveMatch({ type: "match", matchId: "m", items: [] })).toBe(0);
+    expect(db.etsyRadarMatch.update.mock.calls[0][0].data.status).toBe("failed");
+    expect(db.etsyRadarMatchItem.deleteMany).not.toHaveBeenCalled();
+  });
+  it("guards the matches route", async () => {
+    expect((await get("?listingId=abc")).status).toBe(400);
+    expect((await post("12")).status).toBe(400);
+    expect((await post("10001")).status).toBe(404);
+    auth.mockResolvedValue({ user: { id: "u", email: "other@example.com" } });
+    expect((await get("?listingId=10001")).status).toBe(403);
+    expect((await post("10001")).status).toBe(403);
+  });
+  it("rejects a foreign image and serves matches in the plan", async () => {
+    const bad = { ...item("1000001"), imageUrl: "https://example.com/a.jpg" };
+    expect((await collect(ext("POST", { type: "match", matchId: "m", items: [bad] }))).status).toBe(400);
+    db.etsyRadarShop.findMany.mockResolvedValue([]);
+    db.etsyRadarMatch.findMany.mockResolvedValue([{ id: "m", source: "aliexpress", query: "mug" }]);
+    expect((await (await planGet(ext("GET"))).json()).matches).toEqual([{ id: "m", source: "aliexpress", query: "mug" }]);
+  });
+});

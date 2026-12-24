@@ -2116,3 +2116,32 @@ model EtsyRadarShopDay {
   @@unique([shopName, day])
   @@index([shopName, day])
 }
+
+model EtsyRadarMatch {
+  id          String    @id @default(cuid())
+  listingId   String
+  source      String
+  query       String
+  status      String    @default("pending")
+  requestedAt DateTime  @default(now())
+  finishedAt  DateTime?
+  items       EtsyRadarMatchItem[]
+
+  @@unique([listingId, source])
+  @@index([status, requestedAt])
+}
+
+model EtsyRadarMatchItem {
+  id        String         @id @default(cuid())
+  matchId   String
+  productId String
+  title     String
+  imageUrl  String?
+  price     Float?
+  currency  String?
+  soldCount Int?
+  position  Int
+  match     EtsyRadarMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, productId])
+}

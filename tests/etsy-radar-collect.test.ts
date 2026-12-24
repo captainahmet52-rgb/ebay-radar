@@ -5,14 +5,14 @@ const { auth, db } = vi.hoisted(() => ({ auth: vi.fn(), db: {
   extensionToken: { findUnique: vi.fn(), update: vi.fn() }, user: { findUnique: vi.fn() },
   etsyRadarShop: { count: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), createMany: vi.fn(), updateMany: vi.fn(), upsert: vi.fn() },
   etsyRadarListing: { count: vi.fn(), groupBy: vi.fn(), aggregate: vi.fn(), findMany: vi.fn(), createMany: vi.fn(), update: vi.fn() },
-  etsyRadarShopCategory: { createMany: vi.fn() }, etsyRadarShopDay: { findMany: vi.fn(), upsert: vi.fn() }, $transaction: vi.fn(),
+  etsyRadarShopCategory: { createMany: vi.fn() }, etsyRadarShopDay: { findMany: vi.fn(), upsert: vi.fn() }, etsyRadarMatch: { findMany: vi.fn() }, $transaction: vi.fn(),
 } }));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 import { GET, POST } from "@/app/api/etsy/radar/collect/route";
 import { CHINA_CATEGORY_NAMES } from "@/lib/etsy/china-catalog";
 import { yearSalesOf } from "@/lib/etsy/radar-query";
 const req = (method: "GET" | "POST", body?: unknown) => new NextRequest("http://localhost/api/etsy/radar/collect", { method, headers: { authorization: "Bearer lean_ext_abcdefghijklmnopqrstuvwxyz" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-beforeEach(() => { vi.resetAllMocks(); db.extensionToken.findUnique.mockResolvedValue({ id: "t", userId: "u", revokedAt: null }); db.user.findUnique.mockResolvedValue({ role: "admin" }); db.extensionToken.update.mockResolvedValue({}); db.etsyRadarShop.findMany.mockResolvedValue([]); db.etsyRadarListing.findMany.mockResolvedValue([]); db.$transaction.mockResolvedValue([]); });
+beforeEach(() => { vi.resetAllMocks(); db.extensionToken.findUnique.mockResolvedValue({ id: "t", userId: "u", revokedAt: null }); db.user.findUnique.mockResolvedValue({ role: "admin" }); db.extensionToken.update.mockResolvedValue({}); db.etsyRadarShop.findMany.mockResolvedValue([]); db.etsyRadarListing.findMany.mockResolvedValue([]); db.etsyRadarMatch.findMany.mockResolvedValue([]); db.$transaction.mockResolvedValue([]); });
 const listing = (listingId: string, extra = {}) => ({ listingId, title: "Item", price: 10, currency: "USD", imageUrl: null, shopName: `Shop${listingId}`, rating: null, reviewCount: 1, bestseller: false, popular: false, isAd: false, ...extra });
 const search = (listings: unknown[]) => POST(req("POST", { type: "search", category: "Crochet", subCategory: "Amigurumi", listings }));
 describe("Etsy radar collect", () => {

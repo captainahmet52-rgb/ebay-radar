@@ -1,15 +1,18 @@
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { MapPin, Package, Star } from "lucide-react";
 import type { RadarProduct, RadarShop } from "@/types/etsy-radar";
 import { isChinaCategory } from "@/lib/etsy/china-catalog";
+import { MatchPanel } from "@/components/etsy/radar/match-panel";
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400";
 
 export function ProductCard({ product, category, subCategory }: { product: RadarProduct; category: string; subCategory: string }) {
   const china = isChinaCategory(product.category);
+  const [matching, setMatching] = useState(false);
   const produceHref = `/etsy/stores?kategori=${encodeURIComponent(category)}&altKategori=${encodeURIComponent(subCategory)}`;
-  return <article className="min-w-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-slate-900">
+  return <><article className="min-w-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-slate-900">
     <div className="relative aspect-square overflow-hidden bg-white/[0.04]">
       {product.imageUrl ? <Image src={product.imageUrl} alt={product.title} fill sizes="(max-width: 640px) 50vw, 20vw" unoptimized className="object-cover" /> : <div className="flex h-full items-center justify-center"><Package className="h-9 w-9 text-stone-600" /></div>}
       <div className="absolute left-2 top-2 flex flex-wrap gap-1">{product.bestseller && <span className="rounded-full bg-orange-500 px-2 py-1 text-[10px] font-bold text-slate-950">Bestseller</span>}{product.popular && <span className="rounded-full border border-white/15 bg-slate-950/85 px-2 py-1 text-[10px] font-semibold text-stone-100">Popüler</span>}</div>
@@ -23,10 +26,12 @@ export function ProductCard({ product, category, subCategory }: { product: Radar
       <p className="mt-1 text-[10px] text-stone-500">{product.searchCount.toLocaleString("tr-TR")} aramada</p>
       <div className="mt-3 flex flex-col gap-2 border-t border-white/[0.07] pt-3">
         <a href={`https://www.etsy.com/listing/${encodeURIComponent(product.listingId)}`} target="_blank" rel="noopener noreferrer" className={`text-center text-[11px] font-semibold text-stone-300 hover:text-white ${focus}`}>{china ? "Etsy'de incele" : "Etsy'de aç"}</a>
-        {!china && <Link href={produceHref} className={`inline-flex min-h-9 items-center justify-center rounded-lg bg-orange-500 px-2 text-center text-[11px] font-bold text-slate-950 hover:bg-orange-400 ${focus}`}>Bu türden üret</Link>}
+        {china ? <button type="button" onClick={() => setMatching(true)} className={`inline-flex min-h-9 items-center justify-center rounded-lg bg-orange-500 px-2 text-center text-[11px] font-bold text-slate-950 hover:bg-orange-400 ${focus}`}>AliExpress&apos;te benzerini bul</button> : <Link href={produceHref} className={`inline-flex min-h-9 items-center justify-center rounded-lg bg-orange-500 px-2 text-center text-[11px] font-bold text-slate-950 hover:bg-orange-400 ${focus}`}>Bu türden üret</Link>}
       </div>
     </div>
-  </article>;
+  </article>
+  {matching && <MatchPanel listingId={product.listingId} title={product.title} onClose={() => setMatching(false)} />}
+  </>;
 }
 
 export function ShopCard({ shop }: { shop: RadarShop }) {

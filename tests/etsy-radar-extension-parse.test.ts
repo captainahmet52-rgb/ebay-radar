@@ -28,3 +28,62 @@ describe("Etsy radar parser", () => {
   it("detects an access challenge", () => { const body = element("body", {}, [], "Verify you are human"); expect(run("isBlocked", doc(body))).toBe(true); });
   it("parses localized money and compact counts", () => { expect(run("parseMoney", "1.055,19")).toBe(1055.19); expect(run("parseCount", "3.9k")).toBe(3900); });
 });
+
+describe("AliExpress parser", () => {
+  const ali: { LeanAliParse?: { parseSearch(d: unknown): unknown[]; isBlocked(d: unknown): boolean } } = {};
+  new Function("globalThis", readFileSync(new URL("../etsy-radar-extension/parse-aliexpress.js", import.meta.url), "utf8"))(ali);
+  const tag = (name: string, content: string, children: FakeElement[] = []) => element(name, {}, children, content);
+  // Sahte DOM yalnız tek seçici biliyor; "*" ve a[href*=...] burada eklenir.
+  const card = (href: string, children: FakeElement[]) => {
+    const a = element("a", { href }, children);
+    const walk = (e: FakeElement): FakeElement[] => e.children.flatMap((c) => [c, ...walk(c)]);
+    const query = a.querySelectorAll.bind(a);
+    a.querySelectorAll = (s) => s === "*" ? walk(a) : query(s);
+    return a;
+  };
+  const page = (cards: FakeElement[], title = "Wholesale", body = "") => ({ title, body: element("body", {}, [], body), location: { pathname: "/w/x.html", hostname: "www.aliexpress.com" }, querySelector: () => null, querySelectorAll: (s: string) => s.startsWith("a[") || s.startsWith("a.") ? cards : [] });
+
+  it("parses split prices, sold counts and skips duplicates", () => {
+    const first = card("//www.aliexpress.com/item/1005001.html?x=1", [
+      tag("h3", "Name necklace"), element("img", { src: "//ae01.alicdn.com/kf/a.jpg" }),
+      tag("div", "₺1.366,28", [tag("span", "₺"), tag("span", "1.366"), tag("span", ",28")]),
+      tag("span", "₺2.000,00"), tag("span", "1.000+ satıldı"),
+    ]);
+    const second = card("/item/1005002.html", [tag("h3", "Ring"), tag("div", "US $5.99"), tag("span", "1.5K+ sold")]);
+    expect(ali.LeanAliParse!.parseSearch(page([first, first, second]))).toEqual([
+      { productId: "1005001", title: "Name necklace", imageUrl: "https://ae01.alicdn.com/kf/a.jpg", price: 1366.28, currency: "TRY", soldCount: 1000 },
+      { productId: "1005002", title: "Ring", imageUrl: null, price: 5.99, currency: "USD", soldCount: 1500 },
+    ]);
+  });
+  it("detects a blocked page", () => {
+    expect(ali.LeanAliParse!.isBlocked(page([], "Captcha Interception"))).toBe(true);
+    expect(ali.LeanAliParse!.isBlocked(page([], "x", "Please slide to verify"))).toBe(true);
+    expect(ali.LeanAliParse!.isBlocked(page([card("/item/1005001.html", [])], "x", "captcha"))).toBe(false);
+  });
+});
+
+describe("Etsy radar background", () => {
+  it("runs a match job in one remembered tab and fails it on timeout", async () => {
+    const stored: Record<string, unknown> = { apiKey: "k" };
+    const posted: unknown[] = [], sent: unknown[] = [];
+    let onMessage!: (m: unknown, s: unknown, r: (x: unknown) => void) => void;
+    let onAlarm!: (a: unknown) => Promise<void>;
+    const chrome = {
+      // Gerçek Chrome gibi: varsayılan nesnesi verilince yalnız o anahtarlar döner.
+      storage: { local: { get: async (keys: string | Record<string, unknown>) => typeof keys === "string" ? { [keys]: stored[keys] } : Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, k in stored ? stored[k] : v])), set: async (v: object) => { Object.assign(stored, v); } }, onChanged: { addListener: () => {} } },
+      tabs: { create: async () => ({ id: 7 }), get: async () => ({ id: 7, url: "https://tr.aliexpress.com/" }), update: async () => {}, sendMessage: (_: number, m: unknown) => { sent.push(m); } },
+      alarms: { clear: async () => {}, create: () => {}, onAlarm: { addListener: (f: typeof onAlarm) => { onAlarm = f; } } },
+      runtime: { onMessage: { addListener: (f: typeof onMessage) => { onMessage = f; } }, onStartup: { addListener: () => {} }, onInstalled: { addListener: () => {} } },
+    };
+    const fetch = async (_: string, init: { body?: string }) => { if (init.body) posted.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ matches: [{ id: "m1", query: "name necklace" }] }) }; };
+    new Function("chrome", "fetch", readFileSync(new URL("../etsy-radar-extension/background.js", import.meta.url), "utf8"))(chrome, fetch);
+    const send = (m: unknown, s: unknown = {}) => new Promise((resolve) => onMessage(m, s, resolve));
+    await send({ type: "START" });
+    await send({ type: "PAGE_READY" }, { tab: { id: 7 } });
+    expect(sent[0]).toMatchObject({ type: "READ", job: { type: "match", matchId: "m1" } });
+    stored.waitingSince = Date.now() - 91000;
+    await onAlarm({ name: "lean-radar-next" });
+    expect(posted).toEqual([{ type: "match", matchId: "m1", items: [] }]);
+    expect(stored.job).toBeNull();
+  });
+});

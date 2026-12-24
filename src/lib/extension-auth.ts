@@ -46,6 +46,7 @@ export async function authenticateExtension(req: NextRequest): Promise<string | 
 export async function authenticateOrderBot(req: NextRequest): Promise<string | null> {
   const userId = await authenticateExtension(req);
   if (!userId) return null;
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
-  return user?.role === "admin" ? userId : null;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, email: true } });
+  const isAdminEmail = Boolean(user?.email) && (process.env.ADMIN_EMAIL ?? "").split(",").map((email) => email.trim()).filter(Boolean).includes(user!.email!);
+  return user?.role === "admin" || isAdminEmail ? userId : null;
 }

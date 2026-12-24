@@ -7,3 +7,4 @@ Lean Etsy Radar kurulumu
 5. Eklentiye anahtarı yapıştırıp Kaydet'e, sonra Başlat'a bas.
 
 Bu Chrome'u küçült ama kapatma. Doğrulama çıkarsa elle geç.
+AliExpress araması için de aynı Chrome kullanılır; doğrulama çıkarsa elle geç.
