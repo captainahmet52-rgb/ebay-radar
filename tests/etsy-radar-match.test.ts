@@ -12,7 +12,8 @@ vi.mock("@/lib/prisma", () => ({ prisma: db }));
 
 import { GET, POST } from "@/app/api/etsy/radar/matches/route";
 import { GET as planGet, POST as collect } from "@/app/api/etsy/radar/collect/route";
-import { matchQuery, requestMatch, saveMatch } from "@/lib/etsy/radar-match";
+import { matchKeySchema, matchQuery, requestMatch, saveMatch } from "@/lib/etsy/radar-match";
+import { CHINA_CATALOG, chinaSearchKey } from "@/lib/etsy/china-catalog";
 
 const ctx = { params: Promise.resolve({}) };
 const get = (query: string) => GET(new NextRequest(`http://localhost/api/etsy/radar/matches${query}`), ctx);
@@ -58,6 +59,17 @@ describe("Etsy radar benzer arama", () => {
     expect(await saveMatch({ type: "match", matchId: "m", items: [] })).toBe(0);
     expect(db.etsyRadarMatch.update.mock.calls[0][0].data.status).toBe("failed");
     expect(db.etsyRadarMatchItem.deleteMany).not.toHaveBeenCalled();
+  });
+  it("searches a catalog key without reading listings", async () => {
+    await requestMatch("ara-cake-topper");
+    expect(db.etsyRadarMatch.upsert.mock.calls[0][0].create.query).toBe("cake topper");
+    expect(db.etsyRadarListing.findUnique).not.toHaveBeenCalled();
+    expect((await post("ara-x-y")).status).toBe(404);
+  });
+  it("keeps catalog search keys unique and valid", () => {
+    const keys = CHINA_CATALOG.flatMap((category) => category.searches).map((search) => chinaSearchKey(search.query));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys.filter((key) => !matchKeySchema.safeParse(key).success)).toEqual([]);
   });
   it("guards the matches route", async () => {
     expect((await get("?listingId=abc")).status).toBe(400);

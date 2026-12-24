@@ -1627,7 +1627,9 @@ model EtsyPhotoProduct {
   startedAt     DateTime @default(now())
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+  sourceKey     String?
 
+  @@unique([etsyStoreId, sourceKey])
   @@index([userId, createdAt])
   @@index([status])
 }

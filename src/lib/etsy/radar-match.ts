@@ -1,9 +1,11 @@
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { radarKeyword } from "@/lib/etsy/radar-keywords";
-import { isChinaCategory } from "@/lib/etsy/china-catalog";
+import { chinaSearchQuery, isChinaCategory } from "@/lib/etsy/china-catalog";
 
 const SOURCE = "aliexpress";
+export const matchKeySchema = z.string().regex(/^(\d{5,15}|ara-[a-z-]{2,60})$/);
 const DROP = new Set(["personalized", "personalised", "custom", "customized", "handmade", "unique", "gift", "gifts", "for", "her", "him", "mom", "dad"]);
 
 export function matchQuery(title: string, fallback: string): string {
@@ -13,13 +15,21 @@ export function matchQuery(title: string, fallback: string): string {
 }
 
 export function loadMatch(listingId: string) {
-  return prisma.etsyRadarMatch.findUnique({ where: { listingId_source: { listingId, source: SOURCE } }, include: { items: { orderBy: { position: "asc" } } } });
+  const orderBy: Prisma.EtsyRadarMatchItemOrderByWithRelationInput[] = listingId.startsWith("ara-")
+    ? [{ soldCount: { sort: "desc", nulls: "last" } }, { position: "asc" }]
+    : [{ position: "asc" }];
+  return prisma.etsyRadarMatch.findUnique({ where: { listingId_source: { listingId, source: SOURCE } }, include: { items: { orderBy } } });
+}
+
+async function listingQuery(listingId: string): Promise<string | null> {
+  const listing = await prisma.etsyRadarListing.findUnique({ where: { listingId } });
+  if (!listing || !isChinaCategory(listing.category)) return null;
+  return matchQuery(listing.title, radarKeyword(listing.category, listing.subCategory) ?? listing.title);
 }
 
 export async function requestMatch(listingId: string) {
-  const listing = await prisma.etsyRadarListing.findUnique({ where: { listingId } });
-  if (!listing || !isChinaCategory(listing.category)) return null;
-  const query = matchQuery(listing.title, radarKeyword(listing.category, listing.subCategory) ?? listing.title);
+  const query = listingId.startsWith("ara-") ? chinaSearchQuery(listingId) : await listingQuery(listingId);
+  if (!query) return null;
   await prisma.etsyRadarMatch.upsert({ where: { listingId_source: { listingId, source: SOURCE } }, create: { listingId, source: SOURCE, query }, update: {} });
   // Bekleyen satıra dokunulmaz; yoksa sıradaki yerini kaybeder.
   await prisma.etsyRadarMatch.updateMany({ where: { listingId, source: SOURCE, status: { not: "pending" } }, data: { status: "pending", query, requestedAt: new Date(), finishedAt: null } });

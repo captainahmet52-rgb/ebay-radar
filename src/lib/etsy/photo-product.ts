@@ -61,7 +61,7 @@ async function uploadToStorage(path: string, bytes: Uint8Array, mime: ImageMime)
 }
 
 /** Görseli indirir; boyut ve gerçek tür kontrol edilir. */
-async function downloadImage(url: string, maxBytes: number): Promise<{ bytes: Uint8Array; mime: ImageMime }> {
+export async function downloadImage(url: string, maxBytes: number): Promise<{ bytes: Uint8Array; mime: ImageMime }> {
   if (!/^https:\/\//i.test(url)) throw new Error("Görsel adresi https değil");
   const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`Görsel indirilemedi (HTTP ${res.status})`);
@@ -83,6 +83,7 @@ export interface NewPhotoProduct {
   photo: Uint8Array;
   note: string | null;
   price: number;
+  sourceKey?: string; // "aliexpress:<productId>"
 }
 
 export type CreateResult = { ok: true; id: string; scheduledAt: string } | { ok: false; error: string; status: number };
@@ -133,7 +134,10 @@ export async function createPhotoProduct(input: NewPhotoProduct): Promise<Create
       currency: store.currency,
       originalUrl,
       scheduledAt,
-      sceneJobs: initialScenes(etsyImageCount(store.extraImages) - 1) as unknown as object,
+      sourceKey: input.sourceKey,
+      sceneJobs: initialScenes(
+        input.sourceKey ? Math.min(9, etsyImageCount(store.extraImages)) : etsyImageCount(store.extraImages) - 1
+      ) as unknown as object,
     },
   });
   return { ok: true, id: row.id, scheduledAt: scheduledAt.toISOString() };
@@ -238,12 +242,14 @@ interface ReadyRow {
   price: number;
   currency: string;
   originalUrl: string;
+  sourceKey: string | null;
   title: string;
   description: string;
   tags: string[];
 }
 
 async function insertEtsyProduct(row: ReadyRow, images: string[]): Promise<string> {
+  const aliexpressId = row.sourceKey?.startsWith("aliexpress:") ? row.sourceKey.slice("aliexpress:".length) : null;
   const product = await prisma.etsyProduct.create({
     data: {
       userId: row.userId,
@@ -254,7 +260,7 @@ async function insertEtsyProduct(row: ReadyRow, images: string[]): Promise<strin
       price: row.price,
       currency: row.currency,
       images,
-      sourceUrl: row.originalUrl,
+      sourceUrl: aliexpressId ? `https://www.aliexpress.com/item/${aliexpressId}.html` : row.originalUrl,
       status: "pending",
       uploadStatus: "waiting",
     },
@@ -302,7 +308,8 @@ export async function advancePhotoProduct(id: string): Promise<AdvanceResult> {
   if (row.etsyProductId) return "queued";
   try {
     const scenes = await persistScenes(`lean/${row.etsyProfileId}/${row.id}`, result.urls);
-    const images = [row.originalUrl, ...scenes];
+    // Satıcının fotoğrafı bizim değil, tedarikçi ürününde yayınlanmaz.
+    const images = row.sourceKey ? scenes : [row.originalUrl, ...scenes];
     const etsyProductId = await insertEtsyProduct({ ...row, title, description, tags }, images);
     await prisma.etsyPhotoProduct.update({
       where: { id },

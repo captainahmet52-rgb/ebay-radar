@@ -11,3 +11,7 @@ export const CHINA_CATALOG: { name: string; searches: { name: string; query: str
 ];
 export const CHINA_CATEGORY_NAMES: string[] = CHINA_CATALOG.map((item) => item.name);
 export function isChinaCategory(name: string): boolean { return CHINA_CATEGORY_NAMES.includes(name); }
+export function chinaSearchKey(query: string): string { return `ara-${query.replace(/ /g, "-")}`; }
+export function chinaSearchQuery(key: string): string | null {
+  return CHINA_CATALOG.flatMap((item) => item.searches).find((search) => chinaSearchKey(search.query) === key)?.query ?? null;
+}

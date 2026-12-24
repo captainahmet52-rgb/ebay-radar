@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/api-helpers";
-import { loadMatch, requestMatch } from "@/lib/etsy/radar-match";
+import { loadMatch, matchKeySchema, requestMatch } from "@/lib/etsy/radar-match";
 
-const schema = z.object({ listingId: z.string().regex(/^\d{5,15}$/) });
+const schema = z.object({ listingId: matchKeySchema });
 const invalid = () => NextResponse.json({ error: "Geçersiz ürün numarası" }, { status: 400 });
 
 export const GET = requireAdmin(async (request) => {
