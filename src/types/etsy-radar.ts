@@ -24,7 +24,7 @@ export interface RadarResponse {
 }
 export interface RadarMatchItem {
   productId: string; title: string; imageUrl: string | null; price: number | null;
-  currency: string | null; soldCount: number | null;
+  currency: string | null; soldCount: number | null; risk: string | null;
 }
 export interface RadarMatch {
   listingId: string; query: string; status: "pending" | "done" | "failed";

@@ -31,6 +31,7 @@ export function MatchCard({ item, send }: { item: MatchItem; send: CardSend | nu
         <p className="mt-2 text-sm font-bold text-orange-200">
           {item.price === null ? "—" : `${money(item.price)} ${item.currency ?? ""}`}
         </p>
+        {item.risk && <p className="text-xs text-amber-200">⚠ {item.risk}</p>}
         {send && sendable && item.price !== null && send.factor !== null && (
           <p className="text-xs text-stone-300">
             Satış: {money(item.price * send.factor)} {item.currency} {item.currency !== send.storeCurrency && "(mağaza parasına çevrilir)"}
@@ -41,7 +42,7 @@ export function MatchCard({ item, send }: { item: MatchItem; send: CardSend | nu
           <label className="mt-2 flex items-center gap-2 text-xs text-stone-300">
             <input
               type="checkbox"
-              aria-label={`${item.title} seç`}
+              aria-label={`${item.title} seç${item.risk ? " (riskli)" : ""}`}
               checked={send.checked}
               disabled={send.disabled}
               onChange={(event) => send.onToggle(event.target.checked)}

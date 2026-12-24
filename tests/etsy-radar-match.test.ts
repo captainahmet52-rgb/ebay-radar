@@ -5,14 +5,14 @@ const { auth, db } = vi.hoisted(() => ({ auth: vi.fn(), db: {
   extensionToken: { findUnique: vi.fn(), update: vi.fn() }, user: { findUnique: vi.fn() },
   etsyRadarListing: { findUnique: vi.fn() }, etsyRadarShop: { findMany: vi.fn() },
   etsyRadarMatch: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
-  etsyRadarMatchItem: { deleteMany: vi.fn(), createMany: vi.fn() }, $transaction: vi.fn(),
+  etsyRadarMatchItem: { deleteMany: vi.fn(), createMany: vi.fn() }, blockedBrand: { findMany: vi.fn() }, $transaction: vi.fn(),
 } }));
 vi.mock("@/lib/auth", () => ({ auth }));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 
 import { GET, POST } from "@/app/api/etsy/radar/matches/route";
 import { GET as planGet, POST as collect } from "@/app/api/etsy/radar/collect/route";
-import { matchKeySchema, matchQuery, requestMatch, saveMatch } from "@/lib/etsy/radar-match";
+import { loadMatch, matchKeySchema, matchQuery, requestMatch, saveMatch } from "@/lib/etsy/radar-match";
 import { CHINA_CATALOG, chinaSearchKey } from "@/lib/etsy/china-catalog";
 
 const ctx = { params: Promise.resolve({}) };
@@ -65,6 +65,31 @@ describe("Etsy radar benzer arama", () => {
     expect(db.etsyRadarMatch.upsert.mock.calls[0][0].create.query).toBe("cake topper");
     expect(db.etsyRadarListing.findUnique).not.toHaveBeenCalled();
     expect((await post("ara-x-y")).status).toBe(404);
+  });
+  it("ranks a catalog match and marks brand risk", async () => {
+    db.blockedBrand.findMany.mockResolvedValue([{ name: "Acme" }]);
+    db.etsyRadarMatch.findUnique.mockResolvedValue({ id: "m", items: [
+      { ...item("1000001"), title: "Acme Balon Seti", position: 0 },
+      { ...item("1000002"), title: "Doğum Günü Pasta Süsü", position: 1 },
+    ] });
+    const match = await loadMatch("ara-cake-topper");
+    expect(match?.items.map((x) => x.productId)).toEqual(["1000002", "1000001"]);
+    expect(match?.items.map((x) => "risk" in x && Boolean(x.risk))).toEqual([false, true]);
+  });
+  it("does not read brands for a match without items", async () => {
+    db.etsyRadarMatch.findUnique.mockResolvedValue({ id: "m", status: "pending", items: [] });
+    await loadMatch("ara-cake-topper");
+    expect(db.blockedBrand.findMany).not.toHaveBeenCalled();
+  });
+  it("keeps the position order of a listing match", async () => {
+    db.blockedBrand.findMany.mockResolvedValue([]);
+    db.etsyRadarMatch.findUnique.mockResolvedValue({ id: "m", items: [
+      { ...item("1000001"), position: 0 },
+      { ...item("1000002"), soldCount: 900, position: 1 },
+    ] });
+    const match = await loadMatch("10001");
+    expect(match?.items.map((x) => x.productId)).toEqual(["1000001", "1000002"]);
+    expect(db.etsyRadarMatch.findUnique.mock.calls[0][0].include.items.orderBy).toEqual({ position: "asc" });
   });
   it("keeps catalog search keys unique and valid", () => {
     const keys = CHINA_CATALOG.flatMap((category) => category.searches).map((search) => chinaSearchKey(search.query));

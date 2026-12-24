@@ -111,7 +111,8 @@ function SendToolbar({ items, sender }: { items: MatchItem[]; sender: Sender }) 
       </p>
     );
   }
-  const eligible = items.filter((item) => isSendable(item) && !sender.isSent(item.productId)).map((item) => item.productId);
+  const eligible = items.filter((item) => isSendable(item) && !item.risk && !sender.isSent(item.productId)).map((item) => item.productId);
+  const riskyUnsentCount = items.filter((item) => isSendable(item) && item.risk && !sender.isSent(item.productId)).length;
   const allSelected = eligible.length > 0 && eligible.every((id) => selected.includes(id));
   return (
     <div className="space-y-2">
@@ -136,6 +137,11 @@ function SendToolbar({ items, sender }: { items: MatchItem[]; sender: Sender }) 
       <p className="text-xs text-stone-400">
         {selected.length} ürün için toplam {selected.length * (store.extra_images ? 9 : 5)} görsel üretilecek. AliExpress fiyatı kargosuz olabilir; katsayıyı ona göre seç.
       </p>
+      {riskyUnsentCount > 0 && (
+        <p className="text-xs text-amber-200">
+          {riskyUnsentCount} riskli ürün “Tümünü seç”e alınmadı. Göndermeden önce başlık ve resimlere yine de bak.
+        </p>
+      )}
     </div>
   );
 }

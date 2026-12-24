@@ -1,8 +1,10 @@
-import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { radarKeyword } from "@/lib/etsy/radar-keywords";
-import { chinaSearchQuery, isChinaCategory } from "@/lib/etsy/china-catalog";
+import { chinaSearch, isChinaCategory } from "@/lib/etsy/china-catalog";
+import { rankItems } from "@/lib/etsy/match-rank";
+import { brandRisk } from "@/lib/etsy/brand-risk";
+import { loadVeroBrands } from "@/lib/ebay/vero";
 
 const SOURCE = "aliexpress";
 export const matchKeySchema = z.string().regex(/^(\d{5,15}|ara-[a-z-]{2,60})$/);
@@ -14,11 +16,14 @@ export function matchQuery(title: string, fallback: string): string {
   return words.length < 2 ? fallback : words.join(" ");
 }
 
-export function loadMatch(listingId: string) {
-  const orderBy: Prisma.EtsyRadarMatchItemOrderByWithRelationInput[] = listingId.startsWith("ara-")
-    ? [{ soldCount: { sort: "desc", nulls: "last" } }, { position: "asc" }]
-    : [{ position: "asc" }];
-  return prisma.etsyRadarMatch.findUnique({ where: { listingId_source: { listingId, source: SOURCE } }, include: { items: { orderBy } } });
+export async function loadMatch(listingId: string) {
+  const match = await prisma.etsyRadarMatch.findUnique({ where: { listingId_source: { listingId, source: SOURCE } }, include: { items: { orderBy: { position: "asc" } } } });
+  if (!match?.items?.length) return match;
+  const search = chinaSearch(listingId);
+  const ranked = search ? rankItems(match.items, search) : match.items;
+  const brands = await loadVeroBrands();
+  const items = ranked.map((item) => ({ ...item, risk: brandRisk(item.title, brands) }));
+  return { ...match, items };
 }
 
 async function listingQuery(listingId: string): Promise<string | null> {
@@ -28,7 +33,7 @@ async function listingQuery(listingId: string): Promise<string | null> {
 }
 
 export async function requestMatch(listingId: string) {
-  const query = listingId.startsWith("ara-") ? chinaSearchQuery(listingId) : await listingQuery(listingId);
+  const query = listingId.startsWith("ara-") ? chinaSearch(listingId)?.query : await listingQuery(listingId);
   if (!query) return null;
   await prisma.etsyRadarMatch.upsert({ where: { listingId_source: { listingId, source: SOURCE } }, create: { listingId, source: SOURCE, query }, update: {} });
   // Bekleyen satıra dokunulmaz; yoksa sıradaki yerini kaybeder.

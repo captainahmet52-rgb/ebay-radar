@@ -11,7 +11,7 @@
 
 import { prisma } from "@/lib/prisma";
 
-interface VeroBrand {
+export interface VeroBrand {
   name: string;
   /** Başlıkta kelime olarak geçmesi de engel mi? (yalnız ayırt edici adlar) */
   titleMatch: boolean;
@@ -119,6 +119,11 @@ export function checkVeroRisk(
 
 /** Temel liste + admin'in eklediği markalarla kontrol. */
 export async function checkVero(product: { brand: string | null; title: string }): Promise<VeroCheck> {
+  return checkVeroRisk(product, await loadVeroBrands());
+}
+
+/** Temel liste + BlockedBrand tablosu. */
+export async function loadVeroBrands(): Promise<VeroBrand[]> {
   const extra = await prisma.blockedBrand.findMany({ select: { name: true } });
-  return checkVeroRisk(product, [...BUILTIN_VERO_BRANDS, ...extra.map((e) => B(e.name, true))]);
+  return [...BUILTIN_VERO_BRANDS, ...extra.map((e) => B(e.name, true))];
 }
