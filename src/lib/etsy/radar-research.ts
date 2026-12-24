@@ -7,6 +7,7 @@ import { brandRisk } from "@/lib/etsy/brand-risk";
 import { convertCurrency } from "@/lib/exchange-rate";
 import { istanbulDay, istanbulDayStart } from "@/lib/kaptan/day";
 import { prisma } from "@/lib/prisma";
+import { advance1688, start1688 } from "@/lib/etsy/radar-apify";
 import type { RadarMatch, RadarMatchItem, ResearchDetail, ResearchList, ResearchPhrase, ResearchSource, ResearchSummary } from "@/types/etsy-radar";
 
 export const RESEARCH_DAILY_LIMIT = 5;
@@ -120,17 +121,24 @@ export async function createResearch(userId: string, source: ResearchSource, ter
     },
     include: { matches: { select: { status: true } } },
   });
+  if (source === "1688") await start1688(id);
   return { ok: true, research: summary(research, 0) };
 }
 
 export async function listResearch(userId: string, source: ResearchSource): Promise<ResearchList> {
-  const [rows, used] = await Promise.all([
-    prisma.etsyRadarResearch.findMany({
-      where: { userId, source }, orderBy: { createdAt: "desc" }, take: 30,
-      include: { matches: { select: { status: true } } },
-    }),
-    usedToday(userId, source),
-  ]);
+  const read = () => prisma.etsyRadarResearch.findMany({
+    where: { userId, source }, orderBy: { createdAt: "desc" }, take: 30,
+    include: { matches: { select: { status: true } } },
+  });
+  const [first, used] = await Promise.all([read(), usedToday(userId, source)]);
+  let rows = first;
+  if (source === "1688") {
+    const pendingIds = rows.filter((row) => row.matches.some((match) => match.status === "pending")).map((row) => row.id);
+    if (pendingIds.length) {
+      await advance1688(pendingIds);
+      rows = await read();
+    }
+  }
   const counts = await productCounts(rows.map((row) => row.id));
   const items = rows.map((row) => summary(row, counts.get(row.id) ?? 0));
   return { items, remaining: Math.max(0, RESEARCH_DAILY_LIMIT - used), limit: RESEARCH_DAILY_LIMIT };
@@ -151,10 +159,15 @@ async function usdFactors(currencies: (string | null)[]): Promise<Map<string, nu
 }
 
 export async function loadResearch(userId: string, id: string): Promise<ResearchDetail | null> {
-  const row = await prisma.etsyRadarResearch.findFirst({
+  const read = () => prisma.etsyRadarResearch.findFirst({
     where: { id, userId },
     include: { matches: { orderBy: { listingId: "asc" }, include: { items: { orderBy: { position: "asc" } } } } },
   });
+  let row = await read();
+  if (row?.source === "1688" && row.matches.some((match) => match.status === "pending")) {
+    await advance1688([id]);
+    row = await read();
+  }
   if (!row) return null;
   const source = row.source as ResearchSource;
   const brands = await loadVeroBrands();
@@ -198,11 +211,14 @@ export async function loadResearch(userId: string, id: string): Promise<Research
 /** Başarısız ifadeleri yeniden sıraya koyar; günlük hak harcamaz. */
 export async function retryResearch(userId: string, id: string, phraseId?: string): Promise<ResearchSummary | null> {
   const owned = { id, userId };
-  if (!await prisma.etsyRadarResearch.findFirst({ where: owned, select: { id: true } })) return null;
-  await prisma.etsyRadarMatch.updateMany({
+  const research = await prisma.etsyRadarResearch.findFirst({ where: owned, select: { source: true } });
+  if (!research) return null;
+  const { count } = await prisma.etsyRadarMatch.updateMany({
     where: { researchId: id, status: "failed", ...(phraseId ? { id: phraseId } : {}) },
-    data: { status: "pending", requestedAt: new Date(), finishedAt: null },
+    data: { status: "pending", requestedAt: new Date(), finishedAt: null, apifyRunId: null },
   });
+  // Çift tıklamada ikinci istek 0 satır bulur; ikinci ücretli arama başlamaz.
+  if (research.source === "1688" && count > 0) await start1688(id);
   const row = await prisma.etsyRadarResearch.findFirst({ where: owned, include: { matches: { select: { status: true } } } });
   if (!row) return null;
   return summary(row, (await productCounts([id])).get(id) ?? 0);

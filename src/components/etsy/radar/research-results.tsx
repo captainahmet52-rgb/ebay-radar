@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_FILTERS, filterItems, usesReviews } from "@/lib/etsy/research-filter";
-import type { ResearchDetail, ResearchSummary } from "@/types/etsy-radar";
+import type { ResearchDetail, ResearchSummary, ResearchSource } from "@/types/etsy-radar";
 import { ResearchFilterBar } from "./research-filters";
 import { ResearchGroup } from "./research-group";
 import { ResearchHeader } from "./research-header";
@@ -13,8 +13,9 @@ const POLL_MS = 10_000;
 const LATE_MS = 30 * 60_000;
 const LATE = {
   aliexpress: "Eklenti cevap vermedi. VDS'teki Chrome'da eklenti çalışıyor mu bak.",
-  "1688": "Eklenti 1688'i arayamadı. VDS'teki Chrome'da eklenti 1.2.0 kurulu mu, 1688.com'a giriş yapılmış mı bak.",
+  "1688": "1688 araması cevap vermedi. Biraz sonra tekrar bak.",
 };
+const DURATION: Record<ResearchSource, string> = { aliexpress: "Hepsi yaklaşık 10 dakika", "1688": "Genelde 1-2 dakika" };
 
 export function ResearchResults({ id, onProgress }: { id: string; onProgress: (summary: ResearchSummary) => void }) {
   const [detail, setDetail] = useState<ResearchDetail | null>(null);
@@ -106,7 +107,7 @@ export function ResearchResults({ id, onProgress }: { id: string; onProgress: (s
       {retryError && <p role="alert" className="text-sm text-red-200">{retryError}</p>}
       {pending && (
         <p aria-live="polite" className="text-sm text-stone-400">
-          {late ? LATE[research.source] : "Aranıyor… Hepsi yaklaşık 10 dakika sürer, ürünler geldikçe burada görünür."}
+          {late ? LATE[research.source] : `Aranıyor… ${DURATION[research.source]} sürer, ürünler geldikçe burada görünür.`}
         </p>
       )}
       {!phrases.some((phrase) => phrase.status !== "done") && !items.length && <p className="text-sm text-stone-400">Ürün bulunamadı. Başka bir kelime dene.</p>}

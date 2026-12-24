@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const source = readFileSync(new URL("../etsy-radar-extension/parse.js", import.meta.url), "utf8");
 const context: { LeanEtsyParse?: Record<string, (...args: never[]) => unknown> } = {};
@@ -14,6 +14,44 @@ function all(root: FakeElement, selector: string): FakeElement[] { return root.c
 function find(root: FakeElement, selector: string): FakeElement | null { return all(root, selector)[0] || null; }
 function doc(body: FakeElement, title = "Etsy"): { body: FakeElement; title: string; querySelector: FakeElement["querySelector"]; querySelectorAll: FakeElement["querySelectorAll"] } { return { body, title, querySelector: (s) => find(body, s), querySelectorAll: (s) => all(body, s) }; }
 const run = (fn: string, arg: unknown) => (parse[fn] as (x: unknown) => unknown)(arg);
+
+describe("1688 content card loading", () => {
+  afterEach(() => vi.useRealTimers());
+  function setup(initialCount: number, grow?: (elapsed: number) => number, bottom = true) {
+    vi.useFakeTimers();
+    let cards = initialCount;
+    let scrollY = 0;
+    const sent: unknown[] = [];
+    const document = { body: { scrollHeight: 1000 }, querySelector: () => null };
+    const window = { innerHeight: 500, get scrollY() { return scrollY; }, scrollBy: () => { scrollY = bottom ? 500 : 0; }, scrollTo: () => {} };
+    const parser = { parseSearch: () => Array.from({ length: cards }, () => ({})), isBlocked: () => false };
+    const chrome = { runtime: { sendMessage: (m: unknown) => sent.push(m), onMessage: { addListener: (fn: (m: unknown) => void) => { listener = fn; } } } };
+    let listener!: (m: unknown) => void;
+    new Function("chrome", "window", "document", "location", "globalThis", readFileSync(new URL("../etsy-radar-extension/content.js", import.meta.url), "utf8"))(chrome, window, document, { href: "https://s.1688.com/" }, { Lean1688Parse: parser });
+    const start = Date.now();
+    listener({ type: "READ", job: { type: "match", source: "1688", id: "j", matchId: "m" } });
+    const update = setInterval(() => { if (grow) cards = grow(Date.now() - start); }, 100);
+    return { sent, update };
+  }
+  it("waits for late cards", async () => {
+    const t = setup(7, (ms) => ms >= 9000 ? 44 : 7);
+    await vi.advanceTimersByTimeAsync(28000);
+    clearInterval(t.update);
+    expect((t.sent.at(-1) as { result: { items: unknown[] } }).result.items).toHaveLength(44);
+  });
+  it("stops after 12 seconds unchanged at the bottom", async () => {
+    const t = setup(7);
+    await vi.advanceTimersByTimeAsync(20000);
+    clearInterval(t.update);
+    expect((t.sent.at(-1) as { result: { items: unknown[] } }).result.items).toHaveLength(7);
+  });
+  it("stops by the 45 second limit when not at the bottom", async () => {
+    const t = setup(7, (ms) => 7 + Math.floor(ms / 5000), false);
+    await vi.advanceTimersByTimeAsync(51000);
+    clearInterval(t.update);
+    expect((t.sent.at(-1) as { result: { items: unknown[] } }).result.items.length).toBeGreaterThan(14);
+  });
+});
 
 describe("Etsy radar parser", () => {
   it("parses normal and ad cards, skips digital cards, and handles thousands", () => {

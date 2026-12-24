@@ -40,7 +40,7 @@ export function buildUsAdLibraryUrl(keyword: string): string {
   return `https://www.facebook.com/ads/library/?${q.toString()}`;
 }
 
-async function apifyFetch(path: string, init?: RequestInit): Promise<unknown> {
+export async function apifyFetch(path: string, init?: RequestInit): Promise<unknown> {
   const res = await fetch(`${API}${path}`, {
     ...init,
     headers: authHeaders(),

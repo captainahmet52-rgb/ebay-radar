@@ -50,8 +50,8 @@ describe("Etsy radar collect", () => {
     ["", ["aliexpress"]],
     ["?sources=", ["aliexpress"]],
     ["?sources=temu", ["aliexpress"]],
-    ["?sources=aliexpress,1688", ["aliexpress", "1688"]],
-    ["?sources=1688", ["1688"]],
+    ["?sources=aliexpress,1688", ["aliexpress"]],
+    ["?sources=1688", ["aliexpress"]],
   ])("planda kaynak süzgeci %s", async (query, sources) => {
     const request = new NextRequest(`http://localhost/api/etsy/radar/collect${query}`, { headers: { authorization: "Bearer lean_ext_abcdefghijklmnopqrstuvwxyz" } });
     expect((await GET(request)).status).toBe(200);

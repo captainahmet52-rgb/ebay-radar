@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const { auth, generate, convert, db } = vi.hoisted(() => ({ auth: vi.fn(), generate: vi.fn(), convert: vi.fn(), db: {
+const { start1688, advance1688, auth, generate, convert, db } = vi.hoisted(() => ({ start1688: vi.fn(), advance1688: vi.fn(), auth: vi.fn(), generate: vi.fn(), convert: vi.fn(), db: {
   user: { findUnique: vi.fn() }, blockedBrand: { findMany: vi.fn() }, $queryRaw: vi.fn(),
   etsyRadarMatchItem: { findMany: vi.fn() }, etsyRadarReview: { findMany: vi.fn(), createMany: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
   etsyRadarMatch: { updateMany: vi.fn() }, etsyPhotoProduct: { findMany: vi.fn() },
@@ -9,6 +9,7 @@ const { auth, generate, convert, db } = vi.hoisted(() => ({ auth: vi.fn(), gener
 } }));
 vi.mock("@/lib/auth", () => ({ auth }));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
+vi.mock("@/lib/etsy/radar-apify", () => ({ start1688, advance1688 }));
 vi.mock("@/lib/exchange-rate", () => ({ convertCurrency: convert }));
 vi.mock("@/lib/ai/text-llm", () => ({ generateText: generate }));
 
@@ -36,6 +37,7 @@ beforeEach(() => {
   db.etsyRadarResearch.count.mockResolvedValue(0);
   generate.mockResolvedValue(phrases);
   convert.mockResolvedValue(0.14);
+  db.etsyRadarMatch.updateMany.mockResolvedValue({ count: 1 });
   db.$queryRaw.mockResolvedValue([]);
   db.etsyPhotoProduct.findMany.mockResolvedValue([]);
   db.etsyRadarReview.findMany.mockResolvedValue([]);
@@ -170,6 +172,33 @@ describe("Etsy radar araştırma", () => {
     expect(one.where).toEqual({ researchId: ID, status: "failed", id: "m2" });
     expect(all.data).toMatchObject({ status: "pending", finishedAt: null });
     expect(db.etsyRadarResearch.count).not.toHaveBeenCalled();
+  });
+  it("starts the paid search only for 1688 and only when a row was failed", async () => {
+    generate.mockResolvedValue(JSON.stringify(["木灯", "夜灯", "台灯"].map((q) => ({ q, tr: "lamba" }))));
+    const id = (await (await post({ source: "1688", term: "lamba" })).json()).data.id;
+    expect(start1688.mock.calls).toEqual([[id]]);
+    folder();
+    await again({});
+    expect(start1688).toHaveBeenLastCalledWith(ID);
+    db.etsyRadarMatch.updateMany.mockResolvedValue({ count: 0 });
+    await again({});
+    expect(start1688).toHaveBeenCalledTimes(2);
+    generate.mockResolvedValue(phrases);
+    await post({ source: "aliexpress", term: "lamba" });
+    expect(start1688).toHaveBeenCalledTimes(2);
+  });
+  it("advances a pending 1688 research and reads it again", async () => {
+    const row = (status: string) => ({ id: ID, source: "1688", term: "lamba", createdAt: new Date(), matches: [{ id: "m0", query: "灯", label: "lamba", status, items: [] }] });
+    db.etsyRadarResearch.findFirst.mockResolvedValueOnce(row("pending")).mockResolvedValueOnce(row("done"));
+    expect((await (await open()).json()).data.phrases[0].status).toBe("done");
+    expect(advance1688).toHaveBeenCalledWith([ID]);
+    db.etsyRadarResearch.findMany.mockResolvedValueOnce([row("pending"), { ...row("done"), id: "x" }]).mockResolvedValueOnce([row("done")]);
+    expect((await (await list("?source=1688")).json()).data.items[0].done).toBe(1);
+    expect(advance1688).toHaveBeenLastCalledWith([ID]);
+    advance1688.mockClear();
+    folder();
+    await open();
+    expect(advance1688).not.toHaveBeenCalled();
   });
   it("answers 404 for another user's research or a bad id", async () => {
     db.etsyRadarResearch.findFirst.mockResolvedValue(null);

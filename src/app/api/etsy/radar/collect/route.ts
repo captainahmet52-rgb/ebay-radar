@@ -7,10 +7,8 @@ import { saveReview } from "@/lib/etsy/radar-review";
 export async function GET(request: NextRequest) {
   try {
     if (!await authenticateOrderBot(request)) return NextResponse.json({ error: "Eklenti anahtarı geçersiz" }, { status: 401 });
-    // Parametre göndermeyen eski eklenti (1.1.0) her işi AliExpress'te açar.
-    const asked = (request.nextUrl.searchParams.get("sources") ?? "").split(",");
-    const sources = (["aliexpress", "1688"] as const).filter((source) => asked.includes(source));
-    return NextResponse.json(await collectPlan(sources.length ? sources : ["aliexpress"], request.nextUrl.searchParams.get("reviews") === "1"));
+    // 1688'i sunucu Apify ile arar (radar-apify.ts).
+    return NextResponse.json(await collectPlan(["aliexpress"], request.nextUrl.searchParams.get("reviews") === "1"));
   } catch (error) { console.error("Etsy radar planı alınamadı", error); return NextResponse.json({ error: "Radar planı alınamadı" }, { status: 500 }); }
 }
 export async function POST(request: NextRequest) {

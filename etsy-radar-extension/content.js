@@ -6,16 +6,19 @@
     const end = Date.now() + ms;
     while (!document.querySelector(selector) && Date.now() < end) await sleep(300, 200);
   }
-  // Kartlar kaydırdıkça yüklenir: sayfa sonunda 3 adım yeni kart gelmeyene, 60 karta ya da 40 sn'ye kadar.
+  // Kartlar kaydırdıkça yüklenir: 60 karta, 45 sn'ye ya da sayfa sonunda 12 sn yeni kart gelmeyene kadar.
   async function loadCards(parser) {
-    const end = Date.now() + 40000;
-    let count = 0, still = 0;
-    while (Date.now() < end && still < 3 && count < 60) {
+    const end = Date.now() + 45000;
+    let count = 0, unchangedAt = Date.now();
+    while (Date.now() < end && count < 60) {
       window.scrollBy(0, window.innerHeight * 0.8);
       await sleep(500, 400);
       const now = parser.parseSearch(document).length;
       const bottom = window.scrollY + window.innerHeight >= document.body.scrollHeight - 2;
-      still = bottom && now <= count ? still + 1 : 0;
+      if (now > count || !bottom) unchangedAt = Date.now();
+      else if (Date.now() - unchangedAt >= 12000) break;
+      // Geri çıkmak, sonraki adımda sayfa sonu yüklemesini yeniden tetikler.
+      else window.scrollBy(0, -window.innerHeight / 2);
       count = Math.max(count, now);
     }
   }

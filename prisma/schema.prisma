@@ -2131,11 +2131,14 @@ model EtsyRadarMatch {
   // Yalnız "Araştır" satırlarında dolu; label = ifadenin Türkçe anlamı.
   researchId  String?
   label       String?
+  // 1688 aramasını yürüten Apify run'ı; sonuç alınırken null'a çekilir
+  apifyRunId  String?
   research    EtsyRadarResearch? @relation(fields: [researchId], references: [id], onDelete: Cascade)
 
   @@unique([listingId, source])
   @@index([status, requestedAt])
   @@index([researchId])
+  @@index([apifyRunId])
 }
 
 model EtsyRadarResearch {

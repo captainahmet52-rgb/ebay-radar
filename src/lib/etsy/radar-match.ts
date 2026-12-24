@@ -52,14 +52,16 @@ export async function pendingMatches(sources: ResearchSource[]) {
   return single.length ? single : find({ not: null });
 }
 
+export const IMAGE_URL = /^https:\/\/[a-z0-9.-]+\.(alicdn|aliexpress-media)\.com\//;
+export const matchItemSchema = z.object({
+  productId: z.string().regex(/^\d{6,20}$/), title: z.string().min(1).max(300),
+  imageUrl: z.string().max(500).regex(IMAGE_URL).nullable(),
+  price: z.number().min(0).max(1e7).nullable(), currency: z.string().regex(/^[A-Z]{3}$/).nullable(),
+  soldCount: z.number().int().min(0).max(2_000_000_000).nullable(),
+});
 export const matchResultSchema = z.object({
   type: z.literal("match"), matchId: z.string().min(1).max(40),
-  items: z.array(z.object({
-    productId: z.string().regex(/^\d{6,20}$/), title: z.string().min(1).max(300),
-    imageUrl: z.string().max(500).regex(/^https:\/\/[a-z0-9.-]+\.(alicdn|aliexpress-media)\.com\//).nullable(),
-    price: z.number().min(0).max(1e7).nullable(), currency: z.string().regex(/^[A-Z]{3}$/).nullable(),
-    soldCount: z.number().int().min(0).max(2_000_000_000).nullable(),
-  })).max(60),
+  items: z.array(matchItemSchema).max(60),
 });
 
 export async function saveMatch(input: z.infer<typeof matchResultSchema>) {
