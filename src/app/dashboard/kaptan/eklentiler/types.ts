@@ -47,8 +47,8 @@ export const ROLE_OPTIONS = [
   { key: "asin", label: "ASIN toplayıcı", short: "ASIN toplayıcı" },
 ] as const;
 
-/** Yeni eklenti penceresindeki seçenekler. eBay satış okuyucu kapasite/uyarı hesabında YOK (ROLE_OPTIONS'a girmez). */
-export const NEW_AGENT_ROLES = [...ROLE_OPTIONS, { key: "ebay_sales", label: "eBay satış okuyucu", short: "eBay satış okuyucu" }] as const;
+/** Yeni eklenti penceresindeki seçenekler. eBay, eRank ve Etsy eklentileri kapasite/uyarı hesabında YOK (ROLE_OPTIONS'a girmez). */
+export const NEW_AGENT_ROLES = [...ROLE_OPTIONS, { key: "ebay_sales", label: "eBay satış okuyucu", short: "eBay satış okuyucu" }, { key: "erank", label: "eRank kelime", short: "eRank kelime" }, { key: "etsy_rank", label: "Etsy indirim takip", short: "Etsy indirim" }] as const;
 
 export const FIELD = "rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm focus:border-cyan-500 outline-none";
 

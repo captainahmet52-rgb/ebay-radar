@@ -13,6 +13,14 @@ export const INSTALL_STEPS = [
   "Amazon'u aç (sayfayı bir kez yenile), eklenti simgesine tıkla ve \"Başlat\"a bas. Başlat'a basmazsan panelde 10 dk sonra düşmüş görünür.",
 ];
 
+export const ETSY_STEPS = [
+  "Etsy Arayıcı klasörünü VDS'te C:\\etsy-arayici olarak çıkar.",
+  "Chrome'da chrome://extensions aç, \"Geliştirici modu\"nu aç, \"Paketlenmemiş öğe yükle\" ile klasörü seç.",
+  "Burada \"Anahtar al\"a bas: ETSY- ile başlayan kod çıkar (24 saat geçerli, tek kullanımlık).",
+  "Eklentinin Ayarlar'ında site adresine https://leanautomation.pro yaz, kodu yapıştır, Bağla'ya bas.",
+  "İlk tur 1-3 dakika içinde başlar. Ürünleri Etsy indirim takip sayfasından ekle.",
+];
+
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 space-y-2">

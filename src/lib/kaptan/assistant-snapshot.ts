@@ -43,7 +43,7 @@ const ONLINE_MS = 10 * 60_000;
 const TEXT_MAX = 200;
 const MAX_OLDEST_ORDERS = 5;
 
-const ROLE_TR: Record<string, string> = { stock: "stok kontrol", product: "ürün verisi", asin: "ASIN toplayıcı", ebay_sales: "eBay satış okuyucu" };
+const ROLE_TR: Record<string, string> = { stock: "stok kontrol", product: "ürün verisi", asin: "ASIN toplayıcı", ebay_sales: "eBay satış okuyucu", erank: "eRank kelime", etsy_rank: "Etsy indirim takip" };
 const STATUS_TR: Record<string, string> = {
   active: "aktif",
   captcha: "CAPTCHA bekliyor",

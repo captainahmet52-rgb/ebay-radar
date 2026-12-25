@@ -1,17 +1,19 @@
 // Tarama eklentileri (VDS'teki Chrome profilleri). Her eklentinin kendi anahtarı var
-// (yalnız SHA-256 özeti saklanır), rolü (stock | product | asin | ebay_sales) ve sitesi (US | UK).
+// (yalnız SHA-256 özeti saklanır), rolü (stock | product | asin | ebay_sales | erank | etsy_rank) ve sitesi (US | UK).
 // CAPTCHA: eklenti DOKUNMAZ — bildirir, 30 dk dinlenir; işi kira süresi dolunca diğer
 // eklentiler alır. Üst üste gelirse Kaptan'a "elle çöz" haberi gider.
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { notifyOperators, notifyOwner } from "@/lib/ops/notify";
 
-export const SCANNER_ROLES = ["stock", "product", "asin", "ebay_sales"] as const;
+export const SCANNER_ROLES = ["stock", "product", "asin", "ebay_sales", "erank", "etsy_rank"] as const;
 export type ScannerRole = (typeof SCANNER_ROLES)[number];
 export const SCANNER_MARKETS = ["US", "UK"] as const;
-export const ROLE_LABEL: Record<ScannerRole, string> = { stock: "Stok kontrol", product: "Ürün verisi", asin: "ASIN toplayıcı", ebay_sales: "eBay satış okuyucu" };
+export const ROLE_LABEL: Record<ScannerRole, string> = { stock: "Stok kontrol", product: "Ürün verisi", asin: "ASIN toplayıcı", ebay_sales: "eBay satış okuyucu", erank: "eRank kelime", etsy_rank: "Etsy indirim takip" };
+/** Eklentinin gezdiği site; yazılmayan roller Amazon. */
+export const ROLE_SITE: Record<string, string> = { ebay_sales: "eBay", erank: "eRank", etsy_rank: "Etsy" };
 
 const KEY_PREFIX = "lean_scan_";
 /** Bir eklentinin günlük ortalama kapasitesi (ürün sayfası) — kapasite hesabı için. */
@@ -24,8 +26,33 @@ const CAPTCHA_REPEAT_MS = 3 * 3600_000;
 export const hashScannerKey = (key: string) => createHash("sha256").update(key).digest("hex");
 const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
 
+const newScannerKey = () => `${KEY_PREFIX}${randomBytes(24).toString("base64url")}`;
+
+/** Karışan harf/rakamlar (0 O 1 I) yok: kod elle de yazılabiliyor. */
+const PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const PAIR_CODE_MS = 24 * 3600_000;
+function newPairCode() {
+  const part = () => Array.from({ length: 4 }, () => PAIR_ALPHABET[randomInt(PAIR_ALPHABET.length)]).join("");
+  return `ETSY-${part()}-${part()}`;
+}
+
+/** Tek seferlik kodu kalıcı anahtara çevirir. Kod kullanılmış, yanlış ya da 24 saati geçmişse null. */
+export async function pairAgent(code: string, now = new Date()) {
+  if (!/^ETSY-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) return null;
+  const token = newScannerKey();
+  const keyHash = hashScannerKey(token);
+  const r = await prisma.scannerAgent.updateMany({
+    where: { keyHash: hashScannerKey(code), role: "etsy_rank", status: { not: "disabled" }, createdAt: { gt: new Date(now.getTime() - PAIR_CODE_MS) } },
+    data: { keyHash, keyHint: token.slice(-4), lastSeenAt: now },
+  });
+  if (r.count !== 1) return null;
+  const agent = await prisma.scannerAgent.findUnique({ where: { keyHash }, select: { id: true, name: true } });
+  return agent && { token, agentId: agent.id, name: agent.name };
+}
+
 export async function createAgent(input: { name: string; role: ScannerRole; market: string; vds?: string | null }) {
-  const key = `${KEY_PREFIX}${randomBytes(24).toString("base64url")}`;
+  // Etsy Arayıcı anahtar değil tek seferlik kod ister; asıl anahtarı bağlanınca alır (pairAgent)
+  const key = input.role === "etsy_rank" ? newPairCode() : newScannerKey();
   const agent = await prisma.scannerAgent.create({
     data: {
       name: input.name.trim().slice(0, 60),
@@ -78,9 +105,9 @@ export async function recordWork(agentId: string, n: number, current: { countDay
   });
 }
 
-/** CAPTCHA bildirim metinleri; doğrulamanın sitesi role göre (eBay satış okuyucu → eBay, diğerleri → Amazon). */
+/** CAPTCHA bildirim metinleri; doğrulamanın sitesi role göre. */
 export function captchaNoticeTexts(who: string, role: string, repeated: boolean) {
-  const site = role === "ebay_sales" ? "eBay" : "Amazon";
+  const site = ROLE_SITE[role] ?? "Amazon";
   if (repeated) {
     const text = `CAPTCHA tekrar çıktı: ${who}. Eklenti durdu. VDS'e uzak masaüstüyle (RDP) bağlanıp ${site} doğrulamasını ELLE geç; eklenti kendisi devam eder (ya da Kaptan Paneli › Eklentiler'den "Devam et" de).`;
     return { operators: text, owner: text };

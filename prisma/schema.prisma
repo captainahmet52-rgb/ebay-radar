@@ -1785,7 +1785,7 @@ model OpsSetting {
 model ScannerAgent {
   id         String    @id @default(cuid())
   name       String
-  // stock | product | asin
+  // stock | product | asin | ebay_sales | erank | etsy_rank
   role       String
   // US | UK
   market     String    @default("US")
@@ -1807,6 +1807,14 @@ model ScannerAgent {
   totalCount Int       @default(0)
   // Chrome bu eklentinin zamanlayıcılarını yavaşlatıyor mu (eklenti nabızda bildirir)
   throttled  Boolean   @default(false)
+  // eRank üyeliğinin günlük arama hakkı (yalnız erank rolü; eklenti sayfadan okuyup bildirir)
+  quotaUsed  Int?
+  quotaLimit Int?
+  // Yalnız etsy_rank: eklentinin bildirdiği sonraki tur ve panelden "Şimdi çalıştır" isteği
+  nextRunAt      DateTime?
+  runRequestedAt DateTime?
+  // Kaptan'ın kendi notu (IP, port, hangi profil). Şifre yazılmaz.
+  note           String?
   createdAt  DateTime  @default(now())
 
   @@index([role, market])
@@ -2180,4 +2188,88 @@ model EtsyRadarMatchItem {
   match     EtsyRadarMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
   @@unique([matchId, productId])
+}
+
+// eRank'te aratılacak kelimeler (tohum). VDS'teki "erank" rolü sırayla alır; üyeliğin günlük hakkı aşılmaz.
+model EtsyKeywordQuery {
+  keyword     String    @id
+  category    String?
+  subCategory String?
+  // manual | catalog | product
+  source      String    @default("manual")
+  // pending | leased | done | failed
+  status      String    @default("pending")
+  attempts    Int       @default(0)
+  error       String?
+  leasedBy    String?
+  leasedUntil DateTime?
+  searchedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([searchedAt])
+}
+
+// eRank'ten okunan kelime rakamları (kelime deposu); Etsy başlık/etiket yazımı buradan seçer.
+model EtsyKeyword {
+  keyword     String   @id
+  // Hangi aramadan geldi
+  query       String
+  category    String?
+  subCategory String?
+  avgSearches Int?
+  avgClicks   Int?
+  ctr         Float?
+  competition Int?
+  difficulty  Int?
+  good        Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  @@index([category, subCategory, good, avgSearches])
+  @@index([query])
+}
+
+// Etsy sıra + indirim takibindeki ürünler (kendi ürünümüz ya da rakip).
+model EtsyRankTarget {
+  id            String          @id @default(cuid())
+  listingId     String          @unique
+  title         String?
+  shopName      String?
+  own           Boolean         @default(false)
+  keywords      String[]        @default([])
+  // Sıradaki kelimenin dizini (turdan tura döner)
+  nextKeyword   Int             @default(0)
+  active        Boolean         @default(true)
+  lastCheckedAt DateTime?
+  leasedBy      String?
+  leasedUntil   DateTime?
+  createdAt     DateTime        @default(now())
+  checks        EtsyRankCheck[]
+
+  @@index([active, lastCheckedAt])
+}
+
+model EtsyRankCheck {
+  id            String         @id @default(cuid())
+  targetId      String
+  target        EtsyRankTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  keyword       String
+  // found | ad_only | not_found | failed
+  status        String
+  // Organik sıra (reklamlar sayılmaz) ve sayfası
+  rank          Int?
+  page          Int?
+  adPosition    Int?
+  scannedItems  Int?
+  // null = okunamadı
+  saleActive    Boolean?
+  salePercent   Int?
+  saleHoursLeft Float?
+  cartCount     Int?
+  shopSales     Int?
+  error         String?
+  checkedAt     DateTime       @default(now())
+
+  @@index([targetId, checkedAt])
+  @@index([checkedAt])
 }

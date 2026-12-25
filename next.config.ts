@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Kaptan → Eklentiler "Eklentiyi indir": tarama eklentisi klasörü standalone imaja girsin
   outputFileTracingIncludes: {
-    "/api/kaptan/agents/extension": ["./scanner-extension/**/*"],
+    "/api/kaptan/agents/extension": ["./scanner-extension/**/*", "./erank-extension/**/*"],
   },
   // Hız / güvenlik
   compress: true,

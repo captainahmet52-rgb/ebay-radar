@@ -1,8 +1,9 @@
-import { parseEtsyCopy, type EtsyCopy } from "@/lib/etsy/photo-core";
+import { keywordHint, parseEtsyCopy, type EtsyCopy } from "@/lib/etsy/photo-core";
 
 // Radar'ın istediği sınırlar (R: EtsyConceptRequestSchema)
 const AVOID_MAX_ITEMS = 250;
 const AVOID_ITEM_MAX_CHARS = 300;
+const DETAIL_MAX_CHARS = 3000;
 // Radar'da AI kuyruğu seri çalışır; sıra bekleyen istek uzun sürebilir.
 const RADAR_TIMEOUT_MS = 240_000;
 
@@ -23,9 +24,12 @@ export async function fetchRadarConcept(input: {
   product: string;
   productDetail: string;
   avoid: string[];
+  keywords?: string[];
 }): Promise<{ idea: { subject: string; details: string }; copy: EtsyCopy }> {
   const baseUrl = (process.env.RADAR_API_URL ?? "").trim().replace(/\/+$/, "");
   const password = (process.env.RADAR_APP_PASSWORD ?? "").trim();
+  // Radar şemasını değiştirmemek için kelimeler productDetail'e eklenir.
+  const hint = keywordHint(input.keywords);
   const res = await fetch(`${baseUrl}/api/etsy/concept`, {
     method: "POST",
     headers: {
@@ -35,7 +39,7 @@ export async function fetchRadarConcept(input: {
     body: JSON.stringify({
       category: RADAR_CATEGORY[input.category] ?? null,
       product: input.product,
-      productDetail: input.productDetail,
+      productDetail: hint ? input.productDetail.slice(0, DETAIL_MAX_CHARS - hint.length) + hint : input.productDetail,
       // avoid yeniden eskiye sıralı gelir; kırpınca en yeniler kalır.
       avoid: input.avoid.slice(0, AVOID_MAX_ITEMS).map((item) => item.slice(0, AVOID_ITEM_MAX_CHARS)),
     }),

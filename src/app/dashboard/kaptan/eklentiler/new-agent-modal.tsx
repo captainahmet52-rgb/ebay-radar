@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Check, Copy, KeyRound, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { INSTALL_STEPS } from "./guide-view";
+import { ETSY_STEPS, INSTALL_STEPS } from "./guide-view";
 import { FIELD, NEW_AGENT_ROLES, readJson, type ServerLite } from "./types";
 
 export function NewAgentModal({ servers, onClose, onCreated }: { servers: ServerLite[]; onClose: () => void; onCreated: () => void }) {
@@ -55,7 +55,7 @@ export function NewAgentModal({ servers, onClose, onCreated }: { servers: Server
 
         <div className="grid gap-5 p-5 md:grid-cols-2">
           <ol className="list-decimal pl-5 space-y-2 text-sm text-slate-300">
-            {INSTALL_STEPS.map((s) => (
+            {(role === "etsy_rank" ? ETSY_STEPS : INSTALL_STEPS).map((s) => (
               <li key={s}>{s}</li>
             ))}
           </ol>
@@ -103,6 +103,7 @@ export function NewAgentModal({ servers, onClose, onCreated }: { servers: Server
                       ))}
                     </select>
                   </div>
+                  {role !== "erank" && role !== "etsy_rank" && (
                   <div>
                     <label className="block text-xs text-slate-400 mb-1">{role === "ebay_sales" ? "eBay sitesi" : "Amazon sitesi"}</label>
                     <select value={market} onChange={(e) => setMarket(e.target.value)} className={cn(FIELD, "w-full")}>
@@ -110,6 +111,7 @@ export function NewAgentModal({ servers, onClose, onCreated }: { servers: Server
                       <option value="UK">{role === "ebay_sales" ? "eBay UK" : "Amazon UK"}</option>
                     </select>
                   </div>
+                  )}
                 </div>
                 {err && <p className="text-xs text-rose-300">{err}</p>}
                 <button

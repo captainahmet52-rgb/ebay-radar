@@ -12,13 +12,14 @@ const Body = z.object({
   /** KaptanServer.id; null → sunucu seçilmemiş */
   serverId: z.string().trim().min(1).max(40).nullable().optional(),
   name: z.string().trim().min(1).max(60).optional(),
+  note: z.string().trim().max(500).optional(),
 });
 
 export const PATCH = requireKaptan(async (req, { params }) => {
   const { id } = await params;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 });
-  const { action, vds, serverId, name } = parsed.data;
+  const { action, vds, serverId, name, note } = parsed.data;
 
   let serverPatch: { serverId: string | null; vds: string | null } | null = null;
   if (serverId !== undefined) {
@@ -39,6 +40,7 @@ export const PATCH = requireKaptan(async (req, { params }) => {
       ...(vds !== undefined && !serverPatch ? { vds: vds || null } : {}),
       ...(serverPatch ?? {}),
       ...(name ? { name } : {}),
+      ...(note !== undefined ? { note: note || null } : {}),
     },
   });
   if (r.count === 0) return NextResponse.json({ error: "Eklenti bulunamadı" }, { status: 404 });

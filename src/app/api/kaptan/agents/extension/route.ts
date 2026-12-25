@@ -1,5 +1,6 @@
 // GET /api/kaptan/agents/extension — tarama eklentisi (scanner-extension/ klasörü).
 //   ?info=1 → { version, downloadable }  (panel butonu için)
+//   ?ext=erank → eRank kelime eklentisi (erank-extension/).
 //   (yoksa)  → klasörü zip olarak indirir (harici paket gerekmez; saklamalı basit zip yazıcı).
 // Klasör sunucuda yoksa (ör. Docker imajına kopyalanmamışsa) downloadable=false döner; panel kurulum rehberine yönlendirir.
 import { readdir, readFile, stat } from "node:fs/promises";
@@ -8,7 +9,7 @@ import { deflateRawSync } from "node:zlib";
 import { NextResponse } from "next/server";
 import { requireKaptan } from "@/lib/kaptan/access";
 
-const DIR = path.join(process.cwd(), "scanner-extension");
+const EXTENSIONS = { scanner: ["scanner-extension", "lean-tarama-eklentisi"], erank: ["erank-extension", "lean-erank-kelime"] } as const;
 const MAX_FILES = 100;
 const MAX_TOTAL_BYTES = 8 * 1024 * 1024;
 
@@ -50,14 +51,14 @@ async function collect(dir: string, prefix = "", out: ZipEntry[] = [], total = {
   return out;
 }
 
-function buildZip(entries: ZipEntry[], now: Date): Buffer {
+function buildZip(folder: string, entries: ZipEntry[], now: Date): Buffer {
   const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
   const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
   const locals: Buffer[] = [];
   const centrals: Buffer[] = [];
   let offset = 0;
   for (const { name, data } of entries) {
-    const nameBuf = Buffer.from(`scanner-extension/${name}`, "utf8");
+    const nameBuf = Buffer.from(`${folder}/${name}`, "utf8");
     const packed = deflateRawSync(data);
     const crc = crc32(data);
     const local = Buffer.alloc(30);
@@ -99,9 +100,9 @@ function buildZip(entries: ZipEntry[], now: Date): Buffer {
   return Buffer.concat([...locals, centralBuf, end]);
 }
 
-async function readVersion(): Promise<string | null> {
+async function readVersion(dir: string): Promise<string | null> {
   try {
-    const m = JSON.parse(await readFile(path.join(DIR, "manifest.json"), "utf8")) as { version?: unknown };
+    const m = JSON.parse(await readFile(path.join(dir, "manifest.json"), "utf8")) as { version?: unknown };
     return typeof m.version === "string" ? m.version.slice(0, 20) : null;
   } catch {
     return null;
@@ -109,15 +110,17 @@ async function readVersion(): Promise<string | null> {
 }
 
 export const GET = requireKaptan(async (req) => {
-  const version = await readVersion();
+  const [folder, fileName] = EXTENSIONS[req.nextUrl.searchParams.get("ext") === "erank" ? "erank" : "scanner"];
+  const dir = path.join(process.cwd(), folder);
+  const version = await readVersion(dir);
   if (req.nextUrl.searchParams.get("info")) return NextResponse.json({ version, downloadable: version !== null });
   if (version === null) return NextResponse.json({ error: "Eklenti dosyaları bu sunucuda yok — kurulum rehberine bak." }, { status: 404 });
   try {
-    const zip = buildZip(await collect(DIR), new Date());
+    const zip = buildZip(folder, await collect(dir), new Date());
     return new NextResponse(new Uint8Array(zip), {
       headers: {
         "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="lean-tarama-eklentisi-v${version.replace(/[^0-9A-Za-z.-]/g, "")}.zip"`,
+        "Content-Disposition": `attachment; filename="${fileName}-v${version.replace(/[^0-9A-Za-z.-]/g, "")}.zip"`,
         "Cache-Control": "no-store",
       },
     });

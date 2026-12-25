@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { createJob, findJobByClientRef, getJob, isSharkApiConfigured } from "@/lib/sharkapi";
-import { ETSY_TEXT_MODEL, parseEtsyCopy, sniffImageMime } from "@/lib/etsy/photo-core";
+import { ETSY_TEXT_MODEL, keywordHint, parseEtsyCopy, sniffImageMime } from "@/lib/etsy/photo-core";
 import { saveEtsyImage } from "@/lib/etsy/media";
+import { goodKeywords } from "@/lib/etsy/erank";
 import { fallbackEtsyConcept } from "@/lib/etsy/fallback-copy";
 import { etsyImageCount } from "@/lib/etsy/plans";
 import { etsyQuota } from "@/lib/etsy/quota";
@@ -124,10 +125,11 @@ async function generateConcept(input: {
 }): Promise<GeneratedConcept> {
   const profile = etsyProductPrompt(input.category, input.subCategory);
   const shape = `${profile.subject}; ${profile.detail}`;
+  const keywords = await goodKeywords(input.category, input.subCategory);
   if (isRadarConceptConfigured()) {
     try {
       const productDetail = profile.detail.includes(ETSY_SIMPLE_MANUFACTURING_GUIDANCE) ? profile.detail : `${profile.detail} ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE}`;
-      const radar = await fetchRadarConcept({ category: input.category, product: profile.subject, productDetail, avoid: input.previousTitles ?? [] });
+      const radar = await fetchRadarConcept({ category: input.category, product: profile.subject, productDetail, avoid: input.previousTitles ?? [], keywords });
       return { idea: assertSupplierFriendlyIdea(radar.idea), copy: radar.copy };
     } catch (error) {
       console.warn("[etsy/produce] Radar fikri alınamadı, yedek yola geçildi:", error instanceof Error ? error.message : String(error));
@@ -136,7 +138,7 @@ async function generateConcept(input: {
   try {
     const idea = await openaiJson<EtsyIdea>(`Invent one original Etsy product concept for ${shape}. Change the product's visible silhouette, pose, motif or geometry—not only the color, lighting or background—while keeping the product type and function. Select a materially different design family from the avoid list; for character-like products vary species and pose instead of repeating one character. The examples in any prior context are guidance only, not a fixed list to repeat. Never return a color-only or scene-only variation. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} Avoid these ideas and product names: ${input.previousTitles?.join("; ") || "none"}. Return JSON: {"subject":"short unique product name","details":"specific visual description with a simple original silhouette, pose when relevant, one or two broad motifs, sturdy geometry, practical materials and a restrained color palette"}. The subject must be materially different from every item in the avoid list.`);
     const safeIdea = assertSupplierFriendlyIdea(idea);
-    const copy = await openaiJson<Copy>(`Create Etsy SEO copy for ${shape}: ${safeIdea.subject}. Details: ${safeIdea.details}. Include relevant search terms naturally, such as ${profile.seo}. Return JSON with title (max 140 characters), description (plain text), and exactly 13 distinct lowercase tags (each max 20 characters). Do not claim materials or features absent from the description.`);
+    const copy = await openaiJson<Copy>(`Create Etsy SEO copy for ${shape}: ${safeIdea.subject}. Details: ${safeIdea.details}. Include relevant search terms naturally, such as ${profile.seo}. Return JSON with title (max 140 characters), description (plain text), and exactly 13 distinct lowercase tags (each max 20 characters). Do not claim materials or features absent from the description.${keywordHint(keywords)}`);
     return { idea: safeIdea, copy: parseEtsyCopy(JSON.stringify(copy)) };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

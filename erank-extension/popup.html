@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><style>
+body{width:340px;margin:0;padding:16px;background:#0b1220;color:#fff;font:14px system-ui}
+h1{font-size:16px;margin:0 0 10px} input{width:100%;box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid #475569;background:#111c33;color:#fff}
+button{padding:9px 14px;border:0;border-radius:8px;font-weight:700;cursor:pointer;background:#34d399;color:#04120c}
+button.stop{background:#f87171} .row{display:flex;gap:8px;margin:10px 0} .box{background:#111c33;border-radius:8px;padding:10px;margin:10px 0}
+pre{white-space:pre-wrap;max-height:180px;overflow:auto;font-size:12px;margin:0} a{color:#7dd3fc}
+</style></head>
+<body>
+  <h1>Lean eRank Kelime <span id="ver"></span></h1>
+  <input id="key" type="password" placeholder="Anahtar (lean_scan_…)" aria-label="Eklenti anahtarı" autocomplete="off">
+  <div class="row"><button id="save">Anahtarı kaydet</button><button id="start">Başlat</button><button id="stop" class="stop">Durdur</button></div>
+  <div class="box"><b id="name"></b><div id="status"></div></div>
+  <div class="box"><a href="https://members.erank.com/keyword-tool" target="_blank">eRank'i aç</a> — bu Chrome'da eRank hesabına giriş yapılı olmalı.</div>
+  <div class="box"><pre id="logs"></pre></div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -20,6 +20,8 @@ const TABS: { href: string; label: string; badge?: "tasks" }[] = [
   { href: BASE, label: "Bugün" },
   { href: `${BASE}/gorevler`, label: "Görevler", badge: "tasks" },
   { href: `${BASE}/eklentiler`, label: "Eklentiler" },
+  { href: `${BASE}/etsy-kelime`, label: "Etsy kelime" },
+  { href: `${BASE}/etsy-indirim`, label: "Etsy indirim takip" },
   { href: `${BASE}/sunucular`, label: "Sunucular" },
   { href: `${BASE}/harcamalar`, label: "Harcamalar" },
   { href: `${BASE}/satis`, label: "Satış" },

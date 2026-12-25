@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Lean eRank Kelime",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "description": "Ürün kelimelerimizi eRank Keyword Tool'da aratır; arama, rekabet ve zorluk rakamlarını Lean kelime deposuna gönderir.",
+  "permissions": ["storage", "alarms", "scripting"],
+  "host_permissions": ["https://leanautomation.pro/*", "https://members.erank.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://members.erank.com/*"], "js": ["hook.js"], "run_at": "document_start", "world": "MAIN" }
+  ],
+  "action": { "default_popup": "popup.html", "default_title": "Lean eRank Kelime" }
+}

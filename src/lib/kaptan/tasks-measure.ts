@@ -73,14 +73,16 @@ export const AGENT_IDLE_AFTER_MS = 60 * 60_000;
 export const ORDER_OVERDUE_HOURS = 24;
 export const SERVER_DOWN_MIN_AGENTS = 2;
 
-const ROLE_TR: Record<string, string> = { stock: "Stok kontrol", product: "Ürün verisi", asin: "ASIN toplayıcı", ebay_sales: "eBay satış okuyucu" };
+const ROLE_TR: Record<string, string> = { stock: "Stok kontrol", product: "Ürün verisi", asin: "ASIN toplayıcı", ebay_sales: "eBay satış okuyucu", erank: "eRank kelime", etsy_rank: "Etsy indirim takip" };
 const roleLabel = (r: string) => ROLE_TR[r] ?? r;
 
 const RDP_STEPS =
   "1) Bilgisayarında \"Uzak Masaüstü Bağlantısı\"nı (Remote Desktop) aç ve ilgili sunucuya (Sunucular sekmesindeki IP) bağlan. ";
 
-/** Eklentinin baktığı site: eBay satış okuyucu → eBay, diğerleri → Amazon (küçük harf adres). */
+/** Eklentinin baktığı site (küçük harf adres); yazılmayan roller Amazon. */
 function siteOf(a: SnapshotAgent) {
+  if (a.role === "erank") return { name: "eRank", lower: "erank", host: "members.erank.com" };
+  if (a.role === "etsy_rank") return { name: "Etsy", lower: "etsy", host: "etsy.com" };
   const ebay = a.role === "ebay_sales";
   return { name: ebay ? "eBay" : "Amazon", lower: ebay ? "ebay" : "amazon", host: ebay ? (a.market === "UK" ? "ebay.co.uk" : "ebay.com") : a.market === "UK" ? "amazon.co.uk" : "amazon.com" };
 }

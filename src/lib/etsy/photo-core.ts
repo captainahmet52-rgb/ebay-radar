@@ -55,7 +55,13 @@ export interface EtsyCopy {
   tags: string[];
 }
 
-export function buildEtsyCopyPrompt(note: string | null): string {
+/** eRank'te iyi çıkan kelimeler için ek satır; kelime yoksa boş (istem değişmez). */
+export function keywordHint(keywords: readonly string[] = []): string {
+  if (!keywords.length) return "";
+  return `\nSearch keywords with good Etsy demand (use ONLY those that truly fit this exact product, ignore the rest): ${keywords.slice(0, 25).join(", ")}.`;
+}
+
+export function buildEtsyCopyPrompt(note: string | null, keywords: readonly string[] = []): string {
   return [
     "You are an expert Etsy SEO copywriter. The photo shows a seller's OWN product.",
     note ? `Seller's note about the product: """${note.slice(0, NOTE_MAX)}"""` : "The seller gave no note; describe only what you can see.",
@@ -68,7 +74,7 @@ export function buildEtsyCopyPrompt(note: string | null): string {
     "Rules: do not invent features you cannot see or were not told; do not claim handmade, vintage, organic or a brand unless the note says so;",
     "no shipping or delivery promises, no medical or health claims, no other marketplace names.",
     'Return ONLY JSON: {"title":"...","description":"...","tags":["...", "..."]}',
-  ].join("\n");
+  ].join("\n") + keywordHint(keywords);
 }
 
 const TITLE_FORBIDDEN = /[$^`\\{}<>|~*#@]/g;
