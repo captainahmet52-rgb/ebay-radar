@@ -7,7 +7,14 @@ import { fetcher } from "@/lib/fetcher";
 import { FUNNEL_HINT, type Funnel } from "@/lib/listing-health/funnel";
 
 interface TrafficResponse {
-  data: { windowDays: number; listingsWithData: number; trafficAt: string | null; funnel: Funnel };
+  data: {
+    windowDays: number;
+    listingsWithData: number;
+    activeListings: number;
+    storesWithoutData: { id: string; name: string; activeListings: number; reason: string }[];
+    trafficAt: string | null;
+    funnel: Funnel;
+  };
 }
 
 // eBay trafik verisi yalnız son 30 günlük pencere olarak saklanır; 7/90 gün için gerçek veri yok.
@@ -70,7 +77,7 @@ export function FunnelCards() {
         <div className="shimmer h-24 rounded-2xl" />
       ) : t.listingsWithData === 0 ? (
         <p className="text-sm text-slate-500 bg-slate-900/50 border border-slate-700/50 rounded-2xl p-4">
-          Henüz trafik verisi yok. Hesap Kalkanı günlük turda (05:00 UTC) eBay&apos;den ilan trafiğini çeker.
+          Veri yok: henüz trafik verisi gelmedi. Hesap Kalkanı günlük turda (05:00 UTC) eBay&apos;den ilan trafiğini çeker.
         </p>
       ) : (
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
@@ -81,8 +88,17 @@ export function FunnelCards() {
           <Card icon={<TrendingUp className="h-3.5 w-3.5" />} label="Dönüşüm" value={pct(t.funnel.conversionPct)} sub="satış / görüntülenme" className="col-span-2 lg:col-span-1" />
         </div>
       )}
+      {t && t.storesWithoutData.length > 0 && (
+        <ul className="text-xs text-amber-300 space-y-1">
+          {t.storesWithoutData.map((s) => (
+            <li key={s.id}>
+              {s.name}: veri yok ({fmt(s.activeListings)} aktif ilan toplamlara dahil değil). Sebep: {s.reason}.
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="text-xs text-slate-500">
-        Son 30 gün · {t?.listingsWithData ?? 0} ilan. {FUNNEL_HINT}
+        Son 30 gün{t ? ` · ${fmt(t.activeListings)} aktif ilanın ${fmt(t.listingsWithData)} tanesinde veri var` : ""}. {FUNNEL_HINT}
       </p>
     </section>
   );

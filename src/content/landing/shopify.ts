@@ -7,7 +7,7 @@ export const SHOPIFY_LANDING: LandingPageContent = {
   accent: "#96bf48",
   metaTitle: "Shopify Dropshipping Otomasyonu | Lean Automation",
   metaDescription:
-    "Shopify mağazan için otomasyon: AI ürün metni ve görselleri, otomatik ürün akışı, sipariş ve stok takibi, Meta reklam yönetimi. 7 gün ücretsiz dene.",
+    "Shopify mağazan için otomasyon: AI ürün metni ve görselleri, otomatik ürün akışı, sipariş ve stok takibi, Meta reklam yönetimi.",
   h1: "Shopify dropshipping otomasyonu: ürün, sipariş ve reklam",
   lead:
     "ShopifyBot, Shopify mağazanı ortak ürün deposuna bağlar: ürünleri AI metin ve görselle yükler, fiyatı reklam maliyetini hesaba katarak belirler, siparişleri ve stok sorunlarını takip eder, Meta reklamlarının performansını izler.",
@@ -86,7 +86,7 @@ export const SHOPIFY_LANDING: LandingPageContent = {
       heading: "Başlamadan önce bilmen gerekenler",
       paragraphs: [
         "Dropshipping'de müşteriye karşı sorumlu olan sensin: ürün teslimatı, iade ve müşteri iletişimi senin işindir. Bir otomasyon aracı bu sorumluluğu ortadan kaldırmaz; yalnızca iş yükünü azaltır. Reklam platformlarının ve ödeme sağlayıcının kuralları zaman içinde değişebilir; başlamadan önce Shopify ve Meta'nın resmi politikalarını okumanı öneririz. Satış ve reklam sonucu vaat edilmez.",
-        "Her mağaza için 7 gün boyunca 50 ürüne kadar ücretsiz deneyebilirsin; deneme için kredi kartı gerekmez. ShopifyBot'un hesabına açılma durumu için canlı destek sana yardımcı olur.",
+        "Shopify tarafı hazırlanıyor. ShopifyBot'un hesabına açılma durumu için canlı destek sana yardımcı olur.",
       ],
     },
   ],
@@ -113,7 +113,7 @@ export const SHOPIFY_LANDING: LandingPageContent = {
     },
     {
       q: "Ücretsiz deneme var mı?",
-      a: "Evet. Mağazanı bağladığında 7 gün boyunca 50 ürüne kadar ücretsiz kullanabilirsin; deneme için kredi kartı gerekmez.",
+      a: "Shopify tarafı henüz hazırlanıyor, şu an deneme başlatılamıyor. Açılış durumunu canlı destekten öğrenebilirsin.",
     },
   ],
   relatedPosts: ["turkiyeden-shopify-dropshipping", "ebay-dropshipping-nasil-yapilir"],

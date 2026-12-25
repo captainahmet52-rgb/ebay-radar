@@ -3,7 +3,7 @@
 // Panel kabuklarının (eBay / Shopify / Amazon / Etsy) ortak mobil çekmece parçaları.
 // lg (1024px) altında kenar çubuğu ekran dışındadır; hamburger ile üstüne kayarak açılır.
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -54,14 +54,35 @@ export function usePersistedCollapsed(storageKey: string): [boolean, () => void]
 
 /**
  * Çekmece durumu: Escape, rota değişimi ve masaüstüne geçişte kapanır; açıkken gövde kaydırması kilitlenir.
+ * Açılınca odak `panelRef`e geçer; `dismiss` (Escape, arka plan) odağı açan düğmeye geri verir,
+ * `close` (başka sayfaya gidiş) vermez. Arkadaki içeriği `inert` yapmak çağıranın işidir.
  */
 export function useMobileDrawer() {
   const pathname = usePathname();
   const isDesktop = useIsDesktop();
   const [open, setOpen] = useState(false);
 
+  const panelRef = useRef<HTMLElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const restoreRef = useRef(false);
+
   const close = useCallback(() => setOpen(false), []);
-  const toggle = useCallback(() => setOpen((v) => !v), []);
+  const dismiss = useCallback(() => {
+    restoreRef.current = true;
+    setOpen(false);
+  }, []);
+  // Safari tıklanan düğmeye odak vermez; açanı document.activeElement yerine olaydan al.
+  const toggle = useCallback((e: React.MouseEvent<HTMLElement>) => {
+    openerRef.current = e.currentTarget;
+    setOpen((v) => !v);
+  }, []);
+
+  // Efekt commit sonrası çalışır: panel görünür (açılışta visibility gecikmesi yok), inert kalkmış olur.
+  useEffect(() => {
+    if (open) panelRef.current?.focus();
+    else if (restoreRef.current) openerRef.current?.focus();
+    restoreRef.current = false;
+  }, [open]);
 
   useEffect(() => {
     setOpen(false);
@@ -74,7 +95,7 @@ export function useMobileDrawer() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") dismiss();
     };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -83,9 +104,9 @@ export function useMobileDrawer() {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, dismiss]);
 
-  return { open, close, toggle, isDesktop };
+  return { open, close, dismiss, toggle, isDesktop, panelRef };
 }
 
 /** Kenar çubuğunun mobilde kayma + görünürlük sınıfları; lg+ her zaman görünür. */

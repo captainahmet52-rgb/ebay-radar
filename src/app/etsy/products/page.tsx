@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, RotateCcw, X, Loader2, ImageOff } from "lucide-react";
 import { EtsyReady, useEtsyData, PageHeader, Empty } from "@/components/etsy/shared";
 import { cn } from "@/lib/utils";
+import { ETSY_UPLOAD_STALE_MESSAGE, isUploadInFlight, isUploadStale } from "@/lib/etsy/upload-stale";
 import type { EtsyProduct, EtsyStore } from "@/types/etsyflow";
 
 const uploadBadge: Record<string, { label: string; cls: string }> = {
@@ -274,14 +275,17 @@ function ProductCard({
   const isFailed = product.status === "error";
   // "processing"/"uploading" sırasında eklenti üzerinde çalışıyor olabilir —
   // o anda requeue/sil butonlarını göstermiyoruz (yarış durumu, denetim 2026-08-06).
-  const isInFlight = product.upload_status === "processing" || product.upload_status === "uploading";
-  const isStuck = isInFlight && Date.now() - new Date(product.updated_at).getTime() >= 30 * 60 * 1000;
+  const isInFlight = isUploadInFlight(product.upload_status);
+  const isStuck = isUploadStale(product.upload_status, product.updated_at);
   const isUploaded = product.upload_status === "uploaded" && !isFailed;
   const badge = isFailed
     ? { label: "Hata", cls: "text-red-400 bg-red-400/10 border-red-400/30" }
+    : isStuck
+      ? { label: "Yarıda kaldı", cls: "text-amber-300 bg-amber-400/10 border-amber-400/30" }
     : (uploadBadge[product.upload_status ?? ""] ?? uploadBadge.waiting);
 
   async function requeue() {
+    if (isStuck && !window.confirm(`${ETSY_UPLOAD_STALE_MESSAGE}. Etsy'de ilan yoksa Tamam'a bas.`)) return;
     setBusy(true);
     try {
       await callProductApi(product.id, "PATCH", { action: "requeue" });
@@ -348,6 +352,8 @@ function ProductCard({
           {product.title || "Başlıksız ürün"}
         </div>
 
+        {isStuck && <p className="text-[11px] text-amber-300 mb-2">{ETSY_UPLOAD_STALE_MESSAGE}.</p>}
+
         <div className="flex items-center justify-between mb-4 mt-auto">
           <div className="flex flex-col">
             <span className="text-[9px] text-slate-500 font-black uppercase tracking-tighter mb-0.5">Fiyat</span>
@@ -368,7 +374,7 @@ function ProductCard({
             </div>
           ) : (
             <>
-              {isFailed && (
+              {(isFailed || isStuck) && (
                 <button
                   onClick={requeue}
                   className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-yellow-500/10 border border-yellow-400/30 text-yellow-400 text-[11px] font-black rounded-xl hover:bg-yellow-400 hover:text-black transition-all"
@@ -413,8 +419,20 @@ function ProductDetailModal({
   const [busy, setBusy] = useState(false);
   const images = useMemo(() => product.images ?? [], [product.images]);
   const isUploaded = product.upload_status === "uploaded";
-  const isInFlight = product.upload_status === "processing" || product.upload_status === "uploading";
-  const isStuck = isInFlight && Date.now() - new Date(product.updated_at).getTime() >= 30 * 60 * 1000;
+  const isInFlight = isUploadInFlight(product.upload_status);
+  const isStuck = isUploadStale(product.upload_status, product.updated_at);
+
+  async function requeue() {
+    if (!window.confirm(`${ETSY_UPLOAD_STALE_MESSAGE}. Etsy'de ilan yoksa Tamam'a bas.`)) return;
+    setBusy(true);
+    try {
+      await callProductApi(product.id, "PATCH", { action: "requeue" });
+      onChanged();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Hata");
+      setBusy(false);
+    }
+  }
 
   async function del() {
     const confirmText = isUploaded
@@ -513,6 +531,8 @@ function ProductDetailModal({
               </div>
             </div>
 
+            {isStuck && <p role="status" className="mt-6 text-sm text-amber-300">{ETSY_UPLOAD_STALE_MESSAGE}.</p>}
+
             <div className="mt-8 sm:mt-10 flex flex-wrap gap-3">
               {product.etsy_listing_id && (
                 <a
@@ -524,6 +544,13 @@ function ProductDetailModal({
                   Etsy&apos;de Görüntüle ↗
                 </a>
               )}
+              {isStuck && <button
+                onClick={requeue}
+                disabled={busy}
+                className="py-4 px-5 bg-yellow-500/10 border border-yellow-400/30 text-yellow-400 text-xs font-black rounded-2xl hover:bg-yellow-400 hover:text-black transition-all disabled:opacity-50"
+              >
+                Tekrar dene
+              </button>}
               {(!isInFlight || isStuck) && <button
                 onClick={del}
                 disabled={busy}

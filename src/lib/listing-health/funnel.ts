@@ -27,3 +27,15 @@ export function buildFunnel(t: { impressions: number; views: number; sales: numb
 
 export const FUNNEL_HINT =
   "Gösterim düşükse ilan aramaya girmiyor (başlık/özellik); gösterim var tıklama yoksa görsel/fiyat; tıklama var satış yoksa fiyat/kargo süresi.";
+
+/** Mağazanın hiç trafik verisi yoksa, kayıtlı bilgiden okunan sebep. */
+export function trafficMissingReason(
+  a: { isActive: boolean; oauthScopeVersion: number; rotationLastRunAt: Date | null; rotationLastResult: string | null },
+  requiredScope: number
+): string {
+  if (!a.isActive) return "mağaza aktif değil";
+  if (a.oauthScopeVersion < requiredScope) return "eBay izni eksik, mağazayı yeniden bağla (Bağlantıyı Yenile)";
+  if (!a.rotationLastRunAt) return "tamamlanmış tarama kaydı yok";
+  if (a.rotationLastResult?.startsWith("Trafik verisi alınamadı")) return "son turda eBay trafik raporu alınamadı";
+  return "son taramada bu ilanlar için veri yazılmadı";
+}

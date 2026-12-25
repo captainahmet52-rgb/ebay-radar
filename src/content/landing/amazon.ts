@@ -7,7 +7,7 @@ export const AMAZON_LANDING: LandingPageContent = {
   accent: "#f59e0b",
   metaTitle: "Amazon Otomasyonu ve Fiyat Takibi | Lean Automation",
   metaDescription:
-    "Amazon satıcıları için otomasyon: depodan otomatik listeleme, pazara göre fiyat, stok takibi ve sipariş doğrulama tek panelde. 7 gün ücretsiz dene.",
+    "Amazon satıcıları için otomasyon: depodan otomatik listeleme, pazara göre fiyat, stok takibi ve sipariş doğrulama tek panelde.",
   h1: "Amazon otomasyonu: listeleme, fiyat ve stok tek panelde",
   lead:
     "AmazonBot, ortak ürün deposundaki kazanan ürünleri Amazon mağazana kurallarına göre listeler; pazara özgü maliyetlerle fiyatı hesaplar, stok ve fiyat değişimini izler, sipariş geldiğinde ürünü yeniden doğrular.",
@@ -80,7 +80,7 @@ export const AMAZON_LANDING: LandingPageContent = {
       heading: "Başlamadan önce bilmen gerekenler",
       paragraphs: [
         "Amazon'un satıcı politikaları, özellikle dropshipping, teslimat süresi ve marka kuralları hesabını doğrudan etkiler. Bir otomasyon aracı bu sorumluluğu ortadan kaldırmaz; yalnızca iş yükünü azaltır. Başlamadan önce Amazon'un resmi satıcı politikalarını okumanı, hedef pazarın teslimat beklentilerine uygun bir tedarik planı yapmanı öneririz. Satış sonucu vaat edilmez.",
-        "Her mağaza için 7 gün boyunca 50 ürüne kadar ücretsiz deneyebilirsin; deneme için kredi kartı gerekmez. AmazonBot'un hesabına açılma durumu için canlı destek sana yardımcı olur.",
+        "Amazon tarafı hazırlanıyor. AmazonBot'un hesabına açılma durumu için canlı destek sana yardımcı olur.",
       ],
     },
   ],
@@ -107,7 +107,7 @@ export const AMAZON_LANDING: LandingPageContent = {
     },
     {
       q: "Ücretsiz deneme var mı?",
-      a: "Evet. Mağazanı bağladığında 7 gün boyunca 50 ürüne kadar ücretsiz kullanabilirsin; deneme için kredi kartı gerekmez.",
+      a: "Amazon tarafı henüz hazırlanıyor, şu an deneme başlatılamıyor. Açılış durumunu canlı destekten öğrenebilirsin.",
     },
   ],
   relatedPosts: ["amazondan-ebaye-dropshipping", "ebay-dropshipping-nasil-yapilir", "ebayde-satan-urun-bulma", "turkiyeden-ebayde-satis"],

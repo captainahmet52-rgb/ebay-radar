@@ -17,15 +17,22 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
   if (store instanceof NextResponse) return store;
   const { id } = await ctx.params;
   try {
+    // "uploaded" geç gelse de (satıcı tekrar dene/iptal dedikten sonra) kaydedilir: ilan Etsy'de var, yeniden yüklenmesin.
+    const from = parsed.data.status === "uploaded" ? ["processing", "waiting", "cancelled"] : ["processing"];
     const updated = await prisma.etsyProduct.updateMany({
-      where: { id, storeId: store.id, uploadStatus: "processing" },
+      where: { id, storeId: store.id, status: { not: "archived" }, uploadStatus: { in: from } },
       data: {
         uploadStatus: parsed.data.status,
         status: parsed.data.status === "failed" ? "error" : parsed.data.status === "uploaded" ? "active" : "pending",
         etsyListingId: parsed.data.status === "uploaded" ? parsed.data.listingId : undefined,
       },
     });
-    if (!updated.count) return NextResponse.json({ error: "İşlenen ürün bulunamadı" }, { status: 404 });
+    if (!updated.count) {
+      // Geç kalan sonuca hata dönülürse eklenti o üründe takılıp yeni ürün almaz; yok sayıldığını bildir.
+      const exists = await prisma.etsyProduct.findFirst({ where: { id, storeId: store.id }, select: { id: true } });
+      if (!exists) return NextResponse.json({ error: "İşlenen ürün bulunamadı" }, { status: 404 });
+      return NextResponse.json({ ok: true, ignored: true });
+    }
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[etsy/extension/products PATCH]", err);

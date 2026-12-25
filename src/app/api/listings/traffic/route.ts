@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { buildFunnel } from "@/lib/listing-health/funnel";
+import { buildFunnel, trafficMissingReason } from "@/lib/listing-health/funnel";
+import { OAUTH_SCOPE_VERSION } from "@/lib/ebay/oauth";
 
 const QuerySchema = z.object({ ebayAccountId: z.string().min(1).max(64).optional() });
 
@@ -19,19 +20,39 @@ export const GET = requireAuth(async (req, { userId }) => {
     }
 
     const where = { userId, status: "active", ...(ebayAccountId ? { ebayAccountId } : {}) };
-    const [sum, withData, latest] = await Promise.all([
+    const [sum, stores, latest] = await Promise.all([
       prisma.listing.aggregate({
         where: { ...where, trafficAt: { not: null } },
         _sum: { impressions30d: true, views30d: true, sales30d: true },
       }),
-      prisma.listing.count({ where: { ...where, trafficAt: { not: null } } }),
+      // _count.trafficAt yalnız dolu (verisi olan) satırları sayar.
+      prisma.listing.groupBy({ by: ["ebayAccountId"], where, _count: { _all: true, trafficAt: true } }),
       prisma.listing.aggregate({ where, _max: { trafficAt: true } }),
     ]);
+
+    // Hiç verisi olmayan mağazalar toplamlara girmiyor; adıyla ve sebebiyle söylenir.
+    const emptyCounts = new Map(stores.filter((s) => s._count.trafficAt === 0).map((s) => [s.ebayAccountId, s._count._all]));
+    const emptyAccounts = emptyCounts.size
+      ? await prisma.ebayAccount.findMany({
+          where: { userId, id: { in: [...emptyCounts.keys()] } },
+          select: {
+            id: true, ebayUserId: true, marketplace: true, isActive: true, oauthScopeVersion: true,
+            rotationLastRunAt: true, rotationLastResult: true,
+          },
+        })
+      : [];
 
     return NextResponse.json({
       data: {
         windowDays: 30,
-        listingsWithData: withData,
+        listingsWithData: stores.reduce((n, s) => n + s._count.trafficAt, 0),
+        activeListings: stores.reduce((n, s) => n + s._count._all, 0),
+        storesWithoutData: emptyAccounts.map((a) => ({
+          id: a.id,
+          name: `${a.ebayUserId} (${a.marketplace})`,
+          activeListings: emptyCounts.get(a.id) ?? 0,
+          reason: trafficMissingReason(a, OAUTH_SCOPE_VERSION),
+        })),
         trafficAt: latest._max.trafficAt,
         funnel: buildFunnel({
           impressions: sum._sum.impressions30d ?? 0,

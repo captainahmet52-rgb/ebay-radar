@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { sanitizeEbaySales } from "@/lib/scanner/ebay-sales";
 import "../ebay-sales-extension/parser.js";
 
@@ -198,5 +199,12 @@ describe("classifyPage", () => {
   });
   it("tanınmayan sayfa", () => {
     expect(P.classifyPage({ url: "https://www.ebay.com/", title: "Electronics, Cars & more | eBay", heading: "", hasTable: false, bodyHead: "hello" })).toBe("unknown");
+  });
+});
+
+describe("extension manifest", () => {
+  it("signin sayfasını okuma izni var (yoksa oturum kapanınca 'sayfa okunamadı' yazar)", () => {
+    const manifest = JSON.parse(readFileSync("ebay-sales-extension/manifest.json", "utf8"));
+    expect(manifest.host_permissions).toEqual(expect.arrayContaining(["https://signin.ebay.com/*", "https://signin.ebay.co.uk/*"]));
   });
 });

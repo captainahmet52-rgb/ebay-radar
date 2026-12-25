@@ -26,7 +26,7 @@ export function ShopifyShell({ children }: { children: React.ReactNode }) {
         groups={[{ items: NAV }]}
         tabs={[NAV[0], NAV[3], NAV[4], NAV[1]]}
         banner={<PrepBand platform="Shopify" />}
-        darkIsland
+        legacy
       >
         {children}
       </PlatformShell>

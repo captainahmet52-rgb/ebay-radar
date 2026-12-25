@@ -56,6 +56,8 @@ COPY --from=builder /app/public ./public
 # Non-root kullanıcı (güvenlik)
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
+# Next.js resim önbelleğini buraya yazar; sahibi root kalırsa EACCES verir ve her resim yeniden işlenir
+RUN mkdir -p .next/cache && chown nextjs:nodejs .next/cache
 USER nextjs
 
 EXPOSE 3000

@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { etsyProductView } from "@/lib/etsy/serialize";
+import { ETSY_UPLOAD_STALE_MS } from "@/lib/etsy/upload-stale";
 import { EtsyProductBulkDeleteSchema, EtsyProductListSchema, ETSY_PRODUCT_PAGE_SIZE } from "@/lib/schemas/etsy-product-list";
 
 function buildWhere(userId: string, filter: string, query: string): Prisma.EtsyProductWhereInput {
@@ -54,7 +55,7 @@ export const DELETE = requireAuth(async (req, { userId }) => {
   const where: Prisma.EtsyProductWhereInput = "ids" in parsed.data
     ? { userId, status: { not: "archived" }, id: { in: parsed.data.ids } }
     : buildWhere(userId, parsed.data.filter, parsed.data.query);
-  const cutoff = new Date(Date.now() - 30 * 60 * 1000);
+  const cutoff = new Date(Date.now() - ETSY_UPLOAD_STALE_MS);
   try {
     const [waiting, remaining, inFlight] = await prisma.$transaction(async (tx) => {
       const activeWhere = { AND: [where, { OR: [

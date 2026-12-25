@@ -28,7 +28,7 @@ export function AmazonShell({ children }: { children: React.ReactNode }) {
         roleItems={roleItems}
         tabs={[NAV[0], NAV[2], NAV[3], NAV[1]]}
         banner={<PrepBand platform="Amazon" />}
-        darkIsland
+        legacy
       >
         {children}
       </PlatformShell>

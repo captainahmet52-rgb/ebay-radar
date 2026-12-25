@@ -75,10 +75,10 @@ interface PlatformShellProps {
   /** İçeriğin en üstünde, sayfalardan önce (ör. Hazırlanıyor bandı, uyarı çubukları). */
   banner?: React.ReactNode;
   /**
-   * Sayfa içeriğini koyu bir adaya koyar (her iki temada koyu). Henüz yeni tasarıma geçmemiş,
-   * koyu zemin varsayan sayfalar için (Amazon, Shopify): aydınlık temada okunaksız kalmasınlar.
+   * Henüz yeni tasarıma geçmemiş sayfalar (Amazon, Shopify): aydınlık temada satır içi koyu zemin
+   * stilleri çevrilir, karanlık temada içerik iç boşluklu çerçevede durur (lean-theme.css).
    */
-  darkIsland?: boolean;
+  legacy?: boolean;
   signOutCallbackUrl?: string;
   children: React.ReactNode;
 }
@@ -122,14 +122,14 @@ export function PlatformShell({
   topStart,
   topEnd,
   banner,
-  darkIsland = false,
+  legacy = false,
   signOutCallbackUrl = "/login",
   children,
 }: PlatformShellProps) {
   useEnsureTheme();
   const pathname = usePathname();
   const { data: session } = useSession();
-  const { open, close, toggle } = useMobileDrawer();
+  const { open, close, dismiss, toggle, panelRef } = useMobileDrawer();
 
   const email = session?.user?.email ?? "";
   const plan = (session?.user?.plan ?? "starter") as "free" | "starter" | "basic" | "growth" | "pro" | "enterprise";
@@ -143,14 +143,18 @@ export function PlatformShell({
 
   return (
     <div className={cn("lean-dash", leanFontClass)}>
-      <a className="ln-skip" href="#ln-main">İçeriğe geç</a>
+      <a className="ln-skip" href="#ln-main" inert={open}>İçeriğe geç</a>
       <div className="ln-app">
         <aside
           id="ln-sidebar"
+          ref={panelRef}
+          tabIndex={-1}
           className={cn("ln-sb", open && "open")}
           aria-label="Ana menü"
           onClick={(e) => {
-            if ((e.target as HTMLElement).closest("a")) close();
+            const link = (e.target as HTMLElement).closest("a");
+            // Aynı sayfanın bağlantısı: rota değişmez, odak açan düğmeye döner
+            if (link) (link.getAttribute("href") === pathname ? dismiss : close)();
           }}
         >
           <Link className="ln-logo" href={PLATFORMS.find((p) => p.key === platform)?.href ?? "/dashboard"}>
@@ -226,10 +230,10 @@ export function PlatformShell({
         <div
           className={cn("ln-scrim", open && "on")}
           aria-hidden="true"
-          onClick={close}
+          onClick={dismiss}
         />
 
-        <div className="ln-col">
+        <div className="ln-col" inert={open}>
           <header className="ln-top">
             <Link className="ln-logo" href={PLATFORMS.find((p) => p.key === platform)?.href ?? "/dashboard"} aria-label="Lean Automation, genel bakış">
               <LogoMark size={34} />
@@ -244,7 +248,7 @@ export function PlatformShell({
           <main id="ln-main" className="ln-main" tabIndex={-1}>
             <div className="mx-auto w-full max-w-[1240px] ln-fade">
               {banner}
-              {darkIsland ? <div className="ln-island">{children}</div> : children}
+              {legacy ? <div className="ln-legacy">{children}</div> : children}
             </div>
           </main>
         </div>
@@ -252,7 +256,7 @@ export function PlatformShell({
 
       <TelegramWelcomeDialog />
 
-      <nav className="ln-tabbar" aria-label="Hızlı gezinme">
+      <nav className="ln-tabbar" aria-label="Hızlı gezinme" inert={open}>
         {tabs.slice(0, 4).map((item) => {
           const Icon = item.icon;
           const active = isItemActive(item, pathname);
