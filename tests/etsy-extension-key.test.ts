@@ -4,6 +4,7 @@ import {
   extensionKeyHint,
   generateExtensionKey,
   hashExtensionKey,
+  isOlderVersion,
   isWellFormedKey,
 } from "@/lib/etsy/extension-key-core";
 
@@ -42,5 +43,15 @@ describe("eklenti anahtarı", () => {
     expect(bearerKey(new Headers({ Authorization: k }))).toBeNull();
     expect(bearerKey(new Headers({ Authorization: "Bearer lak_kisa" }))).toBeNull();
     expect(bearerKey(new Headers())).toBeNull();
+  });
+});
+
+describe("isOlderVersion", () => {
+  it("sürümleri sayı olarak karşılaştırır", () => {
+    expect(isOlderVersion("3.1.2", "3.2.1")).toBe(true);
+    expect(isOlderVersion(null, "3.2.1")).toBe(true);
+    expect(isOlderVersion("3.2.1", "3.2.1")).toBe(false);
+    expect(isOlderVersion("3.10.0", "3.2.1")).toBe(false);
+    expect(isOlderVersion("4.0.0", "3.2.1")).toBe(false);
   });
 });

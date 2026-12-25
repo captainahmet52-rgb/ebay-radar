@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
 import { rateLimitAsync } from "@/lib/rate-limit";
 import { sellerContext, flowError } from "@/lib/etsy/route-utils";
-import { extensionKeyInfo, issueExtensionKey } from "@/lib/etsy/extension-sync";
+import { extensionKeyInfo, extensionUpdateFor, issueExtensionKey } from "@/lib/etsy/extension-sync";
 
-/** GET /api/etsy/extension-key — anahtar var mı, son 4 karakteri, son kullanım. Anahtarın kendisi dönmez. */
+/** GET /api/etsy/extension-key — anahtar var mı, son 4 karakteri, son kullanım; eklenti eskiyse yeni sürüm. Anahtarın kendisi dönmez. */
 export async function GET() {
   const ctx = await sellerContext();
   if (ctx instanceof NextResponse) return ctx;
   try {
-    const info = await extensionKeyInfo(ctx.profileId);
-    return NextResponse.json({ key: info }, { headers: { "Cache-Control": "no-store" } });
+    const [info, update] = await Promise.all([extensionKeyInfo(ctx.profileId), extensionUpdateFor(ctx.profileId)]);
+    return NextResponse.json({ key: info, update }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     return flowError(err, "etsy/extension-key GET");
   }

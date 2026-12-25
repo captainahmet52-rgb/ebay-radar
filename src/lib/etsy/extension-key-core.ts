@@ -32,3 +32,11 @@ export function bearerKey(headers: Headers): string | null {
   const key = match?.[1] ?? null;
   return isWellFormedKey(key) ? key : null;
 }
+
+/** Sürüm en yeniden eski mi ("3.1.2" < "3.2.1"). Sürüm bildirmeyen eklenti eski sayılır. */
+export function isOlderVersion(version: string | null, latest: string): boolean {
+  const a = (version ?? "").split(".").map((n) => Number(n) || 0);
+  const b = latest.split(".").map(Number);
+  const i = b.findIndex((n, k) => n !== (a[k] ?? 0));
+  return i >= 0 && (a[i] ?? 0) < b[i];
+}

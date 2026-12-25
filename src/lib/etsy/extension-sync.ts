@@ -3,12 +3,14 @@
 // Lean'den aldığı eklenti anahtarıyla kanıtlar: anahtar ile mağaza aynı satıcıya ait olmalı.
 
 import type { Prisma } from "@prisma/client";
+import extensionManifest from "../../../public/etsy-extension/manifest.json";
 import { prisma } from "@/lib/prisma";
 import { parseEtsyOrders, shapeOf } from "@/lib/etsy/order-parse";
 import {
   extensionKeyHint,
   generateExtensionKey,
   hashExtensionKey,
+  isOlderVersion,
   isWellFormedKey,
 } from "@/lib/etsy/extension-key-core";
 
@@ -103,6 +105,16 @@ export async function ingestOrders(store: StoreRef, clientId: string, version: s
     },
   });
   return orders.length;
+}
+
+/** Son 30 günde görülen eklentilerden biri eskiyse yeni sürüm numarası, hepsi güncelse null. */
+export async function extensionUpdateFor(etsyProfileId: string): Promise<string | null> {
+  const pings = await prisma.etsyExtensionPing.findMany({
+    where: { etsyProfileId, seenAt: { gt: new Date(Date.now() - 30 * 86_400_000) } },
+    select: { version: true },
+    take: 50,
+  });
+  return pings.some((p) => isOlderVersion(p.version, extensionManifest.version)) ? extensionManifest.version : null;
 }
 
 /** Satıcının mağazalarındaki eklenti durumu. */
