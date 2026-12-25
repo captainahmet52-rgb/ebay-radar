@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lean Automation Etsy",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Lean Automation Etsy ürün yükleme eklentisi",
   "permissions": [
     "activeTab",

@@ -1641,3 +1641,43 @@ chrome.storage.local.get(["etsyFlowListingData", "etsyFlowActive"], (res) => {
         runAutomationStep(lastListingData);
     }
 });
+/* ============================================
+   İLAN NUMARALARI
+   Mağaza ilan listesi açıkken, sayfada görünen ilanların numarası ve başlığı okunur.
+   Yükleme akışına karışmaz: akış sürerken ve taslak/pasif listelerde çalışmaz.
+============================================ */
+function readShopListings(root) {
+    const listings = new Map();
+    root.querySelectorAll('a[href*="/listing-editor/edit/"]').forEach((a) => {
+        const id = (a.getAttribute("href").match(/\/listing-editor\/edit\/(\d{6,20})/) || [])[1];
+        const heading = a.closest(".card, li, tr")?.querySelector("h1, h2, h3, h4");
+        const title = (heading?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 300);
+        if (id && title && !listings.has(id))
+            listings.set(id, { listingId: id, title });
+    });
+    return [...listings.values()].slice(0, 100);
+}
+if (!window.__etsyFlowListingReader) {
+    let sentKey = "";
+    window.__etsyFlowListingReader = setInterval(async () => {
+        try {
+            if (!location.pathname.startsWith("/your/shops/me/tools/listings") || /[?&]state=(?!active)/.test(location.search))
+                return;
+            const listings = readShopListings(document);
+            const key = listings.map((l) => l.listingId).join();
+            if (!key || key === sentKey)
+                return;
+            const { etsyFlowActive } = await chrome.storage.local.get("etsyFlowActive");
+            if (etsyFlowActive)
+                return;
+            // Hata olsa da aynı liste tekrar yollanmaz; sayfa her yüklemeden sonra yeniden açılır
+            sentKey = key;
+            await chrome.runtime.sendMessage({ type: "LISTINGS_SEEN", listings });
+        }
+        catch (e) {
+            // Eklenti yenilendiyse bu sayfadaki eski kopya artık konuşamaz
+            if (!chrome.runtime?.id)
+                clearInterval(window.__etsyFlowListingReader);
+        }
+    }, 15000);
+}

@@ -1,6 +1,8 @@
 // @ts-nocheck
 const API_BASE = 'https://leanautomation.pro';
 const ALARM_NAME = 'etsy-upload-poll';
+const LISTINGS_ALARM = 'etsy-read-listings';
+const LISTINGS_URL = 'https://www.etsy.com/your/shops/me/tools/listings';
 // ── Çift Katman Kilit Sistemi ─────────────────────────────────
 let RUN_LOCK = false;
 let RUN_LOCK_TIMER = null;
@@ -155,7 +157,7 @@ async function pingLean() {
     const response = await fetchWithTimeout(`${API_BASE}/api/etsy/extension/ping`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${etsyFlowLeanKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientId: etsyFlowClientId, version: '3.2.0' })
+        body: JSON.stringify({ clientId: etsyFlowClientId, version: chrome.runtime.getManifest().version })
     });
     if (!response.ok)
         throw new Error(`Lean bağlantısı HTTP ${response.status}`);
@@ -172,6 +174,30 @@ async function markProductStatus(productId, status, listingId) {
     });
     if (!res.ok)
         throw new Error(`Ürün durumu kaydedilemedi: ${res.status}`);
+}
+/** İlan listesinde görülen numaralar; Lean bunları yüklenen ürünlerle başlıktan eşler. */
+async function sendListings(listings) {
+    const { etsyFlowClientId, etsyFlowLeanKey } = await getState();
+    if (!etsyFlowClientId || !etsyFlowLeanKey)
+        throw new Error('Mağaza kimliği ve Lean anahtarı gerekli.');
+    const res = await fetchWithTimeout(`${API_BASE}/api/etsy/extension/listings`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${etsyFlowLeanKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: etsyFlowClientId, listings })
+    });
+    if (!res.ok)
+        throw new Error(`İlan numaraları kaydedilemedi: ${res.status}`);
+}
+/** Yükleme bittikten sonra aynı sekmede ilan listesini açar; numarayı content-script okur. */
+async function openListingsPage() {
+    const { etsyFlowActive } = await getState();
+    const { etsyFlowDoneTabId } = await chrome.storage.local.get('etsyFlowDoneTabId');
+    await chrome.storage.local.remove('etsyFlowDoneTabId');
+    if (etsyFlowActive || !etsyFlowDoneTabId)
+        return;
+    const tab = await chrome.tabs.get(etsyFlowDoneTabId).catch(() => null);
+    if (tab?.url?.startsWith('https://www.etsy.com/your/shops/me/'))
+        await chrome.tabs.update(tab.id, { url: LISTINGS_URL });
 }
 async function toListingData(product) {
     const images = product.images || [];
@@ -318,6 +344,8 @@ async function recoverStaleFlow() {
     return true;
 }
 chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === LISTINGS_ALARM)
+        void openListingsPage().catch((error) => console.warn("[EtsyFlow] İlan listesi açılamadı:", error));
     if (alarm.name === ALARM_NAME) {
         void recoverStaleFlow().then(async () => {
             const { etsyFlowEnabled } = await getState();
@@ -400,6 +428,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 }
                 releaseRunLock();
                 await releaseStorageLock();
+                if (message.ok && sender.tab?.id) {
+                    // Buradaki hata yüklemenin sonucunu bozmasın
+                    await setState({ etsyFlowDoneTabId: sender.tab.id })
+                        .then(() => chrome.alarms.create(LISTINGS_ALARM, { delayInMinutes: 0.5 }))
+                        .catch((error) => console.warn("[EtsyFlow] İlan listesi zamanlanamadı:", error));
+                }
+                sendResponse({ ok: true });
+                return;
+            }
+            if (message.type === "LISTINGS_SEEN") {
+                await sendListings(message.listings);
                 sendResponse({ ok: true });
                 return;
             }
