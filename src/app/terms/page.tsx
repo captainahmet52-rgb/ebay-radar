@@ -49,7 +49,8 @@ export default function TermsPage() {
         <Section title="2. Hesap Sorumluluğu">
           <p>
             Hesap güvenliğinden ve bağladığın pazar yeri hesaplarında senin adına yapılan işlemlerden
-            sen sorumlusun. Doğru ve güncel bilgi vermeyi kabul edersin.
+            sen sorumlusun. Doğru ve güncel bilgi vermeyi kabul edersin. Hesabını istediğin zaman
+            Ayarlar sayfasındaki &quot;Hesabımı sil&quot; bölümünden silebilirsin.
           </p>
         </Section>
 

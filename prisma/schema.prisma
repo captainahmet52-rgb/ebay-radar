@@ -557,6 +557,7 @@ model Order {
   @@index([managedStatus])
   @@index([botClaimedAt])
   @@index([botChargeDueUsd])
+  @@index([listingId])
 }
 
 // ─── NextAuth zorunlu tablolar ────────────────────────────────────────────────
@@ -852,6 +853,7 @@ model AmazonOrder {
 
   @@index([userId])
   @@index([trackingStatus])
+  @@index([listingId])
 }
 
 // ─── ShopifyBot: mağaza hesapları + listelemeler (AliExpress → Shopify) ────────

@@ -8,7 +8,7 @@ import "./lean-theme.css";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
-import { ExternalLink, LogOut, Mail, Menu, type LucideIcon } from "lucide-react";
+import { ExternalLink, LogOut, Mail, Menu, Settings, type LucideIcon } from "lucide-react";
 import { LEGAL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -205,6 +205,12 @@ export function PlatformShell({
               <ExternalLink aria-hidden="true" />
               <span>Ana siteye dön</span>
             </Link>
+            {platform !== "ebay" && (
+              <Link className="ln-sb-link" href="/dashboard/settings">
+                <Settings aria-hidden="true" />
+                <span>Hesap ayarları</span>
+              </Link>
+            )}
             <a
               className="ln-sb-link"
               href={`mailto:${LEGAL.supportEmail}`}

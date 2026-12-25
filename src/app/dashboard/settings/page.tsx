@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ThemeSegment } from "@/components/layout/theme";
+import { DeleteAccountCard } from "./delete-account-card";
 import { NotificationsCard } from "./notifications-card";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
@@ -145,6 +146,10 @@ export default function SettingsPage() {
       {/* Section 2: Telegram + eBay alıcı mesajları */}
       <motion.section variants={fadeUp} initial="initial" animate="animate" transition={{ delay: 0.2 }}>
         <NotificationsCard />
+      </motion.section>
+
+      <motion.section variants={fadeUp} initial="initial" animate="animate" transition={{ delay: 0.25 }}>
+        <DeleteAccountCard />
       </motion.section>
     </motion.div>
   );

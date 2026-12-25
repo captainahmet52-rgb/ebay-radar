@@ -500,7 +500,7 @@ html[data-theme="dark"] .lean-dash .ln-legacy { border-radius: var(--r-card); pa
 @media (max-width: 600px) { html[data-theme="dark"] .lean-dash .ln-legacy { padding: 12px; } }
 
 /* Aydınlık tema: bu sayfaların satır içi stilleri sınıfla ezilemez; style özniteliğinden yakalanır. */
-html[data-theme="light"] .lean-dash .ln-legacy [style*="linear-gradient(180deg, rgba(255, 255, 255"] { background: var(--surface) !important; }
+html[data-theme="light"] .lean-dash .ln-legacy :is([style*="linear-gradient(180deg, rgba(255, 255, 255"], [style*="rgba(14, 20, 10"], [style*="rgba(14,20,10"]) { background: var(--surface) !important; }
 html[data-theme="light"] .lean-dash .ln-legacy [style*="background: rgba(255, 255, 255, 0.0"] { background: rgba(27,19,64,.04) !important; }
 html[data-theme="light"] .lean-dash .ln-legacy [style*="background: rgba(255, 255, 255, 0.1"] { background: var(--track) !important; }
 html[data-theme="light"] .lean-dash .ln-legacy :is([style*="solid rgba(255, 255, 255"], [style*="dashed rgba(255, 255, 255"], [style*="border-color: rgba(255, 255, 255"]) { border-color: var(--bd2) !important; }

@@ -28,6 +28,7 @@ const PROCESSORS: Array<{ name: string; purpose: string; data: string }> = [
   { name: "Telegram (yurt dışı)", purpose: "Bağladığında sana bildirim gönderilmesi", data: "Telegram sohbet kimliğin ve bildirim içeriği (alıcının kullanıcı adı ve mesajı yer alabilir)" },
   { name: "Apify", purpose: "Herkese açık rakip reklamlarının taranması", data: "Arama kelimesi (kişisel veri gönderilmez)" },
   { name: "YouTube (ABD)", purpose: "Eğitim videolarının oynatılması", data: "IP adresi ve tarayıcı bilgisi" },
+  { name: "ImprovMX ve Google Gmail (yurt dışı)", purpose: "Destek adresine yazdığın e-postaların bize ulaşması", data: "E-posta adresin ve mesajının içeriği" },
   { name: "tawk.to (yurt dışı)", purpose: "Canlı destek sohbeti — yalnız sen sohbeti açınca yüklenir", data: "Sohbet içeriği, IP adresi, tarayıcı bilgisi" },
 ];
 
@@ -100,6 +101,11 @@ export default function PrivacyPage() {
               <em>meşru menfaat (KVKK md. 5/2-f)</em>.
             </li>
             <li>
+              Kayıt olup paket kullanmıyorsan, kurulum desteği için ekibimizin kayıtlı e-postan üzerinden
+              sana ulaşabilmesi — <em>meşru menfaat (KVKK md. 5/2-f)</em>. İstemezsen {mail} adresine
+              yazman yeterlidir.
+            </li>
+            <li>
               Yetkili kurumların talepleri ve mevzuattan doğan saklama yükümlülükleri —{" "}
               <em>hukuki yükümlülük (KVKK md. 5/2-ç)</em>.
             </li>
@@ -122,8 +128,9 @@ export default function PrivacyPage() {
         <Section title="5. Aktarım ve Yurt Dışına Aktarım">
           <p>
             Hizmeti sunabilmek için veriler, aşağıdaki hizmet sağlayıcılara yalnız ilgili amaçla
-            sınırlı olarak aktarılır. Bu sağlayıcıların bir kısmı yurt dışında yerleşiktir; aktarım
-            KVKK md. 9 hükümlerine uygun şekilde gerçekleştirilir. Ayrıca kanunen yetkili kamu
+            sınırlı olarak aktarılır. Bu sağlayıcıların çoğu yurt dışındadır; hizmeti kullandığında
+            tabloda yazan veriler yurt dışında da işlenir. Bir sağlayıcıya hangi verinin, hangi
+            güvenceyle aktarıldığını {mail} adresine yazarak sorabilirsin. Ayrıca kanunen yetkili kamu
             kurumlarına, talep hâlinde aktarım yapılabilir.
           </p>
           <div className="mk-table-wrap">
@@ -166,11 +173,37 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="8. Saklama Süresi">
-          <p>
-            Hesap verilerin hesabın açık olduğu sürece saklanır; hesabın silindiğinde kişisel verilerin
-            ve pazar yeri jetonların silinir, anonim hâle getirilir ya da mevzuatın zorunlu kıldığı
-            süre (ör. ticari kayıtlar) dolana kadar erişimi kısıtlı şekilde saklanır. eBay üzerinden gelen
-            hesap silme bildirimleri otomatik işlenir. Güvenlik kayıtları makul bir süre sonra silinir. Günlük yedekler 30 gün sonra silinir.
+          <ul>
+            <li>
+              <strong>Hesap, mağaza, ürün, sipariş ve mesaj kayıtları:</strong> hesabın açık olduğu sürece.
+              Hesabını sildiğinde hemen silinir.
+            </li>
+            <li>
+              <strong>Yedekler:</strong> veritabanı yedekleri 30 gün, yüklenen görsellerin yedekleri 7 gün
+              sonra silinir. Sildiğin veri bu süre sonunda yedeklerden de çıkar.
+            </li>
+            <li><strong>Giriş ve kayıt denemelerinde tutulan IP adresi:</strong> 15 dakika.</li>
+            <li>
+              <strong>Sunucu hata kayıtları:</strong> sınırlı boyutta tutulur, doldukça en eskiler
+              otomatik silinir.
+            </li>
+            <li>
+              <strong>Ücretsiz deneme kaydı:</strong> aynı mağazanın ikinci kez deneme almasını önlemek için
+              eBay/Amazon mağaza numarası, hesabınla bağı koparılarak saklanır.
+            </li>
+            <li>
+              <strong>Partner komisyon kaydı:</strong> bir partnerin davetiyle geldiysen, ona ödenen tutarın
+              kaydı e-posta ve mağaza adın olmadan muhasebe için saklanır.
+            </li>
+            <li>
+              <strong>eBay&apos;de hesabını kapatan alıcılar:</strong> eBay&apos;in bildirimi gelince biten
+              siparişlerdeki bilgileri otomatik silinir.
+            </li>
+          </ul>
+          <p id="hesap-silme">
+            Hesabını <Link href="/dashboard/settings">Ayarlar</Link> sayfasındaki &quot;Hesabımı
+            sil&quot; bölümünden kendin silebilirsin. Kargolanmamış siparişin varsa önce onu tamamlaman
+            gerekir. Ekip ve partner hesapları için {mail} adresine yazılır.
           </p>
         </Section>
 
