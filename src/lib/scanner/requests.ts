@@ -33,6 +33,8 @@ export function versionAtLeast(version: string | null | undefined, min: string):
 const LEASE_MS = 15 * 60_000;
 /** Aynı istek bu kadar süre içinde tekrar gelirse yeniden taranmaz (sonuç taze). */
 const FRESH_MS = 24 * 3600_000;
+/** Takip edilen mağazaların satış sayfası gün boyu izlenir: 6 saatte bir yeniden okunur. */
+const SELLER_FRESH_MS = 6 * 3600_000;
 const MAX_ATTEMPTS = 3;
 /** Radar tek istekte en fazla bu kadar değer sorabilir. */
 const MAX_RESULT_VALUES = 200;
@@ -82,7 +84,11 @@ export async function enqueueRequests(kind: RequestKind, market: string, values:
         kind,
         market,
         value: { in: part },
-        OR: [{ status: "failed" }, { status: "done", doneAt: { lt: staleBefore } }],
+        OR: [
+          { status: "failed" },
+          { status: "done", doneAt: { lt: staleBefore } },
+          ...(kind === "ebay_search" ? [{ status: "done", value: { startsWith: "seller:" }, doneAt: { lt: new Date(Date.now() - SELLER_FRESH_MS) } }] : []),
+        ],
       },
       data: { status: "pending", attempts: 0, error: null, leasedBy: null, leasedUntil: null, createdAt: new Date() },
     });

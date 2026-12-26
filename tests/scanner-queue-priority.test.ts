@@ -48,6 +48,15 @@ describe("enqueueRequests: öncelik yükseltme", () => {
     expect(JSON.stringify(reset?.where)).toContain(freshAfter.toISOString());
   });
 
+  it("mağaza satış sayfası (seller:) 6 saatte bir, diğerleri 24 saatte bir yenilenir", async () => {
+    await enqueueRequests("ebay_search", "US", ["seller:guttidirect", "blue mug"], "sold_search");
+    await enqueueRequests("ebay_sales", "US", ["123456789012"], "radar");
+    const [search, sales] = updates().filter((u) => u.data.status === "pending").map((u) => u.where.OR as { value?: unknown; doneAt?: { lt: Date } }[]);
+    const hours = (d?: Date) => Math.round((Date.now() - (d?.getTime() ?? 0)) / 3600_000);
+    expect(search.map((o) => [o.value, o.doneAt && hours(o.doneAt.lt)])).toEqual([[undefined, undefined], [undefined, 24], [{ startsWith: "seller:" }, 6]]);
+    expect(sales).toHaveLength(2);
+  });
+
   it("sıfırlanan satırın createdAt'i yenilenir (bekleme süresi baştan sayılır)", async () => {
     await enqueueRequests("product", "US", [ASIN], "listing");
     const reset = updates().find((u) => u.data.status === "pending");
