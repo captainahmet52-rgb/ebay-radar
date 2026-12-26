@@ -1,6 +1,9 @@
 // Oto-yükleme sayfasının ortak tipleri ve varsayılanları.
 
 export interface Settings {
+  uploadMarginTiers: { upTo: number | null; marginPct: number }[] | null;
+  uploadMinProfitAmount: number;
+  uploadMaxDeliveryDays: number | null;
   autoUploadEnabled:     boolean;
   uploadSchedule:        string;
   uploadScheduleHour:    number;
@@ -23,6 +26,9 @@ export interface Settings {
   ebayFxFeePct:          number;
   crossExtraPct:         number;
   crossExtraFixed:       number;
+  // İlan ayarları
+  ebayStripBrand:        boolean;
+  ebayPhotosInDescription: boolean;
 }
 
 export interface UploadLog {
@@ -51,6 +57,9 @@ export interface PlanAccount {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  uploadMarginTiers: null,
+  uploadMinProfitAmount: 0,
+  uploadMaxDeliveryDays: null,
   autoUploadEnabled:     false,
   uploadSchedule:        "daily",
   uploadScheduleHour:    9,
@@ -70,4 +79,6 @@ export const DEFAULT_SETTINGS: Settings = {
   ebayFxFeePct:          3.0,
   crossExtraPct:         0,
   crossExtraFixed:       0,
+  ebayStripBrand:        false,
+  ebayPhotosInDescription: false,
 };

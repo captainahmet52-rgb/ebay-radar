@@ -131,6 +131,15 @@ describe("planPriceNudge", () => {
     expect(plan).toEqual({ ok: false, reason: "margin" });
   });
 
+  it("asgari kâr tutarı çiğneniyorsa reddeder", () => {
+    const plan = planPriceNudge({ ...common, currentPrice: 40, floorPrice: null, minProfit: 15 });
+    expect(plan).toEqual({ ok: false, reason: "margin" });
+  });
+
+  it("asgari kâr ayarı yoksa eski sonucu korur", () => {
+    expect(planPriceNudge({ ...common, currentPrice: 40, floorPrice: null })).toMatchObject({ ok: true, newPrice: 38.8 });
+  });
+
   it("geçersiz girdide güvenli reddeder", () => {
     expect(planPriceNudge({ ...common, currentPrice: 0, floorPrice: null })).toEqual({ ok: false, reason: "invalid" });
     expect(planPriceNudge({ ...common, costInEbayCurrency: 0, currentPrice: 10, floorPrice: null })).toEqual({

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { chunk, DB_CHUNK } from "@/lib/batch";
 import { SCANNER_MARKETS } from "@/lib/scanner/agents";
 import { enqueueRequests, primeFromProductResult } from "@/lib/scanner/requests";
+import { deliveryDaysFromResult } from "@/lib/scanner/delivery-days";
 
 const FRESH_MS = 24 * 3600_000;
 
@@ -25,15 +26,25 @@ export async function classifyDepotPrime(items: { asin: string; market: string }
 
       const fresh = await prisma.scanRequest.findMany({
         where: { kind: "product", market, value: { in: unknown }, status: "done", doneAt: { gte: new Date(Date.now() - FRESH_MS) } },
-        select: { value: true, result: true },
+        select: { value: true, result: true, doneAt: true },
       });
       const byFlag: Record<"true" | "false", string[]> = { true: [], false: [] };
+      const byDeliveryDays = new Map<number | null, string[]>();
       const known = new Set<string>();
       for (const f of fresh) {
+        const deliveryDays = deliveryDaysFromResult(f.result, f.value, f.doneAt ?? new Date());
+        if (deliveryDays !== undefined) {
+          const group = byDeliveryDays.get(deliveryDays) ?? [];
+          group.push(f.value);
+          byDeliveryDays.set(deliveryDays, group);
+        }
         const isPrime = primeFromProductResult(f.result);
         if (isPrime === null) continue;
         byFlag[String(isPrime) as "true" | "false"].push(f.value);
         known.add(f.value);
+      }
+      for (const [deliveryDays, deliveryAsins] of byDeliveryDays) {
+        await prisma.depotProduct.updateMany({ where: { asin: { in: deliveryAsins }, amazonMarket: market }, data: { deliveryDays } });
       }
       for (const flag of ["true", "false"] as const) {
         if (byFlag[flag].length === 0) continue;

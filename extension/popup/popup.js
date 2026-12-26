@@ -208,6 +208,7 @@ async function loadSettings() {
   const s = d[SETTINGS_KEY] || {};
   $("token").value = s.token || "";
   $("apiBase").value = s.apiBase || "https://leanautomation.pro";
+  $("deviceName").value = s.deviceName || "";
   $("autoPlace").checked = Boolean(s.autoPlace);
   $("autoStart").checked = Boolean(s.autoStart);
 }
@@ -217,7 +218,7 @@ $("save").addEventListener("click", async () => {
   const apiBase = $("apiBase").value.trim() || "https://leanautomation.pro";
   if (token && !/^lean_ext_[A-Za-z0-9_-]{20,}$/.test(token)) { setMsg("Anahtar biçimi hatalı", false); return; }
   if (!/^https:\/\//.test(apiBase) && !/^http:\/\/localhost/.test(apiBase)) { setMsg("Panel adresi https olmalı", false); return; }
-  await chrome.storage.local.set({ [SETTINGS_KEY]: { token, apiBase, autoPlace: $("autoPlace").checked, autoStart: $("autoStart").checked } });
+  await chrome.storage.local.set({ [SETTINGS_KEY]: { token, apiBase, deviceName: $("deviceName").value.trim().slice(0, 60), autoPlace: $("autoPlace").checked, autoStart: $("autoStart").checked } });
   setMsg("Kaydedildi");
 });
 

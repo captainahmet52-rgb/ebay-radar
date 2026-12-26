@@ -97,6 +97,23 @@ describe("intake → Prime sınıflandırması", () => {
     expect(queued).toEqual(["B0NOBUYBX1"]);
   });
 
+  it("taze taramadaki teslim günlerini ASIN grubuyla yazar; bilinmeyen sonucu değiştirmez", async () => {
+    depotRows([], [
+      { asin: "B0DELIVERY1", amazonMarket: "US" },
+      { asin: "B0UNKNOWN01", amazonMarket: "US" },
+    ]);
+    scanFindMany.mockResolvedValue([
+      { value: "B0DELIVERY1", result: { buybox_present: true, prime: false, delivery_text: "Tomorrow" }, doneAt: null },
+      { value: "B0UNKNOWN01", result: { buybox_present: false, delivery_text: "Today" }, doneAt: null },
+    ]);
+    await call([item("B0DELIVERY1"), item("B0UNKNOWN01")]);
+    expect(depotUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ asin: { in: ["B0DELIVERY1"] }, amazonMarket: "US" }),
+      data: { deliveryDays: 1 },
+    }));
+    expect(depotUpdateMany).not.toHaveBeenCalledWith(expect.objectContaining({ data: { deliveryDays: 0 } }));
+  });
+
   it("kuyruk hatası kabulü düşürmez (200 + console.warn)", async () => {
     depotRows([], [{ asin: "B0US000001", amazonMarket: "US" }]);
     scanCreateMany.mockRejectedValue(new Error("db down"));

@@ -6,6 +6,7 @@ import { calculateEbayPriceForMarket, determineQty } from "@/lib/repricer";
 import { resolveExtraCosts } from "@/lib/cross-market";
 import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
 import type { StockStatus } from "@/types";
+import { resolveMarginRate } from "@/lib/margin-tiers";
 
 export const GET = requireAuth(async (req, { userId }) => {
   try {
@@ -121,16 +122,15 @@ export const POST = requireAuth(async (req, { userId }) => {
       where: { id: userId },
       select: {
         uploadProfitMarginPct: true,
+        uploadMarginTiers: true,
+        uploadMinProfitAmount: true,
         ebayIntlFeePct: true,
         ebayFxFeePct: true,
         crossExtraPct: true,
         crossExtraFixed: true,
       },
     });
-    const margin =
-      settings?.uploadProfitMarginPct != null && settings.uploadProfitMarginPct > 0
-        ? settings.uploadProfitMarginPct / 100
-        : product.targetMargin;
+    const margin = resolveMarginRate({ settings, amazonCost: product.amazonPrice, fallbackRate: product.targetMargin });
 
     // Fiyat + qty hesapla — mağazanın pazarına göre (KDV/komisyon/kur) + kullanıcının
     // marjı + uluslararası/çapraz maliyetler (intl fee, kur çevrim, tamponlar)
@@ -140,7 +140,8 @@ export const POST = requireAuth(async (req, { userId }) => {
       ebayAccount.marketplace,
       product.ebayFeeRate,
       margin,
-      resolveExtraCosts(settings, product.amazonMarket, ebayAccount.marketplace)
+      resolveExtraCosts(settings, product.amazonMarket, ebayAccount.marketplace),
+      settings?.uploadMinProfitAmount ?? 0
     );
     const qty = determineQty(
       product.amazonStockStatus as StockStatus,

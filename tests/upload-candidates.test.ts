@@ -21,10 +21,27 @@ import {
   asStrategy,
   asDepotSource,
   buildCandidateWhere,
+  withPrimeGroup,
   fetchStoreCandidates,
+  resolvePricingParams,
   type CandidateContext,
   type StoreProfileInput,
 } from "@/lib/ebay/upload-candidates";
+
+describe("resolvePricingParams", () => {
+  it("yeni ayarlar yokken eski fiyat ayarını korur", async () => {
+    const p = await resolvePricingParams({ uploadEbaySite: "EBAY_US", uploadSourceMarket: "US", uploadProfitMarginPct: 25 });
+    expect(p.margin).toBe(0.25);
+    expect(p.marginTiers).toBeUndefined();
+    expect(p.minProfit).toBeUndefined();
+  });
+  it("marj kademelerini ve minimum kârı fiyat girdisine taşır", async () => {
+    const tiers = [{ upTo: 20, marginPct: 10 }, { upTo: null, marginPct: 25 }];
+    const p = await resolvePricingParams({ uploadEbaySite: "EBAY_US", uploadSourceMarket: "US", uploadProfitMarginPct: 20, uploadMarginTiers: tiers, uploadMinProfitAmount: 3 });
+    expect(p.marginTiers).toEqual(tiers);
+    expect(p.minProfit).toBe(3);
+  });
+});
 
 const pricing: PricingParams = {
   marketplace: EBAY_MARKETPLACES.EBAY_US,
@@ -69,6 +86,16 @@ beforeEach(() => {
 });
 
 describe("buildCandidateWhere: satış kanıtı kapısı", () => {
+  it("teslimat ayarı kapalıyken eski koşulları korur", () => {
+    expect(buildCandidateWhere(baseProfile, ctx, null)).toEqual(buildCandidateWhere(baseProfile, { ...ctx, maxDeliveryDays: null }, null));
+  });
+  it("açık teslim filtresini Prime AND grubuyla birlikte korur; bilinmeyen süre serbesttir", () => {
+    const where = buildCandidateWhere(baseProfile, { ...ctx, maxDeliveryDays: 7 }, null);
+    expect(where.OR).toEqual([{ deliveryDays: null }, { deliveryDays: { lte: 7 } }]);
+    const grouped = withPrimeGroup(where, { isPrime: true });
+    expect(grouped.AND).toEqual([{ isPrime: true }]);
+    expect(grouped.OR).toEqual(where.OR);
+  });
   it("her zaman soldCount >= MIN_SOLD_COUNT süzgeci içerir (anahtar kelimeli/kelimesiz, son-X-gün olsun olmasın)", () => {
     const plain = buildCandidateWhere(baseProfile, ctx, null) as { soldCount?: unknown };
     const keyword = buildCandidateWhere(baseProfile, ctx, "Christmas") as { soldCount?: unknown };
@@ -85,6 +112,7 @@ describe("buildCandidateWhere: satış kanıtı kapısı", () => {
     expect(where.soldCount).toEqual({ gte: MIN_SOLD_COUNT });
   });
 });
+
 
 describe("buildCandidateWhere", () => {
   it("aktif + stokta + pazar + fiyat aralığı; kategori yoksa kategori süzgeci yok", () => {

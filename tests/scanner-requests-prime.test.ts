@@ -65,6 +65,17 @@ describe("submitRequestResults → DepotProduct.isPrime", () => {
   it("güvenilir Prime → asin + pazar ile depoyu günceller", async () => {
     const out = await submitRequestResults(agent, [{ id: "r1", ok: true, result: { buybox_present: true, prime: true } }]);
     expect(out.done).toBe(1);
+    expect(depotUpdateMany).toHaveBeenCalledWith({ where: { asin: "B0TEST0001", amazonMarket: "UK" }, data: { isPrime: true, deliveryDays: null } });
+  });
+
+  it("teslim günü varsa Prime ile aynı tek updateMany çağrısına ekler", async () => {
+    await submitRequestResults(agent, [{ id: "r1", ok: true, result: { buybox_present: true, prime: true, delivery_text: "Tomorrow", scanned_at: "2026-12-27T18:00:00Z" } }]);
+    expect(depotUpdateMany).toHaveBeenCalledTimes(1);
+    expect(depotUpdateMany).toHaveBeenCalledWith({ where: { asin: "B0TEST0001", amazonMarket: "UK" }, data: { isPrime: true, deliveryDays: 1 } });
+  });
+
+  it("teslim günü sonucu güvenilmezse yine yalnız eski Prime alanını yazar", async () => {
+    await submitRequestResults(agent, [{ id: "r1", ok: true, result: { buybox_present: true, prime: true, redirected: true, delivery_text: "Tomorrow" } }]);
     expect(depotUpdateMany).toHaveBeenCalledWith({ where: { asin: "B0TEST0001", amazonMarket: "UK" }, data: { isPrime: true } });
   });
 

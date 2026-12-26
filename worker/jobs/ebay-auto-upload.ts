@@ -38,6 +38,7 @@ import {
   type DepotCandidate,
 } from "@/lib/ebay/upload-candidates";
 import { isProductOpenForStore, maxStoresPerProduct } from "@/lib/ebay/store-cap";
+import { resolveMarginPct } from "@/lib/margin-tiers";
 
 /** Onay modunda hazırlanan ilanların durumu (eBay'e GİTMEZ; limite sayılmaz, günlük tavana sayılır). */
 const STATUS_PENDING_APPROVAL = "pending_approval";
@@ -226,7 +227,7 @@ async function uploadForStore(args: {
         productId: product.id,
         ebayAccountId: account.id,
         ebaySite: user.uploadEbaySite,
-        marginPct: user.uploadProfitMarginPct,
+        marginPct: resolveMarginPct(user, depot.amazonPrice) ?? user.uploadProfitMarginPct,
         currentQty: user.uploadQuantity,
         ...(manual
           ? { status: STATUS_PENDING_APPROVAL, publishStage: "awaiting_approval", currentPrice: depot.ebayPrice }
@@ -317,9 +318,11 @@ async function processForUser(userId: string): Promise<void> {
     market: user.uploadSourceMarket,
     minAmazon: user.uploadMinAmazonPrice,
     maxAmazon: user.uploadMaxAmazonPrice,
+    maxDeliveryDays: user.uploadMaxDeliveryDays,
     soldWithinDays: user.uploadSoldWithinDays,
     pricing: await resolvePricingParams(user),
     ebaySite: user.uploadEbaySite,
+    userId: user.id,
   };
   const usedDepotIds = new Set<string>();
   const total: StoreRunResult = { uploaded: 0, skipped: 0, checked: 0, shortfall: null };

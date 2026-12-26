@@ -8,11 +8,14 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authenticateExtension } from "@/lib/extension-auth";
 import { matchScan } from "@/lib/extension/scan-match";
+import { recomputeOrderProfit } from "@/lib/orders/real-profit";
+import { Device, upsertDeviceBuyer } from "@/lib/orders/amazon-buyer";
 import { photoTasksForUser } from "@/lib/delivery-photo/service";
 
 const AMAZON_ID = /^\d{3}-\d{7}-\d{7}$/;
 const MAX_ORDERS = 80;
 const CANDIDATE_LIMIT = 300;
+const MAX_PAID_TOTAL = 100_000;
 
 const Scanned = z.object({
   amazonOrderId: z.string().regex(AMAZON_ID),
@@ -22,13 +25,53 @@ const Scanned = z.object({
   trackingUrls: z.array(z.string().max(1000)).max(10).optional(),
   delivered: z.boolean().optional(),
   cancelled: z.boolean().optional(),
+  total: z.number().positive().optional(),
   asins: z.array(z.string().regex(/^[A-Z0-9]{10}$/)).max(30).optional(),
 });
 
 const Body = z.object({
   orders: z.array(Scanned).max(MAX_ORDERS),
   version: z.string().max(20).optional(),
+  device: Device.optional(),
 });
+
+/** Eşleşen tüm siparişlere (takibi girilmişler dahil) Amazon hesabı, ödenen tutar ve teslim anını yazar. */
+async function saveScanDetails(userId: string, orders: z.infer<typeof Scanned>[], device?: z.infer<typeof Device>) {
+  const buyerId = device ? await upsertDeviceBuyer(userId, device) : null;
+  const live = orders.filter((o) => !o.cancelled);
+  if (live.length === 0) return;
+  const rows = await prisma.order.findMany({
+    where: { userId, amazonOrderId: { in: live.map((o) => o.amazonOrderId) } },
+    take: CANDIDATE_LIMIT,
+    select: { id: true, amazonOrderId: true, amazonPaidTotal: true, amazonPaidSource: true },
+  });
+  if (rows.length === 0) return;
+  const ids = rows.map((r) => r.id);
+
+  if (buyerId) {
+    await prisma.order.updateMany({ where: { id: { in: ids }, userId, amazonBuyerId: null }, data: { amazonBuyerId: buyerId } });
+  }
+  const delivered = live.filter((o) => o.delivered).map((o) => o.amazonOrderId);
+  if (delivered.length > 0) {
+    await prisma.order.updateMany({
+      where: { userId, amazonOrderId: { in: delivered }, deliveredAt: null },
+      data: { deliveredAt: new Date() },
+    });
+  }
+
+  for (const s of live) {
+    // Toplam yalnız tek ürünlü ve tek eBay siparişine bağlı Amazon siparişinde bellidir
+    if (s.total === undefined || s.total > MAX_PAID_TOTAL || s.asins?.length !== 1) continue;
+    const [row, extra] = rows.filter((r) => r.amazonOrderId === s.amazonOrderId);
+    if (!row || extra || row.amazonPaidSource === "manual" || row.amazonPaidTotal === s.total) continue;
+    const res = await prisma.order.updateMany({
+      // Arada elle girildiyse ezme
+      where: { id: row.id, userId, OR: [{ amazonPaidSource: null }, { amazonPaidSource: "scan" }] },
+      data: { amazonPaidTotal: s.total, amazonPaidSource: "scan" },
+    });
+    if (res.count > 0) await recomputeOrderProfit(row.id);
+  }
+}
 
 export async function POST(req: NextRequest) {
   const userId = await authenticateExtension(req);
@@ -86,6 +129,11 @@ export async function POST(req: NextRequest) {
     });
     linked += res.count;
   }
+
+  // Ek bilgiler yazılamazsa eşleştirme/takip yine döner
+  await saveScanDetails(userId, orders, parsed.data.device).catch((err) =>
+    console.error("[extension/scan] ek bilgi yazılamadı", err instanceof Error ? err.name : "hata")
+  );
 
   return NextResponse.json({
     ok: true,

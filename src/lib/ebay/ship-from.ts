@@ -7,10 +7,10 @@
 //
 // Test akışı (DB + eBay çağrıları): ship-from-test.ts
 
-export type ShipFrom = "US" | "TR";
-export type ShipFromMode = "auto" | "us" | "tr";
+export type ShipFrom = "US" | "TR" | "OWN";
+export type ShipFromMode = "auto" | "us" | "tr" | "own";
 
-export const SHIP_FROM_MODES: readonly ShipFromMode[] = ["auto", "us", "tr"];
+export const SHIP_FROM_MODES: readonly ShipFromMode[] = ["auto", "us", "tr", "own"];
 
 export function parseShipFromMode(v: unknown): ShipFromMode | null {
   return typeof v === "string" && (SHIP_FROM_MODES as readonly string[]).includes(v) ? (v as ShipFromMode) : null;
@@ -23,6 +23,7 @@ export function parseShipFromMode(v: unknown): ShipFromMode | null {
 export function resolveShipFrom(account: { shipFromMode: string; canListFromUs: boolean | null }): ShipFrom {
   if (account.shipFromMode === "us") return "US";
   if (account.shipFromMode === "tr") return "TR";
+  if (account.shipFromMode === "own") return "OWN";
   return account.canListFromUs === true ? "US" : "TR";
 }
 
@@ -32,8 +33,8 @@ export function isUsRegisteredStore(marketplace: string, registrationCountry: st
 }
 
 /** Seçilen konuma karşılık gelen anahtar; TR anahtarı yoksa null (sessizce US'ye DÜŞMEZ). */
-export function pickOfferLocationKey(shipFrom: ShipFrom, keys: { us: string; tr: string | null }): string | null {
-  return shipFrom === "US" ? keys.us : keys.tr;
+export function pickOfferLocationKey(shipFrom: ShipFrom, keys: { us: string; tr: string | null; own?: string | null }): string | null {
+  return shipFrom === "US" ? keys.us : shipFrom === "TR" ? keys.tr : keys.own ?? null;
 }
 
 const DAY_MS = 24 * 3600 * 1000;

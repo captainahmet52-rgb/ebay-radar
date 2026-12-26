@@ -3,6 +3,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
+import { marginTiersSchema } from "@/lib/margin-tiers";
+import { Prisma } from "@prisma/client";
 
 const settingsSchema = z.object({
   autoUploadEnabled:     z.boolean(),
@@ -27,6 +29,11 @@ const settingsSchema = z.object({
   ebayFxFeePct:          z.number().min(0).max(10).optional(),
   crossExtraPct:         z.number().min(0).max(20).optional(),
   crossExtraFixed:       z.number().min(0).optional(),
+  uploadMarginTiers:     marginTiersSchema.nullable().optional(),
+  uploadMinProfitAmount: z.number().min(0).max(1000).optional(),
+  uploadMaxDeliveryDays: z.number().int().min(1).max(60).nullable().optional(),
+  ebayStripBrand:        z.boolean().optional(),
+  ebayPhotosInDescription: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -56,6 +63,11 @@ export async function GET() {
       ebayFxFeePct:          true,
       crossExtraPct:         true,
       crossExtraFixed:       true,
+      uploadMarginTiers:     true,
+      uploadMinProfitAmount: true,
+      uploadMaxDeliveryDays: true,
+      ebayStripBrand:        true,
+      ebayPhotosInDescription: true,
     },
   });
 
@@ -78,9 +90,13 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: MARKETPLACE_DISABLED_MESSAGE }, { status: 400 });
   }
 
+  const { uploadMarginTiers, ...rest } = parsed.data;
   const updated = await prisma.user.update({
     where: { id: session.user.id },
-    data: parsed.data,
+    data: {
+      ...rest,
+      ...(uploadMarginTiers === undefined ? {} : { uploadMarginTiers: uploadMarginTiers === null ? Prisma.DbNull : uploadMarginTiers }),
+    },
     select: {
       autoUploadEnabled:     true,
       uploadSchedule:        true,
@@ -102,6 +118,11 @@ export async function PATCH(req: NextRequest) {
       ebayFxFeePct:          true,
       crossExtraPct:         true,
       crossExtraFixed:       true,
+      uploadMarginTiers:     true,
+      uploadMinProfitAmount: true,
+      uploadMaxDeliveryDays: true,
+      ebayStripBrand:        true,
+      ebayPhotosInDescription: true,
     },
   });
 

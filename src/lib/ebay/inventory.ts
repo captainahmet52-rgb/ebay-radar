@@ -218,6 +218,7 @@ export async function publishListing(
         categoryId,
         accessToken: await getValidToken(ebayAccountId),
         competitor, // zaten okundu → prepareListingContent tekrar sorgulamaz
+        userId: listing.userId,
       });
     } catch (err) {
       if (err instanceof RetryLaterError) {

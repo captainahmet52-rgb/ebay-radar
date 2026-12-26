@@ -28,6 +28,18 @@ const US: PricingParams = {
 };
 
 describe("ebayPriceForAmazon / amazonRangeForEbayBand", () => {
+  it("kademeli fiyat bandı aralığı 1–200$ içindeki hiçbir uygun maliyeti dışarıda bırakmaz", () => {
+    const tiers = [{ upTo: 20, marginPct: 10 }, { upTo: 60, marginPct: 30 }, { upTo: null, marginPct: 15 }];
+    const params: PricingParams = { ...US, marginTiers: tiers };
+    const range = amazonRangeForEbayBand(15, 25, params);
+    for (let cost = 1; cost <= 200; cost += 0.1) {
+      const price = ebayPriceForAmazon(cost, params) as number;
+      if (price >= 15 && price <= 25) {
+        expect(cost).toBeGreaterThanOrEqual(range.minAmazon as number);
+        expect(cost).toBeLessThanOrEqual(range.maxAmazon as number);
+      }
+    }
+  });
   it("gerçek fiyat formülüyle aynı sonucu verir ve maliyetle artar", () => {
     const a = ebayPriceForAmazon(10, US) as number;
     const b = ebayPriceForAmazon(20, US) as number;
@@ -93,6 +105,21 @@ describe("pricingFormulaTr", () => {
     expect(t).toContain("kâr marjı %20");
     expect(t).toContain("$0,3");
     expect(t).toContain("eBay ücretleri");
+  });
+
+  it("ayar yokken metin aynıdır; etkin kademe ve taban kârı belirtir", () => {
+    const defaultText = pricingFormulaTr(US);
+    expect(defaultText).toBe("eBay fiyatı = (Amazon maliyeti + sipariş başı sabit ücret $0,3–0,4) ÷ (1 − eBay ücretleri %15,2 − kâr marjı %20). Komisyon kategoriye göre birkaç kuruş oynayabilir.");
+    expect(defaultText).not.toContain("Kademeli marj");
+    expect(defaultText).not.toContain("Satış başına en az");
+    expect(pricingFormulaTr({ ...US, minProfit: 2 })).toContain("Satış başına en az $2 net kâr korunur.");
+    expect(pricingFormulaTr({ ...US, minProfit: 2 })).not.toContain("Kademeli marj");
+  });
+
+  it("minProfit düşük maliyetli üründe uygulanır", () => {
+    const params = { ...US, minProfit: 5 };
+    const price = ebayPriceForAmazon(1, params) as number;
+    expect(price).toBeGreaterThan(ebayPriceForAmazon(1, US) as number);
   });
 });
 

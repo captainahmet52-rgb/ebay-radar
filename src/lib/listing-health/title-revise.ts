@@ -148,7 +148,9 @@ export function buildInventoryPut(existing: InventoryItemShape, copy: InventoryC
 export async function reviseInventoryCopy(
   ebayAccountId: string,
   sku: string,
-  copy: InventoryCopy
+  copy: InventoryCopy,
+  /** Yazmadan önce son dokunuş; ilandaki mevcut eBay görsellerini alır. */
+  finish?: (copy: InventoryCopy, imageUrls: string[]) => InventoryCopy
 ): Promise<string | null> {
   const token = await getValidToken(ebayAccountId);
   const account = await prisma.ebayAccount.findUnique({ where: { id: ebayAccountId }, select: { marketplace: true } });
@@ -156,7 +158,9 @@ export async function reviseInventoryCopy(
   const client = new EbayClient(token, undefined, () => getValidToken(ebayAccountId), locale);
   const path = `/sell/inventory/v1/inventory_item/${encodeURIComponent(sku)}`;
   const existing = await client.get<InventoryItemShape>(path);
-  await client.put(path, buildInventoryPut(existing, copy));
+  const images = existing.product?.imageUrls;
+  const next = finish ? finish(copy, Array.isArray(images) ? images : []) : copy;
+  await client.put(path, buildInventoryPut(existing, next));
   return typeof existing.product?.title === "string" ? existing.product.title : null;
 }
 

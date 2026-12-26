@@ -44,6 +44,14 @@ describe("getPolicyIds konum kararı", () => {
     findUnique.mockResolvedValue({ ...base, shipFromMode: "us", canListFromUs: false });
     expect((await getPolicyIds("a1")).offerLocationKey).toBe("LEAN-EBAY_US");
   });
+  it("own modu kendi adres anahtarını kullanır; anahtar yoksa hata verir ve TR'ye düşmez", async () => {
+    findUnique.mockResolvedValue({ ...base, shipFromMode: "own", merchantLocationKeyOwn: "LEAN-OWN-abc123" });
+    const r = await getPolicyIds("a1");
+    expect(r.shipFrom).toBe("OWN");
+    expect(r.offerLocationKey).toBe("LEAN-OWN-abc123");
+    findUnique.mockResolvedValue({ ...base, shipFromMode: "own", merchantLocationKeyOwn: null });
+    await expect(getPolicyIds("a1")).rejects.toThrow(/Kendi adresin eBay'e kaydedilemedi/);
+  });
   it("TR gerekli ve anahtar yok → hemen kurar", async () => {
     findUnique.mockResolvedValue({ ...base, merchantLocationKeyTr: null });
     ensureSellerSetup.mockResolvedValue({

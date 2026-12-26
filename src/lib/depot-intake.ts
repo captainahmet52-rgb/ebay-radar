@@ -6,12 +6,15 @@
 // Bu alanlar eBay ALICILARININ kullandığı kelimelerdir: başlık/kategori önerisi ve item specifics
 // için ipucu olur. Amazon görseli/metni DEĞİLDİR; uydurma değer üretilmez.
 import { z } from "zod";
+import { cleanSellerId } from "@/lib/rival-stores";
 
 export const COMPETITOR_ASPECT_KEYS = ["brand", "mpn", "upc", "model", "size", "color", "material"] as const;
 export type CompetitorAspectKey = (typeof COMPETITOR_ASPECT_KEYS)[number];
 export type CompetitorAspects = Partial<Record<CompetitorAspectKey, string>>;
 
 export const COMPETITOR_ITEM_ID_MAX = 40;
+/** Bir depo satırında saklanan en fazla satıcı. */
+export const SOURCE_SELLERS_MAX = 20;
 export const COMPETITOR_TITLE_MAX = 200;
 export const COMPETITOR_CATEGORY_PATH_MAX = 300;
 export const COMPETITOR_ASPECT_VALUE_MAX = 120;
@@ -64,6 +67,8 @@ export const IntakeProductSchema = z.object({
   competitorTitle: optionalText(COMPETITOR_TITLE_MAX),
   competitorCategoryPath: optionalText(COMPETITOR_CATEGORY_PATH_MAX),
   competitorAspects: z.preprocess(normalizeCompetitorAspects, z.record(z.string()).optional()),
+  // Ürünü satan rakip mağaza; geçersizse sessizce düşer. buildDepotData'da YOK (route ekleyerek yazar).
+  sourceSeller: z.preprocess((v) => cleanSellerId(v) ?? undefined, z.string().optional()),
   // sourceKeyword kabul edilir ama SAKLANMAZ: DepotProduct'taki kolon
   // 20260705190000_remove_ebay_radar migration'ıyla düşürüldü.
   sourceKeyword: z.string().nullable().optional(),

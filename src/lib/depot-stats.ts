@@ -64,6 +64,7 @@ export interface ReadyFilter {
   keyword?: string | null;
   /** Son N günde satılmış (lastSoldAt) filtresi. */
   soldWithinDays?: number | null;
+  maxDeliveryDays?: number | null;
   /** true → yalnız "premium" (kanıtlı talep) ürünler; eşik önceden hesaplanmış olmalı. */
   premiumThreshold?: number | null;
 }
@@ -87,6 +88,7 @@ export function readyConditions(f: ReadyFilter, now: Date = new Date()): Prisma.
   ];
   if (f.minAmazon !== null && f.minAmazon !== undefined) c.push(Prisma.sql`d."amazonPrice" >= ${f.minAmazon}`);
   if (f.maxAmazon !== null && f.maxAmazon !== undefined) c.push(Prisma.sql`d."amazonPrice" <= ${f.maxAmazon}`);
+  if (f.maxDeliveryDays !== null && f.maxDeliveryDays !== undefined) c.push(Prisma.sql`(d."deliveryDays" IS NULL OR d."deliveryDays" <= ${f.maxDeliveryDays})`);
   if (f.categories && f.categories.length > 0) c.push(Prisma.sql`d.category = ANY(${[...f.categories]}::text[])`);
   if (f.keyword) c.push(Prisma.sql`d.title ILIKE ${"%" + f.keyword + "%"}`);
   if (f.soldWithinDays) {

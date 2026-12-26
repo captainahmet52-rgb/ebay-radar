@@ -10,12 +10,14 @@ const m = vi.hoisted(() => ({
   generate: vi.fn(),
   reviseInv: vi.fn(),
   convert: vi.fn(),
+  user: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     listing: { findMany: m.findMany, findUnique: m.findUnique, update: m.update },
     listingEvent: { count: m.eventCount, create: m.eventCreate },
+    user: { findUnique: m.user },
   },
 }));
 vi.mock("@/lib/queues", () => ({ updateListingQueue: { add: m.queueAdd } }));
@@ -61,9 +63,27 @@ beforeEach(() => {
   m.generate.mockResolvedValue({ title: "Great Wireless Headphones With Noise Cancelling", description: "<p>x</p>", aspects: { Color: ["Black"] } });
   m.reviseInv.mockResolvedValue("Old title");
   m.findUnique.mockResolvedValue(fullListing);
+  m.user.mockResolvedValue({ ebayStripBrand: false, ebayPhotosInDescription: false });
 });
 
 describe("runDoctor", () => {
+  it("ilan ayarları: kapalıyken çağrı aynı; açıkken marka silinir ve eldeki görseller açıklamaya girer", async () => {
+    m.generate.mockResolvedValue({ title: "Acme Wireless Headphones Noise Cancelling", description: "<div><p>Acme sound</p></div>", aspects: {} });
+    m.findMany.mockReset().mockResolvedValueOnce([scan("l1")]).mockResolvedValue([]);
+    await runDoctor(account, budget(), NOW);
+    expect(m.reviseInv.mock.calls[0]).toHaveLength(3);
+    expect(m.reviseInv.mock.calls[0][2].title).toContain("Acme");
+
+    m.reviseInv.mockClear();
+    m.user.mockResolvedValue({ ebayStripBrand: true, ebayPhotosInDescription: true });
+    m.findMany.mockReset().mockResolvedValueOnce([scan("l1")]).mockResolvedValue([]);
+    await runDoctor(account, budget(), NOW);
+    const [, , copy, finish] = m.reviseInv.mock.calls[0];
+    const out = finish(copy, ["https://i.ebayimg.com/1.jpg"]);
+    expect(out.title).toBe("Wireless Headphones Noise Cancelling");
+    expect(out.description).toContain("<p>sound</p><img ");
+  });
+
   it("yalnız aktif, satışsız, ≥7 günlük, soğumasını bitirmiş ilanları tarar (pending_approval dışarıda)", async () => {
     await runDoctor(account, budget(), NOW);
     const where = m.findMany.mock.calls[0][0].where;

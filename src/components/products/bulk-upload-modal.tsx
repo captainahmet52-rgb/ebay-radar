@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { motion } from "framer-motion";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, CheckCircle, Upload, Zap, Eye, Store } from "lucide-react";
+import { extractAsins } from "@/lib/asin-csv";
 import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
 
 interface BulkResult {
@@ -31,6 +32,8 @@ interface BulkUploadModalProps {
   onClose: () => void;
   onSuccess?: () => void;
 }
+
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -69,6 +72,20 @@ export function BulkUploadModal({ open, onClose, onSuccess }: BulkUploadModalPro
       setEbayAccountId((accounts.find((a) => !isMarketplaceDisabled(a.marketplace)) ?? accounts[0]).id);
     }
   }, [accounts, ebayAccountId]);
+
+  const asinCount = useMemo(() => extractAsins(input).length, [input]);
+
+  async function pickFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError("");
+    if (/\.xlsx?$/i.test(file.name)) return setError("Excel dosyası okunamıyor. Excel'de Farklı Kaydet → CSV yap.");
+    if (file.size > MAX_FILE_BYTES) return setError("Dosya en çok 2 MB olabilir.");
+    const found = extractAsins(await file.text());
+    if (found.length === 0) return setError("Dosyada ASIN bulunamadı.");
+    setInput(found.join("\n"));
+  }
 
   async function start() {
     setLoading(true);
@@ -154,6 +171,16 @@ export function BulkUploadModal({ open, onClose, onSuccess }: BulkUploadModalPro
                 placeholder={"B08N5WRWNW\nhttps://www.amazon.com/dp/B08N5WRWNW\nB07XYZ123A"}
                 className={`${fieldCls} resize-y font-mono text-xs`}
               />
+              <label className="mt-2 block text-xs text-slate-400">
+                Ya da dosya seç (.csv, .txt · en çok 2 MB)
+                <input
+                  type="file"
+                  accept=".csv,.txt,.xlsx"
+                  onChange={pickFile}
+                  className="mt-1 block w-full min-w-0 text-xs text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-violet-600 file:px-3 file:py-2 file:text-white"
+                />
+              </label>
+              {input.trim() && <p className="text-xs text-violet-400 mt-1">{asinCount} ASIN bulundu</p>}
               <p className="text-xs text-slate-500 mt-1">ASIN kodları veya Amazon ürün URL&apos;lerini her satıra bir tane gelecek şekilde girin</p>
             </div>
 
@@ -230,7 +257,7 @@ export function BulkUploadModal({ open, onClose, onSuccess }: BulkUploadModalPro
               </div>
             )}
 
-            <Button onClick={start} loading={loading} disabled={!input.trim() || !ebayAccountId} className="w-full">
+            <Button onClick={start} loading={loading} disabled={asinCount === 0 || !ebayAccountId} className="w-full">
               <Upload className="h-4 w-4" /> Yüklemeyi Başlat
             </Button>
           </>

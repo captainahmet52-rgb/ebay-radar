@@ -25,6 +25,7 @@ import { convertCurrency, MARKET_CURRENCY } from "@/lib/exchange-rate";
 import { decideCharge, limitForPrice, type LateChargePlan, ORDER_BOT_FEE_USD, planLateCharge, roundUsd, settle } from "@/lib/order-bot/pricing";
 import { chargeLate, type LateChargeOutcome } from "@/lib/order-bot/late-charge";
 import { getZipList } from "@/lib/ops/settings";
+import { recomputeOrderProfit } from "@/lib/orders/real-profit";
 import { getOrderForPurchase } from "@/lib/ebay/fulfillment";
 import { decideEbayOrder, mergeShipTo, type ShipToFields } from "@/lib/order-bot/ebay-check";
 import { BOT_MARKETS, type BotMarket } from "@/lib/order-bot/market";
@@ -594,6 +595,7 @@ export async function markBotOrderPlaced(
   });
 
   if (!result.ok) return { ok: false };
+  await recomputeOrderProfit(orderId).catch(() => console.error("[order-bot] kâr hesaplanamadı", orderId));
   if (result.uncharged) {
     await notifyOwner("urgent", unchargedAlert(result.tag, plan, result.outcome, result.chargeUsd));
     if (result.outcome === "due") await notifyCustomerLowBalance(result.userId, "sipariş ücretinin tahsili", result.chargeUsd).catch(() => {});

@@ -5,7 +5,10 @@ import { AMAZON_PENDING_MESSAGE, AmazonDataPendingError, readLiveAmazonProduct }
 import { calculateEbayPriceForMarket, determineQty } from "@/lib/repricer";
 import { resolveExtraCosts } from "@/lib/cross-market";
 import { resumeListing } from "@/lib/ebay/inventory";
+import { getValidToken } from "@/lib/ebay/oauth";
+import { reviseInventoryStatus } from "@/lib/ebay/trading";
 import type { StockStatus } from "@/types";
+import { resolveMarginRate } from "@/lib/margin-tiers";
 
 /** Yeniden açma: eklentinin son 30 dakikadaki okuması yeterli. */
 const RESUME_FRESH_MS = 30 * 60_000;
@@ -22,6 +25,8 @@ export const PUT = requireAuth(async (req, { userId, params }) => {
         user: {
           select: {
             uploadProfitMarginPct: true,
+            uploadMarginTiers: true,
+            uploadMinProfitAmount: true,
             ebayIntlFeePct: true,
             ebayFxFeePct: true,
             crossExtraPct: true,
@@ -43,6 +48,10 @@ export const PUT = requireAuth(async (req, { userId, params }) => {
         { error: "Bu ilan onay bekliyor — Oto-Yükleme sayfasındaki onay listesinden onayla veya reddet" },
         { status: 400 }
       );
+    }
+
+    if (listing.endedReason === "duplicate") {
+      return NextResponse.json({ error: "Bu ilan çift olduğu için kapatıldı" }, { status: 400 });
     }
 
     if (listing.status === "active") {
@@ -100,20 +109,32 @@ export const PUT = requireAuth(async (req, { userId, params }) => {
 
     // 2. Yeni fiyat hesapla — eski fiyattan ASLA açma (CLAUDE.md Bölüm 4)
     // Pazar-bazlı (KDV/komisyon/kur) + kullanıcının marjı (yoksa ürün varsayılanı)
-    const marginPct = listing.user?.uploadProfitMarginPct;
-    const margin =
-      marginPct != null && marginPct > 0 ? marginPct / 100 : listing.product.targetMargin;
+    const margin = resolveMarginRate({ listingMarginPct: listing.marginPct, settings: listing.user, amazonCost: scraperResult.price, fallbackRate: listing.product.targetMargin });
     const repricerResult = await calculateEbayPriceForMarket(
       scraperResult.price,
       listing.product.amazonMarket,
       listing.ebaySite,
       listing.product.ebayFeeRate,
       margin,
-      resolveExtraCosts(listing.user, listing.product.amazonMarket, listing.ebaySite)
+      resolveExtraCosts(listing.user, listing.product.amazonMarket, listing.ebaySite),
+      listing.user?.uploadMinProfitAmount ?? 0
     );
 
     // 3. eBay'de fiyat+qty güncelle — SKU (stok) + offerId (fiyat) gerektirir
-    if (listing.ebaySku && listing.ebayOfferId) {
+    if (listing.isLegacy && listing.ebayListingId) {
+      // İçe aktarılmış ilan: Trading API (Inventory API bunlarda çalışmaz)
+      try {
+        const token = await getValidToken(listing.ebayAccountId);
+        const r = await reviseInventoryStatus(token, listing.ebayAccount.marketplace, listing.ebayListingId, repricerResult.ebayPrice, qty);
+        if (!r.ok) throw new Error(`ReviseInventoryStatus ${r.ack}: ${r.errors.join("; ")}`);
+      } catch (err) {
+        console.error("[resume eBay]", err);
+        return NextResponse.json(
+          { error: "eBay yeniden açma başarısız" },
+          { status: 502 }
+        );
+      }
+    } else if (listing.ebaySku && listing.ebayOfferId) {
       try {
         await resumeListing(
           listing.ebayAccountId,

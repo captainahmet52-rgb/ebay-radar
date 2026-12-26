@@ -7,6 +7,7 @@ import { calculateEbayPriceForMarket, isPriceSpike, determineQty, isSignificantC
 import { revalidateListingTitle } from "@/lib/ebay/revalidate";
 import { isListingEligibleForPoll, isStoreOperational, OPERATIONAL_STORE_WHERE } from "@/lib/ebay/listing-eligibility";
 import { resolveExtraCosts } from "@/lib/cross-market";
+import { resolveMarginRate } from "@/lib/margin-tiers";
 import { updateListingQueue, publishListingQueue, type PollProductJobData } from "@/lib/queues";
 import { recordListingEventsSafe } from "@/lib/listing-events";
 import { eventsForPause, eventsForActive, type ActiveListingUpdate, type PollListing } from "@/lib/listing-events-core";
@@ -70,6 +71,8 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
           user: {
             select: {
               uploadProfitMarginPct: true,
+              uploadMarginTiers: true,
+              uploadMinProfitAmount: true,
               ebayIntlFeePct: true,
               ebayFxFeePct: true,
               crossExtraPct: true,
@@ -136,7 +139,8 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
         ebaySite,
         product.ebayFeeRate,
         product.targetMargin,
-        resolveExtraCosts(product.listings[0]?.user, product.amazonMarket, ebaySite)
+        resolveExtraCosts(product.listings[0]?.user, product.amazonMarket, ebaySite),
+        product.listings[0]?.user?.uploadMinProfitAmount ?? 0
       );
       newEbayPrice = calc.ebayPrice;
       if (product.floorPrice !== null && newEbayPrice < product.floorPrice) {
@@ -244,8 +248,7 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
 
   await Promise.all(
     eligible.map(async (listing) => {
-      const marginPct = listing.marginPct ?? listing.user?.uploadProfitMarginPct;
-      const margin = marginPct != null && marginPct > 0 ? marginPct / 100 : product.targetMargin;
+      const margin = resolveMarginRate({ listingMarginPct: listing.marginPct, settings: listing.user, amazonCost: newAmazonPrice ?? product.amazonPrice, fallbackRate: product.targetMargin });
 
       const { ebayPrice } = await calculateEbayPriceForMarket(
         newAmazonPrice ?? product.amazonPrice ?? 0,
@@ -253,8 +256,17 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
         listing.ebaySite ?? "EBAY_US",
         product.ebayFeeRate,
         margin,
-        resolveExtraCosts(listing.user, product.amazonMarket, listing.ebaySite)
+        resolveExtraCosts(listing.user, product.amazonMarket, listing.ebaySite),
+        listing.user?.uploadMinProfitAmount ?? 0
       );
+
+      // Fiyat/stok + status'u DB'ye her zaman yaz (kayıt taze kalsın).
+      // Tarama sürerken kapatılan ("ended") ilan geri açılmaz, eBay işi de kuyruğa girmez.
+      const { count } = await prisma.listing.updateMany({
+        where: { id: listing.id, status: { not: "ended" } },
+        data: { currentPrice: ebayPrice, currentQty: newQty, status: "active" },
+      });
+      if (count === 0) return undefined;
 
       const wasPaused = listing.status === "paused";
       if (wasPaused) reactivateCount++;
@@ -262,12 +274,6 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
         listing: eventListings.find((e) => e.id === listing.id) as PollListing,
         newPrice: ebayPrice,
         priceSignificant: isSignificantChange(listing.currentPrice, ebayPrice),
-      });
-
-      // Fiyat/stok + status'u DB'ye her zaman yaz (kayıt taze kalsın)
-      await prisma.listing.update({
-        where: { id: listing.id },
-        data: { currentPrice: ebayPrice, currentQty: newQty, status: "active" },
       });
 
       if (!listing.ebayListingId) {

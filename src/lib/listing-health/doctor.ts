@@ -100,6 +100,7 @@ export interface NudgeInput {
   commission: number;
   ebaySite: string;
   extraRate: number;
+  minProfit?: number;
 }
 
 export type NudgePlan =
@@ -123,7 +124,7 @@ export function planPriceNudge(input: NudgeInput): NudgePlan {
     input.extraRate
   );
   const margin = netProfit / newPrice;
-  if (margin < DOCTOR_MIN_NET_MARGIN) return { ok: false, reason: "margin" };
+  if (margin < DOCTOR_MIN_NET_MARGIN || netProfit < (input.minProfit ?? 0)) return { ok: false, reason: "margin" };
   return { ok: true, newPrice, newMarginPct: Math.round(margin * 10000) / 100 };
 }
 

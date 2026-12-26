@@ -4,6 +4,7 @@ import { Panel } from "./ui";
 import { HeroCard } from "../auto-upload/hero-card";
 import { DailyTargetCard } from "../auto-upload/daily-target-card";
 import { MarginCard } from "../auto-upload/margin-card";
+import { ListingQualityCard } from "../auto-upload/listing-quality-card";
 import { ChoicesCard } from "../auto-upload/choices-card";
 import { StoreAdvanced } from "../auto-upload/store-advanced";
 import { AdvancedSettings, ADVANCED_KEYS } from "../auto-upload/advanced-settings";
@@ -34,8 +35,9 @@ export function AutomationCard({ account, settings, profile, onStoreSaved }: {
       shieldMode={profile.view?.account.shieldMode ?? null}
       onSaveUserLimit={(n) => settings.save([], { uploadDailyLimit: n })} onStoreSaved={onStoreSaved} />
     {account && <StoreAdvanced view={profile.view} loadError={profile.error?.message ?? null} onSave={saveStore} />}
-    <MarginCard draft={settings.draft} savedMargin={settings.saved.uploadProfitMarginPct}
-      onChange={(pct) => settings.set("uploadProfitMarginPct", pct)} onSave={() => settings.save(["uploadProfitMarginPct"])} />
+    <MarginCard draft={settings.draft} saved={settings.saved}
+      onChange={settings.set} onSave={() => settings.save(["uploadProfitMarginPct", "uploadMarginTiers", "uploadMinProfitAmount", "uploadMaxDeliveryDays"])} />
+    <ListingQualityCard saved={settings.saved} loaded={settings.loaded} onToggle={(patch) => settings.save([], patch)} />
     <RotationSection accountId={account?.id ?? null} />
     <ChoicesCard storeName={account?.ebayUserId ?? null} view={profile.view}
       loadError={profile.error?.message ?? null} onSave={saveStore} />

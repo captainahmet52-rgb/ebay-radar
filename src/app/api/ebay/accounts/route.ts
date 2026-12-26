@@ -51,6 +51,8 @@ export const GET = requireAuth(async (_req, { userId }) => {
           usTestAt: true,
           usTestResult: true,
           merchantLocationKeyTr: true,
+          ownAddress: true,
+          merchantLocationKeyOwn: true,
           policiesCheckedAt: true,
           casesSyncedAt: true,
           // Bağlantı koptu (refresh token ölü) — kartta kırmızı "yeniden bağla" durumu
@@ -84,7 +86,7 @@ export const GET = requireAuth(async (_req, { userId }) => {
     const avgPriceById = new Map(activeRows.map((r) => [r.ebayAccountId, r._avg.currentPrice]));
     const adStats = await getAdStats(accounts.map((a) => a.id));
     const now = new Date();
-    const data = accounts.map(({ adCampaignId, fulfillmentPolicyId, paymentPolicyId, returnPolicyId, merchantLocationKey, shipFromMode, canListFromUs, usTestAt, usTestResult, merchantLocationKeyTr, ...a }) => {
+    const data = accounts.map(({ adCampaignId, fulfillmentPolicyId, paymentPolicyId, returnPolicyId, merchantLocationKey, shipFromMode, canListFromUs, usTestAt, usTestResult, merchantLocationKeyTr, ownAddress, merchantLocationKeyOwn, ...a }) => {
       // Limitler henüz okunmadıysa (limitsCheckedAt yok) öneri yok — worker kullanıcı ayarına düşer
       const plan: UploadPlan | null = a.limitsCheckedAt
         ? recommendUploadPlan({
@@ -108,6 +110,8 @@ export const GET = requireAuth(async (_req, { userId }) => {
           testedAt: usTestAt?.toISOString() ?? null,
           testResult: usTestResult,
           trLocationReady: Boolean(merchantLocationKeyTr),
+          ownAddress,
+          ownReady: Boolean(merchantLocationKeyOwn),
         },
         ads: {
           campaignReady: Boolean(adCampaignId),

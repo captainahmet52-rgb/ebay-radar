@@ -69,7 +69,9 @@ async function tradingCall(
   callName: string,
   marketplace: string,
   accessToken: string,
-  body: string
+  body: string,
+  // false: 5xx'te tekrarlama (yazma eBay'e ulaşmış olabilir); 429 yine denenir
+  retryServerErrors = true
 ): Promise<string> {
   const url = getApiUrl();
   let attempt = 0;
@@ -93,7 +95,7 @@ async function tradingCall(
     }
 
     const status = response.status;
-    const retryable = status === 429 || status >= 500;
+    const retryable = status === 429 || (retryServerErrors && status >= 500);
     if (retryable && attempt < MAX_RETRIES) {
       await sleep(backoffMs(attempt));
       attempt += 1;
@@ -364,7 +366,7 @@ export async function sendMessageToPartner(
     <RecipientID>${xmlEscape(args.recipientId)}</RecipientID>${media}
   </MemberMessage>
 </AddMemberMessageAAQToPartnerRequest>`;
-  const xml = await tradingCall("AddMemberMessageAAQToPartner", marketplace, accessToken, body);
+  const xml = await tradingCall("AddMemberMessageAAQToPartner", marketplace, accessToken, body, false);
   return parseTradingAck(xml);
 }
 

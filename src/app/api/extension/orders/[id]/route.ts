@@ -9,11 +9,16 @@ import { prisma } from "@/lib/prisma";
 import { authenticateExtension } from "@/lib/extension-auth";
 import { pushTrackingToEbay, setOrderTracking } from "@/lib/ebay/fulfill-order";
 import { recordPhotoMiss, saveDeliveryPhoto } from "@/lib/delivery-photo/service";
+import { Device, upsertDeviceBuyer } from "@/lib/orders/amazon-buyer";
 import { recordHuntResult } from "@/lib/order-bot/lost-hunt";
 
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("claim") }),
-  z.object({ action: z.literal("placed"), amazonOrderId: z.string().regex(/^\d{3}-\d{7}-\d{7}$/) }),
+  z.object({
+    action: z.literal("placed"),
+    amazonOrderId: z.string().regex(/^\d{3}-\d{7}-\d{7}$/),
+    device: Device.optional(),
+  }),
   z.object({ action: z.literal("failed"), error: z.string().max(300) }),
   z.object({ action: z.literal("tracking"), trackingNumber: z.string().min(8).max(60), carrier: z.string().min(2).max(40) }),
   z.object({
@@ -80,6 +85,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Recor
           placedByUserId: userId,
         },
       });
+      // Hesap yazılamasa da "verildi" bildirimi başarılıdır
+      if (body.device) {
+        await upsertDeviceBuyer(userId, body.device)
+          .then((amazonBuyerId) =>
+            amazonBuyerId ? prisma.order.updateMany({ where: { id, userId, amazonBuyerId: null }, data: { amazonBuyerId } }) : null
+          )
+          .catch(() => console.error("[extension/orders] Amazon hesabı yazılamadı", id));
+      }
       return NextResponse.json({ ok: true });
     case "hunt":
       await recordHuntResult(id, body.outcome, { userId }, body.detail ?? undefined);

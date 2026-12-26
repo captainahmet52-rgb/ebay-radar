@@ -13,6 +13,7 @@ import {
   requestFreshAmazonReading,
 } from "@/lib/scanner/live-product";
 import { convertSourceToEbayCurrency, computeSaleProfit } from "@/lib/repricer";
+import { recomputeOrderProfit } from "@/lib/orders/real-profit";
 import { resolveExtraCosts } from "@/lib/cross-market";
 import { cancelOrder } from "@/lib/ebay/fulfillment";
 import { fulfillEbayOrder } from "@/lib/ebay/fulfill-order";
@@ -293,6 +294,11 @@ async function processVerifyOrder(
           : {}),
       },
     });
+
+    // Gerçek ücret / reklam / elle girilen tutar varsa kâr onlarla yeniden yazılır (taze okuma)
+    await recomputeOrderProfit(orderId).catch((err) =>
+      job.log(`Kâr yeniden hesaplanamadı: ${err instanceof Error ? err.message : String(err)}`)
+    );
 
     // Product güncel verisini de kaydet
     await prisma.product.update({

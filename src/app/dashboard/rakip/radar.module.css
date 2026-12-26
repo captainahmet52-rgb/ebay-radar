@@ -1,0 +1,44 @@
+/* Rakip Mağazalar üst kartı: form + süs radar. */
+.hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 24px; }
+.intro { flex: 1 1 280px; min-width: 0; }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.radar {
+  position: relative;
+  width: min(220px, 60%);
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--octo, #7b3fe4) 45%, transparent);
+  background: repeating-radial-gradient(
+    circle closest-side,
+    transparent 0 calc(33.33% - 1px),
+    color-mix(in srgb, var(--octo, #7b3fe4) 30%, transparent) calc(33.33% - 1px) 33.33%
+  );
+}
+.sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 270deg, color-mix(in srgb, var(--octo, #7b3fe4) 45%, transparent) 360deg);
+  animation: spin 4s linear infinite;
+}
+.dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--octo, #7b3fe4);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--octo, #7b3fe4) 25%, transparent);
+}
+.mascot { position: absolute; inset: 25%; width: 50%; height: 50%; object-fit: contain; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 480px) {
+  .radar { width: 150px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sweep { animation: none; }
+}

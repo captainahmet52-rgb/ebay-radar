@@ -10,6 +10,7 @@ import { convertSourceToEbayCurrency } from "@/lib/repricer";
 import { resolveExtraCosts } from "@/lib/cross-market";
 import { ensureAmazonDetails } from "@/lib/amazon-details";
 import { checkVero } from "@/lib/ebay/vero";
+import { finishListing } from "@/lib/ebay/listing-finish";
 import { getAspectsForCategory } from "@/lib/ebay/taxonomy";
 import { generateEbayCopy, isEbayCopyConfigured, languageFor } from "@/lib/ebay/listing-copy";
 import { fetchOfferCategoryId, reviseInventoryCopy, reviseLegacyTitle } from "@/lib/listing-health/title-revise";
@@ -106,7 +107,7 @@ async function applyPriceNudge(accountMarketplace: string, row: ScanRow, now: Da
       ebayListingId: true,
       marginPct: true,
       user: {
-        select: { ebayIntlFeePct: true, ebayFxFeePct: true, crossExtraPct: true, crossExtraFixed: true },
+        select: { ebayIntlFeePct: true, ebayFxFeePct: true, crossExtraPct: true, crossExtraFixed: true, uploadMinProfitAmount: true },
       },
       product: {
         select: { amazonPrice: true, amazonMarket: true, ebayFeeRate: true, floorPrice: true },
@@ -130,6 +131,7 @@ async function applyPriceNudge(accountMarketplace: string, row: ScanRow, now: Da
       commission: l.product.ebayFeeRate,
       ebaySite: site,
       extraRate: extras.extraRate,
+      minProfit: l.user?.uploadMinProfitAmount ?? 0,
     });
     if (!plan.ok) return "blocked";
 
@@ -193,7 +195,7 @@ async function applySeoTitle(account: DoctorAccount, row: ScanRow, now: Date): P
     const details = found === "pending" ? null : found; // eklenti henüz bakmadı → zayıf içerikle devam
     const brand = details?.brand ?? null;
     const sourceTitle = l.product.title ?? `Item ${l.product.asin}`;
-    const veroIn = await checkVero({ brand, title: sourceTitle });
+    const veroIn = await checkVero({ brand, title: sourceTitle }, l.userId);
     if (veroIn.blocked) return "skipped"; // VeRO riskli ürüne dokunma
 
     const sku = l.ebaySku ?? `EBAY-${l.product.asin}`;
@@ -207,20 +209,26 @@ async function applySeoTitle(account: DoctorAccount, row: ScanRow, now: Date): P
       aspects,
       language: languageFor(account.marketplace),
     });
-    const title = sanitizeTitle(copy.title);
-    if (!title) return "failed";
-    const veroOut = await checkVero({ brand, title });
+    const cleanTitle = sanitizeTitle(copy.title);
+    if (!cleanTitle) return "failed";
+    const veroOut = await checkVero({ brand, title: cleanTitle }, l.userId);
     if (veroOut.blocked) return "skipped";
+    const style = await prisma.user.findUnique({
+      where: { id: l.userId },
+      select: { ebayStripBrand: true, ebayPhotosInDescription: true },
+    });
+    const next = { title: cleanTitle, description: copy.description, aspects: copy.aspects };
+    const { title } = finishListing(next, brand, [], style);
 
     let oldTitle: string | null = null;
     if (row.isLegacy) {
       await reviseLegacyTitle(account.id, account.marketplace, l.ebayListingId, title);
     } else {
-      oldTitle = await reviseInventoryCopy(account.id, sku, {
-        title,
-        description: copy.description,
-        aspects: copy.aspects,
-      });
+      // Ayarlar kapalıyken çağrı eskisiyle aynı
+      const styled = style?.ebayStripBrand || style?.ebayPhotosInDescription;
+      oldTitle = styled
+        ? await reviseInventoryCopy(account.id, sku, next, (c, images) => finishListing(c, brand, images, style))
+        : await reviseInventoryCopy(account.id, sku, next);
     }
 
     await writeTreatment(l.id, "seo_title", now, row.doctorRound + 1);

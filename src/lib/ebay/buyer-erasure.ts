@@ -30,6 +30,8 @@ export async function eraseBuyerData(identifiers: string[]): Promise<void> {
         shipToZip: null,
         shipToCountry: null,
         shipToPhone: null,
+        // Nota alıcı bilgisi yazılmış olabilir
+        sellerNote: null,
       },
     }),
     // Satır kalır: messageId poller'ın mesajı yeniden içe aktarmasını engeller.

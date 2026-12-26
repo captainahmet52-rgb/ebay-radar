@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { pauseListing } from "@/lib/ebay/inventory";
+import { zeroEbayStock } from "@/lib/ebay/duplicates";
 
 export const PUT = requireAuth(async (req, { userId, params }) => {
   try {
@@ -9,7 +9,7 @@ export const PUT = requireAuth(async (req, { userId, params }) => {
 
     const listing = await prisma.listing.findFirst({
       where: { id, userId },
-      include: { ebayAccount: true },
+      include: { ebayAccount: true, product: { select: { asin: true } } },
     });
 
     if (!listing) {
@@ -33,17 +33,15 @@ export const PUT = requireAuth(async (req, { userId, params }) => {
       );
     }
 
-    // eBay'de duraklat — bulk_update_price_quantity SKU ister, listingId değil
-    if (listing.ebaySku) {
-      try {
-        await pauseListing(listing.ebayAccountId, listing.ebaySku);
-      } catch (err) {
-        console.error("[pause eBay]", err);
-        return NextResponse.json(
-          { error: "eBay duraklatma başarısız" },
-          { status: 502 }
-        );
-      }
+    // eBay'de adet 0 — olmazsa DB'ye dokunma (ilan satışta kalır, "duraklatıldı" görünmesin)
+    try {
+      await zeroEbayStock(listing);
+    } catch (err) {
+      console.error("[pause eBay]", err);
+      return NextResponse.json(
+        { error: "eBay duraklatma başarısız" },
+        { status: 502 }
+      );
     }
 
     const updated = await prisma.listing.update({

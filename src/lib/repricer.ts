@@ -24,7 +24,8 @@ export function calculateEbayPrice(
   commission: number = DEFAULT_EBAY_FEE_RATE,
   margin: number = 0.20,
   marketplace: EbayMarketplace = EBAY_MARKETPLACES.EBAY_US,
-  extraRate: number = 0
+  extraRate: number = 0,
+  minProfit = 0
 ): RepricerResult {
   const amazonPrice = amazonPriceInEbayCurrency;
   const fvf = commission > 0 ? commission : marketplace.defaultFvfRate;
@@ -43,11 +44,34 @@ export function calculateEbayPrice(
   // düşük kademeyle hesapla; sonuç eşiği geçtiyse yüksek kademeyle düzelt.
   // (Yüksek kademe fiyatı yalnız yukarı iter → eşik üstünde stabil, salınım yok.)
   const fixedFeeFor = (base: number) => base * (1 + marketplace.feeVatRate);
-  let fixedFee = fixedFeeFor(marketplace.perOrderFeeLow);
-  let ebayPrice = (amazonPrice + fixedFee) / divisor;
-  if (ebayPrice >= marketplace.perOrderThreshold) {
-    fixedFee = fixedFeeFor(marketplace.perOrderFeeHigh);
-    ebayPrice = (amazonPrice + fixedFee) / divisor;
+  const priceWithFixed = (offset: number, denominator: number): { price: number; fixedFee: number } => {
+    let fixedFee = fixedFeeFor(marketplace.perOrderFeeLow);
+    let price = (amazonPrice + fixedFee + offset) / denominator;
+    if (price >= marketplace.perOrderThreshold) {
+      fixedFee = fixedFeeFor(marketplace.perOrderFeeHigh);
+      price = (amazonPrice + fixedFee + offset) / denominator;
+    }
+    return { price, fixedFee };
+  };
+  const base = priceWithFixed(0, divisor);
+  const safeMinProfit = Number.isFinite(minProfit) && minProfit > 0 ? minProfit : 0;
+  let { price: ebayPrice, fixedFee } = base;
+  if (safeMinProfit > 0) {
+    const minimum = priceWithFixed(safeMinProfit, 1 - effectiveRate);
+    if (minimum.price > ebayPrice) {
+      ebayPrice = Math.ceil(minimum.price * 100 - 1e-9) / 100;
+      fixedFee = fixedFeeFor(ebayPrice >= marketplace.perOrderThreshold ? marketplace.perOrderFeeHigh : marketplace.perOrderFeeLow);
+      const actualProfit = ebayPrice * (1 - effectiveRate) - amazonPrice - fixedFee;
+      if (actualProfit < safeMinProfit) {
+        const highFixed = fixedFeeFor(marketplace.perOrderFeeHigh);
+        const highPrice = Math.ceil(((amazonPrice + highFixed + safeMinProfit) / (1 - effectiveRate)) * 100 - 1e-9) / 100;
+        ebayPrice = highPrice;
+        fixedFee = highFixed;
+        if (ebayPrice < marketplace.perOrderThreshold) {
+          ebayPrice = Math.ceil(marketplace.perOrderThreshold * 100 - 1e-9) / 100;
+        }
+      }
+    }
   }
   const ebayFee = ebayPrice * effectiveRate + fixedFee;
   const netProfit = ebayPrice - amazonPrice - ebayFee;
@@ -75,12 +99,13 @@ export async function calculateEbayPriceForMarket(
   ebaySite: string,
   commission = DEFAULT_EBAY_FEE_RATE,
   margin = 0.20,
-  extras?: ExtraCosts
+  extras?: ExtraCosts,
+  minProfit = 0
 ): Promise<RepricerResult> {
   const marketplace = resolveEbayMarketplace(ebaySite);
   const sourceCost = amazonPrice + (extras?.extraSourceFixed ?? 0);
   const convertedPrice = await convertSourceToEbayCurrency(sourceCost, amazonMarket, ebaySite);
-  return calculateEbayPrice(convertedPrice, commission, margin, marketplace, extras?.extraRate ?? 0);
+  return calculateEbayPrice(convertedPrice, commission, margin, marketplace, extras?.extraRate ?? 0, minProfit);
 }
 
 /** Kaynak (Amazon) para birimindeki tutarı eBay pazarının para birimine çevirir. */

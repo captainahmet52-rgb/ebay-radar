@@ -18,8 +18,10 @@ import { applyStoreCap, loadStoreUse, maxStoresPerProduct } from "@/lib/ebay/sto
 import { convertSourceToEbayCurrency } from "@/lib/repricer";
 import { resolveExtraCosts, type IntlCostSettings } from "@/lib/cross-market";
 import { DEFAULT_EBAY_FEE_RATE, resolveEbayMarketplace } from "@/lib/ebay-markets";
-import { AMAZON_OWN_BRAND_PHRASES } from "@/lib/ebay/vero";
+import { parseMarginTiers } from "@/lib/margin-tiers";
+import { AMAZON_OWN_BRAND_PHRASES, loadUserBlockedBrands, titleHasBrand, type VeroBrand } from "@/lib/ebay/vero";
 import { variantFamilyKey } from "@/lib/ebay/variant-family";
+import { userRivalSellers } from "@/lib/rival-stores";
 import {
   amazonRangeForEbayBand,
   depotOrderBy,
@@ -66,9 +68,12 @@ export interface CandidateContext {
   minAmazon: number;
   maxAmazon: number;
   soldWithinDays: number | null;
+  maxDeliveryDays?: number | null;
   pricing: PricingParams;
   /** Kullanıcının eBay pazarı (EBAY_US | EBAY_GB…): ürün tavanı pazar başına sayılır. */
   ebaySite?: string;
+  /** Verilirse kullanıcının yasaklı markası geçen adaylar elenir. */
+  userId?: string;
   now?: Date;
 }
 
@@ -101,9 +106,12 @@ export async function resolvePricingParams(user: {
   uploadEbaySite: string;
   uploadSourceMarket: string;
   uploadProfitMarginPct: number;
+  uploadMarginTiers?: unknown;
+  uploadMinProfitAmount?: number;
 } & IntlCostSettings): Promise<PricingParams> {
   const extras = resolveExtraCosts(user, user.uploadSourceMarket, user.uploadEbaySite);
   const ebayPerSource = await convertSourceToEbayCurrency(1, user.uploadSourceMarket, user.uploadEbaySite);
+  const tiers = parseMarginTiers(user.uploadMarginTiers);
   return {
     marketplace: resolveEbayMarketplace(user.uploadEbaySite),
     commission: DEFAULT_COMMISSION,
@@ -111,6 +119,8 @@ export async function resolvePricingParams(user: {
     extraRate: extras.extraRate,
     extraSourceFixed: extras.extraSourceFixed,
     ebayPerSource,
+    ...(tiers ? { marginTiers: tiers } : {}),
+    ...(user.uploadMinProfitAmount != null ? { minProfit: user.uploadMinProfitAmount } : {}),
   };
 }
 
@@ -147,6 +157,7 @@ export function buildCandidateWhere(
     amazonStockStatus: "in_stock",
     amazonMarket: ctx.market,
     amazonPrice: { not: null, gte, lte },
+    ...(ctx.maxDeliveryDays != null ? { OR: [{ deliveryDays: null }, { deliveryDays: { lte: ctx.maxDeliveryDays } }] } : {}),
     ...(profile.uploadCategories.length > 0 ? { category: { in: [...profile.uploadCategories] } } : {}),
     ...(soldCutoff ? { lastSoldAt: { gte: soldCutoff } } : {}),
     ...(keyword ? { title: { contains: keyword, mode: "insensitive" as const } } : {}),
@@ -171,9 +182,8 @@ function depotSteps(source: DepotSource, need: number): { group: Prisma.DepotPro
   ];
 }
 
-// buildCandidateWhere'in kökünde AND yok; grup süzgeci AND ile eklenir (OR/NOT ile çakışmaz).
-function withPrimeGroup(where: Prisma.DepotProductWhereInput, group: Prisma.DepotProductWhereInput): Prisma.DepotProductWhereInput {
-  return { ...where, AND: [group] };
+export function withPrimeGroup(where: Prisma.DepotProductWhereInput, group: Prisma.DepotProductWhereInput): Prisma.DepotProductWhereInput {
+  return { ...where, AND: [...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []), group] };
 }
 
 interface PhaseArgs {
@@ -194,6 +204,8 @@ interface PhaseArgs {
    * kabul edilen adayın ailesi içine eklenir (aile başına en fazla 1 ürün).
    */
   families: Set<string>;
+  /** Kullanıcının yasaklı markaları. */
+  blocked: readonly VeroBrand[];
 }
 
 /** Aday, aynı ailenin zaten var olduğu bir varyant mı? Değilse ailesini kaydeder (null anahtar tekilleştirilmez). */
@@ -257,7 +269,9 @@ async function collectPhase(a: PhaseArgs): Promise<DepotCandidate[]> {
     });
     if (rows.length === 0) break;
 
-    const notTaken = rows.filter((r) => !a.exclude.has(r.id) && !a.excludeAsins?.has(r.asin));
+    const notTaken = rows.filter(
+      (r) => !a.exclude.has(r.id) && !a.excludeAsins?.has(r.asin) && !titleHasBrand(r.title ?? "", a.blocked)
+    );
     const crossMarket = await loadCrossMarketAsins(notTaken);
     const fresh = notTaken.filter((r) => !crossMarket.has(r.asin));
     // Tavan dolu / bu mağazada zaten var → elenir; kalanlar daha az mağazada olan önce
@@ -301,23 +315,32 @@ export async function fetchStoreCandidates(args: {
   const now = ctx.now ?? new Date();
   const orderBy = depotOrderBy(asStrategy(profile.uploadPriceStrategy));
   const families = await loadLiveFamilies(storeId, ctx.ebaySite);
+  // Mağaza çalıştırması başına tek okuma
+  const blocked = ctx.userId ? await loadUserBlockedBrands(ctx.userId) : [];
 
   const keyword = isPriorityActive(profile.priorityKeyword, profile.priorityUntil, now)
     ? sanitizeKeyword(profile.priorityKeyword)
     : null;
 
+  // Takip edilen rakip mağazaların ürünleri (yalnız ABD deposu) aynı süzgeçlerle önce gelir.
+  const rivals = ctx.userId && ctx.market === "US" ? await userRivalSellers(ctx.userId) : [];
+  const rivalFilters: Prisma.DepotProductWhereInput[] = rivals.length > 0 ? [{ sourceSellers: { hasSome: rivals } }, {}] : [{}];
+
   // Depo kaynağı (prime | normal | mixed) aşamaları belirler. Her aşamanın içinde mevcut sıra aynen
-  // geçerli: önce öncelikli tema kelimesi, sonra fiyat stratejisi + mağaza tavanı adaleti.
+  // geçerli: önce öncelikli tema kelimesi, sonra rakip mağaza, sonra fiyat stratejisi + mağaza tavanı adaleti.
   // "prime"/"normal" seçiliyse diğer depoya ASLA düşülmez.
   const candidates: DepotCandidate[] = [];
   let priorityMatched = 0;
   for (const { group, target } of depotSteps(asDepotSource(profile.depotSource), need)) {
     for (const kw of keyword ? [keyword, null] : [null]) {
-      const left = target - candidates.length;
-      if (left <= 0) break;
-      const found = await collectPhase({ where: withPrimeGroup(buildCandidateWhere(profile, ctx, kw), group), orderBy, need: left, profile, ctx, exclude, excludeAsins, storeId, cap, families });
-      if (kw) priorityMatched += found.length;
-      candidates.push(...found);
+      for (const rival of rivalFilters) {
+        const left = target - candidates.length;
+        if (left <= 0) break;
+        const where = withPrimeGroup({ ...buildCandidateWhere(profile, ctx, kw), ...rival }, group);
+        const found = await collectPhase({ where, orderBy, need: left, profile, ctx, exclude, excludeAsins, storeId, cap, families, blocked });
+        if (kw) priorityMatched += found.length;
+        candidates.push(...found);
+      }
     }
   }
   return { candidates, priorityMatched };

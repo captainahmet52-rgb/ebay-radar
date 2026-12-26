@@ -121,6 +121,7 @@ function readyFilterFor(o: Owned, pricing: PricingParams, band: { min: number | 
     maxAmazon,
     categories: o.account.uploadCategories,
     soldWithinDays: o.user.uploadSoldWithinDays,
+    maxDeliveryDays: o.user.uploadMaxDeliveryDays,
   };
 }
 
@@ -134,7 +135,7 @@ async function bandViews(o: Owned, pricing: PricingParams): Promise<BandView[]> 
     };
   });
   const counts = await countReadyByBand(
-    { market: o.user.uploadSourceMarket, categories: o.account.uploadCategories, soldWithinDays: o.user.uploadSoldWithinDays },
+    { market: o.user.uploadSourceMarket, categories: o.account.uploadCategories, soldWithinDays: o.user.uploadSoldWithinDays, maxDeliveryDays: o.user.uploadMaxDeliveryDays },
     inputs
   );
   return EBAY_PRICE_BANDS.map((b) => ({ id: b.id, label: b.label, min: b.min, max: b.max, count: counts[b.id] ?? 0 }));

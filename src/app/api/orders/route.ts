@@ -25,6 +25,8 @@ export const GET = requireAuth(async (req, { userId }) => {
         include: {
           // Teslim fotoğrafı: yalnız adres anahtarı (görselin kendisi değil)
           deliveryPhoto: { select: { token: true, sentAt: true } },
+          amazonBuyer: { select: { id: true, name: true } },
+          buyerMessages: { select: { kind: true, status: true, sentAt: true } },
           listing: {
             include: {
               product: {
@@ -32,6 +34,7 @@ export const GET = requireAuth(async (req, { userId }) => {
                   asin: true,
                   title: true,
                   imageUrl: true,
+                  amazonMarket: true,
                 },
               },
               ebayAccount: {

@@ -5,6 +5,7 @@
 //   - bot_check sipariş Amazon'da bulunursa "verildi" sayılır (tutar = provizyon)
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { prisma } from "@/lib/prisma";
 import { authenticateOrderBot } from "@/lib/extension-auth";
 import { matchScan } from "@/lib/extension/scan-match";
 import { botScanCandidates, markBotOrderPlaced } from "@/lib/order-bot/service";
@@ -41,6 +42,15 @@ export async function POST(req: NextRequest) {
       if (!checkIds.has(link.orderId)) continue;
       const r = await markBotOrderPlaced(link.orderId, link.amazonOrderId, null);
       if (r.ok) recovered++;
+    }
+
+    // Teslim anı: takibi girilmiş bot/Kaptan siparişleri de dahil
+    const delivered = parsed.data.orders.filter((o) => o.delivered && !o.cancelled).map((o) => o.amazonOrderId);
+    if (delivered.length > 0) {
+      await prisma.order.updateMany({
+        where: { amazonOrderId: { in: delivered }, placedBy: { in: ["bot", "operator"] }, deliveredAt: null },
+        data: { deliveredAt: new Date() },
+      });
     }
 
     return NextResponse.json({

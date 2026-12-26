@@ -29,6 +29,7 @@ import {
   policyProfileFor,
   type MarketPolicyProfile,
 } from "@/lib/ebay/policy-defaults";
+import { buildOwnLocation, ownLocationKey, type OwnAddress } from "@/lib/ebay/own-address";
 
 const ACCOUNT_API = "/sell/account/v1";
 const POLICY_PROGRAM = "SELLING_POLICY_MANAGEMENT";
@@ -41,6 +42,8 @@ export interface SellerSetup {
   merchantLocationKey: string;
   /** Türkiye depo konumu (LEAN-TR) — kurulamazsa null (TR çıkışlı yayın o zaman hata verir). */
   merchantLocationKeyTr: string | null;
+  /** Satıcının kendisi için açtığı eBay konumu. */
+  merchantLocationKeyOwn?: string | null;
 }
 
 type PolicyKind = "fulfillment" | "payment" | "return";
@@ -244,6 +247,15 @@ async function ensureLocationByKey(client: EbayClient, key: string, bodies: unkn
   throw lastErr instanceof Error ? lastErr : new Error("eBay depo konumu oluşturulamadı");
 }
 
+/** Satıcının kendi adresini eBay konumu olarak kurar; adres değişince yeni anahtar kullanılır. */
+export async function ensureOwnLocation(ebayAccountId: string, address: OwnAddress): Promise<string> {
+  const token = await getValidToken(ebayAccountId);
+  const client = new EbayClient(token, undefined, () => getValidToken(ebayAccountId));
+  const key = ownLocationKey(address);
+  await ensureLocationByKey(client, key, [buildOwnLocation(address)]);
+  return key;
+}
+
 /** Bizim ABD depo konumumuz yoksa oluşturur. */
 function ensureLocation(client: EbayClient, profile: MarketPolicyProfile): Promise<string> {
   return ensureLocationByKey(client, leanLocationKey(profile.marketplaceId), [buildLocation(profile)]);
@@ -269,7 +281,7 @@ async function ensureTrLocation(client: EbayClient, marketplaceId: string): Prom
 export async function ensureSellerSetup(ebayAccountId: string): Promise<SellerSetup> {
   const account = await prisma.ebayAccount.findUnique({
     where: { id: ebayAccountId },
-    select: { marketplace: true },
+    select: { marketplace: true, merchantLocationKeyOwn: true },
   });
   if (!account) throw new Error(`EbayAccount bulunamadı: ${ebayAccountId}`);
 
@@ -317,11 +329,15 @@ export async function ensureSellerSetup(ebayAccountId: string): Promise<SellerSe
     returnPolicyId,
     merchantLocationKey,
     merchantLocationKeyTr,
+    merchantLocationKeyOwn: account.merchantLocationKeyOwn,
   };
   await prisma.ebayAccount.update({
     where: { id: ebayAccountId },
     data: {
-      ...setup,
+      fulfillmentPolicyId,
+      paymentPolicyId,
+      returnPolicyId,
+      merchantLocationKey,
       // TR konum bu seferlik kurulamadıysa eski (varsa) anahtarı null'la EZME
       merchantLocationKeyTr: merchantLocationKeyTr ?? undefined,
       policiesCheckedAt: new Date(),

@@ -9,6 +9,7 @@ import { chunk } from "@/lib/batch";
 import { recordWork, type ScannerAgentRow } from "@/lib/scanner/agents";
 import { sanitizeEbaySales } from "@/lib/scanner/ebay-sales";
 import { sanitizeEbaySearch } from "@/lib/scanner/ebay-search";
+import { deliveryDaysFromResult } from "@/lib/scanner/delivery-days";
 
 export type RequestKind = "product" | "keyword" | "ebay_sales" | "ebay_search";
 export const ROLE_KIND: Record<string, RequestKind | undefined> = { product: "product", asin: "keyword", ebay_sales: "ebay_sales" };
@@ -178,9 +179,13 @@ export function primeFromProductResult(result: unknown): boolean | null {
 /** DepotProduct.isPrime güncellemesi; hata sonuç kaydını ASLA düşürmez. */
 async function syncDepotPrime(market: string, asin: string, result: unknown) {
   const isPrime = primeFromProductResult(result);
-  if (isPrime === null) return;
+  const deliveryDays = deliveryDaysFromResult(result, asin, new Date());
+  const data: { isPrime?: boolean; deliveryDays?: number | null } = {};
+  if (isPrime !== null) data.isPrime = isPrime;
+  if (deliveryDays !== undefined) data.deliveryDays = deliveryDays;
+  if (Object.keys(data).length === 0) return;
   try {
-    await prisma.depotProduct.updateMany({ where: { asin, amazonMarket: market }, data: { isPrime } });
+    await prisma.depotProduct.updateMany({ where: { asin, amazonMarket: market }, data });
   } catch (e) {
     console.warn("[scanner/requests] depo isPrime yazılamadı:", e instanceof Error ? e.message : e);
   }

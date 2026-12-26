@@ -279,6 +279,7 @@ async function runGroupPublish(groupId: string): Promise<string> {
         categoryId,
         accessToken: token,
         competitor: hintsByAsin.get(m.product.asin) ?? null,
+        userId: m.userId,
       })
     );
   }

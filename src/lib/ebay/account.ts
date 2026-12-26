@@ -40,14 +40,16 @@ export interface ResolvedSetup extends SellerSetup {
 const TR_LOCATION_ERROR =
   "Türkiye çıkış konumu (LEAN-TR) eBay'de kurulamadı — ilan yayınlanmadı. Birazdan tekrar denenecek; " +
   "sürerse Mağazalar sayfasından konumu 'Amerika' seçip denemeyi düşün veya destekle iletişime geç.";
+const OWN_LOCATION_ERROR = "Kendi adresin eBay'e kaydedilemedi, ilan yayınlanmadı. Adresini kontrol edip yeniden dene.";
 
 /** Kurulum + konum kararı: TR seçiliyken TR anahtarı yoksa Amerika'ya SESSİZCE düşmek yerine hata verir. */
 function resolveSetup(setup: SellerSetup, shipFrom: ShipFrom): ResolvedSetup {
   const offerLocationKey = pickOfferLocationKey(shipFrom, {
     us: setup.merchantLocationKey,
     tr: setup.merchantLocationKeyTr,
+    own: setup.merchantLocationKeyOwn ?? null,
   });
-  if (!offerLocationKey) throw new Error(TR_LOCATION_ERROR);
+  if (!offerLocationKey) throw new Error(shipFrom === "OWN" ? OWN_LOCATION_ERROR : TR_LOCATION_ERROR);
   return { ...setup, shipFrom, offerLocationKey };
 }
 
@@ -70,6 +72,7 @@ export async function loadSellerSetup(
       returnPolicyId: true,
       merchantLocationKey: true,
       merchantLocationKeyTr: true,
+      merchantLocationKeyOwn: true,
       shipFromMode: true,
       canListFromUs: true,
     },
@@ -86,6 +89,7 @@ export async function loadSellerSetup(
       returnPolicyId: account.returnPolicyId as string,
       merchantLocationKey: account.merchantLocationKey as string,
       merchantLocationKeyTr: account.merchantLocationKeyTr,
+      merchantLocationKeyOwn: account.merchantLocationKeyOwn,
     };
     const trRequiredButMissing = requireTr && !current.merchantLocationKeyTr;
     if (!trRequiredButMissing && !needsSetupBackfill(account)) return { setup: current, shipFrom };

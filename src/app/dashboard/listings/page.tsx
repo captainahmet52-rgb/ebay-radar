@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import useSWR from "swr";
-import { Layers, Pause, Play, Trash2 } from "lucide-react";
+import { Download, Layers, Pause, Play, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { fetcher } from "@/lib/fetcher";
 import type { ListingStatus } from "@/types";
 import { FunnelCards } from "./funnel-cards";
 import { DoctorChip } from "./doctor-chip";
+import { DuplicatesCard } from "./duplicates-card";
 
 /** Onay modunda hazırlanan ilan (henüz eBay'e gitmedi): yalnız onay listesinden yayına alınır. */
 function isPendingApproval(status: string): boolean {
@@ -23,6 +24,7 @@ interface Listing {
   status: ListingStatus;
   publishStage?: string | null;
   lastEbayError?: string | null;
+  endedReason?: string | null;
   variationGroupId?: string | null;
   variantAspects?: Record<string, string> | null;
   // Trafik (eBay Analytics, son 30 gün) + İlan Doktoru
@@ -179,6 +181,14 @@ export default function ListingsPage() {
             {listings.length} aktif liste
           </p>
         </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+        <a
+          href="/api/listings/export"
+          download
+          className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 min-h-10 sm:min-h-0 text-sm font-medium border border-slate-700/50 text-slate-300 hover:text-white"
+        >
+          <Download className="h-4 w-4" /> CSV indir
+        </a>
         <button
           onClick={makeVariation}
           disabled={selected.length < 2 || grouping}
@@ -188,9 +198,12 @@ export default function ListingsPage() {
           <Layers className="h-4 w-4" />
           {grouping ? "Hazırlanıyor…" : `Varyasyon yap (${selected.length})`}
         </button>
+        </div>
       </div>
 
       <FunnelCards />
+
+      <DuplicatesCard onClosed={() => mutate()} />
 
       <div className="bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl overflow-hidden">
         {/* Mobil: kart listesi */}
@@ -230,7 +243,7 @@ export default function ListingsPage() {
                     <p className="text-sm text-slate-300 mt-1 line-clamp-2 break-words">{listing.product?.title}</p>
                   </div>
                   <div className="flex items-center gap-1 flex-shrink-0">
-                    {isPendingApproval(listing.status) ? null : listing.status === "active" ? (
+                    {isPendingApproval(listing.status) || listing.endedReason === "duplicate" ? null : listing.status === "active" ? (
                       <button
                         onClick={() => handlePause(listing.id)}
                         className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 transition-all"
@@ -269,7 +282,9 @@ export default function ListingsPage() {
                   {isPendingApproval(listing.status) ? (
                     <Badge variant="paused">Onay bekliyor</Badge>
                   ) : (
-                    <Badge variant={listing.status === "active" ? "active" : listing.status === "paused" ? "paused" : "out"} />
+                    <Badge variant={listing.status === "active" ? "active" : listing.status === "paused" ? "paused" : "out"}>
+                      {listing.endedReason === "duplicate" ? "Çift ilan: kapatıldı" : undefined}
+                    </Badge>
                   )}
                   <DoctorChip
                     status={listing.status}
@@ -363,7 +378,9 @@ export default function ListingsPage() {
                       {isPendingApproval(listing.status) ? (
                         <Badge variant="paused">Onay bekliyor</Badge>
                       ) : (
-                        <Badge variant={listing.status === "active" ? "active" : listing.status === "paused" ? "paused" : "out"} />
+                        <Badge variant={listing.status === "active" ? "active" : listing.status === "paused" ? "paused" : "out"}>
+                      {listing.endedReason === "duplicate" ? "Çift ilan: kapatıldı" : undefined}
+                    </Badge>
                       )}
                     </td>
                     <td className="px-4 py-3 text-xs whitespace-nowrap">
@@ -391,7 +408,7 @@ export default function ListingsPage() {
                           <span className="px-1.5 text-[11px] text-amber-300" title="Oto-Yükleme sayfasındaki onay listesinden onayla">
                             Onay bekliyor
                           </span>
-                        ) : listing.status === "active" ? (
+                        ) : listing.endedReason === "duplicate" ? null : listing.status === "active" ? (
                           <button
                             onClick={() => handlePause(listing.id)}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 transition-all"

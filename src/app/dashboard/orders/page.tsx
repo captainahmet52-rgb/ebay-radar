@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { motion } from "framer-motion";
 import useSWR from "swr";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { fetcher } from "@/lib/fetcher";
 import type { FulfillmentStatus } from "@/types";
 import { WalletPanel } from "@/components/wallet/wallet-panel";
 import { OrderBotToggle } from "./order-bot-toggle";
+import { OrderDetails, amazonText, ebaySymbol, money, profitClass, profitText, type OrderMoney } from "./order-details";
 
 function marketLabel(m?: string): string {
   if (!m) return "—";
@@ -24,19 +25,13 @@ interface StoreMeta {
   marketplace: string;
 }
 
-interface Order {
-  id: string;
+interface Order extends OrderMoney {
   ebayOrderId?: string;
-  soldPrice: number;
-  amazonPrice?: number;
-  netProfit?: number;
   fulfillmentStatus: FulfillmentStatus;
   trackingNumber?: string | null;
   carrierCode?: string | null;
   managedStatus?: string | null;
-  autoOrderStatus?: string | null;
   deliveryPhoto?: { token: string; sentAt: string | null } | null;
-  sourceCostUsd?: number | null;
   markupUsd?: number | null;
   verifiedAt?: string;
   createdAt: string;
@@ -44,6 +39,7 @@ interface Order {
     product?: {
       asin: string;
       title: string;
+      amazonMarket?: string | null;
     };
     ebayAccount?: {
       id: string;
@@ -72,6 +68,7 @@ export default function OrdersPage() {
   const { data: stats } = useSWR("/api/orders/stats", fetcher);
   const { data: accountsRes } = useSWR("/api/ebay/accounts", fetcher);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const stores: StoreMeta[] = accountsRes?.data ?? [];
   const safeOrders: Order[] = ordersRes?.data ?? [];
@@ -127,6 +124,17 @@ export default function OrdersPage() {
       setBusyId(null);
     }
   }
+
+  const detailsButton = (order: Order) => (
+    <button
+      type="button"
+      aria-expanded={openId === order.id}
+      onClick={() => setOpenId(openId === order.id ? null : order.id)}
+      className="min-h-10 md:min-h-0 text-xs font-medium text-violet-400 hover:underline"
+    >
+      Ayrıntı {openId === order.id ? "▴" : "▾"}
+    </button>
+  );
 
   const renderTracking = (order: Order) => (
     <>
@@ -201,6 +209,12 @@ export default function OrdersPage() {
           <h1 className="text-2xl font-bold text-white">Siparişler</h1>
           <p className="text-sm text-slate-400 mt-1">Tüm eBay siparişleri</p>
         </div>
+        <a
+          href={`/api/orders/export${storeFilter ? `?ebayAccountId=${storeFilter}` : ""}`}
+          className="text-sm text-violet-400 hover:underline sm:ml-auto"
+        >
+          CSV indir
+        </a>
         {stores.length > 1 && (
           <select
             value={storeFilter}
@@ -238,8 +252,8 @@ export default function OrdersPage() {
           className="bg-slate-900/50 border border-slate-700/50 rounded-2xl p-4 sm:p-5"
         >
           <p className="text-sm text-slate-400">Toplam Kâr</p>
-          <p className="text-2xl font-bold text-emerald-400 mt-1">
-            ${(stats?.totalProfit ?? totalProfit).toFixed(2)}
+          <p className={`text-2xl font-bold mt-1 ${profitClass(stats?.totalProfit ?? totalProfit)}`}>
+            {money(stats?.totalProfit ?? totalProfit, "$")}
           </p>
         </motion.div>
       </div>
@@ -278,18 +292,18 @@ export default function OrdersPage() {
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   <div>
                     <p className="text-[10px] uppercase tracking-wider text-slate-500">Satış</p>
-                    <p className="font-mono font-semibold text-white">${(order.soldPrice ?? 0).toFixed(2)}</p>
+                    <p className="font-mono font-semibold text-white">{money(order.soldPrice ?? 0, ebaySymbol(order))}</p>
                   </div>
                   <div>
                     <p className="text-[10px] uppercase tracking-wider text-slate-500">Amazon</p>
                     <p className="font-mono text-slate-300">
-                      {order.amazonPrice ? `${order.amazonPrice.toFixed(2)}` : "—"}
+                      {amazonText(order)}
                     </p>
                   </div>
                   <div>
                     <p className="text-[10px] uppercase tracking-wider text-slate-500">Net kâr</p>
-                    <p className="font-semibold text-emerald-400">
-                      {order.netProfit != null ? `+${order.netProfit.toFixed(2)}` : "—"}
+                    <p className={`font-semibold ${profitClass(order.netProfit)}`}>
+                      {profitText(order)}
                     </p>
                   </div>
                 </div>
@@ -300,13 +314,15 @@ export default function OrdersPage() {
                   <span className="flex-shrink-0">{formatDate(order.createdAt)}</span>
                 </div>
                 <div className="[&_button]:min-h-10 [&_button]:w-full">{renderTracking(order)}</div>
+                {detailsButton(order)}
+                {openId === order.id && <OrderDetails order={order} onSaved={() => mutate()} />}
               </div>
             ))
           )}
         </div>
 
         {/* Masaüstü: tablo */}
-        <div className="hidden md:block overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto [container-type:inline-size]">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-700/50 bg-slate-900/60">
@@ -334,8 +350,8 @@ export default function OrdersPage() {
                   </tr>
                 )
                 : safeOrders.map((order, index) => (
+                  <Fragment key={order.id}>
                   <motion.tr
-                    key={order.id}
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.04 }}
@@ -345,6 +361,7 @@ export default function OrdersPage() {
                       <span className="font-mono text-xs text-slate-300">
                         {order.ebayOrderId ?? `#${order.id.slice(0, 8)}`}
                       </span>
+                      <div className="mt-1">{detailsButton(order)}</div>
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-mono text-xs text-violet-400">
@@ -359,14 +376,14 @@ export default function OrdersPage() {
                       <p className="text-[10px] text-slate-500 mt-0.5">{marketLabel(order.listing?.ebayAccount?.marketplace)}</p>
                     </td>
                     <td className="px-4 py-3 text-white font-semibold font-mono text-xs">
-                      ${(order.soldPrice ?? 0).toFixed(2)}
+                      {money(order.soldPrice ?? 0, ebaySymbol(order))}
                     </td>
                     <td className="px-4 py-3 text-slate-300 font-mono text-xs">
-                      {order.amazonPrice ? `$${order.amazonPrice.toFixed(2)}` : "—"}
+                      {amazonText(order)}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="text-xs font-semibold text-emerald-400">
-                        {order.netProfit != null ? `+$${order.netProfit.toFixed(2)}` : "—"}
+                      <span className={`text-xs font-semibold ${profitClass(order.netProfit)}`}>
+                        {profitText(order)}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -379,6 +396,16 @@ export default function OrdersPage() {
                       {formatDate(order.createdAt)}
                     </td>
                   </motion.tr>
+                  {openId === order.id && (
+                    <tr>
+                      <td colSpan={9} className="p-0">
+                        <div className="sticky left-0 w-[100cqw] px-4 py-4">
+                          <OrderDetails order={order} onSaved={() => mutate()} />
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
             </tbody>
           </table>

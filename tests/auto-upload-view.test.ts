@@ -171,6 +171,18 @@ describe("examplePriceLineTr", () => {
   it("marj 0 ise worker gibi varsayılan %20 ile hesaplar", () => {
     expect(examplePriceLineTr({ ...base, marginPct: 0 })).toBe(examplePriceLineTr({ ...base, marginPct: 20 }));
   });
+
+  it("kademeyi ve satış başına en az kârı örnek fiyata katar", () => {
+    const flat = examplePriceLineTr({ ...base, amazonPrice: 30, marginPct: 20 });
+    const tiered = examplePriceLineTr({ ...base, amazonPrice: 30, marginPct: 20, marginTiers: [{ upTo: 50, marginPct: 40 }, { upTo: null, marginPct: 20 }] });
+    const minimum = examplePriceLineTr({ ...base, amazonPrice: 30, marginPct: 20, minProfit: 25 });
+    expect(tiered).not.toBe(flat);
+    expect(minimum).not.toBe(flat);
+  });
+
+  it("kapalı yeni ayarlarda mevcut örneği aynen korur", () => {
+    expect(examplePriceLineTr({ ...base, amazonPrice: 20, marginTiers: null, minProfit: 0 })).toBe(examplePriceLineTr(base));
+  });
 });
 
 describe("monthlyLimitUsage", () => {

@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { fetcher } from "@/lib/fetcher";
 import { cn, formatDate } from "@/lib/utils";
+import { OrderMessagesCard } from "./order-messages-card";
 import { groupThreads, MANUAL_REPLY_MAX, MESSAGES_WINDOW_DAYS } from "@/lib/ebay/messages-core";
 
 interface Msg {
@@ -91,6 +92,8 @@ export default function MessagesPage() {
       </div>
 
       <NoticesSection />
+
+      <OrderMessagesCard />
 
       {waiting > 0 && (
         <Card className="p-3 flex items-center gap-2 text-sm text-amber-200 border-amber-500/30">

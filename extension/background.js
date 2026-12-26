@@ -29,6 +29,7 @@ const ORDER_ALARM = "la_orders";
 const TRACK_ALARM = "la_track";
 const ORDER_PERIOD_MIN = 15;
 const TRACK_PERIOD_MIN = 6 * 60;
+const DEVICE_KEY = "la_device_key";
 const SEEN_KEY = "la_seen_orders"; // bildirimi gitmiş sipariş id'leri
 const SEEN_CAP = 300;
 // Kilit süresi: sipariş sekmesi son onayda unutulursa eklenti sonsuza kadar
@@ -87,6 +88,18 @@ async function api(path, method = "GET", body) {
   return json;
 }
 
+/** Bu Chrome'daki Amazon hesabı. Ayarlarda ad yoksa hiç gönderilmez. */
+async function getDevice() {
+  const name = String((await getSettings()).deviceName || "").trim().slice(0, 60);
+  if (!name) return undefined;
+  let key = (await chrome.storage.local.get(DEVICE_KEY))[DEVICE_KEY];
+  if (!key) {
+    key = crypto.randomUUID();
+    await chrome.storage.local.set({ [DEVICE_KEY]: key });
+  }
+  return { key, name };
+}
+
 // ── Görev yönetimi ─────────────────────────────────────────────────────────────
 async function getTask() {
   const d = await chrome.storage.local.get(TASK_KEY);
@@ -138,7 +151,7 @@ async function finishTask(result) {
   try {
     if (task.kind === "order") {
       if (result.ok) {
-        await api(`/api/extension/orders/${task.orderId}`, "POST", { action: "placed", amazonOrderId: result.amazonOrderId });
+        await api(`/api/extension/orders/${task.orderId}`, "POST", { action: "placed", amazonOrderId: result.amazonOrderId, device: await getDevice() });
       } else {
         await api(`/api/extension/orders/${task.orderId}`, "POST", { action: "failed", error: String(result.error || "bilinmeyen hata").slice(0, 300) });
       }
@@ -304,7 +317,12 @@ function parseOrdersInPage() {
       if (a && !asins.includes(a)) asins.push(a);
     }
 
+    // Kart başlığındaki toplam ("$1,234.56" / "£12.34"); okunamazsa gönderilmez
+    const money = /[$£]\s?([\d,]+\.\d{2})/.exec(labelled("Total") || "");
+    const total = money ? Number(money[1].replace(/,/g, "")) : 0;
+
     orders.push({
+      ...(total > 0 ? { total } : {}),
       amazonOrderId,
       orderedAt: labelled("Order placed"),
       shipToName,
@@ -550,6 +568,7 @@ async function runScan(trigger) {
     const result = await api("/api/extension/scan", "POST", {
       orders: orders.slice(0, 80),
       version: chrome.runtime.getManifest().version,
+      device: await getDevice(),
     });
 
     const tasks = result.trackingTasks || [];

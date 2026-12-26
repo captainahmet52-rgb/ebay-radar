@@ -18,6 +18,39 @@ import { getNewOrders, type EbayOrder } from "@/lib/ebay/fulfillment";
 import { verifyOrderQueue } from "@/lib/queues";
 import { notifyUserTelegram } from "@/lib/telegram";
 import type { PollOrdersJobData } from "@/lib/queues";
+import { recomputeOrderProfit } from "@/lib/orders/real-profit";
+
+// Webhook'un yarattığı siparişin ücret bilgisi dolsun diye geriye bakılan süre
+// shortcut: tek sayfa (200) okunuyor, 48 saatte 200'den fazla bekleyen sipariş olursa sayfalama ekle
+const FILL_LOOKBACK_MS = 48 * 3600_000;
+
+type ExistingOrder = {
+  id: string;
+  soldPrice: number | null;
+  ebayFeeActual: number | null;
+  soldViaAd: boolean | null;
+  adRatePct: number | null;
+};
+
+/** Var olan siparişte yalnız boş kalan ücret alanlarını doldurur; bir şey yazıldıysa kârı yeniler. */
+async function fillFeeInfo(order: ExistingOrder, ebayOrder: EbayOrder, accountAdRate: number | null): Promise<void> {
+  const soldPrice = Number.parseFloat(ebayOrder.totalAmount ?? "");
+  const viaAd = order.soldViaAd ?? ebayOrder.soldViaAd ?? null;
+  const fills = {
+    soldPrice: order.soldPrice == null && Number.isFinite(soldPrice) ? soldPrice : null,
+    ebayFeeActual: order.ebayFeeActual == null ? (ebayOrder.marketplaceFee ?? null) : null,
+    soldViaAd: order.soldViaAd == null ? (ebayOrder.soldViaAd ?? null) : null,
+    adRatePct: order.adRatePct == null && viaAd ? accountAdRate : null,
+  };
+  let written = 0;
+  for (const [field, value] of Object.entries(fills)) {
+    if (value == null) continue;
+    // Alan hâlâ boşsa yaz (eşzamanlı poll/webhook ezilmesin)
+    const res = await prisma.order.updateMany({ where: { id: order.id, [field]: null }, data: { [field]: value } });
+    written += res.count;
+  }
+  if (written > 0) await recomputeOrderProfit(order.id);
+}
 
 /**
  * Bir eBay siparişinin lineItem'larından eşleşen Listing'i bulur.
@@ -59,7 +92,7 @@ async function processPollOrders(job: Job<PollOrdersJobData>): Promise<void> {
   // 1. Bu hesabın en son siparişinin tarihini bul (delta polling).
   const account = await prisma.ebayAccount.findUnique({
     where: { id: ebayAccountId },
-    select: { id: true },
+    select: { id: true, adRatePct: true },
   });
 
   if (!account) {
@@ -75,7 +108,8 @@ async function processPollOrders(job: Job<PollOrdersJobData>): Promise<void> {
   const lastOrderPollAt = lastOrder?.createdAt;
 
   // 2. eBay'den yeni siparişleri çek.
-  const ebayOrders = await getNewOrders(ebayAccountId, lastOrderPollAt);
+  const since = lastOrderPollAt ? new Date(lastOrderPollAt.getTime() - FILL_LOOKBACK_MS) : undefined;
+  const ebayOrders = await getNewOrders(ebayAccountId, since);
 
   await job.log(
     `${ebayOrders.length} NOT_STARTED sipariş alındı (since=${lastOrderPollAt?.toISOString() ?? "başlangıç"})`
@@ -91,10 +125,16 @@ async function processPollOrders(job: Job<PollOrdersJobData>): Promise<void> {
       // b. Aynı ebayOrderId zaten kayıtlıysa atla (idempotent).
       const existing = await prisma.order.findFirst({
         where: { ebayOrderId: ebayOrder.orderId },
-        select: { id: true },
+        select: { id: true, soldPrice: true, ebayFeeActual: true, soldViaAd: true, adRatePct: true },
       });
       if (existing) {
+        await fillFeeInfo(existing, ebayOrder, account.adRatePct);
         skippedExisting++;
+        continue;
+      }
+
+      // Geriye bakış yalnız doldurma içindir: eski tarihli kayıtsız sipariş yaratılmaz
+      if (lastOrderPollAt && ebayOrder.creationDate && Date.parse(ebayOrder.creationDate) < lastOrderPollAt.getTime()) {
         continue;
       }
 
@@ -130,6 +170,9 @@ async function processPollOrders(job: Job<PollOrdersJobData>): Promise<void> {
             ebayOrderId: ebayOrder.orderId,
             ebayLineItemId,
             soldPrice: Number.isFinite(soldPrice) ? soldPrice : null,
+            ebayFeeActual: ebayOrder.marketplaceFee ?? null,
+            soldViaAd: ebayOrder.soldViaAd ?? null,
+            adRatePct: ebayOrder.soldViaAd ? account.adRatePct : null,
             fulfillmentStatus: "pending",
             managedStatus: "awaiting_admin",
             buyerUsername: ebayOrder.buyerUsername ?? null,

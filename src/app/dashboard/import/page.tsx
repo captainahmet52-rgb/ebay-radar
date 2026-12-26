@@ -10,6 +10,7 @@ import {
   Loader2, Package, ShieldCheck, Info, ChevronLeft, ChevronRight, Search, ThumbsUp,
 } from "lucide-react";
 import { fetcher } from "@/lib/fetcher";
+import { CsvMatchCard } from "./csv-match-card";
 
 interface EbayAccountMeta {
   id: string;
@@ -252,6 +253,8 @@ export default function ImportPage() {
               {running ? "İçe aktarılıyor…" : latest ? "Yeniden İçe Aktar" : "İçe Aktarmayı Başlat"}
             </Button>
           </Card>
+
+          {accountId && <CsvMatchCard key={accountId} ebayAccountId={accountId} onDone={() => mutateListings()} />}
 
           {/* İlerleme / özet */}
           {latest && (

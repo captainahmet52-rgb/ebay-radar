@@ -62,6 +62,14 @@ model User {
   ebayAutoReplyEnabled         Boolean              @default(true)
   // Sipariş botu: eBay siparişini VDS'teki bot verir (Amazon tutarı + $1 cüzdandan)
   botAutoOrder                 Boolean              @default(false)
+  // İlan son dokunuşu (varsayılan kapalı): markayı metinden sil / fotoğrafları açıklamaya ekle
+  ebayStripBrand               Boolean              @default(false)
+  ebayPhotosInDescription      Boolean              @default(false)
+  // Alıcıya otomatik sipariş mesajları (src/lib/ebay/order-messages-core.ts). null = hepsi kapalı
+  orderMessages                Json?
+  amazonBuyers                 AmazonBuyer[]
+  rivalStores                  UserRivalStore[]
+  blockedBrands                UserBlockedBrand[]
   extensionTokens              ExtensionToken[]
   ebayVariationGroups          EbayVariationGroup[]
   etsyPhotoProducts            EtsyPhotoProduct[]
@@ -105,6 +113,12 @@ model User {
   uploadSourceMarket    String  @default("US")
   uploadEbaySite        String  @default("EBAY_US")
   uploadProfitMarginPct Float   @default(30)
+  // Kademeli marj: [{ upTo: number|null, marginPct: number }] (Amazon maliyetine göre); null = kapalı, tek marj geçerli
+  uploadMarginTiers     Json?
+  // Satış başına en az net kâr (eBay para biriminde); 0 = kapalı. Kullanılmayan eski uploadMinProfit'ten AYRIDIR.
+  uploadMinProfitAmount Float   @default(0)
+  // Amazon teslimi bu günden uzun süren ürün yüklenmez; null = kapalı (teslimi bilinmeyen ürün elenmez)
+  uploadMaxDeliveryDays Int?
   uploadQuantity        Int     @default(1)
   uploadAutoPublish     Boolean @default(true)
   // eBay sipariş gelince otomatik takip al + eBay'e yükle (cüzdandan $0.43; çevirme kapalıyken işlem yapmaz)
@@ -236,11 +250,14 @@ model EbayAccount {
   casesSyncedAt           DateTime?
   // ─── İlan çıkış konumu (TR hesaplar TR konumlu listelenir; ara depo belgesi /
   // ABD şirketi eBay'ce onaylanınca US konumuna geçilir). Kargo politikası DEĞİŞMEZ.
-  shipFromMode            String    @default("auto") // auto | us | tr — auto: canListFromUs true ise US, değilse TR
+  shipFromMode            String    @default("auto") // auto | us | tr | own — auto: canListFromUs true ise US, değilse TR; own: satıcının kendi adresi
   canListFromUs           Boolean? // null = test edilmedi
   usTestAt                DateTime?
   usTestResult            String? // Türkçe özet / eBay hata kodu
   merchantLocationKeyTr   String?
+  // Satıcının kendi adresi: { addressLine1?, city, stateOrProvince, postalCode, country }. shipFromMode="own" iken kullanılır.
+  ownAddress              Json?
+  merchantLocationKeyOwn  String?
   // Mağaza otomasyon anahtarı. Bağlanınca 7 günlük deneme ile AKTİF gelir.
   // Süre (deneme veya paket) bitince freeze-stores worker'ı false yapar.
   // Sadece isActive mağazalara ürün yüklenir / otomasyon çalışır.
@@ -543,6 +560,22 @@ model Order {
   deliveryPhotoTries   Int            @default(0)
   deliveryPhoto        DeliveryPhoto?
 
+  // Satıcının kendi notu (yalnız kendisi görür)
+  sellerNote         String?   @db.Text
+  // Amazon'a GERÇEKTEN ödenen toplam (vergi/indirim dahil), kaynak pazarın para biriminde. manual | scan
+  amazonPaidTotal    Float?
+  amazonPaidSource   String?
+  // Siparişin alındığı Amazon hesabı
+  amazonBuyerId      String?
+  amazonBuyer        AmazonBuyer? @relation(fields: [amazonBuyerId], references: [id], onDelete: SetNull)
+  // eBay'in siparişte bildirdiği kesinti (totalMarketplaceFee) ve reklamdan satış bilgisi
+  ebayFeeActual      Float?
+  soldViaAd          Boolean?
+  adRatePct          Float? // satış anındaki reklam oranı (yüzde)
+  // Amazon taramasında "Delivered" ilk görüldüğü an
+  deliveredAt        DateTime?
+  buyerMessages      OrderBuyerMessage[]
+
   createdAt DateTime @default(now())
 
   listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
@@ -642,9 +675,13 @@ model DepotProduct {
   // {brand, mpn, upc, model, size, color, material} — yalnız dolu olanlar
   competitorAspects      Json?
   lastScrapedAt       DateTime?
+  // Ürünü satan, Radar'ın okuduğu rakip mağazalar (küçük harf eBay kullanıcı adı)
+  sourceSellers       String[]  @default([])
   // Amazon Prime mi? true → Prime Deposu (yüklemede önce), false/null → Normal Depo. null = henüz kontrol edilmedi.
   // Yalnız eklenti (ürün taraması / stok kontrolü) yazar; Radar intake'i dokunmaz.
   isPrime             Boolean?
+  // Amazon teslim tahmini (tarama gününden itibaren gün; aralıkta GEÇ olan tarih). null = bilinmiyor. Yalnız eklenti verisinden.
+  deliveryDays        Int?
   status              String    @default("active")
   createdAt           DateTime  @default(now())
 
@@ -655,6 +692,7 @@ model DepotProduct {
   @@index([status, rankScore])
   @@index([status, category])
   @@index([status, isPrime])
+  @@index([sourceSellers], type: Gin)
   @@index([createdAt])
 }
 
@@ -2274,4 +2312,60 @@ model EtsyRankCheck {
 
   @@index([targetId, checkedAt])
   @@index([checkedAt])
+}
+
+// Kullanıcının kendi yasaklı markaları (normalized = normalizeBrand çıktısı)
+model UserBlockedBrand {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  normalized String
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, normalized])
+}
+
+// Satıcının sipariş verdiği Amazon hesapları. deviceKey: eklentinin kurulu olduğu Chrome'un rastgele kimliği (elle eklenende null)
+model AmazonBuyer {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  deviceKey String?
+  createdAt DateTime @default(now())
+  orders    Order[]
+
+  @@unique([userId, deviceKey])
+}
+
+// Alıcıya giden otomatik sipariş mesajları: (orderId, kind) tekil, aynı mesaj iki kez gitmez
+model OrderBuyerMessage {
+  id        String    @id @default(cuid())
+  orderId   String
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  // thanks | shipped | delivered
+  kind      String
+  // sending | sent | failed
+  status    String    @default("sending")
+  attempts  Int       @default(1)
+  error     String?
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([orderId, kind])
+  @@index([status])
+}
+
+// Müşterinin takip ettirdiği rakip eBay mağazaları (Radar listeyi buradan okur)
+model UserRivalStore {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sellerId    String // küçük harf eBay kullanıcı adı
+  marketplace String   @default("EBAY_US")
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, sellerId])
+  @@index([sellerId])
 }

@@ -40,7 +40,7 @@ export interface Decision {
 }
 
 // eBay dışı iletişim / yasak vaat / tedarikçi ifşası
-const FORBIDDEN_IN_REPLY =
+export const FORBIDDEN_IN_REPLY =
   /(https?:\/\/|www\.|@[a-z0-9-]+\.[a-z]|\+?\d[\d\s().-]{8,}\d|\bamazon\b|\bdrop ?ship|\baliexpress\b|\bdiscount\b|\bcoupon\b|\bguarantee|\bwarrant)/i;
 
 export function buildMessagePrompt(msg: ParsedMemberMessage, language: "en" | "de"): string {

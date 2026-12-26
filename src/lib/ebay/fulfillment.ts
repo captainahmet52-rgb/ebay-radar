@@ -35,6 +35,11 @@ export interface EbayOrder {
   totalAmount?: string;
   buyerUsername?: string;
   shipTo?: EbayShipTo;
+  /** totalMarketplaceFee.value — eBay'in kestiği toplam */
+  marketplaceFee?: number;
+  /** Reklam kampanyasından satış (eBay yalnız true ise bildirir) */
+  soldViaAd?: boolean;
+  creationDate?: string;
 }
 
 // ─── eBay API ham yanıt şekilleri ──────────────────────────────────────────────
@@ -49,6 +54,7 @@ interface EbayLineItem {
   sku?: string;
   legacyItemId?: string; // marketplace listing ID
   quantity?: number;
+  properties?: { soldViaAdCampaign?: boolean };
 }
 
 interface EbayContactAddress {
@@ -77,6 +83,8 @@ interface EbayRawOrder {
   cancelStatus?: { cancelState?: string };
   lineItems?: EbayLineItem[];
   totalFeeBasisAmount?: EbayAmount;
+  totalMarketplaceFee?: EbayAmount;
+  creationDate?: string;
   buyer?: { username?: string };
   fulfillmentStartInstructions?: EbayFulfillmentStartInstruction[];
 }
@@ -135,8 +143,14 @@ function mapOrder(raw: EbayRawOrder): EbayOrder | null {
       listingId: li.legacyItemId ?? undefined,
     }));
 
+  const fee = Number.parseFloat(raw.totalMarketplaceFee?.value ?? "");
+
   return {
     orderId: raw.orderId,
+    // 0 = henüz hesaplanmamış; yazılırsa kâr şişer
+    marketplaceFee: fee > 0 ? fee : undefined,
+    soldViaAd: (raw.lineItems ?? []).some((li) => li.properties?.soldViaAdCampaign === true) || undefined,
+    creationDate: raw.creationDate,
     lineItems,
     totalAmount: raw.totalFeeBasisAmount?.value ?? undefined,
     buyerUsername: raw.buyer?.username ?? undefined,

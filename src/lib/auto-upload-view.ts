@@ -9,6 +9,7 @@ import { DEFAULT_EBAY_FEE_RATE, resolveEbayMarketplace } from "@/lib/ebay-market
 import { resolveExtraCosts, type IntlCostSettings } from "@/lib/cross-market";
 import { isNearSellingLimit } from "@/lib/ebay/upload-plan";
 import { ebayPriceForAmazon, type PricingParams } from "@/lib/ebay/upload-strategy";
+import type { MarginTier } from "@/lib/margin-tiers";
 
 // ─── Zamanlama ───────────────────────────────────────────────────────────────
 
@@ -125,6 +126,8 @@ export interface ExampleInput extends IntlCostSettings {
   marginPct: number;
   /** Örnek Amazon maliyeti (kaynak para biriminde). */
   amazonPrice?: number;
+  marginTiers?: MarginTier[] | null;
+  minProfit?: number;
 }
 
 function money(n: number, symbol: string, decimals: number): string {
@@ -149,6 +152,8 @@ export function examplePriceLineTr(i: ExampleInput): string {
     extraRate: extras.extraRate,
     extraSourceFixed: extras.extraSourceFixed,
     ebayPerSource: 1,
+    marginTiers: i.marginTiers,
+    minProfit: i.minProfit,
   };
   const cost = i.amazonPrice ?? DEFAULT_EXAMPLE_COST;
   const price = ebayPriceForAmazon(cost, params);

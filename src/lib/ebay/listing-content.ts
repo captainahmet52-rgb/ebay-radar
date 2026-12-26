@@ -24,6 +24,7 @@ import {
   type EbayCopyInput,
 } from "@/lib/ebay/listing-copy";
 import { checkVero } from "@/lib/ebay/vero";
+import { finishListing } from "@/lib/ebay/listing-finish";
 import { riskyProductReason } from "@/lib/risky-product";
 import { dropBarcodeMpn, loadCompetitorHintsFor, trustedIdentifiers, type CompetitorHints } from "@/lib/ebay/competitor-hints";
 import { uploadSiteHostedPicture } from "@/lib/ebay/trading";
@@ -201,6 +202,8 @@ export interface PrepareOptions {
    * loadCompetitorHints ile TEK sorguda hazırlayıp verir (null = ipucu yok, tekrar sorgulama).
    */
   competitor?: CompetitorHints | null;
+  /** İlanın sahibi: kendi yasaklı markaları ve ilan ayarları uygulanır. */
+  userId?: string;
   log?: (msg: string) => void;
 }
 
@@ -232,7 +235,7 @@ export async function prepareListingContent(opts: PrepareOptions): Promise<Prepa
     );
   }
 
-  const vero = await checkVero({ brand: details?.brand ?? null, title: amazonTitle });
+  const vero = await checkVero({ brand: details?.brand ?? null, title: amazonTitle }, opts.userId);
   if (vero.blocked) throw new VeroBlockedError(vero.reason ?? "VeRO riski");
 
   // Gıda/medikal/takviye: VeRO ile aynı kalıcı engel yolu (ilan duraklar, tekrar denenmez); görsel parası harcanmaz.
@@ -270,5 +273,12 @@ export async function prepareListingContent(opts: PrepareOptions): Promise<Prepa
   const imageUrls = await hostOnEbay(media.urls, opts.marketplace, opts.accessToken, log);
 
   const ids = trustedIdentifiers(details?.brand, competitor, details);
-  return { ...copy, aspects: dropBarcodeMpn(copy.aspects), imageUrls, brand: ids.brand, mpn: ids.mpn, upc: ids.upc };
+  const content = { ...copy, aspects: dropBarcodeMpn(copy.aspects), imageUrls, brand: ids.brand, mpn: ids.mpn, upc: ids.upc };
+  if (!opts.userId) return content;
+  // Kullanıcı ayarları yalnız burada uygulanır: metin önbelleği kullanıcılar arasında ortaktır
+  const style = await prisma.user.findUnique({
+    where: { id: opts.userId },
+    select: { ebayStripBrand: true, ebayPhotosInDescription: true },
+  });
+  return finishListing(content, ids.brand, imageUrls, style);
 }

@@ -117,9 +117,27 @@ export function checkVeroRisk(
   return { blocked: false, matched: null, reason: null };
 }
 
-/** Temel liste + admin'in eklediği markalarla kontrol. */
-export async function checkVero(product: { brand: string | null; title: string }): Promise<VeroCheck> {
-  return checkVeroRisk(product, await loadVeroBrands());
+/** Temel liste + admin'in eklediği markalarla kontrol; userId verilirse kullanıcının kendi listesi de. */
+export async function checkVero(product: { brand: string | null; title: string }, userId?: string): Promise<VeroCheck> {
+  const base = checkVeroRisk(product, await loadVeroBrands());
+  if (base.blocked || !userId) return base;
+  const own = checkVeroRisk(product, await loadUserBlockedBrands(userId));
+  return own.blocked ? { ...own, reason: `Kendi yasaklı marka listende: ${own.matched}` } : own;
+}
+
+/** Kullanıcının kendi yasaklı markaları. */
+export async function loadUserBlockedBrands(userId: string): Promise<VeroBrand[]> {
+  const rows = await prisma.userBlockedBrand.findMany({ where: { userId }, select: { name: true } });
+  return rows.map((r) => B(r.name, true));
+}
+
+/** Başlıkta listedeki markalardan biri tam kelime olarak geçiyor mu (saf; taklit kelimelerine bakmaz). */
+export function titleHasBrand(title: string, brands: readonly VeroBrand[]): boolean {
+  const t = ` ${normalizeBrand(title)} `;
+  return brands.some((b) => {
+    const n = normalizeBrand(b.name);
+    return n !== "" && t.includes(` ${n} `);
+  });
 }
 
 /** Temel liste + BlockedBrand tablosu. */

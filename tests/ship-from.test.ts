@@ -17,6 +17,9 @@ describe("resolveShipFrom", () => {
   it("tr modu her zaman TR", () => {
     expect(resolveShipFrom({ shipFromMode: "tr", canListFromUs: true })).toBe("TR");
   });
+  it("own modu her zaman OWN", () => {
+    expect(resolveShipFrom({ shipFromMode: "own", canListFromUs: true })).toBe("OWN");
+  });
   it("auto: yalnız test kesin true ise US", () => {
     expect(resolveShipFrom({ shipFromMode: "auto", canListFromUs: true })).toBe("US");
     expect(resolveShipFrom({ shipFromMode: "auto", canListFromUs: false })).toBe("TR");
@@ -33,6 +36,7 @@ describe("parseShipFromMode", () => {
     expect(parseShipFromMode("auto")).toBe("auto");
     expect(parseShipFromMode("us")).toBe("us");
     expect(parseShipFromMode("tr")).toBe("tr");
+    expect(parseShipFromMode("own")).toBe("own");
     expect(parseShipFromMode("US")).toBeNull();
     expect(parseShipFromMode(5)).toBeNull();
   });
@@ -45,6 +49,10 @@ describe("pickOfferLocationKey", () => {
   it("TR seçilince TR anahtarı; TR yoksa null (sessizce US'ye düşmez)", () => {
     expect(pickOfferLocationKey("TR", { us: "LEAN-EBAY_US", tr: "LEAN-TR" })).toBe("LEAN-TR");
     expect(pickOfferLocationKey("TR", { us: "LEAN-EBAY_US", tr: null })).toBeNull();
+  });
+  it("OWN seçilince yalnız kendi adres anahtarı; eksikse null", () => {
+    expect(pickOfferLocationKey("OWN", { us: "LEAN-EBAY_US", tr: "LEAN-TR", own: "LEAN-OWN-abc" })).toBe("LEAN-OWN-abc");
+    expect(pickOfferLocationKey("OWN", { us: "LEAN-EBAY_US", tr: "LEAN-TR", own: null })).toBeNull();
   });
 });
 

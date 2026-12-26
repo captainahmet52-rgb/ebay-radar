@@ -6,6 +6,7 @@ import { storeAccessState, STORE_TRIAL_PRODUCT_LIMIT } from "@/lib/store-access"
 import { rateLimit } from "@/lib/rate-limit";
 import { chunk, DB_CHUNK, QUEUE_CHUNK } from "@/lib/batch";
 import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
+import { extractAsins } from "@/lib/asin-csv";
 import { z } from "zod";
 
 const schema = z.object({
@@ -17,25 +18,10 @@ const schema = z.object({
   ebayAccountId: z.string().optional(),
 });
 
-const ASIN_RE = /\b([A-Z0-9]{10})\b/i;
 // Tek istekte işlenecek üst sınır — hem nginx zaman aşımına karşı güvenlik payı
 // hem "1000'de biri kaybolur mu" belirsizliğini "1000 üstü zaten kabul edilmez"
 // netliğine çevirir (sessiz kesme yerine açık hata).
 const MAX_BULK_ASINS = 1000;
-
-/** Her satırdan ASIN çıkarır (URL veya ham), tekilleştirir. */
-function parseAsins(input: string): string[] {
-  const seen = new Set<string>();
-  for (const raw of input.split(/[\n,]/)) {
-    const line = raw.trim();
-    if (!line) continue;
-    // URL'den /dp/XXXX veya /gp/product/XXXX, yoksa ham 10 hane
-    const m =
-      line.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i) || line.match(ASIN_RE);
-    if (m) seen.add(m[1].toUpperCase());
-  }
-  return Array.from(seen);
-}
 
 /**
  * POST /api/products/bulk
@@ -67,7 +53,7 @@ export const POST = requireAuth(async (req, { userId }) => {
   }
   const { input, profitMarginPct, stockQty, intervalSec, mode } = parsed.data;
 
-  const asins = parseAsins(input);
+  const asins = extractAsins(input);
   if (asins.length === 0) {
     return NextResponse.json({ error: "Geçerli ASIN/URL bulunamadı" }, { status: 400 });
   }

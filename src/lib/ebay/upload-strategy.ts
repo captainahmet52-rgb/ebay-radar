@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { calculateEbayPrice } from "@/lib/repricer";
 import type { EbayMarketplace } from "@/lib/ebay-markets";
+import type { MarginTier } from "@/lib/margin-tiers";
 
 // ─── Sabitler ────────────────────────────────────────────────────────────────
 
@@ -75,6 +76,8 @@ export interface PricingParams {
   extraSourceFixed: number;
   /** 1 kaynak para birimi = kaç eBay para birimi. */
   ebayPerSource: number;
+  marginTiers?: MarginTier[] | null;
+  minProfit?: number;
 }
 
 /**
@@ -85,7 +88,9 @@ export function ebayPriceForAmazon(amazonPrice: number, p: PricingParams): numbe
   if (!Number.isFinite(amazonPrice) || amazonPrice < 0) return null;
   try {
     const cost = (amazonPrice + p.extraSourceFixed) * p.ebayPerSource;
-    return calculateEbayPrice(cost, p.commission, p.margin, p.marketplace, p.extraRate).ebayPrice;
+    const tier = p.marginTiers?.find((item) => item.upTo === null || amazonPrice <= item.upTo);
+    const margin = tier ? tier.marginPct / 100 : p.margin;
+    return calculateEbayPrice(cost, p.commission, margin, p.marketplace, p.extraRate, p.minProfit).ebayPrice;
   } catch {
     return null;
   }
@@ -137,6 +142,14 @@ export function amazonRangeForEbayBand(
   p: PricingParams,
   slack = 0
 ): AmazonRange {
+  if (p.marginTiers?.length) {
+    const margins = p.marginTiers.map((tier) => tier.marginPct / 100);
+    const widest = { ...p, marginTiers: null, margin: Math.max(...margins) };
+    const widestMax = { ...p, marginTiers: null, margin: Math.min(...margins) };
+    const low = amazonRangeForEbayBand(ebayMin, null, widest, slack).minAmazon;
+    const high = amazonRangeForEbayBand(null, ebayMax, widestMax, slack).maxAmazon;
+    return { minAmazon: low, maxAmazon: high };
+  }
   let minAmazon: number | null = null;
   let maxAmazon: number | null = null;
   if (ebayMin !== null && ebayMin > 0) {
@@ -172,7 +185,8 @@ export function pricingFormulaTr(p: PricingParams): string {
   return (
     `eBay fiyatı = (Amazon maliyeti + sipariş başı sabit ücret ${fixed}) ÷ (1 − eBay ücretleri ${pct(fees)} − kâr marjı ${pct(p.margin)}). ` +
     "Komisyon kategoriye göre birkaç kuruş oynayabilir."
-  );
+  ) + (p.marginTiers?.length ? " Kademeli marj uygulanır." : "")
+    + ((p.minProfit ?? 0) > 0 ? ` Satış başına en az ${m.symbol}${p.minProfit} net kâr korunur.` : "");
 }
 
 // ─── Fiyat stratejisi sıralaması ──────────────────────────────────────────────

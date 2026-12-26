@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { syncAccountMessages } from "@/lib/ebay/buyer-messages";
 import { syncAccountNotices } from "@/lib/ebay/notices";
 import { syncAccountInquiries } from "@/lib/delivery-photo/inquiries";
+import { sendAllOrderMessages } from "@/lib/ebay/order-messages";
 import type { EbayMessagesJobData } from "@/lib/queues";
 
 async function processEbayMessages(job: Job<EbayMessagesJobData>): Promise<void> {
@@ -57,6 +58,13 @@ async function processEbayMessages(job: Job<EbayMessagesJobData>): Promise<void>
     } catch (err) {
       await job.log(`${acc.ebayUserId}: vakalar alınamadı — ${err instanceof Error ? err.message : String(err)}`);
     }
+  }
+
+  // Alıcıya otomatik sipariş mesajları (teşekkür / kargo / teslim) — kullanıcı açtıysa
+  try {
+    await sendAllOrderMessages((line) => job.log(line));
+  } catch (err) {
+    console.warn("[ebay-messages] sipariş mesajları:", err instanceof Error ? err.name : "hata");
   }
 }
 

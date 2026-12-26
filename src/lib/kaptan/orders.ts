@@ -9,6 +9,7 @@ import { decideCharge, needsHighTotalConfirm, ORDER_BOT_FEE_USD } from "@/lib/or
 import { chargeLate } from "@/lib/order-bot/late-charge";
 import { notifyCustomerLowBalance } from "@/lib/customer-notify";
 import { BOT_DOMAINS, CHARGE_CLEARED, LIVE_ORDER, markBotOrderPlaced } from "@/lib/order-bot/service";
+import { recomputeOrderProfit } from "@/lib/orders/real-profit";
 import { notifyOwner } from "@/lib/ops/notify";
 
 export type KaptanFilter = "attention" | "all" | "placed" | "queue";
@@ -327,6 +328,7 @@ export async function operatorPlaceOrder(
     return res;
   });
   const charged = outcome !== "due";
+  await recomputeOrderProfit(order.id).catch(() => console.error("[kaptan] kâr hesaplanamadı", order.id));
 
   if (!charged) {
     await notifyCustomerLowBalance(order.userId, "sipariş ücretinin tahsili", decision.chargeUsd).catch(() => {});

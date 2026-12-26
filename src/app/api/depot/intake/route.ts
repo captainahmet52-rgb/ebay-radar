@@ -10,7 +10,7 @@ import { z } from "zod";
 import { requireCron } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { chunk, runBatched, DB_CHUNK, DB_CONCURRENCY } from "@/lib/batch";
-import { IntakeProductSchema, buildDepotData, isSaleProven, type IntakeProduct } from "@/lib/depot-intake";
+import { IntakeProductSchema, buildDepotData, isSaleProven, SOURCE_SELLERS_MAX, type IntakeProduct } from "@/lib/depot-intake";
 import { riskyProductReason } from "@/lib/risky-product";
 import { classifyDepotPrime } from "@/lib/depot-prime";
 
@@ -91,6 +91,21 @@ export const POST = requireCron(async (req) => {
       prisma.depotProduct.update({ where: { asin_amazonMarket: { asin: p.asin, amazonMarket: p.amazonMarket } }, data: buildDepotData(p) })
     );
   }
+
+  // Satıcı izi: parti içi tekrarlar dahil tüm satıcılar EKLENİR. Tek atomik UPDATE (satır kilidi +
+  // koşul yeniden denetlenir) → eşzamanlı istekler birbirini ezmez. Sorgu sayısı = (satıcı, pazar) sayısı.
+  const bySeller = new Map<string, { seller: string; market: string; asins: Set<string> }>();
+  for (const p of validProducts) {
+    if (!p.sourceSeller) continue;
+    const k = `${p.amazonMarket}:${p.sourceSeller}`;
+    const group = bySeller.get(k) ?? { seller: p.sourceSeller, market: p.amazonMarket, asins: new Set<string>() };
+    group.asins.add(p.asin);
+    bySeller.set(k, group);
+  }
+  await runBatched([...bySeller.values()], DB_CONCURRENCY, (g) => prisma.$executeRaw`
+    UPDATE "DepotProduct" SET "sourceSellers" = array_append("sourceSellers", ${g.seller})
+    WHERE "amazonMarket" = ${g.market} AND "asin" = ANY(${[...g.asins]}::text[])
+      AND NOT (${g.seller} = ANY("sourceSellers")) AND cardinality("sourceSellers") < ${SOURCE_SELLERS_MAX}`);
 
   // Prime Deposu: bayrağı hâlâ null olanları sınıflandır (taze tarama varsa onu kullan, yoksa kuyruğa al).
   // Sınıflandırma hatası kabulü ASLA düşürmez; Radar isPrime'ı yazamaz (şemada yok, buildDepotData'da yok).

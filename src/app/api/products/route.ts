@@ -5,6 +5,7 @@ import { AMAZON_PENDING_MESSAGE, AmazonDataPendingError, readLiveAmazonProduct }
 import { calculateEbayPriceForMarket } from "@/lib/repricer";
 import { resolveExtraCosts } from "@/lib/cross-market";
 import { DEFAULT_EBAY_FEE_RATE } from "@/lib/ebay-markets";
+import { resolveMarginRate } from "@/lib/margin-tiers";
 
 const ASIN_REGEX = /^[A-Z0-9]{10}$/;
 const MIN_PRICE = 15;
@@ -87,6 +88,8 @@ export const POST = requireAuth(async (req, { userId }) => {
         uploadSourceMarket: true,
         uploadEbaySite: true,
         uploadProfitMarginPct: true,
+        uploadMarginTiers: true,
+        uploadMinProfitAmount: true,
         ebayIntlFeePct: true,
         ebayFxFeePct: true,
         crossExtraPct: true,
@@ -147,17 +150,15 @@ export const POST = requireAuth(async (req, { userId }) => {
     // Fiyat hesapla — kullanıcının eBay pazarına göre (kur + KDV + komisyon)
     // + kullanıcı marjı + uluslararası/çapraz maliyetler (yayındaki fiyatla tutarlı önizleme)
     const previewEbaySite = user?.uploadEbaySite ?? "EBAY_US";
-    const previewMargin =
-      user?.uploadProfitMarginPct != null && user.uploadProfitMarginPct > 0
-        ? user.uploadProfitMarginPct / 100
-        : 0.20;
+    const previewMargin = resolveMarginRate({ settings: user, amazonCost: scraperResult.price, fallbackRate: 0.2 });
     const repricerResult = await calculateEbayPriceForMarket(
       scraperResult.price,
       amazonMarket,
       previewEbaySite,
       DEFAULT_EBAY_FEE_RATE,
       previewMargin,
-      resolveExtraCosts(user, amazonMarket, previewEbaySite)
+      resolveExtraCosts(user, amazonMarket, previewEbaySite),
+      user?.uploadMinProfitAmount ?? 0
     );
 
     // DB'ye yaz veya güncelle
