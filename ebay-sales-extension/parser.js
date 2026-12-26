@@ -121,7 +121,8 @@
     return { ok: true, result: { state: "ok", sales: sales.slice(0, MAX_ROWS) } };
   }
 
-  function groupSoldCards(cards) {
+  // Satıcı sayfasında farklı ürünler çoğu kez aynı kelimelerle başlar: yalnız itemId birleştirir, 240 ürün döner
+  function groupSoldCards(cards, seller) {
     const groups = [];
     const byId = new Map();
     const byTitle = new Map();
@@ -129,7 +130,7 @@
       const itemId = String(card && card.itemId || "");
       const title = norm(card && card.title).replace(/New Listing|Opens in a new window or tab/gi, "").trim();
       if (!/^\d{9,15}$/.test(itemId) || itemId === "123456" || title.length < 8 || /^shop on ebay$/i.test(title)) continue;
-      const titleKey = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/).slice(0, 6).join(" ");
+      const titleKey = seller ? itemId : title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/).slice(0, 6).join(" ");
       let group = byId.get(itemId) || byTitle.get(titleKey);
       if (!group) {
         group = { itemId, title, price: card.price == null ? null : card.price, sold: 0 };
@@ -139,7 +140,7 @@
       byId.set(itemId, group);
       byTitle.set(titleKey, group);
     }
-    return groups.sort((a, b) => b.sold - a.sold).slice(0, 60);
+    return groups.sort((a, b) => b.sold - a.sold).slice(0, seller ? 240 : 60);
   }
 
   const SELLER_WINDOW_DAYS = 30;
@@ -170,7 +171,7 @@
       cards = dated.filter((x) => x.t >= today - SELLER_WINDOW_DAYS * DAY_MS).map((x) => x.card);
       if (!cards.length) return { ok: true, result: { state: "none", total: s.total == null ? null : s.total, items: [] } };
     }
-    return { ok: true, result: { state: "ok", total: s.total == null ? null : s.total, items: groupSoldCards(cards) } };
+    return { ok: true, result: { state: "ok", total: s.total == null ? null : s.total, items: groupSoldCards(cards, typeof sellerNowMs === "number") } };
   }
 
   /**

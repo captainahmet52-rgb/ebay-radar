@@ -41,6 +41,12 @@ describe("ebay_search", () => {
     expect(cleanValue("ebay_search", " Seller:Mac_Goods_Co ")).toBe("seller:mac_goods_co");
     for (const bad of ["seller:", "seller:a", "seller:-abc", "seller:two words", "seller:a&_nkw=x", "seller:" + "a".repeat(65)]) expect(cleanValue("ebay_search", bad)).toBeNull();
   });
+  it("accepts up to 240 items", () => {
+    const items = (n: number) => Array.from({ length: n }, (_, i) => ({ itemId: String(100000000 + i), title: "Product", price: 3, sold: 1 }));
+    expect(sanitizeEbaySearch({ state: "ok", total: null, items: items(240) })?.items).toHaveLength(240);
+    expect(sanitizeEbaySearch({ state: "ok", total: null, items: items(241) })).toBeNull();
+  });
+
   it("leases seller rows only to 1.3.0 and newer", async () => {
     const both = () => [row("seller", "ebay_search", "seller:readygadgets"), row("search", "ebay_search", "blue mug")];
     rows = both();

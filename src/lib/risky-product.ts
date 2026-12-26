@@ -24,6 +24,10 @@ const RISKY_TITLE_TERMS: readonly string[] = [
   // Yutulan takviye
   "dietary supplements?", "(multi)?vitamins? (capsules|tablets|gummies|softgels|supplements?|drops|powder)", "probiotics?",
   "gummies", "softgels?", "creatine", "collagen peptides",
+  // Doz, kapsül sayısı, merhem: "supplement" yazmayan takviye/ilaç. "2020 MG ZS" araba modeli doz sayılmaz.
+  "\\d[\\d.,]* ?(?:mg(?![ -]?(?:zs|hs|zr|zt|tf|gs|rx|[3-7])\\b)|mcg|iu)",
+  "\\d+[ -]?(?:(?:vegetarian|veggie|vegan|veg|count|ct)\\.? )*(?:capsules|caplets|v-?caps)",
+  "ointment", "melatonin",
   // Tıbbi / diş
   "zinc oxide eugenol", "tooth repair", "tooth filling", "endodontic", "hypodermic", "glucometer",
   "dental (cement|composite|impression|adhesive|resin|bonding|materials?|instruments?|anesthetic)",

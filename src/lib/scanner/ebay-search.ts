@@ -10,7 +10,7 @@ const Item = z.object({
 const Result = z.object({
   state: z.enum(["ok", "none"]),
   total: z.number().int().min(0).nullable(),
-  items: z.array(Item).max(60),
+  items: z.array(Item).max(240),
 }).refine((r) => r.state === "ok" || r.items.length === 0);
 
 export type EbaySearchResult = z.infer<typeof Result>;

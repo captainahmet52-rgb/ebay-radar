@@ -72,6 +72,32 @@ describe("riskyProductReason", () => {
     expect(riskyProductReason({ title })).toBeNull();
   });
 
+  it.each([
+    "Alpha Lipoic Acid 200 mg, 60 Capsules",
+    "Pure Encapsulations Magnesium Glycinate 180 Capsules",
+    "Hydrocortisone Ointment 1 oz",
+    "Vitamin D3 5000 IU",
+    "Biotin 10,000mcg Hair Growth",
+    "Turmeric Curcumin 120 Vegetarian Capsules",
+    "Milk Thistle 90 Count Veggie Caplets",
+    "Ashwagandha 60 ct Vcaps",
+    "Vitamin C 2000 mg",
+    "Melatonin Sleep Aid",
+  ])("takviye/ilaç başlıktan yakalanır: %s", (title) => {
+    expect(riskyProductReason({ title })).toContain("başlıkta");
+  });
+
+  it.each([
+    "MG ZS Car Floor Mats",
+    "Car Floor Mats 2020 MG ZS",
+    "10 inch Android Tablet Case",
+    "Dishwasher Tablets 60 Count",
+    "Time Capsule Keepsake Box",
+    "Vitamix Blender Container",
+  ])("takviyeye benzeyen masum ürün geçer: %s", (title) => {
+    expect(riskyProductReason({ title })).toBeNull();
+  });
+
   it("masum kategori yolu geçer (Food Storage, Kitchen)", () => {
     expect(
       riskyProductReason({ title: "Container Set", categoryPath: "Home & Garden > Kitchen, Dining & Bar > Food Storage" })

@@ -58,6 +58,15 @@ describe("seller sold page (last 30 days)", () => {
     expect(sanitizeEbaySearch(old.result)).toEqual(old.result);
     expect(parse(card("123456789", ""))).toEqual({ ok: false, error: "satış tarihi okunamadı" });
   });
+  it("returns up to 240 items merged by itemId only; keyword search keeps title merge and 60", () => {
+    const cards = Array.from({ length: 240 }, (_, i) => ({ itemId: String(100000000 + i), title: `Vintage Blue Ceramic Mug With Lid ${i}`, price: 10, soldText: "Sold Dec 15, 2026" }));
+    const seller = P.parseSoldSearch({ cards, total: 240, noResults: false }, NOW).result;
+    expect(seller?.items).toHaveLength(240);
+    expect(sanitizeEbaySearch(seller)).toEqual(seller);
+    expect(P.parseSoldSearch({ cards, total: 240, noResults: false }).result?.items).toMatchObject([{ sold: 240 }]);
+    const distinct = cards.map((c, i) => ({ ...c, title: `Product number ${i} mug` }));
+    expect(P.parseSoldSearch({ cards: distinct, total: 240, noResults: false }).result?.items).toHaveLength(60);
+  });
   it("keyword search ignores dates", () => {
     expect(P.parseSoldSearch({ cards: [card("123456789", "")], total: 1, noResults: false }).result?.items[0].sold).toBe(1);
   });
