@@ -146,7 +146,8 @@ services:
         fi
         echo "[$$(date '+%F %T')] Tamam: $$FILE ($$(du -h "$$FILE" | cut -f1))"
         find /backups -name "*.sql.gz" -mtime +30 -delete
-        find /backups -name "etsy_media_*.tar.gz" -mtime +7 -delete
+        # Her arşiv tüm medyanın tam kopyasıdır; diski doldurmasın diye yalnız en yeni 2 tanesi kalır.
+        ls -1 /backups/etsy_media_*.tar.gz | sort -r | tail -n +3 | xargs -r rm -f --
         EOF
         chmod +x /backup.sh
         echo "0 3 * * * sh /backup.sh >> /backups/backup.log 2>&1" | crontab -
