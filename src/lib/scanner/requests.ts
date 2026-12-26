@@ -52,6 +52,7 @@ export function cleanValue(kind: RequestKind, v: string): string | null {
   if (kind === "product") return /^[A-Z0-9]{10}$/i.test(t) ? t.toUpperCase() : null;
   const k = t.replace(/\s+/g, " ").toLowerCase();
   if (kind === "ebay_search" && k.includes(",")) return null;
+  if (kind === "ebay_search" && k.startsWith("seller:")) return /^seller:[a-z0-9][a-z0-9._*!-]{1,63}$/.test(k) ? k : null;
   return k.length >= 2 && k.length <= 80 ? k : null;
 }
 
@@ -63,6 +64,7 @@ export interface EnqueueOptions {
 /** Sipariş > ilan > diğerleri: bekleyen satırın kaynağı yalnız yukarı çıkar, order asla listing'e inmez. */
 const URGENT_SOURCES = ["order", "listing"];
 const EBAY_SEARCH_MIN_EXTENSION_VERSION = "1.2.1"; // eBay arama kartı ayrıştırıcısı bu sürümde tamamlandı.
+const EBAY_SELLER_SEARCH_MIN_EXTENSION_VERSION = "1.3.0"; // Eski sürüm "seller:..." değerini kelime diye arar.
 
 export async function enqueueRequests(kind: RequestKind, market: string, values: string[], source = "radar", opts: EnqueueOptions = {}) {
   const clean = [...new Set(values.map((v) => cleanValue(kind, v)).filter((v): v is string => Boolean(v)))];
@@ -114,10 +116,11 @@ export async function leaseRequests(agent: ScannerAgentRow, limit: number) {
   const take = Math.min(Math.max(limit, 1), 20);
   // Ürün sayfası istekleri: önce sipariş doğrulaması, sonra ilan hazırlığı, sonra gerisi (her katta en eski önce)
   const kinds: RequestKind[] = kind === "ebay_sales" && versionAtLeast(agent.version, EBAY_SEARCH_MIN_EXTENSION_VERSION) ? ["ebay_search", "ebay_sales"] : [kind];
-  type Tier = { kind: RequestKind; source?: Prisma.ScanRequestWhereInput["source"] };
+  type Tier = { kind: RequestKind; source?: Prisma.ScanRequestWhereInput["source"]; NOT?: Prisma.ScanRequestWhereInput };
+  const sellerOk = versionAtLeast(agent.version, EBAY_SELLER_SEARCH_MIN_EXTENSION_VERSION);
   const tiers = kinds.flatMap((k): Tier[] =>
     k === "product" ? [{ kind: k, source: "order" }, { kind: k, source: "listing" }, { kind: k, source: { notIn: URGENT_SOURCES } }] :
-    k === "ebay_sales" ? [{ kind: k, source: "sold_search" }, { kind: k, source: { not: "sold_search" } }] : [{ kind: k }]
+    k === "ebay_sales" ? [{ kind: k, source: "sold_search" }, { kind: k, source: { not: "sold_search" } }] : [{ kind: k, ...(k === "ebay_search" && !sellerOk ? { NOT: { value: { startsWith: "seller:" } } } : {}) }]
   );
   const ids: string[] = [];
   for (const tier of tiers) {

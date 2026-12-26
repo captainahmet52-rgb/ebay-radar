@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { sanitizeEbaySales } from "@/lib/scanner/ebay-sales";
+import { sanitizeEbaySearch } from "@/lib/scanner/ebay-search";
 import "../ebay-sales-extension/parser.js";
 
 // Eklenti ayrıştırıcısı düz tarayıcı betiği: globalThis.LeanEbayParser'a yazar
@@ -13,7 +14,8 @@ const P = (globalThis as unknown as {
     parseQty(t: string): number | null;
     parseHistory(t: Table, now?: number): Parsed;
     groupSoldCards(cards: { itemId: string; title: string; price: number | null }[]): { itemId: string; title: string; price: number | null; sold: number }[];
-    parseSoldSearch(input: { cards: { itemId: string; title: string; price: number | null }[]; total: number | null; noResults: boolean }): { ok: boolean; result?: { state: string; total: number | null; items: { itemId: string; title: string; price: number | null; sold: number }[] } };
+    parseSoldDate(text: string, nowMs: number): number | null;
+    parseSoldSearch(input: { cards: { itemId: string; title: string; price: number | null; soldText?: string }[]; total: number | null; noResults: boolean }, sellerNowMs?: number): { ok: boolean; error?: string; result?: { state: string; total: number | null; items: { itemId: string; title: string; price: number | null; sold: number }[] } };
     classifyPage(s: Record<string, unknown>): string;
     nextGapMs(input: { doneSinceBreak: number; breakAt: number }, rnd?: () => number): { ms: number; isBreak: boolean; nextBreakAt: number };
   };
@@ -35,6 +37,29 @@ describe("sold search parser", () => {
   it("parses no results and rejects empty unmarked pages", () => {
     expect(P.parseSoldSearch({ cards: [], total: 0, noResults: true })).toEqual({ ok: true, result: { state: "none", total: 0, items: [] } });
     expect(P.parseSoldSearch({ cards: [], total: null, noResults: false }).ok).toBe(false);
+  });
+});
+describe("seller sold page (last 30 days)", () => {
+  const card = (itemId: string, soldText: string) => ({ itemId, title: "Vintage Blue Ceramic Mug", price: 10, soldText });
+  const parse = (...cards: ReturnType<typeof card>[]) => P.parseSoldSearch({ cards, total: 9, noResults: false }, NOW);
+
+  it("reads US and UK dates, rejects invalid and future ones", () => {
+    expect(P.parseSoldDate("Sold Dec 15, 2026", NOW)).toBe(Date.UTC(2026, 11, 15));
+    expect(P.parseSoldDate("Sold 15 Dec 2026", NOW)).toBe(Date.UTC(2026, 11, 15));
+    for (const bad of ["", "Sold", "Sold Foo 15, 2026", "Sold 31 Feb 2026", "Sold Dec 25, 2026"]) expect(P.parseSoldDate(bad, NOW)).toBeNull();
+  });
+  it("counts only readable cards from the last 30 days and never outputs soldText", () => {
+    const r = parse(card("123456789", "Sold Dec 15, 2026"), card("123456789", "Sold 20 Nov 2026"), card("123456789", "Sold Nov 19, 2026"), card("123456789", ""));
+    expect(r.result).toEqual({ state: "ok", total: 9, items: [{ itemId: "123456789", title: "Vintage Blue Ceramic Mug", price: 10, sold: 2 }] });
+  });
+  it("only old sales is a valid empty result; no readable date is a failure", () => {
+    const old = parse(card("123456789", "Sold 1 Oct 2026"));
+    expect(old.result).toEqual({ state: "none", total: 9, items: [] });
+    expect(sanitizeEbaySearch(old.result)).toEqual(old.result);
+    expect(parse(card("123456789", ""))).toEqual({ ok: false, error: "satış tarihi okunamadı" });
+  });
+  it("keyword search ignores dates", () => {
+    expect(P.parseSoldSearch({ cards: [card("123456789", "")], total: 1, noResults: false }).result?.items[0].sold).toBe(1);
   });
 });
 const VAR_HEADERS = ["User ID", "Variation", "Buy it now price", "Quantity", "Date of purchase"];

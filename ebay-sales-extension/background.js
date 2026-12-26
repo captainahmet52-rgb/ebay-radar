@@ -20,6 +20,8 @@ const LOAD_TIMEOUT_MS = 45_000;
 const MAX_EVENTS = 20;
 const MARKET_HOST = { US: "https://www.ebay.com", UK: "https://www.ebay.co.uk" };
 const ITEM_RE = /^\d{9,15}$/;
+const SELLER_RE = /^seller:[a-z0-9][a-z0-9._*!-]{1,63}$/; // sunucudaki cleanValue ile aynı
+const ERROR_TITLE_RE = /error page \| ebay/i;
 
 const utcDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
@@ -193,7 +195,8 @@ function readSearchDom() {
     const priceText = clean(priceNode && priceNode.textContent);
     const priceMatch = /[$£]\s*([\d,]+(?:\.\d{1,2})?)/.exec(priceText);
     const price = priceMatch ? Number(priceMatch[1].replace(/,/g, "")) : null;
-    cards.push({ itemId: match[1], title, price: Number.isFinite(price) ? price : null });
+    const sold = /\bSold\s+(?:\d{1,2}\s+[A-Za-z]{3,9}|[A-Za-z]{3,9}\s+\d{1,2}),?\s+\d{4}/i.exec(text);
+    cards.push({ itemId: match[1], title, price: Number.isFinite(price) ? price : null, soldText: sold ? sold[0] : "" });
     if (cards.length >= 240) break;
   }
   return { url: location.href, title: clean(document.title).slice(0, 120), bodyHead: body.slice(0, 1500).toLowerCase(), total: totalMatch ? Number(totalMatch[1].replace(/,/g, "")) : null, noResults: /no exact matches found|0 results found/i.test(body), cards };
@@ -202,6 +205,19 @@ function readSearchDom() {
 async function readSearchTab(tabId) {
   const [res] = await chrome.scripting.executeScript({ target: { tabId }, func: readSearchDom });
   return res && res.result;
+}
+
+// Okuma hatasının nedeni: yalnız alan adı (tam adres ve sayfa metni asla gönderilmez)
+async function readError(tabId, e) {
+  let where = "";
+  try {
+    const url = new URL((await chrome.tabs.get(tabId)).url);
+    // Chrome hata sayfasında sekme adresi asıl adres kalabilir; hata mesajından da anlaşılır
+    where = url.protocol === "chrome-error:" || /error page/i.test(e && e.message) ? "tarayıcı hatası" : url.hostname;
+  } catch {
+    /* sekme/adres yok */
+  }
+  return "sayfa okunamadı" + (where ? ` (${where})` : "");
 }
 
 // ---------- tek iş ----------
@@ -219,8 +235,8 @@ async function processItem(item, market) {
     await sleep(rand(1800, 3200));
     try {
       snap = await readTab(tab.id);
-    } catch {
-      return { kind: "fail", error: "sayfa okunamadı" };
+    } catch (e) {
+      return { kind: "fail", error: await readError(tab.id, e) };
     }
     type = globalThis.LeanEbayParser.classifyPage(snap);
     // Tablo geç dolabilir: geçmiş sayfası ama ne başlık sütunu ne "satış yok" metni varsa okumaya devam
@@ -228,6 +244,7 @@ async function processItem(item, market) {
   }
   if (type === "captcha") return { kind: "captcha", tabId: tab.id };
   if (type === "signin") return { kind: "login" };
+  if (ERROR_TITLE_RE.test(snap.title)) return { kind: "fail", error: "eBay hata sayfası" };
   if (type !== "history") return { kind: "fail", error: "sayfa tanınmadı" };
   const parsed = globalThis.LeanEbayParser.parseHistory({ headers: snap.headers, rows: snap.rows, noPurchases: snap.noPurchases }, Date.now());
   return parsed.ok ? { kind: "ok", result: parsed.result } : { kind: "fail", error: parsed.error };
@@ -235,21 +252,25 @@ async function processItem(item, market) {
 
 async function processSearch(item, market) {
   const keyword = String(item.value || "");
-  if (keyword.length < 2 || keyword.length > 80 || keyword.includes(",")) return { kind: "fail", error: "geçersiz arama kelimesi" };
-  const url = (MARKET_HOST[market] || MARKET_HOST.US) + "/sch/i.html?_nkw=" + encodeURIComponent(keyword) + "&LH_Sold=1&LH_Complete=1&LH_PrefLoc=1&LH_ItemCondition=1000&_ipg=240&rt=nc";
+  const seller = keyword.startsWith("seller:");
+  if (seller ? !SELLER_RE.test(keyword) : keyword.length < 2 || keyword.length > 80 || keyword.includes(",")) return { kind: "fail", error: "geçersiz arama kelimesi" };
+  const query = seller ? "_ssn=" + encodeURIComponent(keyword.slice("seller:".length)) : "_nkw=" + encodeURIComponent(keyword);
+  // _sop=13: en son satılan önce (yalnız satıcı sayfası)
+  const url = (MARKET_HOST[market] || MARKET_HOST.US) + "/sch/i.html?" + query + "&LH_Sold=1&LH_Complete=1&LH_PrefLoc=1&LH_ItemCondition=1000&_ipg=240" + (seller ? "&_sop=13" : "") + "&rt=nc";
   const tab = await getTab();
   if (!(await navigate(tab.id, url))) return { kind: "fail", error: "sayfa zamanında açılmadı" };
   let snap = null;
   let type = "unknown";
   for (let i = 0; i < 3; i++) {
     await sleep(rand(1800, 3200));
-    try { snap = await readSearchTab(tab.id); } catch { return { kind: "fail", error: "sayfa okunamadı" }; }
+    try { snap = await readSearchTab(tab.id); } catch (e) { return { kind: "fail", error: await readError(tab.id, e) }; }
     type = LeanEbayParser.classifyPage({ ...snap, hasTable: false, heading: "" });
     if (type !== "unknown" || snap.noResults || snap.cards.length) break;
   }
   if (type === "captcha") return { kind: "captcha", tabId: tab.id };
   if (type === "signin") return { kind: "login" };
-  const parsed = LeanEbayParser.parseSoldSearch(snap);
+  if (ERROR_TITLE_RE.test(snap.title)) return { kind: "fail", error: "eBay hata sayfası" };
+  const parsed = LeanEbayParser.parseSoldSearch(snap, seller ? Date.now() : undefined);
   return parsed.ok ? { kind: "ok", result: parsed.result } : { kind: "fail", error: parsed.error };
 }
 

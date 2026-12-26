@@ -142,11 +142,35 @@
     return groups.sort((a, b) => b.sold - a.sold).slice(0, 60);
   }
 
-  function parseSoldSearch(input) {
+  const SELLER_WINDOW_DAYS = 30;
+
+  // Kart metni: "Sold Dec 25, 2026" (US) / "Sold 25 Dec 2026" (UK) → gün (UTC ms); okunamaz/gelecek → null
+  function parseSoldDate(text, nowMs) {
+    const m = /^Sold\s+(?:(\d{1,2})\s+([A-Za-z]{3,9})|([A-Za-z]{3,9})\s+(\d{1,2})),?\s+(\d{4})$/i.exec(norm(text));
+    if (!m) return null;
+    const day = Number(m[1] || m[4]);
+    const month = MONTHS.indexOf((m[2] || m[3]).slice(0, 3).toLowerCase());
+    const t = Date.UTC(Number(m[5]), month, day);
+    const chk = new Date(t);
+    // +1 gün: saat dilimi farkı
+    if (month < 0 || chk.getUTCMonth() !== month || chk.getUTCDate() !== day || t > nowMs + DAY_MS) return null;
+    return t;
+  }
+
+  // sellerNowMs verilirse (satıcı sayfası) yalnız son 30 günde satılan kartlar sayılır
+  function parseSoldSearch(input, sellerNowMs) {
     const s = input || {};
     if (s.noResults) return { ok: true, result: { state: "none", total: s.total == null ? null : s.total, items: [] } };
     if (!Array.isArray(s.cards) || s.cards.length === 0) return { ok: false, error: "arama kartı bulunamadı" };
-    return { ok: true, result: { state: "ok", total: s.total == null ? null : s.total, items: groupSoldCards(s.cards) } };
+    let cards = s.cards;
+    if (typeof sellerNowMs === "number") {
+      const dated = cards.map((card) => ({ card, t: parseSoldDate(card.soldText, sellerNowMs) })).filter((x) => x.t !== null);
+      if (!dated.length) return { ok: false, error: "satış tarihi okunamadı" };
+      const today = Math.floor(sellerNowMs / DAY_MS) * DAY_MS;
+      cards = dated.filter((x) => x.t >= today - SELLER_WINDOW_DAYS * DAY_MS).map((x) => x.card);
+      if (!cards.length) return { ok: true, result: { state: "none", total: s.total == null ? null : s.total, items: [] } };
+    }
+    return { ok: true, result: { state: "ok", total: s.total == null ? null : s.total, items: groupSoldCards(cards) } };
   }
 
   /**
@@ -171,5 +195,5 @@
     return "unknown";
   }
 
-  globalThis.LeanEbayParser = { parseEbayDate, parsePrice, parseQty, parseHistory, groupSoldCards, parseSoldSearch, classifyPage, nextGapMs, WINDOW_DAYS, MAX_ROWS };
+  globalThis.LeanEbayParser = { parseEbayDate, parsePrice, parseQty, parseHistory, groupSoldCards, parseSoldDate, parseSoldSearch, classifyPage, nextGapMs, WINDOW_DAYS, MAX_ROWS };
 })();
