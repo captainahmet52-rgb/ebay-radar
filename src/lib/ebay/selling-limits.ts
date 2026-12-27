@@ -17,10 +17,11 @@ import { getValidToken } from "@/lib/ebay/oauth";
 import { fetchSellerUserInfo } from "@/lib/ebay/trading";
 import { accountAgeDays, recommendUploadPlan, UNCOUNTED_LISTING_STATUSES } from "@/lib/ebay/upload-plan";
 import { isUsRegisteredStore, US_REGISTERED_OK } from "@/lib/ebay/ship-from";
-import { fetchStoreTier } from "@/lib/ebay/store-subscription";
+import { fetchStoreTier, storeTierData } from "@/lib/ebay/store-subscription";
 import { DISABLED_MARKETPLACES } from "@/lib/ebay-markets";
 import { DB_CHUNK, runBatched } from "@/lib/batch";
 import { notifyUserTelegram } from "@/lib/telegram";
+import { resumeAfterLimitRaise } from "@/lib/ebay/limit-resume";
 
 const PRIVILEGE_PATH = "/sell/account/v1/privilege";
 /** eBay API'sine aynı anda en fazla bu kadar mağaza için gidilir. */
@@ -49,6 +50,12 @@ export function parsePrivilege(res: PrivilegeResponse | null | undefined): Selli
     amount: Number.isFinite(amount) && amount > 0 ? amount : null,
     currency: limit?.amount?.currency ?? null,
   };
+}
+
+/** Eski sınır biliniyorken yeni değer büyükse ya da sınır kalktıysa true. */
+function isLimitRaised(old: AccountForRefresh, next: SellingLimits): boolean {
+  const raised = (before: number | null, after: number | null) => before !== null && (after === null || after > before);
+  return raised(old.sellingLimitQty, next.qty) || raised(old.sellingLimitAmount, next.amount);
 }
 
 /** Bugünün (UTC) başlangıcı — "günde 1 bildirim" ve günlük sayımlar için. */
@@ -105,7 +112,7 @@ export async function refreshAccountLimits(
   account: AccountForRefresh,
   activeListings?: number,
   avgEbayPriceHint?: number | null
-): Promise<{ recommendedDailyUpload: number; reasonTr: string }> {
+): Promise<{ recommendedDailyUpload: number; reasonTr: string; limits: SellingLimits | null; resumed: boolean }> {
   const token = await getValidToken(account.id);
   const client = new EbayClient(token, undefined, () => getValidToken(account.id));
 
@@ -144,9 +151,7 @@ export async function refreshAccountLimits(
       ebayRegisteredAt: registeredAt,
       limitsCheckedAt: new Date(),
       recommendedDailyUpload: plan.daily,
-      ...(storeTier
-        ? { ebayStoreTier: storeTier.tier, ebayFreeListings: storeTier.freeListings, storeTierCheckedAt: new Date() }
-        : {}),
+      ...(storeTier ? storeTierData(storeTier) : {}),
     },
   });
   // Yalnız henüz bilinmiyorsa (null) yazılır: konum testinin sonucu ezilmez.
@@ -156,7 +161,9 @@ export async function refreshAccountLimits(
       data: { canListFromUs: true, usTestResult: US_REGISTERED_OK },
     });
   }
-  return { recommendedDailyUpload: plan.daily, reasonTr: plan.reasonTr };
+  // Okunamayan ya da yükselmeyen limitte durdurma aynen kalır
+  const resumed = limits && isLimitRaised(account, limits) ? await resumeAfterLimitRaise(account.id) : false;
+  return { recommendedDailyUpload: plan.daily, reasonTr: plan.reasonTr, limits, resumed };
 }
 
 /** Mağaza id'siyle tek mağaza yenileme (bağlanma akışı için). Hata fırlatabilir — çağıran yakalar. */

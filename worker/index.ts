@@ -42,6 +42,7 @@ import { createKaptanWatchWorker } from "./jobs/kaptan-watch";
 import { createPartnerWatchWorker } from "./jobs/partner-watch";
 import { createEbayCasesWorker } from "./jobs/ebay-cases";
 import { createEbayAdsWorker } from "./jobs/ebay-ads";
+import { createEbayListingRecheckWorker } from "./jobs/ebay-listing-recheck";
 import { createListingHealthWorker } from "./jobs/listing-health";
 import { createImportAsinSearchWorker } from "./jobs/import-asin-search";
 import { createEtsyPhotoProductWorker } from "./jobs/etsy-photo-product";
@@ -89,6 +90,7 @@ const workers: Worker[] = [
   createPartnerWatchWorker(connection),
   createEbayCasesWorker(connection),
   createEbayAdsWorker(connection),
+  createEbayListingRecheckWorker(connection),
   createListingHealthWorker(connection),
   createImportAsinSearchWorker(connection),
   createEtsyPhotoProductWorker(connection),

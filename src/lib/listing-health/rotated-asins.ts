@@ -13,7 +13,8 @@ export async function recentlyRotatedAsins(
 ): Promise<Set<string>> {
   const since = new Date(now.getTime() - days * 24 * 3600 * 1000);
   const rows = await prisma.listing.findMany({
-    where: { ebayAccountId, endedReason: "rotation", endedAt: { gte: since } },
+    // eBay'in kaldırdığı ürün süresiz hariç: kural ihlali olabilir
+    where: { ebayAccountId, OR: [{ endedReason: "rotation", endedAt: { gte: since } }, { endedReason: "ebay_removed" }] },
     select: { product: { select: { asin: true } } },
     take: 20_000,
   });

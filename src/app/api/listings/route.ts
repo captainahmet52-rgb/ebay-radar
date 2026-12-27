@@ -3,7 +3,7 @@ import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { createOrUpdateListing } from "@/lib/ebay-listings";
 import { calculateEbayPriceForMarket, determineQty } from "@/lib/repricer";
-import { resolveExtraCosts } from "@/lib/cross-market";
+import { resolveExtraCosts, withAdFee } from "@/lib/cross-market";
 import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
 import type { StockStatus } from "@/types";
 import { resolveMarginRate } from "@/lib/margin-tiers";
@@ -109,7 +109,7 @@ export const POST = requireAuth(async (req, { userId }) => {
     }
 
     // PAKET = MAĞAZA: ürün limiti bu mağazanın paketine özeldir (mağaza-başına sayım).
-    const usedCount = await prisma.listing.count({ where: { userId, ebayAccountId } });
+    const usedCount = await prisma.listing.count({ where: { userId, ebayAccountId, status: { not: "ended" } } });
     if (usedCount >= ebayAccount.productLimit) {
       return NextResponse.json(
         { error: `Ürün limitine ulaştın (${ebayAccount.productLimit}). Bu mağazanın paketini yükselt.`, needUpgrade: true },
@@ -140,7 +140,7 @@ export const POST = requireAuth(async (req, { userId }) => {
       ebayAccount.marketplace,
       product.ebayFeeRate,
       margin,
-      resolveExtraCosts(settings, product.amazonMarket, ebayAccount.marketplace),
+      withAdFee(resolveExtraCosts(settings, product.amazonMarket, ebayAccount.marketplace), ebayAccount),
       settings?.uploadMinProfitAmount ?? 0
     );
     const qty = determineQty(

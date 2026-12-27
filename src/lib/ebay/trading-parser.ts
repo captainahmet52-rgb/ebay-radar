@@ -200,6 +200,22 @@ export function parseTradingAck(xml: string): TradingAck {
 
 // ─── GeteBayDetails > ShippingServiceDetails ────────────────────────────────────
 
+/** GetItem: yalnız kesin bitmiş ilanda true (Completed/Ended ya da hata 17 = ilan yok). */
+export function parseGetItemEnded(xml: string): boolean {
+  let root: Record<string, unknown>;
+  try {
+    root = ((parser.parse(xml) as Record<string, unknown>).GetItemResponse ?? {}) as Record<string, unknown>;
+  } catch {
+    return false;
+  }
+  const ack = textOf(root.Ack);
+  if (ack === "Failure") return extractErrors(root).some((e) => e.startsWith("[17]"));
+  if (ack !== "Success" && ack !== "Warning") return false;
+  const item = (root.Item ?? {}) as Record<string, unknown>;
+  const status = textOf(((item.SellingStatus ?? {}) as Record<string, unknown>).ListingStatus);
+  return status === "Completed" || status === "Ended";
+}
+
 export interface ParsedShippingService {
   code: string;
   international: boolean;

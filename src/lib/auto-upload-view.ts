@@ -128,6 +128,8 @@ export interface ExampleInput extends IntlCostSettings {
   amazonPrice?: number;
   marginTiers?: MarginTier[] | null;
   minProfit?: number;
+  /** Yalnız reklamı gerçekten çalışan mağazada verilir (yüzde). */
+  adRatePct?: number | null;
 }
 
 function money(n: number, symbol: string, decimals: number): string {
@@ -149,7 +151,7 @@ export function examplePriceLineTr(i: ExampleInput): string {
     marketplace,
     commission: EXAMPLE_COMMISSION,
     margin: i.marginPct > 0 ? i.marginPct / 100 : EXAMPLE_FALLBACK_MARGIN,
-    extraRate: extras.extraRate,
+    extraRate: extras.extraRate + (i.adRatePct ?? 0) / 100,
     extraSourceFixed: extras.extraSourceFixed,
     ebayPerSource: 1,
     marginTiers: i.marginTiers,
@@ -158,7 +160,7 @@ export function examplePriceLineTr(i: ExampleInput): string {
   const cost = i.amazonPrice ?? DEFAULT_EXAMPLE_COST;
   const price = ebayPriceForAmazon(cost, params);
   if (price === null) return "Bu kâr marjında fiyat hesaplanamıyor — marjı düşür.";
-  return `${money(cost, marketplace.symbol, 0)} ürün → ${money(price, marketplace.symbol, 2)} listelenir (eBay kesintisi dahil)`;
+  return `${money(cost, marketplace.symbol, 0)} ürün → ${money(price, marketplace.symbol, 2)} listelenir (${i.adRatePct ? `eBay kesintisi ve %${i.adRatePct.toLocaleString("tr-TR")} reklam payı` : "eBay kesintisi"} dahil)`;
 }
 
 // ─── eBay aylık limit çubuğu ─────────────────────────────────────────────────

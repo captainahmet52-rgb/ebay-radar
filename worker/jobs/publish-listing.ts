@@ -28,9 +28,11 @@ import { isStoreOperational } from "@/lib/ebay/listing-eligibility";
 import { isEbayAmountLimitError, isLimitPaused, limitPauseReason, nextMonthStartUtc } from "@/lib/ebay/limit-pause";
 import { reportWorkerFailure } from "@/lib/ops/failure-alerts";
 import { prisma } from "@/lib/prisma";
+import { consumeOnce, releaseOnce } from "@/lib/rate-limit";
 import { publishListingQueue, type PublishListingJobData } from "@/lib/queues";
 
 const MEDIA_RETRY_DELAY_MS = 90_000;
+const PUBLISH_LOCK_MS = 10 * 60_000;
 const MAX_DELAY_MS = 2 ** 31 - 1; // BullMQ gecikme tavanı (~24 gün); varınca tekrar kontrol edilir
 
 /** Limit bitene kadar ilanı yeniden kuyruğa at (hata sayma, ilana dokunma). */
@@ -102,7 +104,10 @@ async function processPublishListing(job: Job<PublishListingJobData>): Promise<v
       await job.log(`Varyasyonlu ilan yayında: grup=${member.variationGroupId} → eBay ${group.listingId}`);
       return;
     }
-    const result = await publishListing(ebayAccountId, listingId);
+    // Öne çekilen ertelenmiş iş ile tarama işi aynı anda yayınlamasın (çift ilan)
+    const lock = `publish-lock:${listingId}`;
+    if (!(await consumeOnce(lock, PUBLISH_LOCK_MS))) throw new RetryLaterError("Bu ilan şu an yayınlanıyor");
+    const result = await publishListing(ebayAccountId, listingId).finally(() => releaseOnce(lock));
     await job.log(
       `Yayınlandı: listing=${listingId} → eBay listingId=${result.listingId} (SKU=${result.sku})`
     );

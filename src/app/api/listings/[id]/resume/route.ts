@@ -3,7 +3,7 @@ import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { AMAZON_PENDING_MESSAGE, AmazonDataPendingError, readLiveAmazonProduct } from "@/lib/scanner/live-product";
 import { calculateEbayPriceForMarket, determineQty } from "@/lib/repricer";
-import { resolveExtraCosts } from "@/lib/cross-market";
+import { resolveExtraCosts, withAdFee } from "@/lib/cross-market";
 import { resumeListing } from "@/lib/ebay/inventory";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { reviseInventoryStatus } from "@/lib/ebay/trading";
@@ -52,6 +52,10 @@ export const PUT = requireAuth(async (req, { userId, params }) => {
 
     if (listing.endedReason === "duplicate") {
       return NextResponse.json({ error: "Bu ilan çift olduğu için kapatıldı" }, { status: 400 });
+    }
+
+    if (listing.endedReason === "ebay_removed") {
+      return NextResponse.json({ error: "Bu ilan eBay'de kapandığı için burada açılamaz" }, { status: 400 });
     }
 
     if (listing.status === "active") {
@@ -116,7 +120,7 @@ export const PUT = requireAuth(async (req, { userId, params }) => {
       listing.ebaySite,
       listing.product.ebayFeeRate,
       margin,
-      resolveExtraCosts(listing.user, listing.product.amazonMarket, listing.ebaySite),
+      withAdFee(resolveExtraCosts(listing.user, listing.product.amazonMarket, listing.ebaySite), listing.ebayAccount),
       listing.user?.uploadMinProfitAmount ?? 0
     );
 

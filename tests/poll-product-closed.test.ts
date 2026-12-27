@@ -26,7 +26,7 @@ vi.mock("@/lib/repricer", () => ({
   determineQty: () => 3,
   isSignificantChange: () => true,
 }));
-vi.mock("@/lib/cross-market", () => ({ resolveExtraCosts: () => ({}) }));
+vi.mock("@/lib/cross-market", () => ({ AD_FEE_SELECT: {}, resolveExtraCosts: () => ({}), withAdFee: (extras: object) => extras }));
 vi.mock("@/lib/margin-tiers", () => ({ resolveMarginRate: () => 0.2 }));
 vi.mock("@/lib/queues", () => ({ updateListingQueue: { add: q.update }, publishListingQueue: { add: q.publish } }));
 vi.mock("@/lib/listing-events", () => ({ recordListingEventsSafe: vi.fn() }));

@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { MIN_SOLD_COUNT } from "@/lib/depot-intake";
 import { applyStoreCap, loadStoreUse, maxStoresPerProduct } from "@/lib/ebay/store-cap";
 import { convertSourceToEbayCurrency } from "@/lib/repricer";
-import { resolveExtraCosts, type IntlCostSettings } from "@/lib/cross-market";
+import { resolveExtraCosts, withAdFee, type AdFeeSettings, type IntlCostSettings } from "@/lib/cross-market";
 import { DEFAULT_EBAY_FEE_RATE, resolveEbayMarketplace } from "@/lib/ebay-markets";
 import { parseMarginTiers } from "@/lib/margin-tiers";
 import { AMAZON_OWN_BRAND_PHRASES, loadUserBlockedBrands, titleHasBrand, type VeroBrand } from "@/lib/ebay/vero";
@@ -108,8 +108,8 @@ export async function resolvePricingParams(user: {
   uploadProfitMarginPct: number;
   uploadMarginTiers?: unknown;
   uploadMinProfitAmount?: number;
-} & IntlCostSettings): Promise<PricingParams> {
-  const extras = resolveExtraCosts(user, user.uploadSourceMarket, user.uploadEbaySite);
+} & IntlCostSettings, ad?: AdFeeSettings | null): Promise<PricingParams> {
+  const extras = withAdFee(resolveExtraCosts(user, user.uploadSourceMarket, user.uploadEbaySite), ad);
   const ebayPerSource = await convertSourceToEbayCurrency(1, user.uploadSourceMarket, user.uploadEbaySite);
   const tiers = parseMarginTiers(user.uploadMarginTiers);
   return {

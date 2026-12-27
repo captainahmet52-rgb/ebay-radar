@@ -20,6 +20,7 @@ import {
   parseMyMessageBodies,
   parseUploadPictureResponse,
   parseGetUserResponse,
+  parseGetItemEnded,
   xmlEscape,
   type ParsedListingsPage,
   type UploadedPicture,
@@ -140,6 +141,17 @@ export async function fetchActiveListingsPage(
   const body = buildActiveListRequest(pageNumber, entriesPerPage);
   const xml = await tradingCall("GetMyeBaySelling", marketplace, accessToken, body);
   return parseGetMyeBaySellingResponse(xml, "ActiveList");
+}
+
+/** Tek ilan eBay'de bitmiş mi (GetItem). Ağ hatası fırlar; çağıran ilana dokunmaz. */
+export async function fetchItemEnded(marketplace: string, accessToken: string, itemId: string): Promise<boolean> {
+  const body = `<?xml version="1.0" encoding="utf-8"?>
+<GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ErrorLanguage>en_US</ErrorLanguage>
+  <ItemID>${xmlEscape(itemId)}</ItemID>
+  <OutputSelector>Item.SellingStatus.ListingStatus</OutputSelector>
+</GetItemRequest>`;
+  return parseGetItemEnded(await tradingCall("GetItem", marketplace, accessToken, body));
 }
 
 /** ReviseInventoryStatus istek gövdesi — ItemID + adet (+ varsa fiyat). Sadece sayısal alan. */

@@ -186,7 +186,7 @@ export async function getUploadProfileView(userId: string, accountId: string): P
   const o = await loadOwned(userId, accountId);
   if (!o) return null;
   const { account, user } = o;
-  const pricing = await resolvePricingParams(user);
+  const pricing = await resolvePricingParams(user, account);
   const market = user.uploadSourceMarket;
 
   const [catStats, summary, bands, readyCount, plan, pending] = await Promise.all([
@@ -260,6 +260,6 @@ export async function countThemeForAccount(userId: string, accountId: string, ra
   if (!keyword) return null;
   const o = await loadOwned(userId, accountId);
   if (!o) return null;
-  const pricing = await resolvePricingParams(o.user);
+  const pricing = await resolvePricingParams(o.user, o.account);
   return countThemeMatches(readyFilterFor(o, pricing, { min: o.account.ebayPriceMin, max: o.account.ebayPriceMax }), keyword);
 }

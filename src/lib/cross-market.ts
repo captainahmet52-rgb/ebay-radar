@@ -109,3 +109,28 @@ export function resolveExtraCosts(
 
   return { extraRate, extraSourceFixed };
 }
+
+/** Mağazanın Promoted Listings ayarı (EbayAccount alanları). */
+export interface AdFeeSettings {
+  adsEnabled?: boolean | null;
+  adRatePct?: number | null;
+  adCampaignId?: string | null;
+}
+
+export const AD_FEE_SELECT = { adsEnabled: true, adRatePct: true, adCampaignId: true } as const;
+
+/** Reklam ücreti oranı (0.05 = %5). Kampanyası kurulmamış mağazada ücret doğmaz → 0. */
+// shortcut: oran değişince eski reklamlar eBay'de eski oranda kalır; ilan bazlı oran okunursa ona geç
+export function adFeeRate(ad: AdFeeSettings | null | undefined): number {
+  const pct = ad?.adRatePct;
+  if (!ad?.adsEnabled || !ad.adCampaignId || pct == null || !Number.isFinite(pct)) return 0;
+  return Math.max(0, pct) / 100;
+}
+
+/**
+ * SATIŞ FİYATI hesabı için ek maliyetler + reklam payı. Gerçekleşen kâr hesabında KULLANILMAZ:
+ * orada reklam yalnız reklamla satılan siparişten ayrıca düşülür (orders/real-profit.ts).
+ */
+export function withAdFee(extras: ExtraCosts, ad: AdFeeSettings | null | undefined): ExtraCosts {
+  return { ...extras, extraRate: extras.extraRate + adFeeRate(ad) };
+}

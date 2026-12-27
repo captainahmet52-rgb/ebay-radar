@@ -26,6 +26,7 @@ const QUEUE_TR: Record<string, string> = {
   "ebay-messages": "eBay mesaj çekme",
   "ebay-cases": "eBay vaka çekme",
   "ebay-ads": "eBay reklam",
+  "ebay-listing-recheck": "eBay ilan kontrolü",
   "listing-health": "İlan sağlık kontrolü",
 };
 

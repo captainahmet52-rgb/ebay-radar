@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { calculateEbayPriceForMarket, isPriceSpike, determineQty, isSignificantChange } from "@/lib/repricer";
 import { revalidateListingTitle } from "@/lib/ebay/revalidate";
 import { isListingEligibleForPoll, isStoreOperational, OPERATIONAL_STORE_WHERE } from "@/lib/ebay/listing-eligibility";
-import { resolveExtraCosts } from "@/lib/cross-market";
+import { AD_FEE_SELECT, resolveExtraCosts, withAdFee } from "@/lib/cross-market";
 import { resolveMarginRate } from "@/lib/margin-tiers";
 import { updateListingQueue, publishListingQueue, type PollProductJobData } from "@/lib/queues";
 import { recordListingEventsSafe } from "@/lib/listing-events";
@@ -67,7 +67,7 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
           currentPrice: true,
           currentQty: true,
           lastEbayError: true,
-          ebayAccount: { select: { isActive: true, needsReauth: true } },
+          ebayAccount: { select: { isActive: true, needsReauth: true, ...AD_FEE_SELECT } },
           user: {
             select: {
               uploadProfitMarginPct: true,
@@ -139,7 +139,7 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
         ebaySite,
         product.ebayFeeRate,
         product.targetMargin,
-        resolveExtraCosts(product.listings[0]?.user, product.amazonMarket, ebaySite),
+        withAdFee(resolveExtraCosts(product.listings[0]?.user, product.amazonMarket, ebaySite), product.listings[0]?.ebayAccount),
         product.listings[0]?.user?.uploadMinProfitAmount ?? 0
       );
       newEbayPrice = calc.ebayPrice;
@@ -256,7 +256,7 @@ async function processPollProduct(job: Job<PollProductJobData>): Promise<void> {
         listing.ebaySite ?? "EBAY_US",
         product.ebayFeeRate,
         margin,
-        resolveExtraCosts(listing.user, product.amazonMarket, listing.ebaySite),
+        withAdFee(resolveExtraCosts(listing.user, product.amazonMarket, listing.ebaySite), listing.ebayAccount),
         listing.user?.uploadMinProfitAmount ?? 0
       );
 

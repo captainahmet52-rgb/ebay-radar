@@ -152,6 +152,12 @@ export async function consumeOnce(key: string, ttlMs: number): Promise<boolean> 
   return true;
 }
 
+/** consumeOnce hakkını geri verir (işlem başarısız olunca). */
+export async function releaseOnce(key: string): Promise<void> {
+  onceStore.delete(key);
+  await getRedis()?.del(`once:${key}`).catch(() => {});
+}
+
 // ─── İstemci IP ──────────────────────────────────────────────────────────────
 /**
  * Reverse-proxy arkasındaki gerçek istemci IP'sini Headers'tan çıkarır.

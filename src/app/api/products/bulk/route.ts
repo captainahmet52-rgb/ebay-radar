@@ -91,7 +91,7 @@ export const POST = requireAuth(async (req, { userId }) => {
   // PAKET = MAĞAZA: ürün limiti bu mağazanın paketine özeldir; kullanım da yalnızca bu
   // mağazanın listing'leri üzerinden sayılır (kullanıcı-başına değil, mağaza-başına).
   const productLimit = account.productLimit;
-  const usedCount = await prisma.listing.count({ where: { userId, ebayAccountId: account.id } });
+  const usedCount = await prisma.listing.count({ where: { userId, ebayAccountId: account.id, status: { not: "ended" } } });
   const remaining = Math.max(0, productLimit - usedCount);
 
   if (remaining === 0) {

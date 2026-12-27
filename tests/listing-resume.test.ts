@@ -11,7 +11,7 @@ vi.mock("@/lib/scanner/live-product", () => ({
   readLiveAmazonProduct: async () => ({ price: 10, stockStatus: "in_stock", stockQty: null }),
 }));
 vi.mock("@/lib/repricer", () => ({ determineQty: () => 2, calculateEbayPriceForMarket: async () => ({ ebayPrice: 19.99 }) }));
-vi.mock("@/lib/cross-market", () => ({ resolveExtraCosts: () => ({}) }));
+vi.mock("@/lib/cross-market", () => ({ AD_FEE_SELECT: {}, resolveExtraCosts: () => ({}), withAdFee: (extras: object) => extras }));
 vi.mock("@/lib/margin-tiers", () => ({ resolveMarginRate: () => 0.2 }));
 vi.mock("@/lib/ebay/inventory", () => ({ resumeListing: ebay.resume }));
 vi.mock("@/lib/ebay/oauth", () => ({ getValidToken: async () => "t" }));

@@ -756,6 +756,17 @@ export const ebayAdsQueue = createQueue<EbayAdsJobData, void, string>("ebay-ads"
   },
 });
 
+// ── ebay-listing-recheck: kullanıcının istediği ilan karşılaştırması ─────────────
+export interface EbayListingRecheckJobData {
+  ebayAccountId: string;
+  eventId: string;
+}
+
+export const ebayListingRecheckQueue = createQueue<EbayListingRecheckJobData, void, string>("ebay-listing-recheck", {
+  connection,
+  defaultJobOptions: { attempts: 1, removeOnComplete: { count: 20 }, removeOnFail: { count: 50 } },
+});
+
 // ── listing-health: Hesap Kalkanı + ilan trafiği + İlan Doktoru + Rotasyon (günlük 05:00 UTC) ──
 export interface ListingHealthJobData {
   /** Verilmezse tüm aktif mağazalar (günlük tur); verilirse yalnız o mağaza ("Şimdi çalıştır"). */

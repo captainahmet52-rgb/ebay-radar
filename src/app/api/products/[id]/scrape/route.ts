@@ -3,7 +3,7 @@ import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { AMAZON_PENDING_MESSAGE, AmazonDataPendingError, readLiveAmazonProduct } from "@/lib/scanner/live-product";
 import { calculateEbayPriceForMarket, isPriceSpike, determineQty } from "@/lib/repricer";
-import { resolveExtraCosts } from "@/lib/cross-market";
+import { AD_FEE_SELECT, resolveExtraCosts, withAdFee } from "@/lib/cross-market";
 import { resolveMarginRate } from "@/lib/margin-tiers";
 
 /** Elle yenileme: eklentinin son 30 dakikadaki okuması yeterli. */
@@ -15,6 +15,7 @@ export const POST = requireAuth(async (req, { userId, params }) => {
 
     const listing = await prisma.listing.findFirst({
       where: { userId, productId: id },
+      include: { ebayAccount: { select: AD_FEE_SELECT } },
     });
 
     if (!listing) {
@@ -76,7 +77,7 @@ export const POST = requireAuth(async (req, { userId, params }) => {
             listing.ebaySite,
             product.ebayFeeRate,
             resolveMarginRate({ listingMarginPct: listing.marginPct, settings: userFees, amazonCost: newPrice, fallbackRate: product.targetMargin }),
-            resolveExtraCosts(userFees, product.amazonMarket, listing.ebaySite),
+            withAdFee(resolveExtraCosts(userFees, product.amazonMarket, listing.ebaySite), listing.ebayAccount),
             userFees?.uploadMinProfitAmount ?? 0
           )
         ).ebayPrice

@@ -7,7 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { updateListingQueue } from "@/lib/queues";
 import { convertSourceToEbayCurrency } from "@/lib/repricer";
-import { resolveExtraCosts } from "@/lib/cross-market";
+import { AD_FEE_SELECT, resolveExtraCosts, withAdFee } from "@/lib/cross-market";
 import { ensureAmazonDetails } from "@/lib/amazon-details";
 import { checkVero } from "@/lib/ebay/vero";
 import { finishListing } from "@/lib/ebay/listing-finish";
@@ -106,6 +106,7 @@ async function applyPriceNudge(accountMarketplace: string, row: ScanRow, now: Da
       ebaySite: true,
       ebayListingId: true,
       marginPct: true,
+      ebayAccount: { select: AD_FEE_SELECT },
       user: {
         select: { ebayIntlFeePct: true, ebayFxFeePct: true, crossExtraPct: true, crossExtraFixed: true, uploadMinProfitAmount: true },
       },
@@ -118,7 +119,8 @@ async function applyPriceNudge(accountMarketplace: string, row: ScanRow, now: Da
 
   try {
     const site = l.ebaySite ?? accountMarketplace;
-    const extras = resolveExtraCosts(l.user, l.product.amazonMarket, site);
+    // Repricer ile AYNI oran: yoksa kaydedilen marj ile fiyat tutmaz
+    const extras = withAdFee(resolveExtraCosts(l.user, l.product.amazonMarket, site), l.ebayAccount);
     const cost = await convertSourceToEbayCurrency(
       l.product.amazonPrice + extras.extraSourceFixed,
       l.product.amazonMarket ?? "US",

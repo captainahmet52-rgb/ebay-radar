@@ -38,6 +38,7 @@ import {
   type DepotCandidate,
 } from "@/lib/ebay/upload-candidates";
 import { isProductOpenForStore, maxStoresPerProduct } from "@/lib/ebay/store-cap";
+import { adFeeRate } from "@/lib/cross-market";
 import { resolveMarginPct } from "@/lib/margin-tiers";
 
 /** Onay modunda hazırlanan ilanların durumu (eBay'e GİTMEZ; limite sayılmaz, günlük tavana sayılır). */
@@ -53,7 +54,7 @@ function startOfToday(): Date {
 /** Bu mağazaya en fazla kaç yeni ürün gidebilir (paket limiti + deneme limiti). */
 async function storeRemaining(userId: string, account: EbayAccount): Promise<number> {
   // PAKET = MAĞAZA: ürün limiti bu mağazanın paketine özeldir (mağaza-başına).
-  const storeListings = await prisma.listing.count({ where: { userId, ebayAccountId: account.id } });
+  const storeListings = await prisma.listing.count({ where: { userId, ebayAccountId: account.id, status: { not: "ended" } } });
   let remaining = Math.max(0, account.productLimit - storeListings);
   // Deneme mağazasında mağaza başına 50 ürün
   if (storeAccessState(account) === "trial") {
@@ -332,7 +333,8 @@ async function processForUser(userId: string): Promise<void> {
       user,
       account: quotas[i].account,
       take: takes[i],
-      ctx,
+      // Reklam oranı mağazaya özel; kur ve diğer girdiler ortak
+      ctx: { ...ctx, pricing: { ...ctx.pricing, extraRate: ctx.pricing.extraRate + adFeeRate(quotas[i].account) } },
       usedDepotIds,
       staggerIndex: total.uploaded,
     });

@@ -103,8 +103,8 @@ async function processUpdateListing(
     }
 
     const nowLegacy = new Date();
-    await prisma.listing.update({
-      where: { id: listingId },
+    await prisma.listing.updateMany({
+      where: { id: listingId, status: { not: "ended" } },
       data: {
         currentPrice: price,
         currentQty: qty,
@@ -160,8 +160,8 @@ async function processUpdateListing(
   const now = new Date();
   const newStatus = qty === 0 ? "paused" : "active";
 
-  await prisma.listing.update({
-    where: { id: listingId },
+  await prisma.listing.updateMany({
+    where: { id: listingId, status: { not: "ended" } },
     data: {
       currentPrice: price,
       currentQty: qty,

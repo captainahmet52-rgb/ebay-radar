@@ -97,6 +97,11 @@ export async function fetchStoreTier(client: SubscriptionFetcher): Promise<Store
   }
 }
 
+/** Okunan paketin EbayAccount alanları. */
+export function storeTierData({ tier, freeListings }: StoreTierResult) {
+  return { ebayStoreTier: tier, ebayFreeListings: freeListings, storeTierCheckedAt: new Date() };
+}
+
 /** Kayıtlı string'i güvenle kademeye çevirir (DB'den gelen değer). */
 export function asStoreTier(value: string | null | undefined): StoreTier | null {
   return STORE_TIER_ORDER.find((t) => t === value) ?? null;
