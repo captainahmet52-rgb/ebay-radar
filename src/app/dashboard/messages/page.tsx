@@ -80,12 +80,13 @@ export default function MessagesPage() {
   const waiting = items.filter((m) => m.status === "escalated" && m.canReply).length;
 
   return (
-    <div className="space-y-6">
+    <div className="ln-mesaj space-y-6 max-w-6xl mx-auto">
       <div>
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-          <MessageSquare className="h-6 w-6 text-violet-400" /> Mesajlar
+        <h1 className="ln-baslik flex items-center gap-2">
+          <MessageSquare className="h-7 w-7" /> Mesajlar
+          {waiting > 0 && <span className="ln-sayac">{waiting}</span>}
         </h1>
-        <p className="text-sm text-slate-400 mt-1">
+        <p className="ln-not max-w-2xl">
           Son {MESSAGES_WINDOW_DAYS} günün alıcı mesajları. Basit sorulara otomatik cevap gider; iade/şikâyet gibi konular burada
           senin cevabını bekler.
         </p>
@@ -93,54 +94,52 @@ export default function MessagesPage() {
 
       <NoticesSection />
 
-      <OrderMessagesCard />
-
       {waiting > 0 && (
-        <Card className="p-3 flex items-center gap-2 text-sm text-amber-200 border-amber-500/30">
-          <AlertCircle className="h-4 w-4 flex-shrink-0" /> {waiting} mesaj senin cevabını bekliyor.
-        </Card>
+        <p className="ln-uyari">
+          <AlertCircle className="h-5 w-5 flex-shrink-0" /> {waiting} mesaj senin cevabını bekliyor.
+        </p>
       )}
 
-      {error ? (
-        <Card className="p-6 text-sm text-red-300">Mesajlar yüklenemedi. Sayfayı yenile.</Card>
-      ) : isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="shimmer h-28 rounded-2xl" />
-          ))}
-        </div>
-      ) : threads.length === 0 ? (
-        <Card className="p-6 sm:p-10 text-center">
-          <MessageSquare className="h-10 w-10 text-slate-600 mx-auto mb-3" />
-          <p className="text-slate-300 font-medium">Son {MESSAGES_WINDOW_DAYS} günde mesaj yok</p>
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {threads.map((t) => (
-            <motion.div key={t.key} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-              <Card className="p-4 space-y-3">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <User className="h-4 w-4 text-violet-400" />
-                  <span className="font-semibold text-white break-all">{t.sender ?? "Bilinmeyen alıcı"}</span>
-                  <span className="text-slate-500">·</span>
-                  <span className="text-slate-400">Ürün <span className="font-mono break-all">{t.itemId ?? "?"}</span></span>
-                  <span className="text-slate-500 text-xs ml-auto">{formatDate(t.lastAt)}</span>
-                </div>
-                {t.messages.map((m) => (
-                  <MessageRow key={m.id} msg={m} onSent={() => mutate()} />
-                ))}
-              </Card>
-            </motion.div>
-          ))}
-          {hasMore && (
-            <div className="text-center">
-              <Button variant="ghost" onClick={() => setSize(size + 1)} loading={isValidating}>
-                Daha fazla yükle
-              </Button>
+      <div className="ln-mesaj-izgara">
+        <div className="min-w-0 space-y-4">
+          {error ? (
+            <Card className="p-6 text-sm text-red-300">Mesajlar yüklenemedi. Sayfayı yenile.</Card>
+          ) : isLoading ? (
+            Array.from({ length: 3 }).map((_, i) => <div key={i} className="shimmer h-28" />)
+          ) : threads.length === 0 ? (
+            <div className="ln-bos">
+              <MessageSquare className="h-10 w-10" aria-hidden="true" />
+              <p>Son {MESSAGES_WINDOW_DAYS} günde mesaj yok</p>
             </div>
+          ) : (
+            <>
+              {threads.map((t) => (
+                <Card key={t.key} className={cn("ln-sohbet p-4 space-y-3", t.messages.some((m) => m.status === "escalated" && m.canReply) && "ln-bekler")}>
+                  <div className="flex items-center gap-3">
+                    <span className="ln-avatar-alici" aria-hidden="true">{t.sender?.[0]?.toUpperCase() ?? <User className="h-5 w-5" />}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-white break-all">{t.sender ?? "Bilinmeyen alıcı"}</p>
+                      <p className="text-xs text-slate-400">Ürün <span className="font-mono break-all">{t.itemId ?? "?"}</span></p>
+                    </div>
+                    <span className="text-xs text-slate-400">{formatDate(t.lastAt)}</span>
+                  </div>
+                  {t.messages.map((m) => (
+                    <MessageRow key={m.id} msg={m} onSent={() => mutate()} />
+                  ))}
+                </Card>
+              ))}
+              {hasMore && (
+                <div className="text-center">
+                  <Button variant="ghost" onClick={() => setSize(size + 1)} loading={isValidating}>
+                    Daha fazla yükle
+                  </Button>
+                </div>
+              )}
+            </>
           )}
         </div>
-      )}
+        <OrderMessagesCard />
+      </div>
     </div>
   );
 }
@@ -151,7 +150,7 @@ function NoticesSection() {
   const notices = data?.data ?? [];
   if (notices.length === 0) return null;
   return (
-    <Card className="p-4 space-y-3 border-amber-500/30">
+    <Card className="ln-uyarilar p-4 space-y-3 border-amber-500/30">
       <h2 className="text-base font-semibold text-white flex items-center gap-2">
         <ShieldAlert className="h-5 w-5 text-amber-400" /> eBay&apos;den gelen uyarılar
       </h2>
@@ -168,7 +167,7 @@ function NoticesSection() {
                 onClick={() => setOpenId(open ? null : n.id)}
               >
                 <span className={cn("rounded-full px-2 py-0.5 text-xs", k.cls)}>{k.label}</span>
-                <span className="font-semibold text-white break-words min-w-0 flex-1">{n.subject ?? "(konu yok)"}</span>
+                <span className="font-semibold text-white break-words min-w-0 flex-1 basis-40">{n.subject ?? "(konu yok)"}</span>
                 <span className="text-xs text-slate-400">{n.store} · {formatDate(n.receivedAt)}</span>
                 <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", open && "rotate-180")} />
               </button>
@@ -208,22 +207,24 @@ function MessageRow({ msg: m, onSent }: { msg: Msg; onSent: () => void }) {
   }
 
   return (
-    <div className="rounded-xl bg-slate-800/40 border border-slate-700/40 p-3 space-y-2">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className={cn("px-2 py-0.5 rounded-full font-medium", st.cls)}>{st.label}</span>
+        <span key={m.status} className={cn("ln-g-durum px-2.5 py-1 rounded-full font-semibold", st.cls)}>{st.label}</span>
         {m.category && <span className="text-slate-400">{CATEGORY_TR[m.category] ?? m.category}</span>}
-        <span className="text-slate-500">· {m.store}</span>
-        <span className="text-slate-500 ml-auto">{formatDate(m.createdAt)}</span>
+        <span className="text-slate-400">· {m.store}</span>
+        <span className="text-slate-400 ml-auto">{formatDate(m.createdAt)}</span>
       </div>
-      {m.subject && <p className="text-xs text-slate-400">{m.subject}</p>}
-      <p className="text-sm text-slate-200 whitespace-pre-wrap break-words">{m.body}</p>
+      <div className="ln-balon">
+        {m.subject && <p className="text-xs text-slate-400 mb-1">{m.subject}</p>}
+        <p className="text-sm text-slate-200 whitespace-pre-wrap break-words">{m.body}</p>
+      </div>
 
       {m.reply && (
-        <div className="rounded-lg bg-violet-500/10 border border-violet-500/20 p-2.5">
-          <p className="text-xs text-violet-300 flex items-center gap-1 mb-1">
+        <div className="ln-balon ln-balon-ben">
+          <p className="text-xs flex items-center gap-1 mb-1 opacity-90">
             <Bot className="h-3 w-3" /> Gönderilen cevap
           </p>
-          <p className="text-sm text-slate-200 whitespace-pre-wrap break-words">{m.reply}</p>
+          <p className="text-sm whitespace-pre-wrap break-words">{m.reply}</p>
         </div>
       )}
       {m.error && m.status === "failed" && (
@@ -243,7 +244,7 @@ function MessageRow({ msg: m, onSent }: { msg: Msg; onSent: () => void }) {
             className="w-full rounded-xl bg-slate-900/60 border border-slate-700/50 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-violet-500/60"
           />
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-slate-400">
               {text.length}/{MANUAL_REPLY_MAX}
             </span>
             <Button size="sm" className="min-h-10 sm:min-h-0" onClick={send} loading={sending} disabled={text.trim().length === 0}>

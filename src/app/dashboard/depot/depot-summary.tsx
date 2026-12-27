@@ -22,10 +22,10 @@ export function DepotSummary({ market }: { market: string }) {
     {isLoading && <p style={{ color: C.muted, fontSize: 13 }}>Yükleniyor…</p>}
     {error && <p role="alert" style={{ color: C.warning, fontSize: 13 }}>Depo özeti alınamadı: {error.message}</p>}
     {s && <>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, marginBottom: 20 }}>
+      <dl className="ln-depo-sayi">
         {[ ["HAZIR ÜRÜN", count(s.readyCount)], ["ORTALAMA FİYAT", money(s.avgPrice, market)], ["EN UCUZ", money(s.minPrice, market)] ].map(([label, value]) =>
-          <div key={label}><Label>{label}</Label><div style={{ color: C.text, fontSize: 20, fontWeight: 700 }}>{value}</div></div>)}
-      </div>
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
       <Label>FİYAT DAĞILIMI</Label>
       <div style={{ display: "grid", gap: 9, marginBottom: 20 }}>
         {s.priceBands.map((b) => <div key={b.label} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12 }}>
@@ -41,7 +41,7 @@ export function DepotSummary({ market }: { market: string }) {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {["Amazon'da stokta", "Rakiplerde satışı kanıtlı", "Kâr × talep sırası", "Marka riski taranır", "Aynı ürün herkese gitmez"].map(x => <Tag key={x}>✓ {x}</Tag>)}
         </div>
-        <p style={{ fontSize: 11, color: C.muted, margin: "8px 0 0" }}>Prime ve pil/tehlikeli madde için otomatik filtre yok.</p>
+        <p style={{ fontSize: 12, color: C.muted, margin: "8px 0 0" }}>Prime ve pil/tehlikeli madde için otomatik filtre yok.</p>
       </div>
     </>}
   </Panel>;

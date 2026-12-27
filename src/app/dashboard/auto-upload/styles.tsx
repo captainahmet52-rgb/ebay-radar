@@ -18,12 +18,12 @@ export const inputStyle: React.CSSProperties = {
   background: C.bg,
   color: C.text,
   border: `1px solid ${C.border}`,
-  borderRadius: 6,
-  padding: "6px 10px",
-  fontSize: "0.85rem",
+  borderRadius: 12,
+  minHeight: 40,
+  padding: "8px 12px",
+  fontSize: "0.875rem",
   width: "100%",
   minWidth: 0,
-  outline: "none",
 };
 
 export const selectStyle: React.CSSProperties = {
@@ -33,17 +33,21 @@ export const selectStyle: React.CSSProperties = {
 
 /** "Otomasyon" kartının bir bölümü (Ürün Deposu sayfası); üst çizgi bölümleri ayırır. */
 export const cardStyle: React.CSSProperties = {
-  borderTop: `1px solid ${C.border}`,
-  padding: "18px 0",
+  background: "color-mix(in srgb, var(--octo, #58a6ff) 9%, transparent)",
+  borderRadius: 20,
+  padding: 16,
+  marginBottom: 12,
+  minWidth: 0,
 };
 
 /** Ana buton (eski "Kaydet" butonunun görünümü). */
 export const primaryBtnStyle: React.CSSProperties = {
-  background: C.accent2,
+  background: "var(--vurgu, var(--octo))",
   border: "none",
-  color: "var(--on-accent, #000)",
-  borderRadius: 8,
-  padding: "6px 14px",
+  color: "var(--vurgu-yazi, #fff)",
+  borderRadius: 999,
+  minHeight: 40,
+  padding: "8px 18px",
   fontSize: "0.85rem",
   fontWeight: 700,
   cursor: "pointer",
@@ -56,9 +60,10 @@ export const primaryBtnStyle: React.CSSProperties = {
 export const outlineBtnStyle: React.CSSProperties = {
   background: "transparent",
   border: `1px solid ${C.success}`,
-  color: "var(--co-tag, #3ddc84)",
-  borderRadius: 8,
-  padding: "6px 14px",
+  color: C.text,
+  borderRadius: 999,
+  minHeight: 40,
+  padding: "8px 18px",
   fontSize: "0.85rem",
   fontWeight: 600,
   cursor: "pointer",
@@ -71,11 +76,12 @@ export const outlineBtnStyle: React.CSSProperties = {
 export function segBtnStyle(active: boolean): React.CSSProperties {
   return {
     flex: "1 1 120px",
-    background: active ? "var(--octo-50, rgba(0,255,204,0.12))" : C.bg,
-    color: active ? C.accent : C.text,
-    border: `1px solid ${active ? C.accent : C.border}`,
-    borderRadius: 8,
-    padding: "8px 10px",
+    background: active ? "var(--vurgu, var(--octo))" : C.bg,
+    color: active ? "var(--vurgu-yazi, #fff)" : C.text,
+    border: `1.5px solid ${active ? "transparent" : C.border}`,
+    borderRadius: 999,
+    minHeight: 40,
+    padding: "8px 14px",
     fontSize: "0.82rem",
     fontWeight: active ? 700 : 500,
     cursor: "pointer",
@@ -84,7 +90,7 @@ export function segBtnStyle(active: boolean): React.CSSProperties {
 
 export function SectionTitle({ icon, text }: { icon?: React.ReactNode; text: string }) {
   return (
-    <h6 style={{ color: C.text, fontWeight: 700, marginBottom: "0.75rem", fontSize: "0.95rem", display: "flex", alignItems: "center", gap: 6 }}>
+    <h6 style={{ color: C.text, fontWeight: 700, marginBottom: "0.8rem", fontSize: "1rem", display: "flex", alignItems: "center", gap: 6 }}>
       {icon && <span style={{ color: C.accent }}>{icon}</span>}
       {text}
     </h6>
@@ -93,14 +99,14 @@ export function SectionTitle({ icon, text }: { icon?: React.ReactNode; text: str
 
 export function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor?: string }) {
   return (
-    <label htmlFor={htmlFor} style={{ fontSize: "0.75rem", color: C.muted, textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: 4 }}>
+    <label htmlFor={htmlFor} style={{ fontSize: "0.8rem", color: C.muted, textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: 4 }}>
       {children}
     </label>
   );
 }
 
 export function Hint({ children }: { children: React.ReactNode }) {
-  return <div style={{ fontSize: "0.75rem", color: C.muted, marginTop: 4 }}>{children}</div>;
+  return <div style={{ fontSize: "0.8rem", color: C.muted, marginTop: 4 }}>{children}</div>;
 }
 
 /** Kart içi kısa durum satırı ("Kaydedildi ✓" / hata). */

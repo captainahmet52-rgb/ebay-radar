@@ -36,9 +36,9 @@ export default function AffiliatePage() {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="space-y-6 max-w-3xl mx-auto"
+      className="ln-page ln-dorta"
     >
-      <div>
+      <div className="ln-bas">
         <h1 className="text-2xl font-bold text-white flex items-center gap-2">
           <Handshake className="h-6 w-6 text-violet-400" /> Ortaklık Programı
         </h1>
@@ -78,18 +78,18 @@ export default function AffiliatePage() {
           </Link>
 
           {/* İstatistikler */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-            <Card className="p-4 sm:p-5">
-              <div className="flex items-center gap-2 text-slate-400 text-sm"><Users className="h-4 w-4" /> Getirdiğin</div>
-              <p className="text-2xl sm:text-3xl font-bold text-white mt-2">{data.referredCount ?? 0}</p>
+          <div className="ln-bloklar">
+            <Card className="ln-renk ln-z2">
+              <div className="flex items-center gap-2"><DollarSign className="h-4 w-4" /> Bakiye</div>
+              <p className="ln-buyuk">${(data.commissionBalanceUsd ?? 0).toFixed(2)}</p>
             </Card>
-            <Card className="p-4 sm:p-5">
-              <div className="flex items-center gap-2 text-slate-400 text-sm"><Percent className="h-4 w-4" /> Komisyon</div>
-              <p className="text-2xl sm:text-3xl font-bold text-violet-400 mt-2">%{data.commissionRatePct ?? 0}</p>
+            <Card className="ln-renk ln-z5">
+              <div className="flex items-center gap-2"><Users className="h-4 w-4" /> Getirdiğin</div>
+              <p className="ln-buyuk">{data.referredCount ?? 0}</p>
             </Card>
-            <Card className="p-4 sm:p-5 col-span-2 sm:col-span-1">
-              <div className="flex items-center gap-2 text-slate-400 text-sm"><DollarSign className="h-4 w-4" /> Bakiye</div>
-              <p className="text-2xl sm:text-3xl font-bold text-emerald-400 mt-2">${(data.commissionBalanceUsd ?? 0).toFixed(2)}</p>
+            <Card className="ln-renk ln-z3">
+              <div className="flex items-center gap-2"><Percent className="h-4 w-4" /> Komisyon</div>
+              <p className="ln-buyuk">%{data.commissionRatePct ?? 0}</p>
             </Card>
           </div>
 

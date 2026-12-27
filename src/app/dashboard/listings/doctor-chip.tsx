@@ -21,7 +21,7 @@ export function doctorLabel(l: DoctorFields): { text: string; cls: string; title
   if (l.doctorAction === "none") {
     return { text: "Tedavi yok", cls: "bg-slate-500/15 text-slate-400", title: "Fiyat tabanı nedeniyle tedavi uygulanamadı" };
   }
-  if (!l.trafficAt) return { text: "—", cls: "text-slate-600", title: "Henüz trafik verisi yok" };
+  if (!l.trafficAt) return { text: "—", cls: "hidden", title: "Henüz trafik verisi yok" };
   if ((l.sales30d ?? 0) > 0) return { text: "Sağlıklı", cls: "bg-emerald-500/15 text-emerald-300", title: "Son 30 günde satış var" };
   const age = l.createdAt ? Date.now() - new Date(l.createdAt).getTime() : MIN_AGE_MS;
   if (age < MIN_AGE_MS) return { text: "Yeni", cls: "bg-slate-500/15 text-slate-400", title: "7 günden genç — izleniyor" };

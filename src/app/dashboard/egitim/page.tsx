@@ -4,9 +4,11 @@ export const metadata = { title: "Eğitim Videoları — Lean Automation" };
 
 export default function TrainingPage() {
   return (
-    <div className="max-w-6xl">
-      <h1 className="text-xl font-bold mb-1">Eğitim Videoları</h1>
-      <p className="text-sm text-slate-400 mb-6">Sistemi adım adım öğren: mağaza bağlama, ürün yükleme, sipariş ve kargo.</p>
+    <div className="ln-page ln-genis ln-okur">
+      <div className="ln-bas">
+        <h1>Eğitim Videoları</h1>
+        <p>Sistemi adım adım öğren: mağaza bağlama, ürün yükleme, sipariş ve kargo.</p>
+      </div>
       <TrainingVideos initialPlatform="all" />
     </div>
   );

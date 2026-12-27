@@ -60,6 +60,11 @@ const STAGES: Record<string, { label: string; cls: string }> = {
 };
 
 const stageOf = (o: Order) => o.supplier?.status ?? "none";
+const STEP_LABELS = ["Yeni", "Ödeme", "Tedarikçide", "Kargoda"];
+const STEP_OF: Record<string, number> = { none: 0, label_pending: 1, label_ready: 1, sent: 2, in_production: 2, shipped: 3 };
+const stepOf = (o: Order) => STEP_OF[stageOf(o)] ?? 0;
+// Satıcının işlem yapması gereken siparişler listenin başında durur.
+const waitingOnSeller = (o: Order) => ["none", "label_ready", "cancelled"].includes(stageOf(o));
 
 function ago(iso: string): string {
   const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -110,23 +115,28 @@ function OrderCard({ o, onOpen, onLabelRetry }: { o: Order; onOpen: () => void; 
   const s = o.supplier;
   const canStart = !s || s.status === "cancelled";
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 sm:p-4 flex flex-wrap sm:flex-nowrap gap-3 sm:gap-4">
-      {o.productImage ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={o.productImage} alt="" className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg object-cover border border-slate-800 shrink-0" />
-      ) : (
-        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg bg-slate-950 border border-slate-800 shrink-0" />
-      )}
-      <div className="min-w-0 w-[calc(100%-4.75rem)] sm:w-auto sm:flex-1">
+    <article className="ln-kutu ln-siparis sm:flex-nowrap" data-bekliyor={waitingOnSeller(o)}>
+      <span className="ln-foto" style={{ aspectRatio: "1" }}>
+        {o.productImage && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={o.productImage} alt="" />
+        )}
+      </span>
+      <div className="min-w-0 w-[calc(100%-7.5rem)] sm:w-auto sm:flex-1">
         <div className="flex flex-wrap items-center gap-2 mb-1">
           <span className={cn("text-[11px] font-bold px-2 py-0.5 rounded-full border", stage.cls)}>{stage.label}</span>
           <span className="text-xs text-stone-500">#{o.receiptId} · {o.storeName ?? "Mağaza"} · {o.orderedAt ? ago(o.orderedAt) : ago(o.createdAt)}</span>
         </div>
-        <p className="font-semibold text-sm truncate">{o.productTitle}</p>
+        <p className="font-bold text-base line-clamp-2">{o.productTitle}</p>
         <p className="text-xs text-stone-500 mt-0.5">
           {money(o.total, o.currency)} · {[o.city, o.country].filter(Boolean).join(", ") || "adres yok"}
           {s && ` · ${s.typeName}`}
         </p>
+        {s?.status !== "cancelled" && (
+          <ol className="ln-yol" aria-label="Sipariş aşaması">
+            {STEP_LABELS.map((label, i) => <li key={label} data-gecti={i <= stepOf(o)} aria-current={i === stepOf(o) ? "step" : undefined}>{label}</li>)}
+          </ol>
+        )}
         {o.addressMissing.length > 0 && canStart && (
           <p className="text-xs text-amber-400 mt-1">Alıcı bilgisi eksik: {o.addressMissing.join(", ")}</p>
         )}
@@ -149,12 +159,12 @@ function OrderCard({ o, onOpen, onLabelRetry }: { o: Order; onOpen: () => void; 
       </div>
       <div className="flex flex-row flex-wrap items-center sm:flex-col sm:items-end gap-2 w-full sm:w-auto sm:shrink-0">
         {canStart && (
-          <button onClick={onOpen} disabled={o.addressMissing.length > 0} className="text-xs font-bold px-3 py-2.5 sm:py-2 rounded-lg bg-[#f1641e] hover:bg-[#d65212] text-white disabled:opacity-40">
+          <button onClick={onOpen} disabled={o.addressMissing.length > 0} className="ln-cta">
             Tedarikçiye gönder
           </button>
         )}
         {s?.status === "label_ready" && (
-          <button onClick={onOpen} className="text-xs font-bold px-3 py-2.5 sm:py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white">
+          <button onClick={onOpen} className="ln-cta">
             Tedarikçi ücretini öde
           </button>
         )}
@@ -168,7 +178,7 @@ function OrderCard({ o, onOpen, onLabelRetry }: { o: Order; onOpen: () => void; 
           )
         )}
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -205,13 +215,13 @@ export default function EtsyOrdersPage() {
     (o) =>
       (stage === "all" || stageOf(o) === stage) &&
       (!q || o.receiptId.includes(q) || o.productTitle.toLowerCase().includes(q) || (o.storeName ?? "").toLowerCase().includes(q))
-  );
+  ).sort((a, b) => Number(waitingOnSeller(b)) - Number(waitingOnSeller(a)));
   const count = (s: string) => orders.filter((o) => stageOf(o) === s).length;
 
   return (
     <EtsyReady>
       {() => (
-        <div>
+        <div className="ln-etsy">
           <PageHeader title="Siparişlerim" subtitle="Etsy siparişlerin eklentiden kendiliğinden gelir. Ürün türünü seç, önce kargo, sonra tedarikçi ücretini öde — gerisini tedarikçi yapar." />
           {error && <p className="text-sm text-red-400 mb-4">{error}</p>}
           {data && !data.shippingConfigured && (
@@ -224,7 +234,8 @@ export default function EtsyOrdersPage() {
               <button
                 key={k}
                 onClick={() => setStage(k)}
-                className={cn("text-xs px-3 py-2 sm:py-1.5 rounded-full border", stage === k ? "border-[#f1641e] text-[#ff8a50] bg-[#f1641e]/10" : "border-slate-800 text-stone-400")}
+                aria-pressed={stage === k}
+                className="ln-chip"
               >
                 {label}
               </button>
@@ -233,7 +244,7 @@ export default function EtsyOrdersPage() {
               <Search className="w-4 h-4 absolute left-3 top-2.5 text-stone-500" />
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Sipariş no, ürün, mağaza…" className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm" />
             </div>
-            <button onClick={() => void load()} className="p-2.5 sm:p-2 rounded-lg border border-slate-800 text-stone-400 hover:text-white" title="Yenile">
+            <button onClick={() => void load()} className="ln-chip" title="Yenile">
               <RefreshCw className="w-4 h-4" />
             </button>
           </div>

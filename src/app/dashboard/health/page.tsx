@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import useSWR from "swr";
-import { Activity, AlertTriangle, ShieldCheck, Stethoscope } from "lucide-react";
+import { AlertTriangle, ShieldCheck, Stethoscope } from "lucide-react";
 import { fetcher } from "@/lib/fetcher";
 import { MetricBars } from "./metric-bars";
 import { RotationPanel } from "./rotation-panel";
@@ -18,15 +18,17 @@ import {
 
 const card = "bg-slate-900/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-4 sm:p-6";
 
-function Stat({ label, value, hint }: { label: string; value: number; hint: string }) {
+function Stat({ label, value, hint, renk }: { label: string; value: number; hint: string; renk: string }) {
   return (
-    <div className="rounded-xl bg-slate-800/40 border border-slate-700/50 p-4">
-      <p className="text-2xl font-bold text-white">{value}</p>
-      <p className="text-sm text-slate-200 mt-0.5">{label}</p>
-      <p className="text-[11px] text-slate-500 mt-1">{hint}</p>
+    <div className={`ln-renk ${renk} p-5`}>
+      <p className="ln-buyuk">{value}</p>
+      <p className="text-[15px] font-bold mt-2">{label}</p>
+      <p className="text-[13px] mt-1">{hint}</p>
     </div>
   );
 }
+
+const SHIELD_TONE = { normal: "ln-z3", careful: "ln-z2", paused: "ln-z4" } as const;
 
 export default function HealthPage() {
   const { data: list } = useSWR<{ data: HealthAccountOption[] }>("/api/health/accounts", fetcher);
@@ -68,11 +70,11 @@ export default function HealthPage() {
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-      className="space-y-6 max-w-5xl mx-auto"
+      transition={{ duration: 0.3 }}
+      className="ln-page ln-genis"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
-        <div>
+        <div className="ln-bas">
           <h1 className="text-2xl font-bold text-white flex items-center gap-2">
             <ShieldCheck className="h-6 w-6 text-violet-400" /> Hesap Kalkanı
           </h1>
@@ -129,47 +131,38 @@ export default function HealthPage() {
 
       {d && !isLoading && (
         <>
-          <div className="grid gap-4 sm:gap-6 md:grid-cols-2">
-            <div className={card}>
-              <h2 className="text-sm font-semibold text-slate-300 flex items-center gap-2">
-                <Activity className="h-4 w-4 text-violet-400" /> Kalkan durumu
-              </h2>
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                {level ? (
-                  <span className={`px-3 py-1 rounded-full text-xs border ${level.cls}`}>{level.text}</span>
-                ) : (
-                  <span className="px-3 py-1 rounded-full text-xs border border-slate-600 text-slate-400">
-                    Seviye bilinmiyor
-                  </span>
-                )}
-                {shield && (
-                  <span className={`px-3 py-1 rounded-full text-xs border ${shield.cls}`}>Kalkan: {shield.text}</span>
-                )}
-              </div>
-              <p className="mt-4 text-sm text-slate-200">{d.shield.reason ?? "Henüz kontrol edilmedi."}</p>
-              <p className="mt-2 text-xs text-violet-300">{d.shield.effect}</p>
-              <p className="mt-3 text-[11px] text-slate-500">Son kontrol: {formatDate(d.healthCheckedAt)}</p>
+          <section aria-label="Kalkan durumu" className={`ln-renk ln-kalkan ${SHIELD_TONE[d.shield.mode]}`}>
+            <span className="ln-kalkan-ikon" aria-hidden="true">
+              {d.shield.mode === "normal" ? <ShieldCheck /> : <AlertTriangle />}
+            </span>
+            <div>
+              <h2>Kalkan durumu</h2>
+              <p className="ln-buyuk">{shield?.text}</p>
+              <p className="mt-3"><span className="ln-cip">{level?.text ?? "Seviye bilinmiyor"}</span></p>
+              <p className="mt-3 text-[15px] font-semibold">{d.shield.reason ?? "Henüz kontrol edilmedi."}</p>
+              <p className="mt-1 text-sm">{d.shield.effect}</p>
+              <p className="mt-2 text-[13px]">Son kontrol: {formatDate(d.healthCheckedAt)}</p>
             </div>
+          </section>
 
-            <div className={card}>
-              <h2 className="text-sm font-semibold text-slate-300 mb-4">Metrikler ve eBay sınırları</h2>
-              <MetricBars metrics={d.metrics} />
-            </div>
+          <div className={card}>
+            <h2 className="mb-4">Metrikler ve eBay sınırları</h2>
+            <MetricBars metrics={d.metrics} />
           </div>
 
           <div className={card}>
-            <h2 className="text-sm font-semibold text-slate-300 flex items-center gap-2">
+            <h2 className="text-white flex items-center gap-2">
               <Stethoscope className="h-4 w-4 text-violet-400" /> İlan Doktoru (son {d.doctor.windowDays} gün)
             </h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              <Stat label="Tedavi edilen" value={d.doctor.treated} hint="Başlık yenilenen / fiyatı hafif düşürülen" />
-              <Stat label="İyileşen" value={d.doctor.recovered} hint="Tedaviden sonra satış geldi veya aramada görünür oldu" />
-              <Stat label="Rotasyonla kapanan" value={d.doctor.rotated} hint="Tedaviye cevap vermeyen ölü ilanlar" />
+              <Stat renk="ln-z1" label="Tedavi edilen" value={d.doctor.treated} hint="Başlık yenilenen / fiyatı hafif düşürülen" />
+              <Stat renk="ln-z3" label="İyileşen" value={d.doctor.recovered} hint="Tedaviden sonra satış geldi veya aramada görünür oldu" />
+              <Stat renk="ln-z6" label="Rotasyonla kapanan" value={d.doctor.rotated} hint="Tedaviye cevap vermeyen ölü ilanlar" />
             </div>
           </div>
 
           <div className={card}>
-            <h2 className="text-sm font-semibold text-slate-300 mb-4">Rotasyon ayarları</h2>
+            <h2 className="text-white mb-4">Rotasyon ayarları</h2>
             <RotationPanel
               accountId={d.account.id}
               rotation={d.rotation}
@@ -179,7 +172,7 @@ export default function HealthPage() {
           </div>
 
           <div className={card}>
-            <h2 className="text-sm font-semibold text-slate-300 mb-4">Rotasyon geçmişi</h2>
+            <h2 className="text-white mb-4">Rotasyon geçmişi</h2>
             <RotationHistory accountId={d.account.id} />
           </div>
         </>

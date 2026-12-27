@@ -7,7 +7,7 @@ import { Plus, Trash2, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ThemeSegment } from "@/components/layout/theme";
+import { SkinSegment } from "@/components/layout/theme";
 import { DeleteAccountCard } from "./delete-account-card";
 import { NotificationsCard } from "./notifications-card";
 
@@ -58,9 +58,9 @@ export default function SettingsPage() {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="space-y-8 max-w-3xl mx-auto"
+      className="ln-page ln-dorta"
     >
-      <div>
+      <div className="ln-bas">
         <h1 className="text-2xl font-bold text-white">Ayarlar</h1>
         <p className="text-sm text-slate-400 mt-1">Hesap ve otomasyon ayarlarınızı yönetin</p>
       </div>
@@ -134,12 +134,12 @@ export default function SettingsPage() {
         </Card>
       </motion.section>
 
-      {/* Görünüm: Sistem / Aydınlık / Karanlık; üst çubuktaki düğmeyle aynı tercihi paylaşır */}
+      {/* Görünüm tasarımı */}
       <motion.section variants={fadeUp} initial="initial" animate="animate" transition={{ delay: 0.15 }}>
         <Card className="p-4 sm:p-6">
           <h2 id="ln-theme-label" className="text-lg font-semibold text-white">Görünüm</h2>
-          <p className="text-sm text-slate-400 mt-1 mb-4">Aydınlık ya da karanlık tema seç. Sistem, cihazının ayarını izler.</p>
-          <ThemeSegment />
+          <p className="text-sm text-slate-400 mt-1 mb-4">Panelin tasarımını seç. İstediğin zaman panelin üstündeki çubuktan da değiştirebilirsin.</p>
+          <SkinSegment />
         </Card>
       </motion.section>
 

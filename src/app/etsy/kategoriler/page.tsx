@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { EtsyReady } from "@/components/etsy/shared";
+import { EtsyReady, PageHeader } from "@/components/etsy/shared";
 import { ETSY_CATALOG } from "@/lib/etsy-catalog";
 import { cn } from "@/lib/utils";
 import type { EtsyProduct } from "@/types/etsyflow";
@@ -52,51 +52,31 @@ export default function EtsyKategorilerPage() {
           data.products.filter((p) => p.category === category && p.sub_category === sub);
 
         return (
-          <div className="flex flex-col lg:flex-row lg:-m-8 lg:min-h-[calc(100vh-0px)]">
-            {/* İç Sidebar */}
-            <aside className="flex lg:block gap-2 lg:gap-0 overflow-x-auto lg:overflow-visible w-full lg:w-[200px] flex-shrink-0 lg:border-r border-slate-800 pt-2 pb-3 lg:pt-5 lg:pb-6 px-0 lg:px-3">
-              <p className="hidden lg:block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 px-2">
-                Alt Kategoriler
-              </p>
-              {ETSY_CATALOG.map((cat) => {
-                const active = activeName === cat.name;
-                return (
-                  <button
-                    key={cat.name}
-                    onClick={() => { setActiveName(cat.name); setProductQuery(""); }}
-                    className={cn(
-                      "flex items-center justify-between flex-shrink-0 whitespace-nowrap lg:whitespace-normal lg:w-full px-3 py-2.5 rounded-lg text-sm font-medium transition lg:mb-0.5 text-left",
-                      active
-                        ? "bg-[#f1641e]/10 text-[#f1641e] lg:border-l-2 border-[#f1641e]"
-                        : "text-slate-400 hover:text-slate-300 hover:bg-slate-900"
-                    )}
-                  >
-                    <span className="truncate flex items-center gap-1.5">
-                      <span>{cat.icon}</span>
-                      {cat.name}
-                    </span>
-                    <span
-                      className={cn(
-                        "text-[11px] font-bold px-1.5 py-0.5 rounded-full ml-2 flex-shrink-0",
-                        active ? "bg-[#f1641e] text-[#0c0a09]" : "bg-slate-800 text-slate-500"
-                      )}
-                    >
-                      {cat.subCategories.length}
-                    </span>
-                  </button>
-                );
-              })}
-            </aside>
+          <div className="ln-etsy ln-etsy-yigin">
+            <PageHeader title="Ürün kataloğu" />
+            <div className="ln-kutular" role="group" aria-label="Alt Kategoriler">
+              {ETSY_CATALOG.map((cat, i) => (
+                <button
+                  key={cat.name}
+                  type="button"
+                  aria-pressed={activeName === cat.name}
+                  onClick={() => { setActiveName(cat.name); setProductQuery(""); }}
+                  className={`ln-blok ln-b${(i % 6) + 1} ln-kategori`}
+                >
+                  <i aria-hidden>{cat.icon}</i>
+                  <b>{cat.name}</b>
+                  <small>{cat.subCategories.length} ürün tipi</small>
+                </button>
+              ))}
+            </div>
 
-            {/* Ana İçerik */}
-            <div className="flex-1 min-w-0 pt-2 lg:pt-5 pb-8 px-0 lg:px-6 overflow-y-auto">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-4 sm:mb-6">
-                <div className="flex flex-wrap items-center gap-x-2 text-sm">
-                  <span className="text-slate-500">Talep Üzerine Üretim</span>
-                  <span className="text-slate-600">›</span>
-                  <span className="font-semibold text-slate-100">{activeCategory.name}</span>
+            <div className="min-w-0 pb-8">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <p className="text-[13px] text-slate-400">Talep Üzerine Üretim</p>
+                  <h2 className="text-2xl font-extrabold text-slate-100">{activeCategory.name}</h2>
                 </div>
-                <span className="text-xs text-slate-500 bg-slate-900 border border-slate-800 px-3 py-1 rounded-full">
+                <span className="ln-chip">
                   {activeCount} aktif / {activeCategory.subCategories.length} ürün tipi
                 </span>
               </div>
@@ -114,7 +94,7 @@ export default function EtsyKategorilerPage() {
               </p>
 
               {!pricing && !pricingError && <p role="status" className="mb-4 text-sm text-stone-400">Katalog fiyatları yükleniyor…</p>}
-              {pricing && <div key={activeName} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              {pricing && <div key={activeName} className="ln-etsy ln-galeri">
                 {visibleProducts.map((sub) => (
                   <ProductCard
                     key={sub}
@@ -161,9 +141,9 @@ function ProductCard({
   });
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col hover:border-slate-700 transition-colors">
+    <div className="ln-kutu ln-urun overflow-hidden flex flex-col">
       {/* Görseller */}
-      <div className="relative grid grid-cols-2 h-44">
+      <div className="relative grid grid-cols-2 h-52 overflow-hidden rounded-[18px]">
         <ImageSlot src={img1} label="Satış" />
         <ImageSlot src={img2} label="Üretim" />
         {products.length > 0 && (

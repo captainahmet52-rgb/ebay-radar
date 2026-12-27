@@ -25,7 +25,7 @@ interface Props {
 }
 
 const stepBtn: React.CSSProperties = {
-  width: 44, height: 44, borderRadius: 10, border: `1px solid ${C.border}`, background: C.bg,
+  width: 44, height: 44, borderRadius: 999, border: `1px solid ${C.border}`, background: C.bg,
   color: C.text, fontSize: "1.3rem", fontWeight: 700, cursor: "pointer",
 };
 const linkBtn: React.CSSProperties = {
@@ -82,7 +82,7 @@ export function DailyTargetCard({ account, userDailyLimit, shieldMode, onSaveUse
     : "Elle ayarladığın sayı kullanılıyor; istersen eBay limitine göre önerilene dönebilirsin.";
 
   return (
-    <section style={cardStyle} aria-labelledby="daily-title">
+    <section className="ln-oto-hedef" style={cardStyle} aria-labelledby="daily-title">
       <div id="daily-title"><Label>GÜNLÜK HEDEF · önerilen {recommended ?? "—"}</Label></div>
 
       {view.mode === "no-store" ? (
@@ -94,7 +94,7 @@ export function DailyTargetCard({ account, userDailyLimit, shieldMode, onSaveUse
             <input
               type="number" inputMode="numeric" aria-label="Günlük ürün sayısı" min={MIN_DAILY} max={MAX_DAILY}
               value={value} onChange={(e) => setValue(e.target.value)}
-              style={{ ...inputStyle, width: 90, minHeight: 44, textAlign: "center", fontSize: "1.6rem", fontWeight: 800, padding: "4px 6px" }}
+              style={{ ...inputStyle, width: 100, minHeight: 52, textAlign: "center", fontSize: "2rem", fontWeight: 800, padding: "4px 6px" }}
             />
             <button type="button" style={stepBtn} aria-label="Artır" onClick={() => bump(1)} disabled={busy}>+</button>
             <span style={{ fontSize: "0.8rem", color: C.muted }}>ürün / gün</span>

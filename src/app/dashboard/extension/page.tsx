@@ -53,33 +53,26 @@ export default function ExtensionPage() {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="space-y-8 max-w-3xl mx-auto"
+      className="ln-page ln-dorta"
     >
       {/* Header */}
-      <div>
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center flex-shrink-0">
-            <Chrome className="h-6 w-6 text-white" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-white">Chrome Eklentisi</h1>
-            <p className="text-sm text-slate-400 mt-0.5">
-              Amazon&apos;da kârlı ürün bul, ASIN topla, eBay&apos;e yüklemeye hazırla.
-            </p>
-          </div>
-        </div>
+      <div className="ln-bas">
+        <h1 className="text-white">
+          <Chrome aria-hidden="true" /> Chrome Eklentisi
+        </h1>
+        <p>Amazon&apos;da kârlı ürün bul, ASIN topla, eBay&apos;e yüklemeye hazırla.</p>
       </div>
 
       {/* Download card */}
-      <div className="bg-gradient-to-br from-violet-600/15 to-blue-600/10 border border-violet-500/20 rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="ln-renk ln-z1 ln-vitrin !flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <p className="text-white font-semibold">Lean Automation — ASIN Grabber + Kendin Gönder</p>
-          <p className="text-sm text-slate-400 mt-1">Sürüm 0.7.0 · Chrome / Edge · ~30 KB</p>
+          <p className="text-lg font-extrabold">Lean Automation — ASIN Grabber + Kendin Gönder</p>
+          <p className="text-sm mt-1">Sürüm 0.9.0 · Chrome / Edge · ~30 KB</p>
         </div>
         <a
           href={EXTENSION_ZIP}
           download
-          className="inline-flex w-full sm:w-auto justify-center items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-semibold text-sm shadow-lg shadow-violet-500/20 transition-all whitespace-nowrap"
+          className="ln-beyaz inline-flex w-full sm:w-auto justify-center items-center gap-2 px-6 py-3 rounded-full font-extrabold text-sm whitespace-nowrap"
         >
           <Download className="h-5 w-5" />
           Eklentiyi İndir (.zip)
@@ -94,31 +87,29 @@ export default function ExtensionPage() {
           <MousePointerClick className="h-5 w-5 text-violet-400" />
           Kurulum (2 dakika)
         </h2>
-        <div className="space-y-3">
+        <ol className="ln-dyol">
           {steps.map(({ icon: Icon, title, desc }, i) => (
-            <motion.div
+            <motion.li
               key={title}
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: i * 0.06 }}
-              className="flex gap-3 sm:gap-4 p-3 sm:p-4 rounded-xl border border-slate-700/50 bg-slate-900/60"
+              transition={{ delay: i * 0.05, duration: 0.25 }}
+              className={`ln-z${i + 1}`}
             >
-              <div className="w-10 h-10 rounded-lg bg-slate-800 flex items-center justify-center flex-shrink-0">
-                <Icon className="h-5 w-5 text-violet-400" />
+              <span className="ln-dyol-no" aria-hidden="true"><Icon className="h-5 w-5" /></span>
+              <div className="ln-dyol-metin">
+                <p className="text-white font-extrabold text-[15px]">{title}</p>
+                <p className="text-slate-300 text-sm mt-0.5 break-words">{desc}</p>
               </div>
-              <div className="min-w-0">
-                <p className="text-white font-medium text-sm">{title}</p>
-                <p className="text-slate-400 text-sm mt-0.5">{desc}</p>
-              </div>
-            </motion.div>
+            </motion.li>
           ))}
-        </div>
+        </ol>
       </div>
 
       {/* Features */}
       <div>
         <h2 className="text-lg font-semibold text-white mb-4">Eklenti ne yapar?</h2>
-        <ul className="space-y-2">
+        <ul className="ln-is space-y-3">
           {features.map((f) => (
             <li key={f} className="flex items-start gap-2.5 text-sm text-slate-300">
               <CheckCircle2 className="h-4 w-4 text-emerald-400 flex-shrink-0 mt-0.5" />
@@ -128,7 +119,7 @@ export default function ExtensionPage() {
         </ul>
       </div>
 
-      <p className="text-xs text-slate-500 border-t border-slate-700/50 pt-4">
+      <p className="text-[13px] text-slate-400 border-t border-slate-700/50 pt-4">
         Not: Eklenti şu an &quot;Paketlenmemiş öğe&quot; olarak kurulur (Chrome Web Store onayı sürecinde).
         Tüm kod açık ve okunurdur. Yakında mağaza üzerinden tek tıkla kurulum gelecek.
       </p>

@@ -64,21 +64,23 @@ export function EtsyReady({ children }: { children: (data: EtsyOverview) => Reac
 
   if (state.kind === "loading") {
     return (
-      <div className="flex items-center gap-3 text-stone-400 py-24 justify-center">
-        <Loader2 className="h-6 w-6 animate-spin" /> Yükleniyor...
+      <div role="status" className="ln-etsy ln-etsy-yigin">
+        <span className="flex items-center gap-3 text-stone-400"><Loader2 className="h-5 w-5 animate-spin" /> Yükleniyor...</span>
+        <div aria-hidden className="ln-kutu h-48 animate-pulse bg-white/[0.06]" />
+        <div aria-hidden className="ln-galeri">{[0, 1, 2, 3].map((i) => <div key={i} className="ln-kutu h-56 animate-pulse bg-white/[0.06]" />)}</div>
       </div>
     );
   }
   if (state.kind === "not-configured") {
     return (
-      <div><InfoCard
+      <div className="ln-etsy"><InfoCard
         title="Etsy bağlantısı kurulmadı"
         text="Etsy servisi şu anda kullanılamıyor. Lütfen kısa süre sonra tekrar dene."
       /></div>
     );
   }
   if (state.kind === "error") {
-    return <div className="py-8"><InfoCard title="Etsy verileri alınamadı" text={state.message} /></div>;
+    return <div className="ln-etsy py-8"><InfoCard title="Etsy verileri alınamadı" text={state.message} /></div>;
   }
   return <>{children(state.data)}</>;
 }
@@ -88,15 +90,14 @@ export function EtsyReady({ children }: { children: (data: EtsyOverview) => Reac
 export function PageHeader({ title, subtitle, onRefresh }: { title: string; subtitle?: string; onRefresh?: () => void }) {
   const { reload } = useEtsyData();
   return (
-    <div className="mb-7 flex items-start justify-between gap-4 sm:mb-9">
-      <div className="min-w-0">
-        <div className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-orange-300"><span className="h-1.5 w-1.5 rounded-full bg-orange-400 shadow-[0_0_10px_rgba(241,100,30,0.8)]" /> Lean Automation / Etsy</div>
-        <h1 className="break-words text-[28px] font-semibold tracking-[-0.03em] text-white sm:text-[34px]">{title}</h1>
-        {subtitle && <p className="mt-2 max-w-2xl text-[14px] leading-6 text-stone-400">{subtitle}</p>}
+    <div className="ln-etsy-baslik mb-6 flex flex-wrap items-start justify-between gap-4 sm:mb-8">
+      <div className="min-w-0 flex-1 basis-56">
+        <h1>{title}</h1>
+        {subtitle && <p>{subtitle}</p>}
       </div>
       <button
         onClick={onRefresh ?? reload}
-        className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.045] px-3.5 py-2 text-xs font-semibold text-stone-300 transition-all hover:border-orange-400/40 hover:bg-orange-400/8 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-400"
+        className="ln-chip shrink-0 focus-visible:outline-2 focus-visible:outline-orange-400"
       >
         <RefreshCw className="h-4 w-4" /> Yenile
       </button>
@@ -146,7 +147,7 @@ export function Card({ children, pad = "p-4" }: { children: ReactNode; pad?: str
 
 export function Empty({ text }: { text: string }) {
   return (
-    <p className="rounded-2xl border border-dashed border-white/15 bg-white/[0.025] px-5 py-12 text-center text-sm text-stone-400">
+    <p className="ln-kutu px-5 py-14 text-center text-[15px] font-semibold text-stone-300">
       {text}
     </p>
   );

@@ -86,8 +86,8 @@ export default function CasesPage() {
   const hasInquiry = items.some((c) => c.kind === "inquiry");
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="ln-page ln-genis">
+      <div className="ln-bas">
         <h1 className="text-2xl font-bold text-white flex items-center gap-2">
           <LifeBuoy className="h-6 w-6 text-violet-400" /> Talepler (Cases)
         </h1>
@@ -105,20 +105,16 @@ export default function CasesPage() {
         </span>
       </Card>
 
-      <div className="grid grid-cols-2 sm:flex gap-2">
+      <div className="ln-secim">
         {(["open", "closed"] as const).map((t) => (
           <button
             key={t}
+            type="button"
+            aria-pressed={tab === t}
             onClick={() => {
               setTab(t);
               setSize(1);
             }}
-            className={cn(
-              "px-4 py-2.5 sm:py-2 rounded-xl text-sm font-medium border transition-colors",
-              tab === t
-                ? "bg-violet-600/20 border-violet-500/40 text-violet-200"
-                : "border-slate-700/50 text-slate-400 hover:text-white hover:bg-white/5"
-            )}
           >
             {t === "open" ? `Açık (${openCount})` : `Kapalı (${closedCount})`}
           </button>
@@ -156,9 +152,11 @@ export default function CasesPage() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {items.map((c) => (
-            <CaseCard key={c.id} item={c} now={now} />
-          ))}
+          <ol className="ln-sira">
+            {items.map((c) => (
+              <CaseCard key={c.id} item={c} now={now} />
+            ))}
+          </ol>
           {hasMore && (
             <div className="text-center pt-2">
               <Button variant="ghost" onClick={() => setSize(size + 1)} loading={isValidating}>
@@ -176,7 +174,7 @@ function CaseCard({ item: c, now }: { item: CaseItem; now: Date }) {
   const Icon = KIND_ICON[c.kind];
   const cd = c.closedAt ? null : countdownTo(c.respondBy ? new Date(c.respondBy) : null, now);
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+    <motion.li data-acil={cd?.urgent || undefined} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
       <Card className={cn("p-4", cd?.urgent && "border-red-500/40")}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1.5 min-w-0">
@@ -227,6 +225,6 @@ function CaseCard({ item: c, now }: { item: CaseItem; now: Date }) {
           </div>
         </div>
       </Card>
-    </motion.div>
+    </motion.li>
   );
 }

@@ -1,3 +1,5 @@
+import "@/components/layout/panel-ebay-gunluk.css";
+import "@/components/layout/panel-ebay-diger.css";
 import { ThemeScript } from "@/components/layout/theme-script";
 import { DashboardGate } from "./dashboard-gate";
 

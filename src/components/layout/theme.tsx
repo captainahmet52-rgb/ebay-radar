@@ -1,156 +1,78 @@
 "use client";
 
-// Tema tercihi: Sistem / Aydınlık / Karanlık. Tek kaynak localStorage("lean-theme"),
-// <html data-theme> öznitelik olarak yazılır. Üst çubuk düğmesi ve Ayarlar > Görünüm aynı
-// depoyu okur, bu yüzden her zaman eşitlenir (sekmeler arası dahil: storage olayı).
-
 import { useEffect, useSyncExternalStore } from "react";
-import { Moon, Sun } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { parseSkin, SKINS, skinTheme, type Skin } from "@/components/layout/skin";
 
-export type ThemePref = "system" | "light" | "dark";
-export type ResolvedTheme = "light" | "dark";
+export const SKIN_LABEL: Record<Skin, string> = { deniz: "Deniz", renkli: "Renkli", vitrin: "Vitrin" };
 
-const THEME_KEY = "lean-theme";
+const SKIN_KEY = "lean-skin";
+const LEGACY_KEY = "lean-theme";
 const CHANGE_EVENT = "lean-theme-change";
-const DARK_QUERY = "(prefers-color-scheme: dark)";
-const THEME_PREFS: readonly ThemePref[] = ["system", "light", "dark"];
 
-function readPref(): ThemePref {
-  try {
-    const v = localStorage.getItem(THEME_KEY);
-    return v === "light" || v === "dark" ? v : "system";
-  } catch {
-    return "system";
-  }
+function readSkin(): Skin {
+  try { return parseSkin(localStorage.getItem(SKIN_KEY), localStorage.getItem(LEGACY_KEY)); }
+  catch { return "renkli"; }
 }
 
-function resolve(pref: ThemePref): ResolvedTheme {
-  if (pref !== "system") return pref;
-  return window.matchMedia(DARK_QUERY).matches ? "dark" : "light";
-}
-
-function applyTheme(pref: ThemePref, animate: boolean) {
+function applySkin(skin: Skin, animate: boolean) {
   const root = document.documentElement;
-  const next = resolve(pref);
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (animate && !reduce && root.getAttribute("data-theme") !== next) {
+  const theme = skinTheme(skin);
+  let reduce = false;
+  try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch {}
+  if (animate && !reduce && root.getAttribute("data-tasarim") !== skin) {
     root.classList.add("ln-tx");
     window.setTimeout(() => root.classList.remove("ln-tx"), 280);
   }
-  root.setAttribute("data-theme", next);
+  root.setAttribute("data-tasarim", skin);
+  root.setAttribute("data-theme", theme);
 }
 
-export function setThemePref(pref: ThemePref) {
-  try {
-    if (pref === "system") localStorage.removeItem(THEME_KEY);
-    else localStorage.setItem(THEME_KEY, pref);
-  } catch {
-    // depolama kapalı: tercih yalnız bu oturumda geçerli
-  }
-  applyTheme(pref, true);
+export function setSkin(skin: Skin) {
+  try { localStorage.setItem(SKIN_KEY, skin); } catch {}
+  applySkin(skin, true);
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
 function subscribe(onChange: () => void) {
-  const mql = window.matchMedia(DARK_QUERY);
   const onStorage = (e: StorageEvent) => {
-    if (e.key === THEME_KEY || e.key === null) {
-      applyTheme(readPref(), true);
+    if (e.key === SKIN_KEY || e.key === LEGACY_KEY || e.key === null) {
+      applySkin(readSkin(), true);
       onChange();
     }
   };
-  const onMedia = () => {
-    if (readPref() === "system") applyTheme("system", true);
-    onChange();
-  };
   window.addEventListener(CHANGE_EVENT, onChange);
   window.addEventListener("storage", onStorage);
-  mql.addEventListener("change", onMedia);
-  return () => {
-    window.removeEventListener(CHANGE_EVENT, onChange);
-    window.removeEventListener("storage", onStorage);
-    mql.removeEventListener("change", onMedia);
-  };
+  return () => { window.removeEventListener(CHANGE_EVENT, onChange); window.removeEventListener("storage", onStorage); };
 }
 
-export function useThemePref(): ThemePref {
-  return useSyncExternalStore(subscribe, readPref, () => "system");
+export function useSkin(): Skin {
+  return useSyncExternalStore(subscribe, readSkin, () => "renkli");
 }
 
-export function useResolvedTheme(): ResolvedTheme {
-  return useSyncExternalStore(
-    subscribe,
-    () => resolve(readPref()),
-    () => "light"
-  );
-}
-
-/** Betik çalışmadıysa (ör. istemci tarafı geçiş) özniteliği hidrasyondan sonra garanti eder. */
 export function useEnsureTheme() {
-  useEffect(() => {
-    applyTheme(readPref(), false);
-  }, []);
+  useEffect(() => { applySkin(readSkin(), false); }, []);
 }
 
-/** Üst çubuk düğmesi: aydınlık <-> karanlık. Sistem tercihi, ilk dokunuşta açık seçime döner. */
-export function ThemeToggle({ className }: { className?: string }) {
-  const resolved = useResolvedTheme();
-  const isDark = resolved === "dark";
-  return (
-    <button
-      type="button"
-      onClick={() => setThemePref(isDark ? "light" : "dark")}
-      aria-pressed={isDark}
-      aria-label={isDark ? "Aydınlık moda geç" : "Karanlık moda geç"}
-      className={cn("ln-iconbtn", className)}
-    >
-      <Moon className="ln-ic-moon" aria-hidden="true" />
-      <Sun className="ln-ic-sun" aria-hidden="true" />
-    </button>
-  );
+export function SkinBar() {
+  const skin = useSkin();
+  return <div className="ln-skins" role="group" aria-label="Tasarım seç">
+    {SKINS.map((item, index) => <button key={item} type="button" aria-pressed={skin === item} onClick={() => setSkin(item)}>{index + 1}. {SKIN_LABEL[item]}</button>)}
+  </div>;
 }
 
-const SEG_LABELS: Record<ThemePref, string> = { system: "Sistem", light: "Aydınlık", dark: "Karanlık" };
+const HINT: Record<Skin, string> = { deniz: "Koyu mor deniz altı görünümü.", renkli: "Açık zemin, renkli kutular.", vitrin: "Ürün ortada, renkli zemin." };
 
-/** Ayarlar > Görünüm: radyo grubu, ok tuşlarıyla gezilir. */
-export function ThemeSegment() {
-  const pref = useThemePref();
-  const resolved = useResolvedTheme();
-
+export function SkinSegment() {
+  const skin = useSkin();
   const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const next = THEME_PREFS[(index + step + THEME_PREFS.length) % THEME_PREFS.length];
-    setThemePref(next);
-    (e.currentTarget.parentElement?.children[THEME_PREFS.indexOf(next)] as HTMLElement | undefined)?.focus();
+    const next = SKINS[(index + step + SKINS.length) % SKINS.length];
+    setSkin(next);
+    (e.currentTarget.parentElement?.children[SKINS.indexOf(next)] as HTMLElement | undefined)?.focus();
   };
-
-  return (
-    <div>
-      <div className="ln-seg" role="radiogroup" aria-labelledby="ln-theme-label">
-        {THEME_PREFS.map((p, i) => (
-          <button
-            key={p}
-            type="button"
-            role="radio"
-            aria-checked={pref === p}
-            tabIndex={pref === p ? 0 : -1}
-            onClick={() => setThemePref(p)}
-            onKeyDown={(e) => onKeyDown(e, i)}
-          >
-            {SEG_LABELS[p]}
-          </button>
-        ))}
-      </div>
-      <p className="ln-hint mt-3" aria-live="polite">
-        {pref === "system"
-          ? `Sistem: cihazının ayarını izler. Şu an: ${resolved === "dark" ? "karanlık" : "aydınlık"}.`
-          : pref === "light"
-            ? "Aydınlık tema seçili."
-            : "Karanlık tema seçili."}
-      </p>
-    </div>
-  );
+  return <div><div className="ln-seg" role="radiogroup" aria-labelledby="ln-theme-label">
+    {SKINS.map((item, index) => <button key={item} type="button" role="radio" aria-checked={skin === item} tabIndex={skin === item ? 0 : -1} onClick={() => setSkin(item)} onKeyDown={(e) => onKeyDown(e, index)}>{SKIN_LABEL[item]}</button>)}
+  </div><p className="ln-hint mt-3" aria-live="polite">{HINT[skin]}</p></div>;
 }

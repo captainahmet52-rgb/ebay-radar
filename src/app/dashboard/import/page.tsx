@@ -211,9 +211,9 @@ export default function ImportPage() {
   const asinBearing = (counts.confirmed ?? 0) + (counts.review ?? 0) + (counts.pending ?? 0);
 
   return (
-    <div className="space-y-6">
+    <div className="ln-page ln-genis">
       {/* Başlık */}
-      <div>
+      <div className="ln-bas">
         <h1 className="text-2xl font-bold text-white flex items-center gap-2">
           <DownloadCloud className="h-6 w-6 text-violet-400" /> İlanları İçe Aktar
         </h1>
@@ -223,6 +223,14 @@ export default function ImportPage() {
           başlıkla Amazon’da aranır.
         </p>
       </div>
+
+      <ol className="ln-dadimlar" aria-label="İçe aktarma adımları">
+        {["Mağazanı seç", "İlanları içe aktar", "İncele ve takibe al"].map((ad, i) => (
+          <li key={ad} aria-current={i === (running ? 1 : latest?.status === "completed" ? 2 : accounts.length ? 1 : 0) ? "step" : undefined}>
+            {ad}
+          </li>
+        ))}
+      </ol>
 
       {/* Mağaza seçimi */}
       {accounts.length === 0 ? (
@@ -356,23 +364,14 @@ export default function ImportPage() {
           {/* Durum sekmeleri */}
           {latest && (
             <>
-              <div className="flex flex-wrap gap-2">
+              <div className="ln-secim">
                 {STATUS_TABS.map((t) => {
                   const Icon = t.icon;
-                  const active = tab === t.key;
                   return (
-                    <button
-                      key={t.key}
-                      onClick={() => setTab(t.key)}
-                      className={`flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-sm font-medium transition ${
-                        active
-                          ? "bg-violet-600/20 border border-violet-500/30 text-white"
-                          : "bg-slate-800/50 border border-slate-700/50 text-slate-400 hover:text-white"
-                      }`}
-                    >
+                    <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => setTab(t.key)}>
                       <Icon className="h-3.5 w-3.5" />
                       {t.label}
-                      <span className="text-xs opacity-70">({(counts[t.key] ?? 0).toLocaleString()})</span>
+                      <span className="text-xs">({(counts[t.key] ?? 0).toLocaleString()})</span>
                     </button>
                   );
                 })}

@@ -1,0 +1,118 @@
+/* Üç tasarımın belirteçleri ve ortak sınıflar. Kabuk (yan menü, çubuklar) panel-kabuk.css'te. */
+
+/* ---------- ortak sözleşme ---------- */
+html[data-tasarim] .lean-dash {
+  --kart-r: 28px; --r-card: var(--kart-r); --r-input: 14px;
+  --vz: var(--vz-live, var(--vz-page, #FFC93C));
+}
+@media (max-width: 600px) { html[data-tasarim] .lean-dash { --kart-r: 22px; } }
+
+/* ---------- 1 Deniz ---------- */
+html[data-tasarim="deniz"] .lean-dash {
+  --paper: #1A0B52; --txt: #F3EEFF; --muted: #CDBFF5; --line: rgba(255,255,255,.14);
+  --surface: #2B1975; --surface-hi: #32208A; --field: #1F0F62; --tip-bg: #3D25A0; --sel-bg: #7B3FE4;
+  --sb-bg: #2A1580; --dk-a: #3B2399; --dk-b: #5A1FCB; --mute-bg: rgba(255,255,255,.12); --bub: rgba(255,255,255,.1);
+  --octo-700: #D9C6FF; --focus: #FFC93C;
+  --kart: linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.07));
+  --kart-golge: inset 0 1.5px 0 rgba(255,255,255,.3), 0 30px 50px -34px rgba(5,0,40,.9);
+  --kart-cizgi: rgba(255,255,255,.13);
+  --vurgu: #FFC93C; --vurgu-yazi: #1B1340;
+  --b1: #7B3FE4; --b1y: #fff; --b2: #FFC93C; --b2y: #1B1340; --b3: #2FE0B0; --b3y: #1B1340;
+  --b4: #FF7A8A; --b4y: #1B1340; --b5: #63C0FF; --b5y: #1B1340; --b6: #F48AD0; --b6y: #1B1340;
+  --slate-50: 250 248 255; --slate-100: 243 238 255; --slate-200: 232 224 255; --slate-300: 216 206 250;
+  --slate-400: 196 184 240; --slate-500: 178 165 228; --slate-600: 160 146 214;
+  --slate-700: 88 66 168; --slate-800: 58 38 134; --slate-900: 43 25 117; --slate-950: 26 11 82;
+  --stone-50: 250 248 255; --stone-100: 243 238 255; --stone-200: 232 224 255; --stone-300: 216 206 250;
+  --stone-400: 196 184 240; --stone-500: 178 165 228; --stone-600: 160 146 214;
+  --stone-700: 88 66 168; --stone-800: 58 38 134; --stone-900: 43 25 117; --stone-950: 26 11 82;
+}
+
+/* ---------- 2 Renkli ---------- */
+html[data-tasarim="renkli"] .lean-dash {
+  --paper: #F1EAFF; --muted: #554D7C; --line: rgba(27,19,64,.1);
+  --kart: #fff; --kart-golge: 0 24px 44px -34px rgba(70,20,170,.55); --kart-cizgi: transparent;
+  --vurgu: #6A2BE0; --vurgu-yazi: #fff;
+  --b1: #6A2BE0; --b1y: #fff; --b2: #FFC93C; --b2y: #1B1340; --b3: #2FD6A3; --b3y: #1B1340;
+  --b4: #FF6F5E; --b4y: #1B1340; --b5: #58B8FF; --b5y: #1B1340; --b6: #FF8FC0; --b6y: #1B1340;
+  --slate-400: 85 77 124; --slate-500: 92 84 132; --slate-600: 90 82 130;
+  --stone-400: 85 77 124; --stone-500: 92 84 132; --stone-600: 90 82 130;
+}
+
+/* ---------- 3 Vitrin ---------- */
+html[data-tasarim="vitrin"] .lean-dash {
+  --paper: var(--vz); --muted: #352C62; --line: rgba(27,19,64,.14);
+  --mute-bg: #F1EDFA; --octo-700: #3F1794; --focus: #1B1340;
+  --kart: #fff; --kart-golge: 0 26px 44px -32px rgba(20,0,60,.6); --kart-cizgi: transparent;
+  --vurgu: #1B1340; --vurgu-yazi: #fff;
+  --b1: #6A2BE0; --b1y: #fff; --b2: #FFB01F; --b2y: #1B1340; --b3: #4FDCB0; --b3y: #1B1340;
+  --b4: #FF755F; --b4y: #1B1340; --b5: #5FB6FF; --b5y: #1B1340; --b6: #FF8FC0; --b6y: #1B1340;
+  --slate-300: 45 37 86; --slate-400: 53 44 98; --slate-500: 58 49 102; --slate-600: 58 49 102;
+  --stone-300: 45 37 86; --stone-400: 53 44 98; --stone-500: 58 49 102; --stone-600: 58 49 102;
+  /* renkli sayfa zemininde de okunan koyu aksanlar */
+  --violet-300: 76 29 149; --violet-400: 76 29 149; --blue-300: 30 58 138; --blue-400: 30 58 138;
+  --sky-300: 12 74 110; --sky-400: 12 74 110; --emerald-300: 6 78 59; --emerald-400: 6 78 59;
+  --amber-300: 120 53 15; --amber-400: 120 53 15; --red-300: 127 29 29; --red-400: 127 29 29;
+}
+
+/* ---------- zemin ---------- */
+html[data-tasarim] .lean-dash { isolation: isolate; transition: background-color .35s; }
+html[data-tasarim="deniz"] .lean-dash::before,
+html[data-tasarim="deniz"] .lean-dash::after { content: ""; position: fixed; z-index: -1; pointer-events: none; }
+html[data-tasarim="deniz"] .lean-dash::before { inset: 0; background: radial-gradient(60vw 46vw at 72% 30%, #7F33F0 0, #4B1AB4 36%, transparent 72%), radial-gradient(46vw 34vw at 100% 80%, rgba(206,48,142,.7) 0, transparent 70%), radial-gradient(50vw 40vw at 6% 0, #1D55C8 0, transparent 66%); }
+html[data-tasarim="deniz"] .lean-dash::after { inset: -10% -10% 30%; background: repeating-conic-gradient(from 160deg at 66% -6%, rgba(255,255,255,.08) 0 4deg, transparent 4deg 11deg, rgba(255,255,255,.04) 11deg 13deg, transparent 13deg 21deg); -webkit-mask: linear-gradient(#000, transparent 82%); mask: linear-gradient(#000, transparent 82%); transform-origin: 66% 0; animation: ln-isin 16s ease-in-out infinite alternate; }
+@keyframes ln-isin { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
+
+/* ---------- başlık ---------- */
+.lean-dash :where(h1, h2, h3) { font-family: var(--display); letter-spacing: -.025em; }
+
+/* ---------- kart ---------- */
+html[data-tasarim] .lean-dash :is(.ln-card, .ln-ui-card),
+html[data-tasarim] .lean-dash :where([class*="bg-slate-900"], [class*="bg-stone-900"]):where(.rounded-xl, .rounded-2xl, .rounded-3xl):where(:not(input, select, textarea)) { background: var(--kart); border-color: var(--kart-cizgi); border-radius: var(--kart-r); box-shadow: var(--kart-golge); }
+html[data-tasarim] .lean-dash .ln-ui-card.ln-ui-glow:hover { border-color: var(--octo-300); box-shadow: var(--kart-golge); }
+.lean-dash .ln-card-h h2, .lean-dash .ln-card-h h3 { font-size: 19px; font-weight: 800; }
+
+/* ---------- düğme ---------- */
+html[data-tasarim] .lean-dash :is(.ln-btn, .ln-ui-btn) { font-weight: 700; border-radius: 999px; transition: transform .2s cubic-bezier(.3,1.5,.5,1), background-color .2s, border-color .2s, opacity .2s; }
+html[data-tasarim] .lean-dash :is(.ln-btn-fill, .ln-ui-btn.ln-ui-primary) { background: var(--vurgu); color: var(--vurgu-yazi); box-shadow: inset 0 -3px 0 rgba(0,0,0,.16), 0 14px 26px -16px rgba(20,0,70,.8); }
+html[data-tasarim] .lean-dash :is(.ln-btn, .ln-ui-btn):hover:not(:disabled, [aria-disabled="true"]) { transform: translateY(-2px); }
+html[data-tasarim] .lean-dash :is(.ln-btn, .ln-ui-btn):active:not(:disabled, [aria-disabled="true"]) { transform: translateY(1px); }
+html[data-tasarim] .lean-dash :is(.ln-btn-fill, .ln-ui-btn.ln-ui-primary):hover { background: var(--vurgu); filter: brightness(1.08); }
+
+/* ---------- giriş alanı ---------- */
+html[data-tasarim] .lean-dash .ln-ui-input { border-width: 1.5px; border-radius: var(--r-input); min-height: 44px; }
+html[data-tasarim] .lean-dash .ln-ui-input:focus { border-color: var(--octo-300); }
+.lean-dash :where(input, select, textarea)::placeholder { color: var(--muted); opacity: .85; }
+
+/* ---------- tablo ---------- */
+.lean-dash :where(table) th { font-size: 13px; font-weight: 700; color: var(--muted); }
+.lean-dash :where(tbody tr) { transition: background-color .15s; }
+.lean-dash :where(tbody tr:hover) { background-color: color-mix(in srgb, var(--octo) 8%, transparent); }
+
+/* ---------- sekme ---------- */
+html[data-tasarim] .lean-dash .ln-seg { background: var(--chipc); border-radius: 999px; }
+html[data-tasarim] .lean-dash .ln-seg button { border-radius: 999px; font-weight: 700; }
+html[data-tasarim] .lean-dash .ln-seg button[aria-checked="true"] { background: var(--vurgu); color: var(--vurgu-yazi); }
+.lean-dash [role="tab"] { min-height: 40px; }
+
+/* ---------- rozet, uyarı, boş durum ---------- */
+html[data-tasarim] .lean-dash :is(.ln-pill, .ln-tagp, .ln-ui-badge) { font-weight: 700; font-size: 12.5px; }
+.lean-dash .ln-callout { border-radius: 20px; }
+.lean-dash .ln-empty { padding: 44px 16px; font-weight: 600; }
+
+/* ---------- pencere ---------- */
+html[data-tasarim] .lean-dash .ln-ui-modal { background: var(--surface-hi); border-color: var(--kart-cizgi); border-radius: var(--kart-r); box-shadow: var(--shadow-lg); }
+html[data-tasarim] .lean-dash .ln-ui-modal-scrim { background: var(--scrim); }
+
+/* ---------- iskelet ---------- */
+.lean-dash .shimmer { border-radius: 14px; }
+html[data-tasarim="vitrin"] .lean-dash .animate-pulse[class*="bg-"] { background-color: rgba(255,255,255,.65); }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-tasarim] .lean-dash, html[data-tasarim] .lean-dash::after { animation: none; transition: none; }
+  html[data-tasarim] .lean-dash .shimmer, html[data-tasarim] .lean-dash .animate-pulse { animation: none; }
+  html[data-tasarim] .lean-dash :is(.ln-btn, .ln-ui-btn) { transition: none; transform: none; }
+}
+
+/* ---------- eğitim videosu ---------- */
+html[data-tasarim] .lean-dash .ln-video-kart { border-radius: var(--kart-r); border-color: var(--kart-cizgi); background: var(--kart); box-shadow: var(--kart-golge); }
+html[data-tasarim] .lean-dash .ln-video-kart button svg { color: #fff; }

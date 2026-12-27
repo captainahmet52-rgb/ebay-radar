@@ -208,7 +208,7 @@ export function OrderDetails({ order, onSaved }: { order: OrderMoney; onSaved: (
             <div key={label} className="flex flex-wrap items-baseline justify-between gap-2">
               <dt className="text-slate-400">
                 {label}
-                {real !== null && <span className="ml-1 text-[10px] text-slate-500">{real ? "gerçek" : "tahmini"}</span>}
+                {real !== null && <span className="ml-1 text-xs text-slate-400">{real ? "gerçek" : "tahmini"}</span>}
               </dt>
               <dd className={`font-mono ${label === "Net kâr" ? profitClass(order.netProfit) : "text-white"}`}>{value}</dd>
             </div>

@@ -76,59 +76,51 @@ export default function ReferralPage() {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="space-y-6 max-w-3xl mx-auto"
+      className="ln-page ln-dorta"
     >
-      <div>
+      <div className="ln-bas">
         <h1 className="text-2xl font-bold text-white flex items-center gap-2">
           <Gift className="h-6 w-6 text-violet-400" /> Arkadaşını Davet Et
         </h1>
         <p className="text-sm text-slate-400 mt-1">
-          Davet linkinle kayıt olan her kişi için <span className="text-emerald-400 font-semibold">ikiniz de {reward} gün bedava</span> kazanırsınız.
+          Davet linkinle kayıt olan her kişi için <strong>ikiniz de {reward} gün bedava</strong> kazanırsınız.
         </p>
       </div>
 
-      {/* İstatistik kartları */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
-        <Card className="p-4 sm:p-5">
-          <div className="flex items-center gap-2 text-slate-400 text-sm">
-            <Users className="h-4 w-4" /> Davet Ettiğin
-          </div>
-          <p className="text-2xl sm:text-3xl font-bold text-white mt-2">{data?.referralCount ?? 0}</p>
-          <p className="text-xs text-slate-500 mt-1">kişi kayıt oldu</p>
-        </Card>
-        <Card className="p-4 sm:p-5">
-          <div className="flex items-center gap-2 text-slate-400 text-sm">
-            <CalendarPlus className="h-4 w-4" /> Bonus Bakiye
-          </div>
-          <p className="text-2xl sm:text-3xl font-bold text-emerald-400 mt-2">{data?.rewardDays ?? 0}</p>
-          <p className="text-xs text-slate-500 mt-1">gün — sonraki mağaza denemende kullanılır</p>
-        </Card>
-      </div>
-
       {/* Davet linki */}
-      <Card className="p-4 sm:p-5 space-y-3">
-        <p className="text-sm font-medium text-slate-300">Davet Linkin</p>
+      <Card className="ln-renk ln-z1 ln-vitrin">
+        {data?.code && (
+          <div>
+            <p className="text-sm font-bold">Davet kodun</p>
+            <p className="ln-kod mt-1">{data.code}</p>
+          </div>
+        )}
+        <label htmlFor="davet-link" className="text-sm font-bold">Davet Linkin</label>
         <div className="flex flex-col sm:flex-row gap-2">
-          <input
-            readOnly
-            value={link}
-            className="flex-1 min-w-0 bg-slate-800/60 border border-slate-700/50 rounded-xl px-4 py-2.5 text-sm text-white font-mono focus:outline-none"
-            onFocus={(e) => e.target.select()}
-          />
-          <Button onClick={copy} variant="secondary" className="min-h-10 sm:min-h-0">
-            {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+          <input id="davet-link" readOnly value={link} className="flex-1 font-mono" onFocus={(e) => e.target.select()} />
+          <Button onClick={copy} variant="secondary">
+            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             {copied ? "Kopyalandı" : "Kopyala"}
           </Button>
         </div>
-        <Button onClick={share} className="w-full">
+        <Button onClick={share} variant="secondary" className="w-full">
           <Share2 className="h-4 w-4" /> Paylaş
         </Button>
-        {data?.code && (
-          <p className="text-xs text-slate-500 text-center">
-            Davet kodun: <span className="font-mono text-slate-300">{data.code}</span>
-          </p>
-        )}
       </Card>
+
+      {/* İstatistik kartları */}
+      <div className="ln-bloklar">
+        <Card className="ln-renk ln-z5">
+          <div className="flex items-center gap-2"><Users className="h-4 w-4" /> Davet Ettiğin</div>
+          <p className="ln-buyuk">{data?.referralCount ?? 0}</p>
+          <p className="text-[13px] mt-1">kişi kayıt oldu</p>
+        </Card>
+        <Card className="ln-renk ln-z3">
+          <div className="flex items-center gap-2"><CalendarPlus className="h-4 w-4" /> Bonus Bakiye</div>
+          <p className="ln-buyuk">{data?.rewardDays ?? 0}</p>
+          <p className="text-[13px] mt-1">gün — sonraki mağaza denemende kullanılır</p>
+        </Card>
+      </div>
 
       {/* Kupon kodu */}
       <Card className="p-4 sm:p-5 space-y-3">

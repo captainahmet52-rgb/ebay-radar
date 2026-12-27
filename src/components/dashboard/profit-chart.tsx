@@ -11,6 +11,7 @@ import {
   TooltipProps,
 } from "recharts";
 import { motion } from "framer-motion";
+import { money } from "./home/veri";
 
 interface ProfitData {
   date: string;
@@ -27,7 +28,7 @@ function CustomTooltip({ active, payload, label }: TooltipProps<number, string>)
     <div className="rounded-xl px-4 py-3 shadow-xl" style={{ background: "var(--tip-bg, #0f172a)", color: "#fff" }}>
       <p className="text-xs mb-1" style={{ color: "var(--on-dark, #94a3b8)" }}>{label}</p>
       <p className="text-sm font-bold">
-        ${payload[0]?.value?.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+        {money(payload[0]?.value ?? 0)}
       </p>
     </div>
   );
@@ -51,7 +52,7 @@ export function ProfitChart({ data }: ProfitChartProps) {
           <p>Günlük net kâr tutarı.</p>
         </div>
         <span className="ln-tagp">
-          Toplam ${totalProfit.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+          Toplam {money(totalProfit)}
         </span>
       </div>
 

@@ -81,23 +81,22 @@ const STEPS: Step[] = [
 
 export default function VdsGuidePage() {
   return (
-    <div className="max-w-3xl">
+    <div className="ln-etsy max-w-3xl">
       <PageHeader
         title="VDS Kurulum Rehberi"
         subtitle="Eklentiyi bir sanal sunucuda (VDS) çalıştır: bilgisayarın kapalıyken de bekleyen ürünlerin Etsy'ye yüklenebilsin."
       />
       <ExtensionKeyCard showGuideLink={false} />
       <a href="/etsy-extension.zip" download
-        className="mb-5 inline-flex rounded-lg bg-[#f1641e] px-4 py-2.5 text-sm font-bold text-[#0c0a09]">
+        className="ln-cta mb-6">
         Etsy Chrome eklentisini indir
       </a>
       <ol className="space-y-4">
         {STEPS.map((s, i) => (
-          <li key={s.title} className="bg-slate-900 border border-slate-800 rounded-xl p-4 sm:p-5">
-            <h2 className="font-bold text-slate-100 mb-2">
-              <span className="text-[#f1641e] mr-2">{i + 1}.</span>
-              {s.title}
-            </h2>
+          <li key={s.title} className="ln-kutu ln-ic ln-adim">
+            <span aria-hidden className={`ln-b${(i % 6) + 1} ln-no`}>{i + 1}</span>
+            <div>
+            <h2 className="mb-2 text-lg font-extrabold text-slate-100">{s.title}</h2>
             <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-300 leading-relaxed">
               {s.items.map((t) => (
                 <li key={t}>{t}</li>
@@ -109,6 +108,7 @@ export default function VdsGuidePage() {
                 {s.warn}
               </p>
             )}
+            </div>
           </li>
         ))}
       </ol>

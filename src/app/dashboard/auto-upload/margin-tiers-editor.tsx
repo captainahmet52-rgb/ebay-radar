@@ -21,7 +21,7 @@ export function MarginTiersEditor({ tiers, sourceSymbol, onChange }: Props) {
           : `${lower} – ${sourceSymbol}${tier.upTo}`;
 
         return (
-          <div key={index} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+          <div key={index} className="ln-oto-kademe" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
             <label style={{ flex: "1 1 110px", color: C.text }}>
               {range}
               {tier.upTo !== null && (

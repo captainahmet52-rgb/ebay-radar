@@ -53,6 +53,9 @@ export interface PlanAccount {
   recommendedDailyUpload: number | null;
   dailyUploadLimit: number | null;
   activeListings: number;
+  adsEnabled: boolean;
+  adRatePct: number;
+  ads: { campaignReady: boolean };
   plan: { reasonTr: string; maxItemPriceHint: number | null; monthlyCap?: number | null } | null;
 }
 

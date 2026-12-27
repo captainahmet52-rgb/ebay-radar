@@ -7,7 +7,7 @@ import useSWR from "swr";
 import { Crosshair, Download, Trash2 } from "lucide-react";
 import { fetcher } from "@/lib/fetcher";
 import { C, inputStyle } from "../auto-upload/styles";
-import { Inner, Panel, panelStyle, pillStyle, solidBtnStyle, Tag } from "../depot/ui";
+import { Inner, Panel, pillStyle, solidBtnStyle, Tag } from "../depot/ui";
 import css from "./radar.module.css";
 
 interface Store { id: string; sellerId: string; productCount: number }
@@ -72,11 +72,11 @@ export default function RivalStoresPage() {
   }
 
   return (
-    <div style={{ color: C.text, maxWidth: 736, margin: "0 auto", width: "100%", minWidth: 0, overflowWrap: "anywhere" }}>
-      <section style={panelStyle}>
+    <div className="ln-page ln-genis" style={{ color: C.text, overflowWrap: "anywhere" }}>
+      <section className="ln-depo-panel">
         <div className={css.hero}>
           <div className={css.intro}>
-            <h1 style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 22, fontWeight: 700, margin: 0 }}>
+            <h1 style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 30, fontWeight: 800, margin: 0 }}>
               <Crosshair size={22} color={C.accent} aria-hidden="true" /> Rakip Mağazalar
             </h1>
             <p style={{ ...muted, margin: "8px 0 14px" }}>
@@ -108,19 +108,17 @@ export default function RivalStoresPage() {
 
       <Panel title="Mağazalar">
         {stores.error && <p role="alert" style={{ color: C.danger, fontSize: 13 }}>Mağazalar yüklenemedi. Sayfayı yenile.</p>}
-        <ul style={{ listStyle: "none", margin: "12px 0 0", padding: 0, display: "grid", gap: 8 }}>
-          {list.map((s) => (
-            <li key={s.id}>
-              <Inner style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <b style={{ fontSize: 14 }}>{s.sellerId}</b>
-                  <span style={{ ...muted, display: "block" }}>{s.productCount} ürün bulundu</span>
-                </span>
-                <button type="button" disabled={busy} aria-label={`${s.sellerId} mağazasını sil`} style={pillStyle(false)}
-                  onClick={() => void send(`/api/rival-stores/${s.id}`, { method: "DELETE" })}>
-                  <Trash2 size={16} aria-hidden="true" />
-                </button>
-              </Inner>
+        <ul className="ln-rakipler" style={{ listStyle: "none", margin: "12px 0 0", padding: 0, display: "grid" }}>
+          {list.map((s, i) => (
+            <li key={s.id} className={`ln-z${(i % 6) + 1}`}>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <b>{s.sellerId}</b>
+                <span style={{ display: "block", fontSize: 14, fontWeight: 600, marginTop: 6 }}>{s.productCount} ürün bulundu</span>
+              </span>
+              <button type="button" disabled={busy} aria-label={`${s.sellerId} mağazasını sil`}
+                onClick={() => void send(`/api/rival-stores/${s.id}`, { method: "DELETE" })}>
+                <Trash2 size={16} aria-hidden="true" />
+              </button>
             </li>
           ))}
         </ul>

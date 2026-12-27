@@ -36,7 +36,7 @@ export function OrderBotToggle() {
   }
 
   return (
-    <div className="rounded-xl border border-slate-700/50 bg-slate-900/60 p-4 flex flex-wrap items-start justify-between gap-4">
+    <div className="ln-bot rounded-xl border border-slate-700/50 bg-slate-900/60 p-4 flex flex-wrap items-start justify-between gap-4">
       <div className="max-w-2xl">
         <p className="text-white font-semibold text-sm">Siparişi bot versin</p>
         <p className="text-xs text-slate-400 mt-1">

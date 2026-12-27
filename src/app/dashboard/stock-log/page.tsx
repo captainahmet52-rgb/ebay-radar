@@ -48,6 +48,10 @@ const TYPE_STYLE: Record<ListingEventType, { cls: string; Icon: typeof Activity 
   limit_block: { cls: "bg-slate-500/15 text-slate-300", Icon: Info },
 };
 
+const TYPE_TONE: Record<ListingEventType, string> = {
+  price_up: "ln-z3", price_down: "ln-z2", out_of_stock: "ln-z4", back_in_stock: "ln-z5", removed: "ln-z4", limit_block: "ln-z1",
+};
+
 const money = (n: number | null) => (n == null ? "—" : `$${n.toFixed(2)}`);
 
 export default function StockLogPage() {
@@ -66,8 +70,8 @@ export default function StockLogPage() {
   const hasMore = Boolean(data && data[data.length - 1]?.meta.nextCursor);
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="ln-page ln-genis">
+      <div className="ln-bas">
         <h1 className="text-2xl font-bold text-white flex items-center gap-2">
           <Activity className="h-6 w-6 text-violet-400" /> Stok &amp; Fiyat
         </h1>
@@ -76,27 +80,23 @@ export default function StockLogPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Counter label="Şu an satışta" value={counters?.onSale} Icon={ShoppingBag} tone="text-emerald-300" />
-        <Counter label="Stok yok" value={counters?.outOfStock} Icon={PackageX} tone="text-red-300" />
-        <Counter label="Son 30 gün fiyat arttı" value={counters?.priceUp30d} Icon={ArrowUpRight} tone="text-emerald-300" />
-        <Counter label="Son 30 gün fiyat düştü" value={counters?.priceDown30d} Icon={ArrowDownRight} tone="text-amber-300" />
+      <div className="ln-bloklar ln-dortlu">
+        <Counter label="Şu an satışta" value={counters?.onSale} Icon={ShoppingBag} renk="ln-z3" />
+        <Counter label="Stok yok" value={counters?.outOfStock} Icon={PackageX} renk="ln-z4" />
+        <Counter label="Son 30 gün fiyat arttı" value={counters?.priceUp30d} Icon={ArrowUpRight} renk="ln-z5" />
+        <Counter label="Son 30 gün fiyat düştü" value={counters?.priceDown30d} Icon={ArrowDownRight} renk="ln-z2" />
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="ln-secim">
         {CHIPS.map((c) => (
           <button
             key={c.key}
+            type="button"
+            aria-pressed={filter === c.key}
             onClick={() => {
               setFilter(c.key);
               setSize(1);
             }}
-            className={cn(
-              "px-3.5 py-2 sm:py-1.5 rounded-full text-sm font-medium border transition-colors",
-              filter === c.key
-                ? "bg-violet-600/20 border-violet-500/40 text-violet-200"
-                : "border-slate-700/50 text-slate-400 hover:text-white hover:bg-white/5"
-            )}
           >
             {c.label}
           </button>
@@ -118,10 +118,12 @@ export default function StockLogPage() {
           <p className="text-sm text-slate-500 mt-1">Bir ilanın fiyatı veya stoğu değişince burada görünür.</p>
         </Card>
       ) : (
-        <div className="space-y-2">
-          {items.map((e) => (
-            <EventRow key={e.id} e={e} />
-          ))}
+        <div className="space-y-3">
+          <ol className="ln-timeline">
+            {items.map((e) => (
+              <EventRow key={e.id} e={e} />
+            ))}
+          </ol>
           {hasMore && (
             <div className="text-center pt-2">
               <Button variant="ghost" onClick={() => setSize(size + 1)} loading={isValidating}>
@@ -156,13 +158,13 @@ export default function StockLogPage() {
   );
 }
 
-function Counter({ label, value, Icon, tone }: { label: string; value: number | undefined; Icon: typeof Activity; tone: string }) {
+function Counter({ label, value, Icon, renk }: { label: string; value: number | undefined; Icon: typeof Activity; renk: string }) {
   return (
-    <Card className="p-4">
-      <div className="flex items-center gap-2 text-xs text-slate-400">
-        <Icon className={cn("h-4 w-4", tone)} /> {label}
+    <Card className={`ln-renk ${renk}`}>
+      <div className="flex items-center gap-2">
+        <Icon className="h-4 w-4 shrink-0" /> {label}
       </div>
-      <p className={cn("text-xl sm:text-2xl font-bold mt-1", tone)}>{value == null ? "—" : value.toLocaleString("tr-TR")}</p>
+      <p className="ln-buyuk">{value == null ? "—" : value.toLocaleString("tr-TR")}</p>
     </Card>
   );
 }
@@ -171,12 +173,12 @@ function EventRow({ e }: { e: EventItem }) {
   const { cls, Icon } = TYPE_STYLE[e.type] ?? TYPE_STYLE.limit_block;
   const isPrice = e.type === "price_up" || e.type === "price_down";
   return (
-    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-      <Card className="p-3 flex flex-wrap items-center gap-3">
+    <motion.li className={TYPE_TONE[e.type] ?? "ln-z5"} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+      <Card className="p-4 flex flex-wrap items-center gap-3">
         <span className={cn("inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full whitespace-nowrap", cls)}>
           <Icon className="h-3 w-3" /> {EVENT_TYPE_LABEL[e.type] ?? e.type}
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-full sm:basis-0">
           <p className="text-sm text-white truncate">{e.listing ? e.listing.product.title ?? e.listing.product.asin : "İlan silinmiş"}</p>
           <p className="text-xs text-slate-500">
             {e.listing?.product.asin && <span className="font-mono">{e.listing.product.asin}</span>}
@@ -194,6 +196,6 @@ function EventRow({ e }: { e: EventItem }) {
         ) : null}
         <span className="text-xs text-slate-500 whitespace-nowrap">{formatDate(e.createdAt)}</span>
       </Card>
-    </motion.div>
+    </motion.li>
   );
 }

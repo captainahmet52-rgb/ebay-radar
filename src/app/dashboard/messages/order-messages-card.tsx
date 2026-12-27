@@ -23,7 +23,7 @@ interface Setting {
 export function OrderMessagesCard() {
   const { data, error, mutate } = useSWR<{ data: Record<string, Setting> }>("/api/messages/order-messages", fetcher);
   return (
-    <Card className="p-4 space-y-3">
+    <Card className="ln-oto-mesaj p-4 space-y-3">
       <h2 className="text-base font-semibold text-white">Sipariş mesajları</h2>
       <p className="text-sm text-amber-300">
         Başka bir programda otomatik mesaj açıksa önce onu kapat, yoksa alıcıya iki kez gider.

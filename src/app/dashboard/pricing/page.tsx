@@ -39,9 +39,9 @@ export default async function PricingPage({
   const daysLeft = trialDaysLeft(user?.trialEndsAt ?? null);
 
   return (
-    <div className="max-w-6xl mx-auto py-2 sm:py-4 space-y-8 sm:space-y-10">
+    <div className="ln-page ln-genis">
       {/* Header */}
-      <div className="text-center space-y-3">
+      <div className="ln-bas space-y-2">
         <h1 className="text-2xl sm:text-3xl font-bold text-white">Planınızı Seçin</h1>
         {onTrial ? (
           <p className="text-amber-400 font-medium">
@@ -53,14 +53,14 @@ export default async function PricingPage({
             Mağazanıza en uygun planı seçin. İstediğiniz zaman değiştirin.
           </p>
         )}
-        <p className="text-xs text-slate-500 max-w-xl mx-auto">
-          Her paket <span className="text-slate-300 font-medium">tek bir eBay mağazası</span> içindir.
+        <p className="text-sm">
+          Her paket <strong>tek bir eBay mağazası</strong> içindir.
           Birden fazla mağaza için her mağazaya ayrı abonelik alınır.
         </p>
       </div>
 
       {/* Plans */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="ln-paketler pt-3">
         {PLAN_LIST.map((plan) => {
           const isCurrentPlan = paidStore.hasPaidStore
             ? paidStore.plan === plan.id
@@ -71,15 +71,11 @@ export default async function PricingPage({
           return (
             <div
               key={plan.id}
-              className={`relative rounded-2xl border p-5 flex flex-col gap-5 transition-all ${
-                isPopular
-                  ? "border-violet-500 bg-violet-500/10 shadow-xl shadow-violet-500/10"
-                  : "border-slate-700/60 bg-slate-800/40 hover:border-slate-600"
-              }`}
+              className={`ln-paket ${isPopular ? "ln-renk ln-z1" : ""}`}
             >
               {isPopular && (
                 <div className="absolute -top-3.5 left-0 right-0 flex justify-center">
-                  <span className="bg-violet-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-lg">
+                  <span style={{ background: "#FFC93C", color: "#1B1340" }} className="text-xs font-extrabold px-3 py-1 rounded-full shadow-lg">
                     En Popüler
                   </span>
                 </div>
@@ -87,12 +83,12 @@ export default async function PricingPage({
 
               {/* Plan info */}
               <div className="space-y-1 pt-1">
-                <h3 className="text-white font-bold text-base">{plan.name}</h3>
+                <h3 className="text-white font-extrabold text-lg">{plan.name}</h3>
                 <div className="flex items-end gap-1">
-                  <span className="text-3xl font-extrabold text-white">
+                  <span className="ln-buyuk text-white">
                     ${plan.priceMonthly}
                   </span>
-                  <span className="text-slate-400 text-sm pb-1">/ay</span>
+                  <span className="text-slate-300 text-sm pb-1">/ay</span>
                 </div>
               </div>
 
@@ -100,7 +96,7 @@ export default async function PricingPage({
               <ul className="space-y-2.5 flex-1">
                 {features.map((feat) => (
                   <li key={feat} className="flex items-start gap-2 text-sm text-slate-300">
-                    <Check className="h-4 w-4 text-violet-400 flex-shrink-0 mt-0.5" />
+                    <Check className="h-4 w-4 flex-shrink-0 mt-0.5" />
                     <span>{feat}</span>
                   </li>
                 ))}
@@ -112,14 +108,10 @@ export default async function PricingPage({
                   plan={plan.id}
                   storeId={storeId}
                   label="Satın Al"
-                  className={`w-full py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-60 ${
-                    isPopular
-                      ? "bg-violet-600 hover:bg-violet-500 text-white"
-                      : "bg-slate-700 hover:bg-slate-600 text-white"
-                  }`}
+                  className="disabled:opacity-60"
                 />
                 {isCurrentPlan && (
-                  <p className="text-center text-[10px] text-slate-500">
+                  <p className="text-center text-xs font-bold">
                     Şu anki planınız
                   </p>
                 )}
@@ -145,10 +137,10 @@ export default async function PricingPage({
       )}
 
       {/* Ödeme sistemi notu */}
-      <p className="text-center text-slate-600 text-xs">
+      <p className="text-center text-slate-400 text-[13px]">
         Satın alma işlemi canlı destek üzerinden tamamlanır — &quot;Satın Al&quot;a tıkla,
         sohbet açılır. Her paket tek bir eBay mağazası içindir ve 1 ay geçerlidir.{" "}
-        <strong className="text-slate-500">Otomatik ödeme çekilmez</strong>; yenileme yalnız senin
+        <strong>Otomatik ödeme çekilmez</strong>; yenileme yalnız senin
         onayınla yapılır.{" "}
         <a href="/terms#ucretler" className="underline">
           Ücret ve iptal koşulları

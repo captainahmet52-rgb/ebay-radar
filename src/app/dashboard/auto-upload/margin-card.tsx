@@ -19,11 +19,13 @@ const SLIDER_MAX = 60;
 interface Props {
   draft: Settings;
   saved: Settings;
+  /** Seçili mağazanın çalışan reklam oranı; reklam yoksa null. */
+  adRatePct: number | null;
   onChange: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
   onSave: () => Promise<ActionResult>;
 }
 
-export function MarginCard({ draft, saved, onChange, onSave }: Props) {
+export function MarginCard({ draft, saved, adRatePct, onChange, onSave }: Props) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
   const pct = draft.uploadProfitMarginPct;
@@ -54,10 +56,11 @@ export function MarginCard({ draft, saved, onChange, onSave }: Props) {
     ...(cost === undefined ? {} : { amazonPrice: cost }),
     marginTiers: draft.uploadMarginTiers,
     minProfit: draft.uploadMinProfitAmount,
+    adRatePct,
   });
 
   return (
-    <section style={cardStyle} aria-labelledby="margin-title">
+    <section className="ln-oto-marj" style={cardStyle} aria-labelledby="margin-title">
       <div id="margin-title"><Label>KÂR MARJI</Label></div>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
         <input
@@ -67,7 +70,7 @@ export function MarginCard({ draft, saved, onChange, onSave }: Props) {
           onChange={(e) => onChange("uploadProfitMarginPct", parseInt(e.target.value, 10))}
           style={{ flex: "1 1 160px", minWidth: 0, accentColor: C.accent }}
         />
-        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+        <div className="ln-oto-yuzde" style={{ display: "flex", alignItems: "center", gap: 4 }}>
           <input
             type="number" inputMode="decimal" aria-label="Kâr marjı (yüzde)" min={0} max={100} step={1} value={pct}
             disabled={tierMode}
@@ -93,11 +96,12 @@ export function MarginCard({ draft, saved, onChange, onSave }: Props) {
         </select>
       </label>
       <Hint>Amazon&apos;un tahmini teslim tarihi bu süreyi aşan ürün yüklenmez. Tarihi bilinmeyen ürünler elenmez.</Hint>
-      <p style={{ margin: "10px 0 0", fontSize: "0.88rem", color: C.text }} aria-live="polite">
+      <p className="ln-oto-ornek" style={{ margin: "10px 0 0", color: C.text }} aria-live="polite">
         {tierMode || draft.uploadMinProfitAmount > 0
           ? [10, 30, 80].map((cost) => <span key={cost} style={{ display: "block" }}>{example(cost)}</span>)
           : example()}
       </p>
+      {adRatePct !== null && <Hint>Reklamın açık (%{adRatePct.toLocaleString("tr-TR")}). Reklam ücreti fiyata eklenir, reklamla satılan üründe de kâr marjın korunur.</Hint>}
       <Hint>Kademeler yeni ilanlara ve kendi marjı kayıtlı olmayan ilanlara uygulanır. En az kâr açılırsa yayındaki ilanların fiyatı da sonraki taramada yükselebilir.</Hint>
       <button type="button" style={{ ...primaryBtnStyle, opacity: !dirty || busy || tierError ? 0.5 : 1 }} onClick={save} disabled={!dirty || busy || tierError}>
         Kaydet

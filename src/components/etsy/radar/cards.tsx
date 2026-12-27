@@ -12,8 +12,8 @@ export function ProductCard({ product, category, subCategory }: { product: Radar
   const china = isChinaCategory(product.category);
   const [matching, setMatching] = useState(false);
   const produceHref = `/etsy/stores?kategori=${encodeURIComponent(category)}&altKategori=${encodeURIComponent(subCategory)}`;
-  return <><article className="min-w-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-slate-900">
-    <div className="relative aspect-square overflow-hidden bg-white/[0.04]">
+  return <><article className="ln-kutu ln-urun flex min-w-0 flex-col overflow-hidden">
+    <div className="ln-foto">
       {product.imageUrl ? <Image src={product.imageUrl} alt={product.title} fill sizes="(max-width: 640px) 50vw, 20vw" unoptimized className="object-cover" /> : <div className="flex h-full items-center justify-center"><Package className="h-9 w-9 text-stone-600" /></div>}
       <div className="absolute left-2 top-2 flex flex-wrap gap-1">{product.bestseller && <span className="rounded-full bg-orange-500 px-2 py-1 text-[10px] font-bold text-slate-950">Bestseller</span>}{product.popular && <span className="rounded-full border border-white/15 bg-slate-950/85 px-2 py-1 text-[10px] font-semibold text-stone-100">Popüler</span>}</div>
       {product.isAd && <span className="absolute bottom-2 right-2 rounded bg-slate-950/80 px-1.5 py-0.5 text-[9px] text-stone-300">reklam</span>}

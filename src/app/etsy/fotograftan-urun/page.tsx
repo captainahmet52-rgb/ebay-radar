@@ -125,7 +125,7 @@ export default function PhotoProductPage() {
         const currencyOf = (id: string) => stores.find((s) => s.id === id)?.currency ?? "USD";
         const selectedStore = storeId || stores[0]?.id || "";
         return (
-          <>
+          <div className="ln-etsy">
             <PageHeader
               title="Kendi Ürünlerim"
               subtitle={`Tek fotoğraf ve kısa açıklama yükle. AI başlık, açıklama ve 13 etiket hazırlar; paket aralığına göre ${stores.find((store) => store.id === (storeId || stores[0]?.id))?.extra_images ? 10 : 5} görsel üretip Ürünlerim'e aktarır.`}
@@ -141,20 +141,20 @@ export default function PhotoProductPage() {
             {stores.length === 0 ? (
               <Empty text="Önce Mağazalarım sayfasından Kendi Ürünlerim kategorisinde bir mağaza ekle." />
             ) : (
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 sm:p-5 mb-8 grid gap-5 md:grid-cols-[220px_1fr]">
+              <div className="ln-kutu ln-ic ln-yukle mb-8">
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="aspect-square w-full max-w-[16rem] mx-auto md:mx-0 md:max-w-none rounded-xl border-2 border-dashed border-slate-700 hover:border-[#f1641e]/60 transition flex items-center justify-center overflow-hidden bg-slate-950"
+                  className="ln-blok ln-b2 ln-birak"
                 >
                   {preview ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={preview} alt="Seçilen fotoğraf" className="w-full h-full object-cover" />
+                    <img src={preview} alt="Seçilen fotoğraf" className="max-h-[520px] w-full h-full object-cover" />
                   ) : (
-                    <span className="flex flex-col items-center gap-2 text-stone-400 text-sm">
-                      <ImagePlus className="w-8 h-8" />
-                      Fotoğraf seç
-                      <span className="text-xs text-stone-500">JPG / PNG / WEBP, en fazla {MAX_MB} MB</span>
+                    <span className="flex flex-col items-center gap-3 p-4 text-center">
+                      <ImagePlus className="w-14 h-14" />
+                      <span className="text-2xl font-extrabold">Fotoğraf seç</span>
+                      <span className="text-[13px] font-semibold">JPG / PNG / WEBP, en fazla {MAX_MB} MB</span>
                     </span>
                   )}
                 </button>
@@ -167,6 +167,13 @@ export default function PhotoProductPage() {
                 />
 
                 <div className="flex flex-col gap-4">
+                  <ol aria-label="Adımlar" className="flex flex-wrap gap-x-5 gap-y-2">
+                    {["Fotoğraf seç", "Bilgileri gir", "Ürünü oluştur"].map((step, i) => (
+                      <li key={step} aria-current={i === (!file ? 0 : !price ? 1 : 2) ? "step" : undefined} className={cn("flex items-center gap-2 text-[13px] font-bold", i === (!file ? 0 : !price ? 1 : 2) ? "text-stone-100" : "text-stone-400")}>
+                        <span className={cn("ln-no", i !== (!file ? 0 : !price ? 1 : 2) && "opacity-60")}>{i + 1}</span>{step}
+                      </li>
+                    ))}
+                  </ol>
                   <label className="text-sm text-stone-300">
                     Mağaza
                     <select
@@ -206,7 +213,7 @@ export default function PhotoProductPage() {
                     type="button"
                     disabled={busy || !file || !price || !configured}
                     onClick={() => void submit(stores)}
-                    className="w-full sm:w-auto sm:self-start inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-2.5 rounded-lg bg-[#f1641e] hover:bg-[#d65212] text-white text-sm font-bold transition disabled:opacity-50"
+                    className="ln-cta w-full sm:w-auto sm:self-start"
                   >
                     {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
                     Ürünü oluştur
@@ -216,7 +223,7 @@ export default function PhotoProductPage() {
               </div>
             )}
 
-            <h2 className="text-lg font-bold mb-3">Son eklediklerin</h2>
+            <h2 className="text-2xl font-extrabold mb-4">Son eklediklerin</h2>
             {items.length === 0 ? (
               <Empty text="Henüz fotoğraftan ürün eklemedin." />
             ) : (
@@ -225,24 +232,24 @@ export default function PhotoProductPage() {
                   const st = statusLine(item);
                   const photos = [item.originalUrl, ...item.sceneUrls];
                   return (
-                    <div key={item.id} className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 sm:p-4 flex flex-col gap-3">
-                      <div className="flex gap-2 overflow-x-auto">
+                    <div key={item.id} className="ln-kutu ln-ic flex flex-col gap-3">
+                      <div className="ln-serit">
                         {photos.map((src) => (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img key={src} src={src} alt="" className="w-20 h-20 rounded-lg object-cover border border-slate-800 shrink-0" />
+                          <img key={src} src={src} alt="" />
                         ))}
                         {item.status === "processing" &&
                           Array.from({ length: 3 - item.sceneUrls.length }, (_, i) => (
                             <div
                               key={i}
-                              className="w-20 h-20 rounded-lg border border-dashed border-slate-700 flex items-center justify-center shrink-0"
+                              className="border-2 border-dashed border-slate-700 flex items-center justify-center"
                             >
                               <Loader2 className="w-4 h-4 animate-spin text-stone-500" />
                             </div>
                           ))}
                       </div>
                       <div className="min-w-0">
-                        <p className="font-semibold text-sm truncate">{item.title ?? "Başlık hazırlanıyor…"}</p>
+                        <p className="font-bold text-base truncate">{item.title ?? "Başlık hazırlanıyor…"}</p>
                         <p className="text-xs text-stone-500 mt-0.5">
                           {item.price.toFixed(2)} {item.currency}
                           {item.tags.length > 0 && ` · ${item.tags.slice(0, 5).join(", ")}…`}
@@ -273,7 +280,7 @@ export default function PhotoProductPage() {
                 })}
               </div>
             )}
-          </>
+          </div>
         );
       }}
     </EtsyReady>

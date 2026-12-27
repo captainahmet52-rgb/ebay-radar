@@ -39,7 +39,7 @@ function OrderRow({ o, onMove }: { o: SupplierOrder; onMove: (id: string, action
   }
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex flex-wrap sm:flex-nowrap gap-3 sm:gap-4">
+    <div className="ln-is flex flex-wrap sm:flex-nowrap gap-3 sm:gap-4">
       {o.productImage ? (
         <a href={o.productImage} target="_blank" rel="noreferrer" className="shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -75,12 +75,12 @@ function OrderRow({ o, onMove }: { o: SupplierOrder; onMove: (id: string, action
       </div>
       <div className="flex flex-row sm:flex-col gap-2 shrink-0 w-full sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none [&>button]:justify-center [&>button]:min-h-10 sm:[&>button]:min-h-0">
         {o.status === "sent" && (
-          <button disabled={busy} onClick={() => void move("start")} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50">
+          <button disabled={busy} onClick={() => void move("start")} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white disabled:opacity-50">
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Hammer className="w-3.5 h-3.5" />} Üretime aldım
           </button>
         )}
         {o.status !== "shipped" && (
-          <button disabled={busy} onClick={() => void move("ship")} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50">
+          <button disabled={busy} onClick={() => void move("ship")} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Truck className="w-3.5 h-3.5" />} Kargoladım
           </button>
         )}
@@ -126,11 +126,13 @@ export default function SupplierPanelPage() {
   const done = orders?.filter((o) => o.status === "shipped") ?? [];
 
   return (
-    <div className="max-w-4xl">
-      <h1 className="text-xl font-bold mb-1">Tedarikçi Paneli</h1>
-      <p className="text-sm text-slate-400 mb-5">
+    <div className="ln-page ln-dorta">
+      <div className="ln-bas">
+        <h1>Tedarikçi Paneli</h1>
+        <p>
         {category ? `${category} kategorisi. ` : ""}Ürünü üret, etiketi yazdırıp pakete yapıştır ve kargoya ver; sonra &quot;Kargoladım&quot;a bas.
-      </p>
+        </p>
+      </div>
       {error && <p className="text-sm text-red-400 mb-4">{error}</p>}
       {!orders && !error && <p className="text-sm text-slate-400">Yükleniyor…</p>}
       {orders && (

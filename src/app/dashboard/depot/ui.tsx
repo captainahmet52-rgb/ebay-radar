@@ -5,29 +5,13 @@ import { C } from "../auto-upload/styles";
 
 const tint = (pct: number, base: string) => `color-mix(in srgb, var(--octo, #58a6ff) ${pct}%, ${base})`;
 
-export const panelStyle: CSSProperties = {
-  background: `linear-gradient(to bottom right, ${tint(14, C.card)}, ${tint(4, C.card)} 50%, ${C.card})`,
-  border: `1px solid ${tint(28, "transparent")}`,
-  borderRadius: 22,
-  padding: 20,
-  marginBottom: 20,
-  minWidth: 0,
-};
-
-export const innerStyle: CSSProperties = {
-  background: C.bg,
-  border: `1px solid ${tint(18, "transparent")}`,
-  borderRadius: 16,
-  padding: 14,
-  minWidth: 0,
-};
-
+// Zemin, kenar ve köşe panel-ebay-gunluk.css'te (üç tasarım).
 /** Sayfadaki her ana kart: başlık solda, kısa bilgi/düğme sağda. */
 export function Panel({ title, icon, right, children }: { title: string; icon?: ReactNode; right?: ReactNode; children: ReactNode }) {
   return (
-    <section style={panelStyle}>
+    <section className="ln-depo-panel">
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 14 }}>
-        <h2 style={{ display: "flex", alignItems: "center", gap: 8, margin: 0, fontSize: 14, fontWeight: 600, color: C.text }}>
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8, margin: 0, fontSize: 19, fontWeight: 800, color: C.text }}>
           {icon && <span style={{ color: C.accent, display: "inline-flex" }}>{icon}</span>}
           {title}
         </h2>
@@ -38,9 +22,9 @@ export function Panel({ title, icon, right, children }: { title: string; icon?: 
   );
 }
 
-/** Kart içi koyu kutu. */
+/** Kart içi kutu. */
 export function Inner({ children, style }: { children: ReactNode; style?: CSSProperties }) {
-  return <div style={{ ...innerStyle, ...style }}>{children}</div>;
+  return <div className="ln-depo-ic" style={style}>{children}</div>;
 }
 
 /** BÜYÜK HARF bölüm etiketi. */
@@ -69,9 +53,9 @@ export function Tag({ children, tone = "plain" }: { children: ReactNode; tone?: 
 export function pillStyle(active: boolean): CSSProperties {
   return {
     minHeight: 40, borderRadius: 999, padding: "6px 14px", fontSize: 13, fontWeight: active ? 600 : 500, cursor: "pointer",
-    color: active ? C.accent : C.text,
-    background: active ? tint(18, C.card) : C.bg,
-    border: `1px solid ${active ? C.accent2 : tint(18, "transparent")}`,
+    color: active ? "var(--vurgu-yazi, #fff)" : C.text,
+    background: active ? "var(--vurgu, var(--octo))" : C.bg,
+    border: `1.5px solid ${active ? "transparent" : tint(28, "transparent")}`,
   };
 }
 
@@ -79,7 +63,7 @@ export function pillStyle(active: boolean): CSSProperties {
 export const solidBtnStyle: CSSProperties = {
   minHeight: 40, borderRadius: 999, padding: "8px 16px", border: 0, fontSize: 14, fontWeight: 600, cursor: "pointer",
   display: "inline-flex", alignItems: "center", gap: 6,
-  background: C.accent2, color: "var(--on-accent, #000)",
+  background: "var(--vurgu, var(--octo))", color: "var(--vurgu-yazi, #fff)",
 };
 
 /** İnce ilerleme/dağılım çubuğu. */

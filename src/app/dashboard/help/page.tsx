@@ -43,9 +43,9 @@ const IMPORT_STEPS = [
 
 export default function HelpPage() {
   return (
-    <div className="max-w-5xl mx-auto space-y-8 sm:space-y-10">
+    <div className="ln-page ln-genis ln-okur">
       {/* Başlık */}
-      <div>
+      <div className="ln-bas">
         <h1 className="text-2xl font-bold text-white">Nasıl Çalışır?</h1>
         <p className="text-sm text-slate-400 mt-1">
           Lean Automation, Amazon ürünlerini eBay mağazana otomatik listeler ve fiyat/stoğu sürekli takip eder. İşte sistem ve menüdeki her sayfa.

@@ -17,7 +17,7 @@ interface Video {
 function VideoCard({ v }: { v: Video }) {
   const [playing, setPlaying] = useState(false);
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] overflow-hidden">
+    <div className="ln-video-kart rounded-xl border border-white/10 bg-white/[0.03] overflow-hidden">
       <div className="relative aspect-video bg-black">
         {playing ? (
           <iframe

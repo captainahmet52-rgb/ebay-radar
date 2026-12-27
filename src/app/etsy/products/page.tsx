@@ -117,7 +117,7 @@ export default function EtsyProductsPage() {
         const failedCount = data.summary.failedProducts;
 
         return (
-          <div>
+          <div className="ln-etsy">
             <PageHeader title="Ürünlerim" onRefresh={onChanged} />
 
             {failedCount > 0 && (
@@ -159,14 +159,8 @@ export default function EtsyProductsPage() {
                   <button
                     key={id}
                     onClick={() => changeFilter(id)}
-                    className={cn(
-                      "px-3 py-2.5 sm:py-2 rounded-lg text-xs font-semibold border transition",
-                      filter === id
-                        ? id === "failed"
-                          ? "bg-red-400/15 text-red-300 border-red-400/40"
-                          : "bg-[#f1641e]/15 text-[#ff8a50] border-[#f1641e]/40"
-                        : "bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-300 hover:border-slate-700"
-                    )}
+                    aria-pressed={filter === id}
+                    className="ln-chip"
                   >
                     {label}
                   </button>
@@ -187,7 +181,7 @@ export default function EtsyProductsPage() {
             </div>}
             {notice && <p role={notice.includes("silinemedi") ? "alert" : "status"} className="mb-3 text-sm text-stone-300">{notice}</p>}
             {error && <p role="alert" className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 sm:p-4">
+            <div>
               {loading ? (
                 <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-orange-400" /></div>
               ) : error ? null : total === 0 && filter === "all" && !search ? (
@@ -195,7 +189,7 @@ export default function EtsyProductsPage() {
               ) : products.length === 0 ? (
                 <Empty text="Filtreye uygun ürün bulunamadı." />
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="ln-galeri">
                   {products.map((p) => (
                     <ProductCard
                       key={p.id}
@@ -316,24 +310,18 @@ function ProductCard({
 
   return (
     <div
-      className={cn(
-        "relative flex flex-col rounded-2xl border overflow-hidden transition-all duration-300 group",
-        isFailed
-          ? "border-red-500/30 bg-red-500/5 hover:border-red-500/50"
-          : "border-slate-800 bg-slate-950/40 hover:border-[#f1641e]/30 hover:bg-slate-900/60"
-      )}
+      className={cn("ln-kutu ln-urun group relative flex flex-col", isFailed && "!border-red-500/60")}
     >
-      <label className="absolute z-10 m-2 flex min-h-10 min-w-10 items-center justify-center rounded-lg bg-slate-950/80" onClick={(event) => event.stopPropagation()}>
+      <label className="absolute left-4 top-4 z-10 flex min-h-10 min-w-10 items-center justify-center rounded-xl bg-slate-950/85" onClick={(event) => event.stopPropagation()}>
         <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${product.title} ürününü seç`} className="h-5 w-5 accent-orange-500" />
       </label>
-      <button onClick={onOpen} className="aspect-[4/5] bg-slate-800 overflow-hidden relative border-b border-slate-800/50 text-left">
+      <button onClick={onOpen} className="ln-foto w-full text-left">
         {product.images?.[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={product.images[0]}
             alt={product.title}
-            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-          />
+            />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-slate-600 gap-2">
             <ImageOff className="w-6 h-6" />
@@ -341,14 +329,14 @@ function ProductCard({
           </div>
         )}
         <div className="absolute top-3 right-3">
-          <span className={cn("text-[10px] font-black px-2.5 py-1 rounded-lg border backdrop-blur-md", badge.cls)}>
+          <span className={cn("ln-rozet font-black px-2.5 py-1 rounded-full border", badge.cls)}>
             {badge.label}
           </span>
         </div>
       </button>
 
-      <div className="p-4 flex flex-col flex-1">
-        <div className="text-[13px] text-slate-100 font-bold leading-snug line-clamp-2 h-9 mb-2">
+      <div className="px-2 pb-1 pt-3 flex flex-col flex-1">
+        <div className="text-[15px] text-slate-100 font-bold leading-snug line-clamp-2 h-10 mb-2">
           {product.title || "Başlıksız ürün"}
         </div>
 
@@ -357,7 +345,7 @@ function ProductCard({
         <div className="flex items-center justify-between mb-4 mt-auto">
           <div className="flex flex-col">
             <span className="text-[9px] text-slate-500 font-black uppercase tracking-tighter mb-0.5">Fiyat</span>
-            <span className="text-sm font-black text-white">{formatPrice(product)}</span>
+            <span className="text-lg font-black text-white">{formatPrice(product)}</span>
           </div>
           {store?.name && (
             <div className="text-right flex flex-col">
@@ -367,7 +355,7 @@ function ProductCard({
           )}
         </div>
 
-        <div className="flex items-center gap-2 mt-auto">
+        <div className="flex flex-wrap items-center gap-2 mt-auto">
           {busy ? (
             <div className="flex-1 flex items-center justify-center py-2.5">
               <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
@@ -377,7 +365,7 @@ function ProductCard({
               {(isFailed || isStuck) && (
                 <button
                   onClick={requeue}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-yellow-500/10 border border-yellow-400/30 text-yellow-400 text-[11px] font-black rounded-xl hover:bg-yellow-400 hover:text-black transition-all"
+                  className="flex-1 basis-full whitespace-nowrap flex items-center justify-center gap-1.5 py-2.5 bg-yellow-500/10 border border-yellow-400/30 text-yellow-400 text-[11px] font-black rounded-xl hover:bg-yellow-400 hover:text-black transition-all"
                 >
                   <RotateCcw className="w-3.5 h-3.5" /> TEKRAR DENE
                 </button>

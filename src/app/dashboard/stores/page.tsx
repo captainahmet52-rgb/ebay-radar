@@ -132,10 +132,10 @@ export default function StoresPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="ln-page ln-genis">
       {/* Başlık */}
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
-        <div>
+        <div className="ln-bas">
           <h1 className="text-2xl font-bold text-white flex items-center gap-2">
             <Store className="h-6 w-6 text-violet-400" /> Mağazalarım
           </h1>
@@ -156,22 +156,14 @@ export default function StoresPage() {
       )}
 
       {/* Durum özeti */}
-      <Card className="p-4 flex flex-wrap items-center gap-4 justify-between">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
-          <span className="flex items-center gap-1.5 text-emerald-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Aktif: {counts.active}
-          </span>
-          <span className="flex items-center gap-1.5 text-blue-400">
-            <Clock className="h-3.5 w-3.5" /> Deneme: {counts.trial}
-          </span>
-          <span className="flex items-center gap-1.5 text-red-400">
-            <Snowflake className="h-3.5 w-3.5" /> Donduruldu: {counts.frozen}
-          </span>
-        </div>
-        <Link href="/dashboard/pricing" className="text-xs text-violet-400 hover:underline flex items-center gap-1">
-          <Crown className="h-3.5 w-3.5" /> Paketler
+      <div className="ln-bloklar">
+        <Card className="ln-renk ln-z3">Aktif<p className="ln-buyuk">{counts.active}</p></Card>
+        <Card className="ln-renk ln-z5">Deneme<p className="ln-buyuk">{counts.trial}</p></Card>
+        <Card className="ln-renk ln-z4">Donduruldu<p className="ln-buyuk">{counts.frozen}</p></Card>
+        <Link href="/dashboard/pricing" className="ln-renk ln-z2 flex items-center justify-center gap-2 min-h-16">
+          <Crown className="h-5 w-5" /> Paketler
         </Link>
-      </Card>
+      </div>
 
       {/* Mağaza listesi */}
       {isLoading ? (
@@ -186,38 +178,44 @@ export default function StoresPage() {
           </Button>
         </Card>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="ln-store-grid">
           {accounts.map((a) => (
             <motion.div key={a.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-              <Card className="p-4 space-y-3">
+              <Card className="ln-store-card">
                 {(() => {
                   const state = stateOf(a);
                   const daysLeft = trialDaysLeft(a.trialEndsAt ? new Date(a.trialEndsAt) : null);
                   return (
                     <>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-white break-all">{a.ebayUserId}</p>
-                          <p className="text-xs text-slate-400 mt-0.5">{marketLabel(a.marketplace)}</p>
+                      <div className={`ln-dkimlik ${a.needsReauth || state === "frozen" ? "ln-z4" : state === "trial" ? "ln-z5" : "ln-z1"}`}>
+                        <span className="ln-avatar" aria-hidden="true">{a.ebayUserId.slice(0, 1)}</span>
+                        <div className="ln-dkimlik-ad">
+                          <p>{a.ebayUserId}</p>
+                          <p className="text-sm font-semibold">{marketLabel(a.marketplace)}</p>
                         </div>
                         {a.needsReauth ? (
-                          <span className="text-xs font-medium px-2 py-1 rounded-full bg-red-500/15 text-red-400 flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
-                            <Unplug className="h-3 w-3" /> Bağlantı koptu
-                          </span>
+                          <span className="ln-durum"><Unplug className="h-3.5 w-3.5" /> Bağlantı koptu</span>
                         ) : state === "active" ? (
-                          <span className="text-xs font-medium px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center gap-1 flex-shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Aktif
-                          </span>
+                          <span className="ln-durum">Aktif</span>
                         ) : state === "trial" ? (
-                          <span className="text-xs font-medium px-2 py-1 rounded-full bg-blue-500/15 text-blue-400 flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
-                            <Clock className="h-3 w-3" /> Deneme — {daysLeft} gün
-                          </span>
+                          <span className="ln-durum"><Clock className="h-3.5 w-3.5" /> Deneme — {daysLeft} gün</span>
                         ) : (
-                          <span className="text-xs font-medium px-2 py-1 rounded-full bg-red-500/15 text-red-400 flex items-center gap-1 flex-shrink-0">
-                            <Snowflake className="h-3 w-3" /> Donduruldu
-                          </span>
+                          <span className="ln-durum"><Snowflake className="h-3.5 w-3.5" /> Donduruldu</span>
                         )}
                       </div>
+
+                      <div className="ln-store-body">
+                      <dl className="ln-gercekler">
+                        <div><dt>Adet limiti</dt><dd>{a.sellingLimitQty?.toLocaleString("tr-TR") ?? "—"}</dd></div>
+                        <div>
+                          <dt>Tutar limiti</dt>
+                          <dd>{a.sellingLimitAmount === null || a.sellingLimitAmount === undefined ? "—" : `${a.sellingLimitAmount.toLocaleString("tr-TR")} ${a.sellingLimitCurrency ?? ""}`}</dd>
+                        </div>
+                        <div><dt>Günlük yükleme</dt><dd>{a.dailyUploadLimit ?? a.recommendedDailyUpload ?? "—"}</dd></div>
+                        {a.paidUntil && (
+                          <div><dt>Paket bitişi</dt><dd>{new Date(a.paidUntil).toLocaleDateString("tr-TR")}</dd></div>
+                        )}
+                      </dl>
 
                       {a.needsReauth && (
                         <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 space-y-2">
@@ -279,6 +277,7 @@ export default function StoresPage() {
                           className="min-h-10 sm:min-h-0 text-red-400 hover:bg-red-500/10 ml-auto">
                           <Trash2 className="h-3.5 w-3.5" /> Kaldır
                         </Button>
+                      </div>
                       </div>
                     </>
                   );

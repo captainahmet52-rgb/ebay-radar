@@ -36,6 +36,7 @@ export function AutomationCard({ account, settings, profile, onStoreSaved }: {
       onSaveUserLimit={(n) => settings.save([], { uploadDailyLimit: n })} onStoreSaved={onStoreSaved} />
     {account && <StoreAdvanced view={profile.view} loadError={profile.error?.message ?? null} onSave={saveStore} />}
     <MarginCard draft={settings.draft} saved={settings.saved}
+      adRatePct={account?.adsEnabled && account.ads.campaignReady ? account.adRatePct : null}
       onChange={settings.set} onSave={() => settings.save(["uploadProfitMarginPct", "uploadMarginTiers", "uploadMinProfitAmount", "uploadMaxDeliveryDays"])} />
     <ListingQualityCard saved={settings.saved} loaded={settings.loaded} onToggle={(patch) => settings.save([], patch)} />
     <RotationSection accountId={account?.id ?? null} />

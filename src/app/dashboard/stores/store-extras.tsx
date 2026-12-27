@@ -3,12 +3,12 @@
 // Mağaza kartı eklentileri: Reklam (Promoted Listings Standard), İlan politikaları, Mağaza kurulumu.
 // Veri: GET /api/ebay/accounts (kimlikler gelmez; yalnız var/yok bilgisi).
 import { useState } from "react";
-import Link from "next/link";
-import { CheckCircle2, Circle, ChevronDown, Megaphone, ShieldCheck, ListChecks, RefreshCw, DownloadCloud, AlertCircle } from "lucide-react";
+import { CheckCircle2, Circle, ChevronDown, Megaphone, ShieldCheck, ListChecks, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, formatDate } from "@/lib/utils";
 import { LEAN_POLICY_RULES, POLICY_NAMES } from "@/lib/ebay/policy-defaults";
 import { ShipFromSection, type ShipFromInfo } from "./ship-from-section";
+import { RecheckSection } from "./recheck-section";
 import { AD_RATE_MAX, AD_RATE_MIN, ADS_MIN_SCOPE_VERSION } from "@/lib/ebay/marketing-core";
 
 export interface StoreExtrasAccount {
@@ -39,10 +39,11 @@ const sectionCls = "rounded-xl bg-slate-800/40 border border-slate-700/40 p-3 sp
 export function StoreExtras({ account: a, onChanged, onReconnect }: Props) {
   return (
     <div className="space-y-2.5">
+      <RecheckSection id={a.id} onChanged={onChanged} />
       <AdsSection a={a} onChanged={onChanged} onReconnect={onReconnect} />
       <ShipFromSection id={a.id} info={a.shipFrom} onChanged={onChanged} />
       <PoliciesSection a={a} />
-      <SetupSection a={a} onChanged={onChanged} />
+      <SetupSection a={a} />
     </div>
   );
 }
@@ -188,10 +189,8 @@ function PoliciesSection({ a }: { a: StoreExtrasAccount }) {
 }
 
 // ─── Mağaza kurulumu ────────────────────────────────────────────────────────
-function SetupSection({ a, onChanged }: { a: StoreExtrasAccount; onChanged: () => void }) {
+function SetupSection({ a }: { a: StoreExtrasAccount }) {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
   const p = a.policies;
   const policiesDone = p.fulfillment && p.payment && p.returns;
 
@@ -204,22 +203,6 @@ function SetupSection({ a, onChanged }: { a: StoreExtrasAccount; onChanged: () =
     { ok: a.isActive, label: "Mağaza aktif" },
   ];
   const doneCount = steps.filter((s) => s.ok).length;
-
-  async function recheckLimits() {
-    setBusy(true);
-    setMsg(null);
-    try {
-      const res = await fetch(`/api/ebay/accounts/${a.id}/recheck`, { method: "POST" });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error ?? "Kontrol başarısız");
-      setMsg(j.reasonTr ? `Limitler güncellendi. ${j.reasonTr}` : "Limitler güncellendi.");
-      onChanged();
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Kontrol başarısız");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className={sectionCls}>
@@ -245,18 +228,6 @@ function SetupSection({ a, onChanged }: { a: StoreExtrasAccount; onChanged: () =
               </li>
             ))}
           </ul>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="ghost" onClick={recheckLimits} loading={busy}>
-              <RefreshCw className="h-3.5 w-3.5" /> Limitleri yeniden kontrol et
-            </Button>
-            <Link href="/dashboard/import">
-              <Button size="sm" variant="ghost">
-                <DownloadCloud className="h-3.5 w-3.5" /> İlanları yeniden eşitle
-              </Button>
-            </Link>
-          </div>
-          <p className="text-[11px] text-slate-500">Limit kontrolü mağaza başına günde 1 kez yapılabilir.</p>
-          {msg && <p className="text-xs text-slate-300">{msg}</p>}
         </div>
       )}
     </div>

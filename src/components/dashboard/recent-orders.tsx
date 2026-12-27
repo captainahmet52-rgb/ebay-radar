@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { money } from "./home/veri";
 import { Badge } from "@/components/ui/badge";
 import type { FulfillmentStatus } from "@/types";
 
@@ -56,8 +57,8 @@ export function RecentOrders({ orders = [] }: RecentOrdersProps) {
             </div>
             <div className="flex items-center gap-3 ml-3">
               <div className="text-right">
-                <p className="text-xs font-semibold text-white">${order.salePrice.toFixed(2)}</p>
-                <p className="text-xs text-emerald-400">+${order.netProfit.toFixed(2)}</p>
+                <p className="text-xs font-semibold text-white">{money(order.salePrice)}</p>
+                <p className="text-xs text-emerald-400">{order.netProfit >= 0 ? "+" : ""}{money(order.netProfit)}</p>
               </div>
               <Badge variant={order.status} />
             </div>

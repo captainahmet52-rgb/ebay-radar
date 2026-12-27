@@ -100,7 +100,7 @@ export function RadarView() {
   const updateQuery = (value: string) => setQuery(value);
   const clearFilters = () => { setQuery(""); router.push(china ? `${pathname}?section=china` : pathname, { scroll: false }); };
 
-  return <main className="min-w-0 space-y-5 pb-8">
+  return <main className="ln-etsy ln-etsy-yigin pb-8">
     <PageHeader title="Etsy Radarı" subtitle={active.subtitle} />
     <p className="rounded-xl border border-orange-300/15 bg-orange-400/[0.04] px-4 py-3 text-xs leading-5 text-stone-400">{section !== "ours" ? "Bu bölümü şimdilik yalnız yönetici görür." : "Radardaki ürünün kopyası değil, o türden sana özel yeni bir tasarım üretilir."}</p>
     {isAdmin && <div role="group" aria-label="Bölüm" className="flex flex-wrap gap-2">
@@ -110,7 +110,7 @@ export function RadarView() {
           type="button"
           aria-pressed={section === item.id}
           onClick={() => router.push(`${pathname}${item.search}`, { scroll: false })}
-          className={`rounded-xl border px-3 py-2 text-xs font-semibold ${focusClass} ${section === item.id ? "border-orange-400/50 bg-orange-400/10 text-orange-200" : "border-white/10 bg-white/[0.025] text-stone-300"}`}
+          className={`ln-chip ${focusClass}`}
         >
           {item.label}
           {item.badge && <span className="ml-2 rounded-full bg-orange-400/20 px-2 py-0.5 text-[10px] text-orange-100">{item.badge}</span>}
@@ -120,8 +120,8 @@ export function RadarView() {
     {active.panel ?? <>
     <section aria-label="Kategori" className="flex min-w-0 flex-wrap gap-2">
       {[{ name: "", productCount: response?.summary.categories.reduce((sum, item) => sum + item.productCount, 0) ?? 0 }, ...sectionCategories.map((item) => ({ name: item.name, productCount: response?.summary.categories.find((entry) => entry.name === item.name)?.productCount ?? 0 }))].map((item) => (
-        <button key={item.name || "all"} aria-pressed={category === item.name} onClick={() => updateParams({ category: item.name || null, subCategory: null }, true)} className={`rounded-xl border px-3 py-2 text-xs font-semibold ${focusClass} ${category === item.name ? "border-orange-400/50 bg-orange-400/10 text-orange-200" : "border-white/10 bg-white/[0.025] text-stone-300"}`}>
-          {item.name || "Tümü"} <span className="ml-1 text-stone-500">{item.productCount}</span>
+        <button key={item.name || "all"} aria-pressed={category === item.name} onClick={() => updateParams({ category: item.name || null, subCategory: null }, true)} className={`ln-chip ${focusClass}`}>
+          {item.name || "Tümü"} <span>{item.productCount}</span>
         </button>
       ))}
       {category && <select aria-label="Alt kategori" value={subCategory} onChange={(event) => updateParams({ subCategory: event.target.value || null }, true)} className={`max-w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-sm text-stone-200 ${focusClass}`}><option value="">Tüm alt kategoriler</option>{selectedCategory?.subCategories.map((item) => <option key={item} value={item}>{item}</option>)}</select>}
@@ -140,7 +140,7 @@ export function RadarView() {
       </div>
     </section>
     {loading ? <Skeletons /> : error ? <div role="alert" className="rounded-2xl border border-red-400/20 bg-slate-900 p-6 text-center"><p className="text-sm text-red-200">Radar verileri yüklenemedi.</p><button onClick={() => setRetryKey((value) => value + 1)} className={`mt-3 inline-flex items-center gap-2 text-sm text-orange-200 ${focusClass}`}><RefreshCw className="h-4 w-4" /> Tekrar dene</button></div> : response && response.summary.categories.reduce((sum, item) => sum + item.productCount, 0) === 0 && response.summary.shops === 0 ? <Empty text={china ? "Çin ürünleri henüz toplanmadı. Etsy Radar eklentisi çalıştıkça burada görünecek." : "Radar yeni kuruluyor. Ürün ve mağazalar toplandıkça burada görünecek."} /> : response && response.total === 0 ? <div className="rounded-2xl border border-dashed border-white/15 px-5 py-10 text-center text-sm text-stone-400">Bu seçimde sonuç yok<button onClick={clearFilters} className={`ml-2 font-semibold text-orange-200 ${focusClass}`}>Süzgeci temizle</button></div> : response && <>
-      {tab === "products" ? <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-5">{response.products.map((product) => <ProductCard key={product.listingId} product={product} category={category || product.category} subCategory={subCategory || product.subCategory} />)}</div> : <div className="space-y-3">{response.shops.map((shop) => <ShopCard key={shop.shopName} shop={shop} />)}</div>}
+      {tab === "products" ? <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">{response.products.map((product) => <ProductCard key={product.listingId} product={product} category={category || product.category} subCategory={subCategory || product.subCategory} />)}</div> : <div className="space-y-3">{response.shops.map((shop) => <ShopCard key={shop.shopName} shop={shop} />)}</div>}
       <Pagination page={response.page} pageSize={response.pageSize} total={response.total} onPage={(next) => updateParams({ page: String(next) })} />
     </>}
     </>}
@@ -149,7 +149,7 @@ export function RadarView() {
 
 function Summary({ response }: { response: RadarResponse }) {
   const { summary } = response;
-  return <section aria-label="Radar özeti" className="grid grid-cols-2 gap-2 sm:grid-cols-5">{[["Ürün", summary.products], ["Bestseller", summary.bestsellers], ["Mağaza", summary.shops], ["Yeni ve hızlı mağaza", summary.youngFastShops]].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-white/[0.08] bg-slate-900 px-3 py-3"><p className="text-xl font-bold tabular-nums text-white">{value}</p><p className="mt-1 text-[11px] text-stone-400">{label}</p></div>)}{summary.updatedAt && <div className="col-span-2 rounded-xl border border-white/[0.08] bg-slate-900 px-3 py-3 sm:col-span-1"><p className="text-sm font-semibold text-white">{relativeTime(summary.updatedAt)}</p><p className="mt-1 text-[11px] text-stone-400">Son güncelleme</p></div>}</section>;
+  return <section aria-label="Radar özeti" className="ln-ozet grid grid-cols-2 gap-3 sm:grid-cols-5">{[["Ürün", summary.products], ["Bestseller", summary.bestsellers], ["Mağaza", summary.shops], ["Yeni ve hızlı mağaza", summary.youngFastShops]].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-white/[0.08] bg-slate-900 px-3 py-3"><p className="text-3xl font-extrabold tabular-nums">{value}</p><p className="mt-1 text-[13px] font-bold">{label}</p></div>)}{summary.updatedAt && <div className="col-span-2 rounded-xl border border-white/[0.08] bg-slate-900 px-3 py-3 sm:col-span-1"><p className="text-base font-extrabold">{relativeTime(summary.updatedAt)}</p><p className="mt-1 text-[13px] font-bold">Son güncelleme</p></div>}</section>;
 }
 
 function relativeTime(value: string) { const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000)); if (seconds < 60) return "Az önce"; if (seconds < 3600) return `${Math.floor(seconds / 60)} dk önce`; if (seconds < 86400) return `${Math.floor(seconds / 3600)} sa önce`; return `${Math.floor(seconds / 86400)} gün önce`; }

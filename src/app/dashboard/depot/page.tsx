@@ -21,7 +21,7 @@ import { MarketCard } from "./market-card";
 import { StoreProfile } from "./store-profile";
 import { UploadedProducts } from "./uploaded-products";
 
-const MAX_COLUMN_WIDTH = 736;
+const MAX_COLUMN_WIDTH = 880;
 const MARKET_KEYS: (keyof Settings)[] = ["uploadSourceMarket", "uploadEbaySite", "crossExtraFixed"];
 
 export default function DepotPage() {
@@ -46,10 +46,10 @@ export default function DepotPage() {
   if (!settings.loaded) return <div style={{ color: C.muted, padding: "1rem" }}>Ayarlar yükleniyor…</div>;
 
   return (
-    <div style={{ color: C.text, maxWidth: MAX_COLUMN_WIDTH, margin: "0 auto", width: "100%", minWidth: 0 }}>
+    <div className="ln-depo" style={{ color: C.text, maxWidth: MAX_COLUMN_WIDTH, margin: "0 auto", width: "100%", minWidth: 0 }}>
       <header style={{ marginBottom: 20 }}>
-        <h1 style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 22, fontWeight: 700, margin: 0 }}>
-          <Warehouse size={22} color={C.accent} /> Ürün Deposu
+        <h1 className="ln-baslik" style={{ display: "flex", alignItems: "center", gap: 9 }}>
+          <Warehouse size={26} /> Ürün Deposu
         </h1>
         <p style={{ color: C.muted, fontSize: 14, lineHeight: 1.55, margin: "6px 0 0" }}>
           Rakiplerde satışı kanıtlanmış ürünlerden oluşan havuz. Otomasyonu başlattığında mağazana buradan yüklenir.

@@ -40,7 +40,7 @@ export function DuplicatesCard({ onClosed }: { onClosed: () => void }) {
   };
 
   return (
-    <div className="bg-slate-900/50 border border-amber-500/30 rounded-2xl p-4 space-y-3">
+    <div className="ln-cift bg-slate-900/50 border border-amber-500/30 rounded-2xl p-4 space-y-3">
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -109,7 +109,7 @@ function GroupRow({ group, onDone }: { group: Group; onDone: () => void }) {
           />
           <span className="min-w-0 flex-1">
             <span className="block text-sm text-slate-300 line-clamp-2 break-words">{l.title}</span>
-            <span className="block text-xs text-slate-500 break-words">
+            <span className="block text-xs text-slate-400 break-words">
               No {l.ebayListingId} · Fiyat {l.price?.toFixed(2) ?? "—"} · 30g satış {l.sales30d ?? 0} · İzleyen {l.watchCount ?? 0} · Gösterim {l.impressions30d ?? 0} · {new Date(l.createdAt).toLocaleDateString("tr-TR")}
             </span>
           </span>
