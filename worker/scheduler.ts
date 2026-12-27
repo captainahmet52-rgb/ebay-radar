@@ -62,6 +62,8 @@ export async function setupScheduler(): Promise<void> {
   console.log("[scheduler] ops-watch kuruldu: 10 dk nöbet + 21:00 özet + 03:00 limit yenileme + 30 dk kurulum tekrarı");
   // İlan olayları (Stok & Fiyat günlüğü): 90 günden eskiyi her gün 04:00 TR (01:00 UTC) parça parça sil
   await opsWatchQueue.add("events-cleanup", {}, { repeat: { pattern: "0 1 * * *" } });
+  // Bağlantısı kopuk mağazanın sahibine hatırlatma: her gün 10:00 TR (07:00 UTC)
+  await opsWatchQueue.add("reauth-reminder", {}, { repeat: { pattern: "0 7 * * *" } });
 
   // ── kaptan-watch: her 10 dk Kaptan görev nöbeti + satış bakımı + 09:00/19:00 Telegram ──
   await clearRepeatableJobs(kaptanWatchQueue, "kaptan-watch");
