@@ -134,11 +134,14 @@ services:
       - |
         cat > /backup.sh <<'EOF'
         #!/bin/sh
-        set -e
+        set -eo pipefail
         DATE=$$(date +%Y%m%d_%H%M%S)
         FILE="/backups/ebay_db_$${DATE}.sql.gz"
         echo "[$$(date '+%F %T')] Yedek basliyor..."
-        pg_dump -h postgres -U ebay_user -d ebay_db --no-password --clean --if-exists | gzip > "$$FILE"
+        # Sunucu açılışında veritabanı geç kalkar; yarım döküm yedek adıyla kalmasın diye önce .tmp dosyasına yazılır.
+        for _ in $$(seq 1 60); do pg_isready -q -h postgres && break; sleep 2; done
+        pg_dump -h postgres -U ebay_user -d ebay_db --no-password --clean --if-exists | gzip > /backups/ebay_db.tmp
+        mv /backups/ebay_db.tmp "$$FILE"
         # Her deploy konteyneri yeniden başlattığı için medya günde bir kez arşivlenir.
         if ! ls "/backups/etsy_media_$${DATE%%_*}_"*.tar.gz >/dev/null 2>&1; then
           tar -czf /backups/etsy_media.tmp -C /media .
