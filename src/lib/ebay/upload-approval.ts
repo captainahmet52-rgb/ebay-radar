@@ -7,7 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { pollProductQueue } from "@/lib/queues";
 import { chunk, DB_CHUNK, QUEUE_CHUNK } from "@/lib/batch";
-import { effectiveLimitQty, maxUploadsByRoom, UNCOUNTED_LISTING_STATUSES } from "@/lib/ebay/upload-plan";
+import { limitInListings, maxUploadsByRoom, UNCOUNTED_LISTING_STATUSES } from "@/lib/ebay/upload-plan";
 import { isLimitPaused, limitPauseReason } from "@/lib/ebay/limit-pause";
 import { MAX_APPROVAL_BATCH } from "@/lib/ebay/upload-strategy";
 
@@ -128,24 +128,33 @@ async function approvalRoomByAccount(
   const [accounts, rows] = await Promise.all([
     prisma.ebayAccount.findMany({
       where: { id: { in: [...accountIds] }, userId },
-      select: { id: true, isActive: true, shieldMode: true, limitPausedUntil: true, sellingLimitQty: true, sellingLimitAmount: true },
+      select: { id: true, isActive: true, shieldMode: true, limitPausedUntil: true, sellingLimitQty: true, sellingLimitAmount: true, sellingLimitQtyLeft: true, sellingLimitAmountLeft: true },
     }),
     prisma.listing.groupBy({
       by: ["ebayAccountId"],
       where: { ebayAccountId: { in: [...accountIds] }, status: { notIn: [...UNCOUNTED_LISTING_STATUSES] } },
       _count: { _all: true },
+      _sum: { currentQty: true },
       _avg: { currentPrice: true },
     }),
   ]);
-  const activeById = new Map(rows.map((r) => [r.ebayAccountId, { n: r._count._all, avg: r._avg.currentPrice }]));
+  const activeById = new Map(rows.map((r) => [r.ebayAccountId, { n: r._count._all, qty: r._sum.currentQty, avg: r._avg.currentPrice }]));
   const out = new Map<string, { room: number; reason: string | null }>();
   for (const a of accounts) {
     if (!a.isActive) { out.set(a.id, { room: 0, reason: "Mağaza pasif" }); continue; }
     if (a.shieldMode === "paused") { out.set(a.id, { room: 0, reason: "Hesap Kalkanı yüklemeyi durdurdu" }); continue; }
     if (a.limitPausedUntil && isLimitPaused(a.limitPausedUntil)) { out.set(a.id, { room: 0, reason: limitPauseReason(a.limitPausedUntil) }); continue; }
     const act = activeById.get(a.id);
-    const eff = effectiveLimitQty(a.sellingLimitQty, a.sellingLimitAmount, act?.avg ?? null);
-    const room = maxUploadsByRoom(eff.qty, act?.n ?? 0);
+    const eff = limitInListings({
+      limitQty: a.sellingLimitQty,
+      limitAmount: a.sellingLimitAmount,
+      limitQtyLeft: a.sellingLimitQtyLeft,
+      limitAmountLeft: a.sellingLimitAmountLeft,
+      activeListings: act?.n ?? 0,
+      listedQty: act?.qty,
+      avgEbayPrice: act?.avg,
+    });
+    const room = maxUploadsByRoom(eff.qty, eff.used);
     out.set(a.id, { room, reason: room === 0 ? "eBay satış limiti odası yetmedi" : null });
   }
   return out;

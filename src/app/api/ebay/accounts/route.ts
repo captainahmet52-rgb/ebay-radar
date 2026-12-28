@@ -6,6 +6,7 @@ import { getAdStats } from "@/lib/ebay/marketing";
 import {
   accountAgeDays,
   recommendUploadPlan,
+  usedSellingLimit,
   UNCOUNTED_LISTING_STATUSES,
   type UploadPlan,
 } from "@/lib/ebay/upload-plan";
@@ -30,6 +31,10 @@ export const GET = requireAuth(async (_req, { userId }) => {
           sellingLimitQty: true,
           sellingLimitAmount: true,
           sellingLimitCurrency: true,
+          sellingLimitQtyLeft: true,
+          sellingLimitAmountLeft: true,
+          ebayStoreTier: true,
+          ebayFreeListings: true,
           feedbackScore: true,
           ebayRegisteredAt: true,
           limitsCheckedAt: true,
@@ -80,28 +85,37 @@ export const GET = requireAuth(async (_req, { userId }) => {
       // Onay bekleyen (henüz eBay'e gitmemiş) ilanlar eBay limitine sayılmaz
       where: { ebayAccountId: { in: accounts.map((a) => a.id) }, status: { notIn: [...UNCOUNTED_LISTING_STATUSES] } },
       _count: { _all: true },
+      _sum: { currentQty: true },
       _avg: { currentPrice: true },
     });
     const activeById = new Map(activeRows.map((r) => [r.ebayAccountId, r._count._all]));
     const avgPriceById = new Map(activeRows.map((r) => [r.ebayAccountId, r._avg.currentPrice]));
+    const listedQtyById = new Map(activeRows.map((r) => [r.ebayAccountId, r._sum.currentQty]));
     const adStats = await getAdStats(accounts.map((a) => a.id));
     const now = new Date();
     const data = accounts.map(({ adCampaignId, fulfillmentPolicyId, paymentPolicyId, returnPolicyId, merchantLocationKey, shipFromMode, canListFromUs, usTestAt, usTestResult, merchantLocationKeyTr, ownAddress, merchantLocationKeyOwn, ...a }) => {
+      const usage = {
+        limitQty: a.sellingLimitQty,
+        limitAmount: a.sellingLimitAmount,
+        limitQtyLeft: a.sellingLimitQtyLeft,
+        limitAmountLeft: a.sellingLimitAmountLeft,
+        activeListings: activeById.get(a.id) ?? 0,
+        listedQty: listedQtyById.get(a.id),
+        avgEbayPrice: avgPriceById.get(a.id) ?? null,
+      };
       // Limitler henüz okunmadıysa (limitsCheckedAt yok) öneri yok — worker kullanıcı ayarına düşer
       const plan: UploadPlan | null = a.limitsCheckedAt
         ? recommendUploadPlan({
-            limitQty: a.sellingLimitQty,
-            limitAmount: a.sellingLimitAmount,
+            ...usage,
             feedbackScore: a.feedbackScore,
             accountAgeDays: accountAgeDays(a.ebayRegisteredAt, now),
-            activeListings: activeById.get(a.id) ?? 0,
-            avgEbayPrice: avgPriceById.get(a.id) ?? null,
           })
         : null;
       const stats = adStats.get(a.id);
       return {
         ...a,
-        activeListings: activeById.get(a.id) ?? 0,
+        activeListings: usage.activeListings,
+        limitUsed: usedSellingLimit(usage),
         plan,
         shipFrom: {
           mode: shipFromMode,

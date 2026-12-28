@@ -58,7 +58,7 @@ export function useGreeting(): string {
 const SYMBOL: Record<string, string> = { USD: "$", GBP: "£", EUR: "€", CAD: "C$", AUD: "A$" };
 
 export function money(n: number, currency = "USD"): string {
-  return `${n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${SYMBOL[currency] ?? currency}`;
+  return `${n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00A0${SYMBOL[currency] ?? currency}`;
 }
 
 /** İlk virgüle kadar, en çok 5 kelime; tam ad çağıran yerde title'da durur. */

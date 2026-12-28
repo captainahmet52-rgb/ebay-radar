@@ -15,18 +15,25 @@ export function LimitCard({ account }: { account: PlanAccount | null }) {
     return () => { live = false; };
   }, []);
   if (!account) return null;
-  const usage = monthlyLimitUsage(account.sellingLimitQty, account.activeListings);
+  const usage = monthlyLimitUsage(account.sellingLimitQty, account.limitUsed.qty);
+  const amount = monthlyLimitUsage(account.sellingLimitAmount, account.limitUsed.amount);
   const days = daysLeftInMonth(new Date());
-  const money = account.sellingLimitAmount == null ? null : new Intl.NumberFormat("tr-TR", {
+  const money = (n: number) => new Intl.NumberFormat("tr-TR", {
     style: "currency", currency: account.sellingLimitCurrency || "USD", maximumFractionDigits: 0,
-  }).format(account.sellingLimitAmount);
+  }).format(n);
+  const bars = [
+    ...(usage ? [{ ...usage, title: "Adet", text: `${usage.used.toLocaleString("tr-TR")} / ${usage.limit.toLocaleString("tr-TR")}`, label: "eBay adet limiti" }] : []),
+    ...(amount ? [{ ...amount, title: "Tutar", text: `${money(amount.used)} / ${money(amount.limit)}`, label: "eBay tutar limiti" }] : []),
+  ];
   return <Panel title="eBay satış limitin" right={`şu an ${account.activeListings} ilanın yayında`}>
-    {usage ? <Inner>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", color: C.text, fontSize: 13 }}>
-        <span>Yayındaki ilan / adet limiti</span><span>{usage.used} / {usage.limit}</span>
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}><Bar pct={usage.pct} warn={usage.nearLimit} label="eBay adet limiti" />{usage.nearLimit && <Tag>Limite yaklaşıyor</Tag>}</div>
-      {money && <p style={{ margin: "12px 0 0", color: C.muted, fontSize: 13 }}>Tutar limiti: {money}</p>}
+    {bars.length ? <Inner>
+      {bars.map((b) => <div key={b.title} style={{ marginBottom: 12 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", color: C.text, fontSize: 13 }}>
+          <span>{b.title}</span><span>{b.text}</span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}><Bar pct={b.pct} warn={b.nearLimit} label={b.label} />{b.nearLimit && <Tag>Limite yaklaşıyor</Tag>}</div>
+      </div>)}
+      <p style={{ margin: 0, color: C.muted, fontSize: 13 }}>eBay ilanı değil adedi sayar: 2 stoklu ilan 2 adettir.</p>
     </Inner> : <p style={{ color: C.muted, fontSize: 13 }}>eBay limitin henüz okunmadı — okununca burada görünür.</p>}
     <Inner style={{ marginTop: 12 }}>
       <strong style={{ color: C.text, fontSize: 13 }}>Limitini büyütmek için</strong>

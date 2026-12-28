@@ -145,6 +145,7 @@ async function planInfo(o: Owned) {
   const agg = await prisma.listing.aggregate({
     where: { ebayAccountId: o.account.id, status: { notIn: [...UNCOUNTED_LISTING_STATUSES] } },
     _count: { _all: true },
+    _sum: { currentQty: true },
     _avg: { currentPrice: true },
   });
   const activeListings = agg._count._all;
@@ -153,6 +154,9 @@ async function planInfo(o: Owned) {
     ? recommendUploadPlan({
         limitQty: o.account.sellingLimitQty,
         limitAmount: o.account.sellingLimitAmount,
+        limitQtyLeft: o.account.sellingLimitQtyLeft,
+        limitAmountLeft: o.account.sellingLimitAmountLeft,
+        listedQty: agg._sum.currentQty,
         feedbackScore: o.account.feedbackScore,
         accountAgeDays: accountAgeDays(o.account.ebayRegisteredAt),
         activeListings,

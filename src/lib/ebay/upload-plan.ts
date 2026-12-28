@@ -34,18 +34,10 @@ export function accountAgeDays(registeredAt: Date | null, now: Date = new Date()
 
 export type UploadTier = "unknown" | "tiny" | "small" | "medium" | "large";
 
-export interface UploadPlanInput {
-  /** Aylık adet limiti (null = okunamadı). */
-  limitQty: number | null;
-  /** Aylık tutar limiti (para birimi hesabın pazarına göre). */
-  limitAmount: number | null;
+export interface UploadPlanInput extends LimitUsageInput {
   feedbackScore: number | null;
   /** eBay'e kayıt olalı kaç gün oldu (null = bilinmiyor). */
   accountAgeDays: number | null;
-  /** Bizim DB'deki aktif (bitmemiş, onay beklemeyen) ilan sayısı. */
-  activeListings: number;
-  /** Mağazadaki ortalama eBay satış fiyatı (tutar limitini adede çevirmek için; yoksa tutar hesaba katılmaz). */
-  avgEbayPrice?: number | null;
   /** Takvim ayı hesabı için "şimdi" (testte sabitlenir). */
   now?: Date;
 }
@@ -92,26 +84,58 @@ export function daysLeftInMonth(now: Date = new Date()): number {
   return Math.max(1, daysInMonth - now.getUTCDate() + 1);
 }
 
-/**
- * Tutar limitini ortalama fiyatla ADEDE çevirir ve adet limitiyle karşılaştırır (saf).
- * Hangisi daha önce doluyorsa "bağlayıcı"dır; etkin adet limiti ikisinin küçüğüdür.
- */
-export function effectiveLimitQty(
-  limitQty: number | null,
-  limitAmount: number | null,
-  avgEbayPrice: number | null | undefined
-): { qty: number | null; binding: LimitBinding } {
-  const hasQty = limitQty !== null && Number.isFinite(limitQty) && limitQty > 0;
-  const price = avgEbayPrice ?? 0;
-  const hasAmount = limitAmount !== null && limitAmount > 0 && price > 0;
-  if (!hasQty && !hasAmount) return { qty: null, binding: null };
-  const amountQty = hasAmount ? Math.floor((limitAmount as number) / price) : null;
-  if (!hasQty) return { qty: amountQty, binding: "amount" };
-  if (amountQty !== null && amountQty < (limitQty as number)) return { qty: amountQty, binding: "amount" };
-  return { qty: limitQty, binding: "qty" };
+/** Yayındaki bir ilan eBay'de kaç adet tutar (repricer.determineQty: stokta → 2). eBay limiti ilanı değil ADEDİ sayar. */
+export const QTY_PER_LISTING = 2;
+
+export interface LimitUsageInput {
+  /** eBay'in aylık limitleri (adet / tutar); null = okunmadı ya da sınırsız. */
+  limitQty: number | null;
+  limitAmount?: number | null;
+  /** eBay'in son bildirdiği KALAN adet / tutar (günde bir okunur). */
+  limitQtyLeft?: number | null;
+  limitAmountLeft?: number | null;
+  /** Limite sayılan ilan sayısı. */
+  activeListings: number;
+  /** Bu ilanların toplam stok adedi; verilmezse ilan × QTY_PER_LISTING. */
+  listedQty?: number | null;
+  avgEbayPrice?: number | null;
+  /** Kalan okunduktan sonra açılmış olabilecek ilanlar (bugün yüklenenler). */
+  uploadedToday?: number;
 }
 
-/** Kalan aylık oda (adet): limit×0.9 − aktif ilan; negatif olamaz. */
+/** Limitin ne kadarı dolu: eBay'in sayısı + bugün açılanlar; kendi ilanlarımızdan hesaplanan daha büyükse o (temkinli). */
+export function usedSellingLimit(s: LimitUsageInput): { qty: number; amount: number } {
+  const price = s.avgEbayPrice ?? 0;
+  const listed = s.listedQty ?? s.activeListings * QTY_PER_LISTING;
+  const newQty = (s.uploadedToday ?? 0) * QTY_PER_LISTING;
+  const used = (limit: number | null | undefined, left: number | null | undefined, added: number) =>
+    limit != null && left != null ? Math.max(0, limit - left) + added : 0;
+  return {
+    qty: Math.max(listed, used(s.limitQty, s.limitQtyLeft, newQty)),
+    amount: Math.max(listed * price, used(s.limitAmount, s.limitAmountLeft, newQty * price)),
+  };
+}
+
+/**
+ * eBay'in adet ve tutar limitini İLAN sayısına çevirir (saf). Odası daha az olan "bağlayıcı"dır.
+ * `qty` = limit kaç ilana yeter, `used` = bunun kaç ilanlığı dolu; ikisi de bilinmiyorsa qty null.
+ */
+export function limitInListings(s: LimitUsageInput): { qty: number | null; used: number; binding: LimitBinding } {
+  const usedNow = usedSellingLimit(s);
+  const perListing = (s.avgEbayPrice ?? 0) * QTY_PER_LISTING;
+  const options: { qty: number; used: number; binding: "qty" | "amount" }[] = [];
+  if (s.limitQty !== null && Number.isFinite(s.limitQty) && s.limitQty > 0) {
+    options.push({ qty: s.limitQty / QTY_PER_LISTING, used: usedNow.qty / QTY_PER_LISTING, binding: "qty" });
+  }
+  if (s.limitAmount != null && s.limitAmount > 0 && perListing > 0) {
+    options.push({ qty: s.limitAmount / perListing, used: usedNow.amount / perListing, binding: "amount" });
+  }
+  if (options.length === 0) return { qty: null, used: s.activeListings, binding: null };
+  const room = (o: { qty: number; used: number }) => o.qty * LIMIT_PAUSE_RATIO - o.used;
+  return options.reduce((a, b) => (room(b) < room(a) ? b : a));
+}
+
+/** Kalan aylık oda (ilan): limit×0.9 − aktif ilan; negatif olamaz. */
 export function remainingMonthlyRoom(limitQty: number, activeListings: number): number {
   return Math.max(0, limitQty * LIMIT_PAUSE_RATIO - activeListings);
 }
@@ -129,13 +153,13 @@ export function isNearSellingLimit(limitQty: number | null, activeListings: numb
 }
 
 function limitText(limitQty: number | null): string {
-  return limitQty === null ? "eBay limitin okunamadı" : `eBay limitin ${limitQty} ürün`;
+  return limitQty === null ? "eBay limitin okunamadı" : `eBay limitin yaklaşık ${Math.floor(limitQty)} ilana yetiyor`;
 }
 
 export function recommendUploadPlan(input: UploadPlanInput): UploadPlan {
-  const { limitQty: rawLimitQty, limitAmount, feedbackScore, accountAgeDays, activeListings } = input;
-  // Tutar limiti adetten ÖNCE doluyorsa etkin adet limiti tutardan türetilir
-  const eff = effectiveLimitQty(rawLimitQty, limitAmount, input.avgEbayPrice);
+  const { limitAmount, feedbackScore, accountAgeDays, activeListings } = input;
+  // Bundan sonrası İLAN cinsinden: adet ve tutar limitinden hangisi önce doluyorsa o
+  const eff = limitInListings(input);
   const limitQty = eff.qty;
   const base = baseFor(limitQty);
   let daily = base.daily;
@@ -155,7 +179,7 @@ export function recommendUploadPlan(input: UploadPlanInput): UploadPlan {
   let roomCapped = false;
   let monthlyCap: number | null = null;
   if (limitQty !== null && limitQty > 0) {
-    const room = remainingMonthlyRoom(limitQty, activeListings);
+    const room = remainingMonthlyRoom(limitQty, eff.used);
     const maxByRoom = Math.max(Math.floor(room / DAYS_PER_MONTH), room >= 1 ? 1 : 0);
     monthlyCap = room >= 1 ? Math.max(1, Math.ceil(room / daysLeftInMonth(input.now))) : 0;
     const roomLimit = Math.min(maxByRoom, monthlyCap);
@@ -166,8 +190,8 @@ export function recommendUploadPlan(input: UploadPlanInput): UploadPlan {
   }
 
   const maxItemPriceHint =
-    limitAmount !== null && limitQty !== null && limitAmount > 0 && limitQty > 0
-      ? Math.round((limitAmount / limitQty) * 100) / 100
+    limitAmount != null && limitQty !== null && limitAmount > 0 && limitQty > 0
+      ? Math.round((limitAmount / (limitQty * QTY_PER_LISTING)) * 100) / 100
       : null;
 
   return {
@@ -239,22 +263,17 @@ export function applyShield(cap: number, mode: string | null | undefined): numbe
  * paket/deneme kotası, günlük tavandan kalan ve eBay limit odasının EN KÜÇÜĞÜ.
  * `dailyRemaining` sonsuz verilirse (kullanıcı ortak havuzu) günlük tavan uygulanmaz.
  */
-export function accountUploadQuota(p: {
+export function accountUploadQuota(p: LimitUsageInput & {
   storeRemaining: number;
   dailyRemaining: number;
-  limitQty: number | null;
-  activeListings: number;
-  /** Tutar limiti + ortalama fiyat verilirse, tutar adetten önce doluyorsa oda tutara göre hesaplanır. */
-  limitAmount?: number | null;
-  avgEbayPrice?: number | null;
   /** Hesap Kalkanı: paused → hiçbir koşulda yükleme yok (ortak havuzdan bile). */
   shieldMode?: string | null;
   /** eBay aylık tutar limiti doldu (25002): bu tarihe kadar yükleme yok. */
   limitPausedUntil?: Date | null;
 }): number {
   if (p.shieldMode === "paused" || isLimitPaused(p.limitPausedUntil)) return 0;
-  const eff = effectiveLimitQty(p.limitQty, p.limitAmount ?? null, p.avgEbayPrice);
-  const byRoom = maxUploadsByRoom(eff.qty, p.activeListings);
+  const eff = limitInListings(p);
+  const byRoom = maxUploadsByRoom(eff.qty, eff.used);
   return Math.max(0, Math.min(p.storeRemaining, p.dailyRemaining, byRoom));
 }
 

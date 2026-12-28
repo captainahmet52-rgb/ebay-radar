@@ -1,5 +1,5 @@
-import { describe, test, expect } from "vitest";
-import { parseGetMyeBaySellingResponse, parseTradingAck } from "@/lib/ebay/trading-parser";
+import { describe, test, it, expect } from "vitest";
+import { parseGetMyeBaySellingResponse, parseTradingAck, parseSellingSummary } from "@/lib/ebay/trading-parser";
 import { buildReviseInventoryStatusRequest, siteIdForMarketplace } from "@/lib/ebay/trading";
 
 // Gerçekçi GetMyeBaySelling yanıtı — 2 ilan, biri SKU'lu biri SKU'suz
@@ -201,5 +201,24 @@ describe("siteIdForMarketplace", () => {
     expect(siteIdForMarketplace("EBAY_GB")).toBe("3");
     expect(siteIdForMarketplace("EBAY_DE")).toBe("77");
     expect(siteIdForMarketplace("BILINMEYEN")).toBe("0"); // güvenli varsayılan
+  });
+});
+
+describe("parseSellingSummary", () => {
+  const xml = (inner: string) =>
+    `<?xml version="1.0"?><GetMyeBaySellingResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>Success</Ack><Summary>${inner}</Summary></GetMyeBaySellingResponse>`;
+
+  it("kalan adet + tutar", () => {
+    const body = '<QuantityLimitRemaining>4722</QuantityLimitRemaining><AmountLimitRemaining currencyID="USD">33933.33</AmountLimitRemaining>';
+    expect(parseSellingSummary(xml(body))).toEqual({ qty: 4722, amount: 33933.33 });
+  });
+
+  it("0 korunur", () => {
+    const body = '<QuantityLimitRemaining>0</QuantityLimitRemaining><AmountLimitRemaining currencyID="USD">0.0</AmountLimitRemaining>';
+    expect(parseSellingSummary(xml(body))).toEqual({ qty: 0, amount: 0 });
+  });
+
+  it("alan yoksa null", () => {
+    expect(parseSellingSummary(xml(""))).toEqual({ qty: null, amount: null });
   });
 });

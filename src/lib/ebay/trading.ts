@@ -19,6 +19,7 @@ import {
   parseEbayNoticeHeaders,
   parseMyMessageBodies,
   parseGetUserResponse,
+  parseSellingSummary,
   parseGetItemEnded,
   xmlEscape,
   type ParsedListingsPage,
@@ -139,6 +140,24 @@ export async function fetchActiveListingsPage(
   const body = buildActiveListRequest(pageNumber, entriesPerPage);
   const xml = await tradingCall("GetMyeBaySelling", marketplace, accessToken, body);
   return parseGetMyeBaySellingResponse(xml, "ActiveList");
+}
+
+/** eBay'in aylık satış limitinden kalan adet/tutar (SellingSummary; ilan listesi istenmez). */
+export async function fetchSellingLimitsLeft(marketplace: string, accessToken: string) {
+  const body = `<?xml version="1.0" encoding="utf-8"?>
+<GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ErrorLanguage>en_US</ErrorLanguage>
+  <SellingSummary>
+    <Include>true</Include>
+  </SellingSummary>
+  <ActiveList>
+    <Include>false</Include>
+  </ActiveList>
+</GetMyeBaySellingRequest>`;
+  const xml = await tradingCall("GetMyeBaySelling", marketplace, accessToken, body);
+  const { ack, errors } = parseTradingAck(xml);
+  if (ack === "Failure") throw new Error(`eBay Trading API hatası [GetMyeBaySelling]: ${errors.join("; ")}`);
+  return parseSellingSummary(xml);
 }
 
 /** Tek ilan eBay'de bitmiş mi (GetItem). Ağ hatası fırlar; çağıran ilana dokunmaz. */

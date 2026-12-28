@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ update: vi.fn(), updateMany: vi.fn(), fetchSellerUserInfo: vi.fn() }));
+const m = vi.hoisted(() => ({ update: vi.fn(), updateMany: vi.fn(), fetchSellerUserInfo: vi.fn(), fetchSellingLimitsLeft: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: { ebayAccount: { update: m.update, updateMany: m.updateMany } } }));
 vi.mock("@/lib/ebay/oauth", () => ({ getValidToken: vi.fn() }));
-vi.mock("@/lib/ebay/trading", () => ({ fetchSellerUserInfo: m.fetchSellerUserInfo }));
+vi.mock("@/lib/ebay/trading", () => ({ fetchSellerUserInfo: m.fetchSellerUserInfo, fetchSellingLimitsLeft: m.fetchSellingLimitsLeft }));
 vi.mock("@/lib/ebay/store-subscription", () => ({ fetchStoreTier: vi.fn().mockResolvedValue(null) }));
 vi.mock("@/lib/ebay/client", () => ({ EbayClient: class { get = async () => ({}); } }));
 vi.mock("@/lib/telegram", () => ({ notifyUserTelegram: vi.fn() }));
@@ -65,7 +65,7 @@ describe("refreshAccountLimits — ABD'de kayıtlı hesabı otomatik algılar", 
   });
   const run = async (marketplace: string, country: string | null) => {
     m.fetchSellerUserInfo.mockResolvedValue({ ack: "Success", feedbackScore: 0, registrationDate: null, registrationCountry: country });
-    await refreshAccountLimits(account(marketplace), 0, null);
+    await refreshAccountLimits(account(marketplace), { activeListings: 0, listedQty: 0, avgEbayPrice: null });
   };
   beforeEach(() => vi.clearAllMocks());
 
@@ -73,6 +73,15 @@ describe("refreshAccountLimits — ABD'de kayıtlı hesabı otomatik algılar", 
     await run("EBAY_US", "US");
     expect(m.updateMany).toHaveBeenCalledTimes(1);
     expect(m.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: "a1", canListFromUs: null }, data: { canListFromUs: true } });
+  });
+
+  it("kalan limit okunursa 0 dahil yazılır, okunamazsa ikisi de null", async () => {
+    m.fetchSellingLimitsLeft.mockResolvedValueOnce({ qty: 0, amount: 12.5 });
+    await run("EBAY_US", null);
+    expect(m.update.mock.calls[0][0].data).toMatchObject({ sellingLimitQtyLeft: 0, sellingLimitAmountLeft: 12.5 });
+    m.fetchSellingLimitsLeft.mockRejectedValueOnce(new Error("500"));
+    await run("EBAY_US", null);
+    expect(m.update.mock.calls[1][0].data).toMatchObject({ sellingLimitQtyLeft: null, sellingLimitAmountLeft: null });
   });
 
   it.each([["EBAY_US", "TR"], ["EBAY_US", null], ["EBAY_GB", "US"]])("%s + %s → dokunulmaz", async (mp, country) => {

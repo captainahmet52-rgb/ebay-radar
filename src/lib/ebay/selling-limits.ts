@@ -3,6 +3,7 @@
 // Kaynaklar:
 //   - Sell Account API  GET /sell/account/v1/privilege  → aylık adet/tutar limiti
 //   - Trading API       GetUser                         → geri bildirim puanı + kayıt tarihi + kayıtlı ülke
+//   - Trading API       GetMyeBaySelling (özet)         → aylık limitten kalan adet/tutar
 //   - Kendi DB'miz                                      → aktif (bitmemiş) ilan sayısı
 //
 // Hiçbir adım mağaza bağlama / yükleme akışını BOZMAZ: her kaynak ayrı try/catch'te,
@@ -14,7 +15,7 @@
 import { prisma } from "@/lib/prisma";
 import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
-import { fetchSellerUserInfo } from "@/lib/ebay/trading";
+import { fetchSellerUserInfo, fetchSellingLimitsLeft } from "@/lib/ebay/trading";
 import { accountAgeDays, recommendUploadPlan, UNCOUNTED_LISTING_STATUSES } from "@/lib/ebay/upload-plan";
 import { isUsRegisteredStore, US_REGISTERED_OK } from "@/lib/ebay/ship-from";
 import { fetchStoreTier, storeTierData } from "@/lib/ebay/store-subscription";
@@ -74,13 +75,28 @@ async function readPrivilege(client: EbayClient, label: string): Promise<Selling
   }
 }
 
-/** Mağazadaki eBay'e çıkmış ilanların ortalama satış fiyatı (tutar limitini adede çevirmek için). Yoksa null. */
-async function readAvgEbayPrice(ebayAccountId: string): Promise<number | null> {
-  const agg = await prisma.listing.aggregate({
-    where: { ebayAccountId, status: { notIn: [...UNCOUNTED_LISTING_STATUSES] }, currentPrice: { not: null } },
-    _avg: { currentPrice: true },
-  });
-  return agg._avg.currentPrice ?? null;
+interface ListingCounts {
+  activeListings: number;
+  /** Toplam stok adedi: eBay limiti ilanı değil adedi sayar */
+  listedQty: number | null;
+  avgEbayPrice: number | null;
+}
+const NO_LISTINGS: ListingCounts = { activeListings: 0, listedQty: 0, avgEbayPrice: null };
+
+function toListingCounts(r: { _count: { _all: number }; _sum: { currentQty: number | null }; _avg: { currentPrice: number | null } }): ListingCounts {
+  return { activeListings: r._count._all, listedQty: r._sum.currentQty, avgEbayPrice: r._avg.currentPrice };
+}
+
+/** Mağazanın eBay limitine sayılan ilanları (adet, stok toplamı, ortalama satış fiyatı). */
+async function readListingCounts(ebayAccountId: string): Promise<ListingCounts> {
+  return toListingCounts(
+    await prisma.listing.aggregate({
+      where: { ebayAccountId, status: { notIn: [...UNCOUNTED_LISTING_STATUSES] } },
+      _count: { _all: true },
+      _sum: { currentQty: true },
+      _avg: { currentPrice: true },
+    })
+  );
 }
 
 async function readUserInfo(marketplace: string, token: string, label: string) {
@@ -89,6 +105,15 @@ async function readUserInfo(marketplace: string, token: string, label: string) {
     return info.ack === "Failure" ? null : info;
   } catch (err) {
     console.warn(`[selling-limits] ${label} GetUser okunamadı:`, err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+async function readLimitsLeft(marketplace: string, token: string, label: string) {
+  try {
+    return await fetchSellingLimitsLeft(marketplace, token);
+  } catch (err) {
+    console.warn(`[selling-limits] ${label} kalan limit okunamadı:`, err instanceof Error ? err.message : err);
     return null;
   }
 }
@@ -106,23 +131,22 @@ interface AccountForRefresh {
 
 /**
  * Tek mağazanın limitlerini eBay'den okur, öneriyi hesaplar, EbayAccount'a yazar.
- * `activeListings` verilmezse DB'den sayılır (toplu yenilemede dışarıdan verilir).
+ * `counts` verilmezse DB'den sayılır (toplu yenilemede dışarıdan verilir).
  */
 export async function refreshAccountLimits(
   account: AccountForRefresh,
-  activeListings?: number,
-  avgEbayPriceHint?: number | null
+  counts?: ListingCounts
 ): Promise<{ recommendedDailyUpload: number; reasonTr: string; limits: SellingLimits | null; resumed: boolean }> {
   const token = await getValidToken(account.id);
   const client = new EbayClient(token, undefined, () => getValidToken(account.id));
 
-  const [limits, userInfo, counted, storeTier, avgEbayPrice] = await Promise.all([
+  const [limits, userInfo, counted, storeTier, left] = await Promise.all([
     readPrivilege(client, account.id),
     readUserInfo(account.marketplace, token, account.id),
-    activeListings ?? prisma.listing.count({ where: { ebayAccountId: account.id, status: { notIn: [...UNCOUNTED_LISTING_STATUSES] } } }),
+    counts ?? readListingCounts(account.id),
     // Mağaza paketi: yalnız bilgi. Okunamazsa null → eski değer korunur.
     fetchStoreTier(client),
-    avgEbayPriceHint !== undefined ? avgEbayPriceHint : readAvgEbayPrice(account.id),
+    readLimitsLeft(account.marketplace, token, account.id),
   ]);
 
   // Okunamayan kaynakta eski değer korunur; hiç yoksa null (öneri güvenli varsayılan)
@@ -137,8 +161,9 @@ export async function refreshAccountLimits(
     limitAmount: amount,
     feedbackScore,
     accountAgeDays: accountAgeDays(registeredAt),
-    activeListings: counted,
-    avgEbayPrice,
+    limitQtyLeft: left?.qty,
+    limitAmountLeft: left?.amount,
+    ...counted,
   });
 
   await prisma.ebayAccount.update({
@@ -147,6 +172,9 @@ export async function refreshAccountLimits(
       sellingLimitQty: qty,
       sellingLimitAmount: amount,
       sellingLimitCurrency: currency,
+      // Okunamadıysa null: eski kalan sayı yeni tarihle yanlış görünür
+      sellingLimitQtyLeft: left?.qty ?? null,
+      sellingLimitAmountLeft: left?.amount ?? null,
       feedbackScore,
       ebayRegisteredAt: registeredAt,
       limitsCheckedAt: new Date(),
@@ -227,14 +255,14 @@ export async function refreshAllAccountLimits(): Promise<RefreshAllResult> {
       by: ["ebayAccountId"],
       where: { ebayAccountId: { in: page.map((a) => a.id) }, status: { notIn: [...UNCOUNTED_LISTING_STATUSES] } },
       _count: { _all: true },
+      _sum: { currentQty: true },
       _avg: { currentPrice: true },
     });
-    const countById = new Map(counts.map((c) => [c.ebayAccountId, c._count._all]));
-    const avgById = new Map(counts.map((c) => [c.ebayAccountId, c._avg.currentPrice]));
+    const countById = new Map(counts.map((c) => [c.ebayAccountId, toListingCounts(c)]));
 
     const outcomes = await runBatched(page, REFRESH_CONCURRENCY, async (account) => {
       try {
-        await refreshAccountLimits(account, countById.get(account.id) ?? 0, avgById.get(account.id) ?? null);
+        await refreshAccountLimits(account, countById.get(account.id) ?? NO_LISTINGS);
         return true;
       } catch (err) {
         console.warn(`[selling-limits] ${account.id} yenilenemedi:`, err instanceof Error ? err.message : err);

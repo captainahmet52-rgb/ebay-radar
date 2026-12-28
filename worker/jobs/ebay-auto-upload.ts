@@ -21,8 +21,8 @@ import {
   accountUploadQuota,
   allocateEvenly,
   effectiveDailyCap,
-  effectiveLimitQty,
   isNearSellingLimit,
+  limitInListings,
   isShieldActive,
   UNCOUNTED_LISTING_STATUSES,
 } from "@/lib/ebay/upload-plan";
@@ -125,12 +125,14 @@ async function buildQuotas(
       by: ["ebayAccountId"],
       where: { ebayAccountId: { in: ids }, status: { notIn: [...UNCOUNTED_LISTING_STATUSES] } },
       _count: { _all: true },
+      _sum: { currentQty: true },
       _avg: { currentPrice: true },
     }),
   ]);
   const todayById = countMap(todayRows);
   const activeById = countMap(activeRows);
   const avgById = new Map(activeRows.map((r) => [r.ebayAccountId, r._avg.currentPrice]));
+  const listedQtyById = new Map(activeRows.map((r) => [r.ebayAccountId, r._sum.currentQty]));
 
   const quotas: AccountQuota[] = [];
   let poolToday = 0;
@@ -144,14 +146,22 @@ async function buildQuotas(
       continue;
     }
     const account = await applyAutoIncrease(original, user.uploadDailyLimit);
-    const active = activeById.get(account.id) ?? 0;
-    const avgPrice = avgById.get(account.id) ?? null;
-    const effQty = effectiveLimitQty(account.sellingLimitQty, account.sellingLimitAmount, avgPrice).qty;
-    if (isNearSellingLimit(effQty, active)) {
+    const today = todayById.get(account.id) ?? 0;
+    const usage = {
+      limitQty: account.sellingLimitQty,
+      limitAmount: account.sellingLimitAmount,
+      limitQtyLeft: account.sellingLimitQtyLeft,
+      limitAmountLeft: account.sellingLimitAmountLeft,
+      activeListings: activeById.get(account.id) ?? 0,
+      listedQty: listedQtyById.get(account.id),
+      avgEbayPrice: avgById.get(account.id) ?? null,
+      uploadedToday: today,
+    };
+    const eff = limitInListings(usage);
+    if (isNearSellingLimit(eff.qty, eff.used)) {
       await notifyLimitReachedOncePerDay(account).catch(() => false);
       continue;
     }
-    const today = todayById.get(account.id) ?? 0;
     const { cap, source, shielded } = effectiveDailyCap(account, user.uploadDailyLimit);
     // Kalkan devredeyken ortak havuz yerine mağazaya özel (kısılmış) tavan uygulanır
     const pooled = source === "user" && !shielded;
@@ -159,10 +169,7 @@ async function buildQuotas(
     const remaining = accountUploadQuota({
       storeRemaining: await storeRemaining(user.id, account),
       dailyRemaining: pooled ? Number.POSITIVE_INFINITY : Math.max(0, cap - today),
-      limitQty: account.sellingLimitQty,
-      activeListings: active,
-      limitAmount: account.sellingLimitAmount,
-      avgEbayPrice: avgPrice,
+      ...usage,
       shieldMode: account.shieldMode,
       limitPausedUntil: account.limitPausedUntil,
     });

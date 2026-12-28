@@ -404,6 +404,23 @@ export function parseMyMessageBodies(xml: string): ParsedMyMessage[] {
   return out;
 }
 
+// ─── GetMyeBaySelling SellingSummary: aylık limitten kalan ──────────────────────
+
+/** <Summary> içindeki kalan adet/tutar. 0 = limit dolu (null değil); okunamayan alan null. */
+export function parseSellingSummary(xml: string): { qty: number | null; amount: number | null } {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parser.parse(xml) as Record<string, unknown>;
+  } catch {
+    return { qty: null, amount: null };
+  }
+  const root = (parsed.GetMyeBaySellingResponse ?? {}) as Record<string, unknown>;
+  const summary = (root.Summary ?? {}) as Record<string, unknown>;
+  // Limit aşılmışsa kalan eksi gelebilir: "okunamadı" değil, 0 kaldı demektir
+  const left = (v: XmlNode) => toFloat(textOf(v)?.trim().replace(/^-.*/, "0") ?? null);
+  return { qty: left(summary.QuantityLimitRemaining), amount: left(summary.AmountLimitRemaining) };
+}
+
 // ─── GetUser: geri bildirim puanı + kayıt tarihi ────────────────────────────────
 
 export interface ParsedUserInfo {

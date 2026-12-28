@@ -53,6 +53,8 @@ export interface PlanAccount {
   recommendedDailyUpload: number | null;
   dailyUploadLimit: number | null;
   activeListings: number;
+  /** Limitin dolan kısmı (eBay adedi sayar: 2 stoklu ilan 2 adettir) */
+  limitUsed: { qty: number; amount: number };
   adsEnabled: boolean;
   adRatePct: number;
   ads: { campaignReady: boolean };

@@ -196,6 +196,9 @@ model EbayAccount {
   sellingLimitQty         Int?
   sellingLimitAmount      Float?
   sellingLimitCurrency    String?
+  // eBay'in söylediği aylık limitten kalan adet/tutar; null = okunamadı
+  sellingLimitQtyLeft     Int?
+  sellingLimitAmountLeft  Float?
   // Trading API GetUser: geri bildirim puanı + eBay kayıt tarihi (yeni hesap tespiti)
   feedbackScore           Int?
   ebayRegisteredAt        DateTime?

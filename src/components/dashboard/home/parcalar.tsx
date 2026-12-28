@@ -6,6 +6,7 @@ import { Plus, Zap } from "lucide-react";
 import { RecentOrders } from "@/components/dashboard/recent-orders";
 import { OnboardingCard } from "@/components/dashboard/onboarding-card";
 import { TelegramPromptCard } from "@/components/dashboard/telegram-prompt-card";
+import { GenelBakis } from "./genel-bakis";
 import { money, shortName, type DashboardHome, type Stats } from "./veri";
 import "@/components/layout/panel-ev.css";
 
@@ -52,6 +53,7 @@ export function AltBolum({ stats }: { stats: Stats }) {
     <div className="ln-ev-alt">
       <OnboardingCard status={stats.onboarding} />
       <TelegramPromptCard hasEbayAccount={stats.onboarding.hasEbayAccount} />
+      {stats.onboarding.hasEbayAccount && <GenelBakis />}
       <dl className="ln-ev-ozet ln-card">
         {ozet.map((o) => (
           <div key={o.label}><dt>{o.label}</dt><dd>{o.value}</dd></div>

@@ -174,15 +174,15 @@ export interface LimitUsage {
   nearLimit: boolean;
 }
 
-/** Aylık adet limitine göre doluluk; limit okunmadıysa null. */
-export function monthlyLimitUsage(limitQty: number | null, activeListings: number): LimitUsage | null {
-  if (limitQty === null || !Number.isFinite(limitQty) || limitQty <= 0) return null;
-  const used = Math.max(0, activeListings);
+/** Aylık limite (adet ya da tutar) göre doluluk; limit okunmadıysa null. */
+export function monthlyLimitUsage(limit: number | null, usedNow: number): LimitUsage | null {
+  if (limit === null || !Number.isFinite(limit) || limit <= 0) return null;
+  const used = Math.max(0, usedNow);
   return {
     used,
-    limit: limitQty,
-    pct: Math.min(100, Math.round((used / limitQty) * 100)),
-    nearLimit: isNearSellingLimit(limitQty, used),
+    limit,
+    pct: Math.min(100, Math.round((used / limit) * 100)),
+    nearLimit: isNearSellingLimit(limit, used),
   };
 }
 

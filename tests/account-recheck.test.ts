@@ -7,7 +7,7 @@ const m = vi.hoisted(() => ({
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     ebayAccount: { findFirst: m.findFirst, findUnique: m.findUnique, update: m.update, updateMany: m.updateMany },
-    listing: { count: vi.fn().mockResolvedValue(0), aggregate: vi.fn().mockResolvedValue({ _avg: { currentPrice: null } }) },
+    listing: { count: vi.fn().mockResolvedValue(0), aggregate: vi.fn().mockResolvedValue({ _count: { _all: 0 }, _sum: { currentQty: null }, _avg: { currentPrice: null } }) },
   },
 }));
 vi.mock("@/lib/api-helpers", () => ({
@@ -18,7 +18,7 @@ vi.mock("@/lib/rate-limit", () => ({
   releaseOnce: async (k: string) => void m.consumed.delete(k),
 }));
 vi.mock("@/lib/ebay/oauth", () => ({ getValidToken: vi.fn().mockResolvedValue("t") }));
-vi.mock("@/lib/ebay/trading", () => ({ fetchSellerUserInfo: vi.fn().mockResolvedValue({ ack: "Failure" }) }));
+vi.mock("@/lib/ebay/trading", () => ({ fetchSellerUserInfo: vi.fn().mockResolvedValue({ ack: "Failure" }), fetchSellingLimitsLeft: vi.fn().mockResolvedValue({ qty: null, amount: null }) }));
 vi.mock("@/lib/ebay/client", () => ({ EbayClient: class { get = m.get; } }));
 vi.mock("@/lib/ebay/store-subscription", async (orig) => ({ ...(await orig<object>()), fetchStoreTier: m.tier }));
 vi.mock("@/lib/ebay/reauth-requeue", () => ({ requeuePendingListings: m.requeue }));
