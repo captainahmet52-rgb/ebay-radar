@@ -22,7 +22,7 @@ import {
   type EbayCopyInput,
 } from "@/lib/ebay/listing-copy";
 import { BUILTIN_VERO_BRANDS, checkVeroRisk } from "@/lib/ebay/vero";
-import { parseUploadPictureResponse, xmlEscape } from "@/lib/ebay/trading-parser";
+import { xmlEscape } from "@/lib/ebay/trading-parser";
 import { HOLD_POLICY, missingAiKeys, planHold } from "@/lib/ebay/listing-content";
 import type { CategoryAspect } from "@/lib/ebay/taxonomy";
 
@@ -216,15 +216,7 @@ describe("VeRO kontrolü", () => {
   });
 });
 
-describe("EPS yükleme", () => {
-  it("FullURL'i okur", () => {
-    const xml = `<UploadSiteHostedPicturesResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>Success</Ack>
-      <SiteHostedPictureDetails><FullURL>https://i.ebayimg.com/00/s/abc/$_10.JPG</FullURL></SiteHostedPictureDetails>
-      </UploadSiteHostedPicturesResponse>`;
-    expect(parseUploadPictureResponse(xml)).toMatchObject({ ok: true, fullUrl: "https://i.ebayimg.com/00/s/abc/$_10.JPG" });
-    expect(parseUploadPictureResponse("<UploadSiteHostedPicturesResponse><Ack>Failure</Ack></UploadSiteHostedPicturesResponse>").ok).toBe(false);
-  });
-
+describe("eBay XML", () => {
   it("XML kaçışı", () => {
     expect(xmlEscape(`a&b<c>"'`)).toBe("a&amp;b&lt;c&gt;&quot;&apos;");
   });

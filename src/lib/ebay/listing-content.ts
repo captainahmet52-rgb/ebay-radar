@@ -27,7 +27,7 @@ import { checkVero } from "@/lib/ebay/vero";
 import { finishListing } from "@/lib/ebay/listing-finish";
 import { riskyProductReason } from "@/lib/risky-product";
 import { dropBarcodeMpn, loadCompetitorHintsFor, trustedIdentifiers, type CompetitorHints } from "@/lib/ebay/competitor-hints";
-import { uploadSiteHostedPicture } from "@/lib/ebay/trading";
+import { uploadPictureFromUrl } from "@/lib/ebay/picture";
 import { isSharkApiConfigured } from "@/lib/sharkapi";
 
 /** Hata değil, "birazdan tekrar dene" — worker işi gecikmeli yeniden kuyruğa koyar. */
@@ -168,25 +168,19 @@ async function ensureCopy(
   }
 }
 
-/** AI görselleri EPS'e kopyalar; kopyalanamayan AI görseli kendi adresiyle kalır. */
+/** AI görselleri EPS'e kopyalar; biri bile kopyalanamazsa hepsi kendi adresiyle kalır (eBay karışık listeyi reddedebilir). */
 async function hostOnEbay(
   urls: string[],
-  marketplace: string,
   accessToken: string,
   log: (msg: string) => void
 ): Promise<string[]> {
   const out: string[] = [];
   for (const url of urls) {
     try {
-      const up = await uploadSiteHostedPicture(marketplace, accessToken, url);
-      if (up.ok && up.fullUrl) out.push(up.fullUrl);
-      else {
-        log(`EPS yükleme reddedildi: ${up.errors.join("; ").slice(0, 200)}`);
-        out.push(url);
-      }
+      out.push(await uploadPictureFromUrl(accessToken, url));
     } catch (err) {
       log(`EPS yükleme hatası: ${err instanceof Error ? err.message : String(err)}`);
-      out.push(url);
+      return urls;
     }
   }
   return out;
@@ -270,7 +264,7 @@ export async function prepareListingContent(opts: PrepareOptions): Promise<Prepa
     log
   );
 
-  const imageUrls = await hostOnEbay(media.urls, opts.marketplace, opts.accessToken, log);
+  const imageUrls = await hostOnEbay(media.urls, opts.accessToken, log);
 
   const ids = trustedIdentifiers(details?.brand, competitor, details);
   const content = { ...copy, aspects: dropBarcodeMpn(copy.aspects), imageUrls, brand: ids.brand, mpn: ids.mpn, upc: ids.upc };

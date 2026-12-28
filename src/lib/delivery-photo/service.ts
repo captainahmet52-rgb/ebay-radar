@@ -12,7 +12,8 @@
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { SITE } from "@/lib/site";
-import { replyToQuestion, sendMessageToPartner, uploadSiteHostedPicture } from "@/lib/ebay/trading";
+import { uploadPictureFromUrl } from "@/lib/ebay/picture";
+import { replyToQuestion, sendMessageToPartner } from "@/lib/ebay/trading";
 import type { ParsedMemberMessage } from "@/lib/ebay/trading-parser";
 import {
   MAX_PHOTO_TRIES,
@@ -125,12 +126,11 @@ async function findPhotoOrder(
 }
 
 /** Fotoğrafı bir kez eBay Picture Services'e yükler; sonraki gönderimlerde aynı adres. */
-async function ensureEpsUrl(photo: PhotoRow, marketplace: string, accessToken: string): Promise<string> {
+async function ensureEpsUrl(photo: PhotoRow, accessToken: string): Promise<string> {
   if (photo.epsUrl) return photo.epsUrl;
-  const up = await uploadSiteHostedPicture(marketplace, accessToken, photoPublicUrl(photo.token));
-  if (!up.ok || !up.fullUrl) throw new Error(`Fotoğraf eBay'e yüklenemedi: ${up.errors.join("; ")}`);
-  await prisma.deliveryPhoto.update({ where: { id: photo.id }, data: { epsUrl: up.fullUrl } });
-  return up.fullUrl;
+  const epsUrl = await uploadPictureFromUrl(accessToken, photoPublicUrl(photo.token));
+  await prisma.deliveryPhoto.update({ where: { id: photo.id }, data: { epsUrl } });
+  return epsUrl;
 }
 
 function langOf(marketplace: string): "en" | "de" {
@@ -158,7 +158,7 @@ export async function tryDeliveryPhotoReply(args: {
   if (!found) return { sent: false, reason: "no_photo" };
 
   try {
-    const epsUrl = await ensureEpsUrl(found.photo, args.marketplace, args.accessToken);
+    const epsUrl = await ensureEpsUrl(found.photo, args.accessToken);
     const reply = buildPhotoReply(langOf(args.marketplace), found.photo.deliveredLine, found.photo.location);
     const ack = await replyToQuestion(args.marketplace, args.accessToken, {
       itemId: msg.itemId,
@@ -202,7 +202,7 @@ export async function answerInquiryWithPhoto(args: {
   let photoSent = false;
   if (args.buyer) {
     try {
-      const epsUrl = await ensureEpsUrl(found.photo, args.marketplace, args.accessToken);
+      const epsUrl = await ensureEpsUrl(found.photo, args.accessToken);
       const ack = await sendMessageToPartner(args.marketplace, args.accessToken, {
         itemId: args.itemId,
         recipientId: args.buyer,

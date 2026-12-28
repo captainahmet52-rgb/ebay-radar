@@ -44,7 +44,9 @@ export class EbayClient {
     body?: unknown,
     params?: Record<string, string>
   ): Promise<T> {
-    let url = `${this.baseUrl}${path}`;
+    // Media API ayrı sunucuda: api.ebay.com → apim.ebay.com
+    const host = path.startsWith("/commerce/media/") ? this.baseUrl.replace("//api.", "//apim.") : this.baseUrl;
+    let url = `${host}${path}`;
 
     if (params && Object.keys(params).length > 0) {
       const qs = new URLSearchParams(params);

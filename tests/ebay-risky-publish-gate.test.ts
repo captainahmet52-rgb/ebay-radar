@@ -12,7 +12,7 @@ vi.mock("@/lib/amazon-details", () => ({ ensureAmazonDetails: mocks.details }));
 vi.mock("@/lib/ebay/vero", () => ({ checkVero: mocks.vero }));
 vi.mock("@/lib/ebay/listing-media", () => ({ advanceEbayImages: mocks.images }));
 vi.mock("@/lib/ebay/taxonomy", () => ({ getAspectsForCategory: vi.fn().mockResolvedValue([]) }));
-vi.mock("@/lib/ebay/trading", () => ({ uploadSiteHostedPicture: vi.fn() }));
+vi.mock("@/lib/ebay/picture", () => ({ uploadPictureFromUrl: vi.fn() }));
 vi.mock("@/lib/sharkapi", () => ({ isSharkApiConfigured: () => true }));
 vi.mock("@/lib/ebay/listing-copy", () => ({
   isEbayCopyConfigured: () => true,
