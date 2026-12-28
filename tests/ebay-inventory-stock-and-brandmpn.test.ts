@@ -30,7 +30,7 @@ vi.mock("@/lib/ebay/account", () => ({
   }),
 }));
 vi.mock("@/lib/ebay/taxonomy", () => ({
-  suggestCategoryIdFor: vi.fn().mockResolvedValue("123"),
+  suggestListingCategory: vi.fn().mockResolvedValue({ categoryId: "123", offerMarketplaceId: "EBAY_US" }),
   getRequiredAspects: vi.fn().mockResolvedValue([]),
 }));
 vi.mock("@/lib/ebay/competitor-hints", () => ({

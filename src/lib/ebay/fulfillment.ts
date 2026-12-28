@@ -189,7 +189,8 @@ export async function getNewOrders(
   const client = await buildClient(ebayAccountId);
 
   // eBay filter sözdizimi: noktalı virgülle ayrılmış filtre çiftleri.
-  let filter = "orderfulfillmentstatus:{NOT_STARTED}";
+  // eBay tek başına {NOT_STARTED} değerini reddeder (hata 30800); kısmen gönderilmişler aşağıda elenir.
+  let filter = "orderfulfillmentstatus:{NOT_STARTED|IN_PROGRESS}";
   if (createdAfter) {
     // creationdate:[2024-01-01T00:00:00.000Z..] — açık üst sınırlı aralık
     filter += `,creationdate:[${createdAfter.toISOString()}..]`;
@@ -202,6 +203,7 @@ export async function getNewOrders(
 
   const orders: EbayOrder[] = [];
   for (const raw of response.orders ?? []) {
+    if (raw.orderFulfillmentStatus === "IN_PROGRESS") continue;
     const mapped = mapOrder(raw);
     if (mapped) {
       orders.push(mapped);

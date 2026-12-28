@@ -165,6 +165,7 @@ export interface RequestResultInput {
  * → bilinmiyor (null). Sayfa yok/okunamadıysa da bilinmiyor.
  * Buy-box varken: oturumsuz Chrome Prime rozeti göstermez (prime=false yanlış-negatif; üretim verisi:
  * 749 taramanın 606'sı prime=false ama ships_from_amazon=true) → prime VEYA Amazon gönderiyorsa true.
+ * Satıcı Amazon.com'un kendisiyse sayfa "gönderen"i ayrı yazmaz (ships_from_amazon=null) → o da true.
  * Bu kural YALNIZ depo sınıflandırması içindir; Product.isPrime (2 gün kargo sözü) genişletilmez.
  */
 export function primeFromProductResult(result: unknown): boolean | null {
@@ -173,6 +174,7 @@ export function primeFromProductResult(result: unknown): boolean | null {
   if (r.page_ok === false || r.notFound === true) return null;
   if (r.buybox_present !== true) return null;
   if (r.prime === true || r.ships_from_amazon === true) return true;
+  if (r.sold_by_amazon === true && r.ships_from_amazon !== false) return true;
   return r.prime === false ? false : null;
 }
 

@@ -22,7 +22,7 @@ import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { checkPoliciesValid, getPolicyIds } from "@/lib/ebay/account";
 import { EbayReauthRequiredError, reauthListingError } from "@/lib/ebay/reauth";
-import { getRequiredAspects, suggestCategoryIdFor } from "@/lib/ebay/taxonomy";
+import { getRequiredAspects, suggestListingCategory } from "@/lib/ebay/taxonomy";
 import { identifierFields, loadCompetitorHintsFor } from "@/lib/ebay/competitor-hints";
 import { resolveEbayMarketplace } from "@/lib/ebay-markets";
 import {
@@ -170,8 +170,9 @@ export async function publishListing(
   // Rakip eBay başlığı varsa kategori ÖNCE onunla önerilir (alıcıların kelimeleri), yoksa Amazon başlığı.
   const competitor = await loadCompetitorHintsFor(product.asin, product.amazonMarket);
   let categoryId: string | null;
+  let offerMarketplaceId: string;
   try {
-    categoryId = await suggestCategoryIdFor(product.title ?? "", competitor?.title ?? null, marketplace.key);
+    ({ categoryId, offerMarketplaceId } = await suggestListingCategory(product.title ?? "", competitor, marketplace.key));
   } catch (err) {
     const msg = `kategori önerisi alınamadı: ${err instanceof Error ? err.message : String(err)}`;
     await recordError(listingId, msg);
@@ -285,7 +286,7 @@ export async function publishListing(
         `/sell/inventory/v1/offer`,
         {
           sku,
-          marketplaceId: marketplace.key,
+          marketplaceId: offerMarketplaceId,
           format: "FIXED_PRICE",
           availableQuantity: qty,
           categoryId,

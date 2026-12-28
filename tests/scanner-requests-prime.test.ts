@@ -29,6 +29,13 @@ describe("primeFromProductResult", () => {
       expect(primeFromProductResult({ buybox_present: true, prime: false, ships_from_amazon: ships })).toBe(false);
     }
   });
+  it("satıcı Amazon.com ise gönderen yazmasa da true; başkası gönderiyorsa ya da buy-box yoksa değil", () => {
+    const amazon = { buybox_present: true, prime: false, sold_by_amazon: true };
+    expect(primeFromProductResult({ ...amazon, ships_from_amazon: null })).toBe(true);
+    expect(primeFromProductResult({ ...amazon, ships_from_amazon: false })).toBe(false);
+    expect(primeFromProductResult({ ...amazon, sold_by_amazon: "true" })).toBe(false);
+    expect(primeFromProductResult({ ...amazon, buybox_present: false })).toBeNull();
+  });
   it("buy-box yoksa ships_from_amazon=true bile olsa null", () => {
     expect(primeFromProductResult({ buybox_present: false, prime: false, ships_from_amazon: true })).toBeNull();
     expect(primeFromProductResult({ page_ok: false, buybox_present: true, prime: false, ships_from_amazon: true })).toBeNull();

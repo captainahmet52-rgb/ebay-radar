@@ -214,12 +214,18 @@ export async function getAspectsForCategory(
     return JSON.parse(cached) as CategoryAspect[];
   }
 
-  const treeId = await getCategoryTreeId(marketplaceId);
-
-  const data = await ebayGet<AspectsForCategoryResponse>(
-    `/commerce/taxonomy/v1/category_tree/${treeId}/get_item_aspects_for_category`,
-    { category_id: categoryId }
-  );
+  const read = async (market: string) =>
+    ebayGet<AspectsForCategoryResponse>(
+      `/commerce/taxonomy/v1/category_tree/${await getCategoryTreeId(market)}/get_item_aspects_for_category`,
+      { category_id: categoryId }
+    );
+  // Oto/tekne parçası kategorileri ABD ağacında yoktur, ayrı Motors ağacındadır.
+  const data = await read(marketplaceId).catch((err: unknown) => {
+    if (marketplaceId !== "EBAY_US") throw err;
+    return read(MOTORS_TREE_MARKET).catch(() => {
+      throw err;
+    });
+  });
 
   const aspects: CategoryAspect[] = (data.aspects ?? []).map((a) => ({
     localizedAspectName: a.localizedAspectName,
@@ -306,6 +312,13 @@ export async function normalizeSizeAspect(
 
 // ─── Kategori önerisi (pazar başına) ──────────────────────────────────────────
 
+/** Taxonomy API'nin Motors ağacı için beklediği pazar adı (Inventory API'de adı farklı: EBAY_MOTORS). */
+const MOTORS_TREE_MARKET = "EBAY_MOTORS_US";
+/** Koleksiyon kökleri: yeni ürün için yanlış (US/UK/AU/DE: Collectibles, Antiques, Art). */
+const COLLECTIBLE_ROOTS = new Set(["1", "20081", "353", "550"]);
+const VEHICLE_WORDS =
+  /\b(car|truck|vehicle|automotive|transmission|clutch|hitch|trailer|boat|motorcycle|atv|rv|engine|brake|tail ?lights?|headlights?|lug nuts?|center console|door hinge|window switch|silverado|bronco|jeep|f-?150)\b/i;
+
 const SUGGESTION_MAX_WORDS = 8;
 const SUGGESTION_TTL_S = 7 * 24 * 60 * 60;
 
@@ -321,30 +334,52 @@ export function buildSuggestionQuery(title: string): string {
 }
 
 interface CategorySuggestionsResponse {
-  categorySuggestions?: Array<{ category?: { categoryId?: string; categoryName?: string } }>;
+  categorySuggestions?: Array<{
+    category?: { categoryId?: string; categoryName?: string };
+    categoryTreeNodeAncestors?: Array<{ categoryId?: string; categoryTreeNodeLevel?: number }>;
+  }>;
+}
+
+interface PickedSuggestion {
+  id: string | null;
+  /** eBay'in İLK önerisi koleksiyon kökündeydi → ürün büyük ihtimalle bu ağaçta yok. */
+  collectibleFirst: boolean;
+}
+
+/** Koleksiyon kökünde olmayan ilk öneri; hepsi koleksiyonsa ilk öneri (saf). */
+export function pickSuggestion(data: CategorySuggestionsResponse): PickedSuggestion {
+  const all = (data.categorySuggestions ?? []).filter((s) => s.category?.categoryId);
+  const isCollectible = (s: (typeof all)[number]) =>
+    [s.category, ...(s.categoryTreeNodeAncestors ?? [])].some((n) => COLLECTIBLE_ROOTS.has(n?.categoryId ?? ""));
+  const best = all.find((s) => !isCollectible(s)) ?? all[0];
+  return { id: best?.category?.categoryId ?? null, collectibleFirst: all.length > 0 && isCollectible(all[0]) };
 }
 
 /**
  * Ürün başlığına göre O PAZARIN kategori ağacından en uygun (yaprak) kategoriyi
  * önerir — eBay Taxonomy getCategorySuggestions. Bulunamazsa null.
- * Redis: "ebay:taxonomy:suggest:{marketplace}:{query}" — 7 gün.
  */
 export async function suggestCategoryId(title: string, marketplaceId: string): Promise<string | null> {
+  return (await suggest(title, marketplaceId)).id;
+}
+
+/** Redis: "ebay:taxonomy:suggest:v2:{marketplace}:{query}" — 7 gün. */
+async function suggest(title: string, marketplaceId: string): Promise<PickedSuggestion> {
   const q = buildSuggestionQuery(title);
-  if (!q) return null;
-  const cacheKey = `ebay:taxonomy:suggest:${marketplaceId}:${q}`;
+  if (!q) return { id: null, collectibleFirst: false };
+  const cacheKey = `ebay:taxonomy:suggest:v2:${marketplaceId}:${q}`;
   const redis = getRedis();
   const cached = await redis.get(cacheKey);
-  if (cached !== null) return cached || null;
+  if (cached !== null) return JSON.parse(cached) as PickedSuggestion;
 
   const treeId = await getCategoryTreeId(marketplaceId);
   const data = await ebayGet<CategorySuggestionsResponse>(
     `/commerce/taxonomy/v1/category_tree/${treeId}/get_category_suggestions`,
     { q }
   );
-  const id = data.categorySuggestions?.find((s) => s.category?.categoryId)?.category?.categoryId ?? null;
-  await redis.set(cacheKey, id ?? "", "EX", SUGGESTION_TTL_S);
-  return id;
+  const picked = pickSuggestion(data);
+  await redis.set(cacheKey, JSON.stringify(picked), "EX", SUGGESTION_TTL_S);
+  return picked;
 }
 
 /**
@@ -385,4 +420,28 @@ export function suggestCategoryIdFor(
   marketplaceId: string
 ): Promise<string | null> {
   return firstSuggestion(suggestionTitleOrder(title, competitorTitle), (t) => suggestCategoryId(t, marketplaceId));
+}
+
+/**
+ * İlanın kategorisi + teklifin açılacağı pazar. ABD'de oto/tekne parçası Motors'a gider:
+ * rakip ilan zaten Motors'taysa ya da ABD ağacı ürünü koleksiyona atıp başlık araç parçası diyorsa.
+ */
+export async function suggestListingCategory(
+  title: string,
+  competitor: { title: string | null; categoryPath: string | null } | null,
+  marketplaceId: string
+): Promise<{ categoryId: string | null; offerMarketplaceId: string }> {
+  const titles = suggestionTitleOrder(title, competitor?.title);
+  if (marketplaceId === "EBAY_US" && titles.length > 0) {
+    const isRivalInMotors = /\bebay motors\b/i.test(competitor?.categoryPath ?? "");
+    const isMotors =
+      isRivalInMotors ||
+      (VEHICLE_WORDS.test(titles.join(" ")) && (await suggest(titles[0], marketplaceId)).collectibleFirst);
+    const motorsId = isMotors ? await firstSuggestion(titles, (t) => suggestCategoryId(t, MOTORS_TREE_MARKET)) : null;
+    if (motorsId) return { categoryId: motorsId, offerMarketplaceId: "EBAY_MOTORS" };
+  }
+  return {
+    categoryId: await suggestCategoryIdFor(title, competitor?.title, marketplaceId),
+    offerMarketplaceId: marketplaceId,
+  };
 }

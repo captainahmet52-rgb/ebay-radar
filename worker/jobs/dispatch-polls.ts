@@ -56,7 +56,8 @@ async function guardStaleProducts(now: Date): Promise<number> {
     .map((l) => ({
       name: "update-listing" as const,
       data: { listingId: l.id, price: l.currentPrice ?? 0, qty: 0 },
-      opts: { jobId: `pause-listing-${l.id}` },
+      // Bitmiş/düşmüş iş kuyrukta kalırsa aynı jobId tekrar eklenemez → stok sıfırlanmaz (oversell)
+      opts: { jobId: `pause-listing-${l.id}`, removeOnComplete: true, removeOnFail: true },
     }));
   for (const part of chunk(pauseJobs, QUEUE_CHUNK)) {
     await updateListingQueue.addBulk(part);

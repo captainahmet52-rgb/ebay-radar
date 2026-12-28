@@ -136,9 +136,10 @@ export const pollOrdersQueue = createQueue<PollOrdersJobData, void, string>("pol
     // Stable jobId (poll-orders:<accountId>) kullanılıyor. Tamamlanan job geçmişte
     // tutulursa (count: 100) aynı jobId tekrar EKLENEMEZ → sonraki dispatch turunda
     // o hesabın siparişleri ÇEKİLMEZ = sipariş çekme tıkanır. pollProductQueue gibi
-    // tamamlananı HEMEN sil ki her tur tekrar enqueue edilebilsin.
+    // tamamlananı HEMEN sil ki her tur tekrar enqueue edilebilsin. Düşen iş de aynı sebeple
+    // silinir: kuyrukta kalırsa o mağazanın siparişleri bir daha hiç çekilmez.
     removeOnComplete: true,
-    removeOnFail: { count: 500 },
+    removeOnFail: true,
   },
 });
 

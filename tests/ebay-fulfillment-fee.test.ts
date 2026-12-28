@@ -18,3 +18,17 @@ describe("totalMarketplaceFee", () => {
     expect(orders.map((o) => o.marketplaceFee)).toEqual([4.2, undefined, undefined, undefined]);
   });
 });
+
+describe("getNewOrders filtresi", () => {
+  it("eBay'in kabul ettiği değeri yollar, kısmen gönderilmiş siparişi eler", async () => {
+    get.mockResolvedValue({
+      orders: [
+        { orderId: "yeni", orderFulfillmentStatus: "NOT_STARTED" },
+        { orderId: "yarım", orderFulfillmentStatus: "IN_PROGRESS" },
+      ],
+    });
+    const orders = await getNewOrders("a1");
+    expect(get.mock.lastCall?.[1].filter).toBe("orderfulfillmentstatus:{NOT_STARTED|IN_PROGRESS}");
+    expect(orders.map((o) => o.orderId)).toEqual(["yeni"]);
+  });
+});

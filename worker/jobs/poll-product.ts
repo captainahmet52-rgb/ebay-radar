@@ -36,7 +36,8 @@ async function pauseAllListings(productId: string): Promise<void> {
         updateListingQueue.add(
           "update-listing",
           { listingId: l.id, price: l.currentPrice ?? 0, qty: 0 },
-          { jobId: `pause-listing-${l.id}` }
+          // Bitmiş/düşmüş iş kuyrukta kalırsa aynı jobId tekrar eklenemez → stok sıfırlanmaz (oversell)
+          { jobId: `pause-listing-${l.id}`, removeOnComplete: true, removeOnFail: true }
         )
       )
   );
