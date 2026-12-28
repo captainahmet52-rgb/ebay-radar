@@ -32,7 +32,7 @@ export async function runStoreHealth(accountId: string, budget: AiBudget, now: D
       where: { id: accountId },
       select: {
         id: true, userId: true, ebayUserId: true, marketplace: true, isActive: true, oauthScopeVersion: true,
-        sellingLimitQty: true, rotationPerDay: true, rotationMinAgeDays: true, shieldMode: true,
+        sellingLimitQty: true, sellingLimitAmount: true, rotationPerDay: true, rotationMinAgeDays: true, shieldMode: true,
       },
     });
     if (!acc || !acc.isActive) return { ...base, skipped: "mağaza aktif değil", message: "Mağaza aktif değil." };

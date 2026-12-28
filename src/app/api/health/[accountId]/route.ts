@@ -4,10 +4,12 @@ import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { buildMetricBars, SHIELD_EFFECT, type MetricsJson } from "@/lib/listing-health/dto";
 import { LOW_IMPRESSIONS_30D } from "@/lib/listing-health/doctor";
+import { loadRotationCapacity } from "@/lib/listing-health/rotation-run";
 import {
   ROTATION_MIN_AGE_MAX,
   ROTATION_MIN_AGE_MIN,
   ROTATION_PER_DAY_CHOICES,
+  rotationFloor,
 } from "@/lib/listing-health/rotation";
 import { OAUTH_SCOPE_VERSION } from "@/lib/ebay/oauth";
 
@@ -21,7 +23,7 @@ async function ownedAccount(userId: string, accountId: string) {
       id: true, ebayUserId: true, marketplace: true, isActive: true, oauthScopeVersion: true,
       sellerLevel: true, healthMetrics: true, healthCheckedAt: true, shieldMode: true, shieldReason: true,
       rotationPerDay: true, rotationMinAgeDays: true, rotationLastRunAt: true, rotationLastResult: true,
-      sellingLimitQty: true,
+      sellingLimitQty: true, sellingLimitAmount: true,
     },
   });
 }
@@ -34,7 +36,7 @@ export const GET = requireAuth(async (_req, { userId, params }) => {
 
     const since = new Date(Date.now() - DOCTOR_WINDOW_DAYS * DAY_MS);
     const treatedWhere = { ebayAccountId: acc.id, doctorAt: { gte: since }, doctorAction: { in: ["seo_title", "price_nudge"] } };
-    const [treated, recovered, rotated, activeCount] = await Promise.all([
+    const [treated, recovered, rotated, capacity] = await Promise.all([
       prisma.listing.count({ where: treatedWhere }),
       // İyileşti: tedaviden sonra satış geldi ya da (başlık tedavisinde) gösterim eşiği aşıldı
       prisma.listing.count({
@@ -47,7 +49,7 @@ export const GET = requireAuth(async (_req, { userId, params }) => {
         },
       }),
       prisma.listingEvent.count({ where: { ebayAccountId: acc.id, type: "rotated", createdAt: { gte: since } } }),
-      prisma.listing.count({ where: { ebayAccountId: acc.id, status: "active" } }),
+      loadRotationCapacity(acc),
     ]);
 
     return NextResponse.json({
@@ -73,8 +75,9 @@ export const GET = requireAuth(async (_req, { userId, params }) => {
           minAgeDays: acc.rotationMinAgeDays,
           lastRunAt: acc.rotationLastRunAt,
           lastResult: acc.rotationLastResult,
-          activeCount,
-          sellingLimitQty: acc.sellingLimitQty,
+          activeCount: capacity.activeCount,
+          floor: rotationFloor(capacity.limitListings),
+          limitKnown: capacity.limitListings !== null,
         },
       },
     });

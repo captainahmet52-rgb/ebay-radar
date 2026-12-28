@@ -1,9 +1,10 @@
 // Rotasyon: ölü ilanları (tedaviye cevap vermeyen) kapatıp yeniye yer açar.
-// Güvenlik: aktif ilan sayısı tabanın (limitin %50'si / 100) altına ASLA inmez; izleyicisi olan
+// Güvenlik: aktif ilan sayısı tabanın (limitin yettiği ilan sayısının %50'si / 100) altına ASLA inmez; izleyicisi olan
 // ilan kapatılmaz; Kalkan "paused" ise rotasyon yapılmaz (mağazayı küçültüp dolduramayız).
 
 import { prisma } from "@/lib/prisma";
 import { endListing } from "@/lib/ebay/inventory";
+import { limitInListings } from "@/lib/ebay/upload-plan";
 import { fetchWatchCount } from "@/lib/listing-health/title-revise";
 import {
   describeRotationResult,
@@ -20,7 +21,27 @@ export interface RotationAccount {
   marketplace: string;
   rotationPerDay: number;
   sellingLimitQty: number | null;
+  sellingLimitAmount: number | null;
   shieldMode: string;
+}
+
+/** Aktif ilan sayısı + eBay limitinin kaç ilana yettiği (adet ve tutar limitinden küçük olanı; bilinmiyorsa null). */
+export async function loadRotationCapacity(
+  account: Pick<RotationAccount, "id" | "sellingLimitQty" | "sellingLimitAmount">
+): Promise<{ activeCount: number; limitListings: number | null }> {
+  const agg = await prisma.listing.aggregate({
+    where: { ebayAccountId: account.id, status: "active" },
+    _count: { _all: true },
+    _avg: { currentPrice: true },
+  });
+  const activeCount = agg._count._all;
+  const { qty } = limitInListings({
+    limitQty: account.sellingLimitQty,
+    limitAmount: account.sellingLimitAmount,
+    activeListings: activeCount,
+    avgEbayPrice: agg._avg.currentPrice,
+  });
+  return { activeCount, limitListings: qty };
 }
 
 export interface RotationOutcome {
@@ -40,11 +61,11 @@ export async function runRotation(
   if (account.shieldMode === "paused") return none("Hesap Kalkanı yüklemeyi durdurduğu için rotasyon yapılmadı.");
   if (candidates.length === 0) return none("Kapatılacak ölü ilan yok.");
 
-  const activeCount = await prisma.listing.count({ where: { ebayAccountId: account.id, status: "active" } });
+  const { activeCount, limitListings } = await loadRotationCapacity(account);
   const target = planRotationCount({
     rotationPerDay: account.rotationPerDay,
     activeCount,
-    sellingLimitQty: account.sellingLimitQty,
+    limitListings,
     candidateCount: candidates.length,
   });
   if (target === 0) return none("İlan sayısı alt sınıra yakın olduğu için rotasyon yapılmadı.");

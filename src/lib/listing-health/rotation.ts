@@ -5,14 +5,15 @@ export const ROTATION_PER_DAY_CHOICES = [0, 1, 2, 3, 5, 10] as const;
 export const ROTATION_MIN_AGE_CHOICES = [7, 10, 15, 21, 30, 45, 60, 90] as const;
 export const ROTATION_MIN_AGE_MIN = 7;
 export const ROTATION_MIN_AGE_MAX = 365;
-/** Satış limiti biliniyorsa: aktif ilan sayısı limitin bu oranının altına inmez. */
+/** Satış limiti biliniyorsa: aktif ilan sayısı, limitin yettiği ilan sayısının bu oranının altına inmez. */
 export const ROTATION_FLOOR_RATIO = 0.5;
 /** Satış limiti bilinmiyorsa: aktif ilan sayısı bunun altına inmez. */
 export const ROTATION_FLOOR_UNKNOWN_LIMIT = 100;
 
-export function rotationFloor(sellingLimitQty: number | null): number {
-  if (sellingLimitQty !== null && sellingLimitQty > 0) {
-    return Math.ceil(sellingLimitQty * ROTATION_FLOOR_RATIO);
+/** `limitListings`: eBay limitinin (adet/tutar) kaç İLANA yettiği — ham adet limiti değil (bkz. limitInListings). */
+export function rotationFloor(limitListings: number | null): number {
+  if (limitListings !== null && limitListings > 0) {
+    return Math.ceil(limitListings * ROTATION_FLOOR_RATIO);
   }
   return ROTATION_FLOOR_UNKNOWN_LIMIT;
 }
@@ -21,11 +22,11 @@ export function rotationFloor(sellingLimitQty: number | null): number {
 export function planRotationCount(args: {
   rotationPerDay: number;
   activeCount: number;
-  sellingLimitQty: number | null;
+  limitListings: number | null;
   candidateCount: number;
 }): number {
   if (args.rotationPerDay <= 0) return 0;
-  const spare = Math.max(0, args.activeCount - rotationFloor(args.sellingLimitQty));
+  const spare = Math.max(0, args.activeCount - rotationFloor(args.limitListings));
   return Math.max(0, Math.min(args.rotationPerDay, args.candidateCount, spare));
 }
 

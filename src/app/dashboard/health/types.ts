@@ -32,7 +32,9 @@ export interface HealthDetail {
     lastRunAt: string | null;
     lastResult: string | null;
     activeCount: number;
-    sellingLimitQty: number | null;
+    /** Rotasyon aktif ilan sayısını bunun altına indirmez. */
+    floor: number;
+    limitKnown: boolean;
   };
 }
 

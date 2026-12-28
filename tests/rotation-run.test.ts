@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { listingFindUnique, listingUpdate, listingCount, eventCreate, endListing, fetchWatchCount } = vi.hoisted(() => ({
+const { listingFindUnique, listingUpdate, listingAggregate, eventCreate, endListing, fetchWatchCount } = vi.hoisted(() => ({
   listingFindUnique: vi.fn(),
   listingUpdate: vi.fn(),
-  listingCount: vi.fn(),
+  listingAggregate: vi.fn(),
   eventCreate: vi.fn(),
   endListing: vi.fn(),
   fetchWatchCount: vi.fn(),
@@ -11,17 +11,20 @@ const { listingFindUnique, listingUpdate, listingCount, eventCreate, endListing,
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    listing: { findUnique: listingFindUnique, update: listingUpdate, count: listingCount },
+    listing: { findUnique: listingFindUnique, update: listingUpdate, aggregate: listingAggregate },
     listingEvent: { create: eventCreate },
   },
 }));
 vi.mock("@/lib/ebay/inventory", () => ({ endListing }));
 vi.mock("@/lib/listing-health/title-revise", () => ({ fetchWatchCount }));
 
-import { runRotation } from "@/lib/listing-health/rotation-run";
+import { loadRotationCapacity, runRotation } from "@/lib/listing-health/rotation-run";
 
 const NOW = new Date("2026-12-12T05:00:00Z");
-const account = { id: "acc1", marketplace: "EBAY_US", rotationPerDay: 2, sellingLimitQty: 1000, shieldMode: "normal" };
+const account = { id: "acc1", marketplace: "EBAY_US", rotationPerDay: 2, sellingLimitQty: 2000, sellingLimitAmount: null, shieldMode: "normal" };
+/** `n` aktif ilan, ortalama fiyat `avg`. */
+const store = (n: number, avg: number | null = 50) =>
+  listingAggregate.mockResolvedValue({ _count: { _all: n }, _avg: { currentPrice: avg } });
 const cands = [
   { id: "l1", createdAt: new Date("2026-10-01") },
   { id: "l2", createdAt: new Date("2026-10-02") },
@@ -38,7 +41,7 @@ function row(id: string, over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  listingCount.mockResolvedValue(900);
+  store(900);
   fetchWatchCount.mockResolvedValue(0);
   endListing.mockResolvedValue(undefined);
   listingFindUnique.mockImplementation(({ where }: { where: { id: string } }) => Promise.resolve(row(where.id)));
@@ -73,16 +76,30 @@ describe("runRotation", () => {
   });
 
   it("aktif ilan sayısı tabana yakınsa yalnız fazlalık kadar kapatır", async () => {
-    listingCount.mockResolvedValue(501); // taban 500 → 1 fazla
+    store(501); // 2000 adet = 1000 ilan → taban 500 → 1 fazla
     const r = await runRotation(account, cands, NOW);
     expect(r.ended).toBe(1);
   });
 
   it("taban altına inmemek için hiç kapatmaz", async () => {
-    listingCount.mockResolvedValue(500);
+    store(500);
     const r = await runRotation(account, cands, NOW);
     expect(r.ended).toBe(0);
     expect(endListing).not.toHaveBeenCalled();
+  });
+
+  it("tutar limiti önce doluyorsa taban ona göre: 50.000$ / (50$ × 2 adet) = 500 ilan → 250", async () => {
+    const acc = { ...account, sellingLimitQty: 5000, sellingLimitAmount: 50000 };
+    store(251);
+    expect(await loadRotationCapacity(acc)).toEqual({ activeCount: 251, limitListings: 500 });
+    expect((await runRotation(acc, cands, NOW)).ended).toBe(1);
+    store(250);
+    expect((await runRotation(acc, cands, NOW)).ended).toBe(0);
+  });
+
+  it("limit okunmadıysa ya da ilan yoksa kapasite uydurmaz", async () => {
+    store(0, null);
+    expect((await loadRotationCapacity({ ...account, sellingLimitQty: null, sellingLimitAmount: 700 })).limitListings).toBeNull();
   });
 
   it("izleyicisi olan ilanı atlar, sıradakini kapatır", async () => {

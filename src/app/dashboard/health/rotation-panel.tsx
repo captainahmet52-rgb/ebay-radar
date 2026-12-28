@@ -122,11 +122,10 @@ export function RotationPanel({ accountId, rotation, disabled, onChanged }: Prop
       </div>
 
       <p className="text-xs text-slate-500">
-        Güvenlik: aktif ilan sayın{" "}
-        {rotation.sellingLimitQty
-          ? `satış limitinin yarısının (${Math.ceil(rotation.sellingLimitQty / 2)})`
-          : "100'ün"}{" "}
-        altına inmez (şu an {rotation.activeCount}). İzleyicisi olan ilan kapatılmaz; önce tedavi edilir.
+        Güvenlik: yalnız {rotation.floor} aktif ilanın üstündeki fazlalık kapatılır (şu an {rotation.activeCount} aktif ilanın var).{" "}
+        {rotation.limitKnown
+          ? "Bu sayı, eBay limitinin yettiği ilan sayısının yarısıdır."
+          : "eBay limitin henüz okunmadığı için bu sayı sabittir."} İzleyicisi olan ilan kapatılmaz; önce tedavi edilir.
       </p>
 
       <div className="flex flex-wrap items-center gap-3">

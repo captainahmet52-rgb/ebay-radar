@@ -12,17 +12,17 @@ describe("rotationFloor", () => {
 
 describe("planRotationCount", () => {
   it("rotasyon kapalıysa 0", () => {
-    expect(planRotationCount({ rotationPerDay: 0, activeCount: 900, sellingLimitQty: 1000, candidateCount: 50 })).toBe(0);
+    expect(planRotationCount({ rotationPerDay: 0, activeCount: 900, limitListings: 1000, candidateCount: 50 })).toBe(0);
   });
   it("günlük hedef, aday sayısı ve taban fazlasının en küçüğü", () => {
-    expect(planRotationCount({ rotationPerDay: 5, activeCount: 900, sellingLimitQty: 1000, candidateCount: 50 })).toBe(5);
-    expect(planRotationCount({ rotationPerDay: 5, activeCount: 900, sellingLimitQty: 1000, candidateCount: 2 })).toBe(2);
-    expect(planRotationCount({ rotationPerDay: 10, activeCount: 503, sellingLimitQty: 1000, candidateCount: 50 })).toBe(3);
+    expect(planRotationCount({ rotationPerDay: 5, activeCount: 900, limitListings: 1000, candidateCount: 50 })).toBe(5);
+    expect(planRotationCount({ rotationPerDay: 5, activeCount: 900, limitListings: 1000, candidateCount: 2 })).toBe(2);
+    expect(planRotationCount({ rotationPerDay: 10, activeCount: 503, limitListings: 1000, candidateCount: 50 })).toBe(3);
   });
   it("taban altına asla inmez", () => {
-    expect(planRotationCount({ rotationPerDay: 10, activeCount: 500, sellingLimitQty: 1000, candidateCount: 50 })).toBe(0);
-    expect(planRotationCount({ rotationPerDay: 10, activeCount: 80, sellingLimitQty: null, candidateCount: 50 })).toBe(0);
-    expect(planRotationCount({ rotationPerDay: 10, activeCount: 105, sellingLimitQty: null, candidateCount: 50 })).toBe(5);
+    expect(planRotationCount({ rotationPerDay: 10, activeCount: 500, limitListings: 1000, candidateCount: 50 })).toBe(0);
+    expect(planRotationCount({ rotationPerDay: 10, activeCount: 80, limitListings: null, candidateCount: 50 })).toBe(0);
+    expect(planRotationCount({ rotationPerDay: 10, activeCount: 105, limitListings: null, candidateCount: 50 })).toBe(5);
   });
 });
 
