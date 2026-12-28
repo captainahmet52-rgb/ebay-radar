@@ -669,7 +669,7 @@ model DepotProduct {
   competitorPrice     Float? // rakibin eBay satış fiyatı (rekabetçilik için)
   projectedProfit     Float? // ekleme-anı net kâr (repricer)
   projectedMarginPct  Float? // ekleme-anı net marj
-  rankScore           Float     @default(0) // dağıtım sırası: kâr × talep × rekabetçilik
+  rankScore           Float     @default(0) // yükleme sırası: son 30 gün satışı, eşitlikte kâr (depotRankScore)
   // Rakip eBay ilanı (Radar gönderir) — eBay alıcılarının kullandığı kelimeler:
   // başlık/kategori önerisi + item specifics için güvenilir ipucu (Amazon görseli DEĞİL).
   competitorItemId       String?

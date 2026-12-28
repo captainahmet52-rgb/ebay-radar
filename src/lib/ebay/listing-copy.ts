@@ -45,6 +45,39 @@ const MAX_VALUES_SHOWN = 25;
 const ASPECT_VALUE_MAX = 65; // eBay aspect değeri üst sınırı
 const NOT_APPLICABLE = "Does Not Apply";
 
+/** eBay özellik adı → Amazon tablosunda aynı anlama gelen satır adları (sade yazım). */
+const SPEC_ALIASES: Record<string, string[]> = {
+  color: ["colour"],
+  material: ["materialtype"],
+  model: ["modelname", "itemmodelnumber"],
+  finish: ["finishtype"],
+  mounting: ["mountingtype"],
+  room: ["roomtype"],
+  features: ["specialfeature", "specialfeatures"],
+  careinstructions: ["productcareinstructions"],
+  countryoforigin: ["countryregionofmanufacture"],
+  countryregionofmanufacture: ["countryoforigin"],
+};
+// Bunların kendi doğrulaması var (trustedIdentifiers); Amazon tablosundan doldurulmaz.
+const SPEC_SEED_SKIP = new Set(["brand", "mpn", "upc", "ean", "gtin", "isbn", "manufacturerpartnumber"]);
+const plainKey = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/** Amazon teknik tablosunda birebir karşılığı olan özellikler (saf); modelin boş bıraktığını doldurur. */
+export function seedAspectsFromSpecs(specs: Record<string, string>, aspects: CategoryAspect[]): Record<string, string[]> {
+  const byKey = new Map(Object.entries(specs).map(([k, v]) => [plainKey(k), v]));
+  const out: Record<string, string[]> = {};
+  for (const a of aspects) {
+    const key = plainKey(a.localizedAspectName);
+    if (!key || SPEC_SEED_SKIP.has(key)) continue;
+    const source = [key, ...(SPEC_ALIASES[key] ?? [])].find((k) => byKey.has(k));
+    const value = source ? realValue(byKey.get(source)) : null;
+    if (!value || value.length > ASPECT_VALUE_MAX || RISKY_CLAIMS.test(value) || isValidGtin(value)) continue;
+    out[a.localizedAspectName] =
+      a.aspectConstraint.itemToAspectCardinality === "MULTI" ? value.split(/\s*,\s*/).filter(Boolean) : [value];
+  }
+  return out;
+}
+
 export interface EbayCopyInput {
   amazonTitle: string;
   details: AmazonDetails | null;
@@ -136,7 +169,7 @@ export function buildEbayCopyPrompt(input: EbayCopyInput): string {
     ...(specs.length ? ["- Specifications:", ...specs] : []),
     ...competitorPromptLines(input.competitor),
     "",
-    "CATEGORY ITEM SPECIFICS (fill as many as the data supports):",
+    "CATEGORY ITEM SPECIFICS (check EVERY one against the title, bullets and specifications; fill all the data supports):",
     ...selectPromptAspects(input.aspects).map(describeAspect),
     "",
     "RULES:",
@@ -257,9 +290,12 @@ export function parseEbayCopy(text: string, input: EbayCopyInput): EbayCopy {
   return {
     title,
     description: renderEbayDescription(title, intro, bullets, details),
-    // Rakip ilandan gelen güvenilir ipuçları tohum olur; model dolu değer verdiyse o kazanır
+    // Amazon tablosu, yoksa rakip ilandaki güvenilir ipuçları tohum olur; model dolu değer verdiyse o kazanır
     aspects: finalizeAspects(
-      mergeSeedAspects(seedAspectsFromHints(input.competitor ?? null, ownBrand), raw.aspects ?? {}),
+      mergeSeedAspects(
+        { ...seedAspectsFromHints(input.competitor ?? null, ownBrand), ...seedAspectsFromSpecs(input.details?.specs ?? {}, input.aspects) },
+        raw.aspects ?? {}
+      ),
       input.aspects,
       knownBrand(input)
     ),

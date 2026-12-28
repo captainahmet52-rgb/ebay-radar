@@ -85,8 +85,27 @@ describe("depot intake: rakip ilan alanları (hepsi isteğe bağlı)", () => {
     expect(r.success).toBe(true);
     if (!r.success) return;
     const data = buildDepotData(r.data) as Record<string, unknown>;
-    expect(data.rankScore).toBeCloseTo(10 * Math.log2(8));
+    expect(data.rankScore).toBeCloseTo(1 + 10 / 11); // son 30 gün bilinmiyor → 1 satış
     expect(data).not.toHaveProperty("sourceKeyword");
+  });
+});
+
+describe("depotRankScore: çok satan önce", () => {
+  const score = (over: Record<string, unknown>) => {
+    const r = parse({ projectedProfit: 5, soldCount: 5, ...over });
+    if (!r.success) throw new Error("şema");
+    return buildDepotData(r.data).rankScore;
+  };
+  it("az kârlı ama çok satan, çok kârlı ama az satanın önüne geçer", () => {
+    expect(score({ recentSold: 14, projectedProfit: 5 })).toBeGreaterThan(score({ recentSold: 13, projectedProfit: 900 }));
+  });
+  it("ömür boyu sayaç değil son 30 gün belirler; eşitlikte kâr", () => {
+    expect(score({ recentSold: 2, soldCount: 2 })).toBeGreaterThan(score({ recentSold: 1, soldCount: 5000 }));
+    expect(score({ recentSold: 3, projectedProfit: 9 })).toBeGreaterThan(score({ recentSold: 3, projectedProfit: 6 }));
+  });
+  it("kâr ya da satış yoksa 0", () => {
+    expect(score({ projectedProfit: -1, recentSold: 9 })).toBe(0);
+    expect(score({ soldCount: 0 })).toBe(0);
   });
 });
 

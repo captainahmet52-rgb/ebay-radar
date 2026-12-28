@@ -10,7 +10,7 @@ import { z } from "zod";
 import { requireCron } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { chunk, runBatched, DB_CHUNK, DB_CONCURRENCY } from "@/lib/batch";
-import { IntakeProductSchema, buildDepotData, isSaleProven, SOURCE_SELLERS_MAX, type IntakeProduct } from "@/lib/depot-intake";
+import { IntakeProductSchema, buildDepotData, depotRankScore, isSaleProven, SOURCE_SELLERS_MAX, type IntakeProduct } from "@/lib/depot-intake";
 import { riskyProductReason } from "@/lib/risky-product";
 import { classifyDepotPrime } from "@/lib/depot-prime";
 
@@ -63,8 +63,9 @@ export const POST = requireCron(async (req) => {
 
   // Depo ülke bazlıdır: satır anahtarı (asin, amazonMarket). Aynı ASIN'in UK push'ı US satırına DOKUNMAZ.
   const key = (asin: string, market: string) => `${market}:${asin}`;
-  // Parti içi tekrar (aynı ASIN + pazar): sonuncusu kazanır — iki create / çift update yarışı olmasın.
-  const products = [...new Map(validProducts.map((p) => [key(p.asin, p.amazonMarket), p])).values()];
+  // Parti içi tekrar (aynı ASIN + pazar): en çok satan rakip ilan kazanır — iki create / çift update yarışı olmasın.
+  const byRank = [...validProducts].sort((a, b) => depotRankScore(a) - depotRankScore(b));
+  const products = [...new Map(byRank.map((p) => [key(p.asin, p.amazonMarket), p])).values()];
 
   // Hangi (ASIN, pazar) zaten depoda — findUnique döngüsü DEĞİL. IN(...) parçalanır ki
   // parti büyüse bile Postgres parametre sınırına (~65535) takılmasın.

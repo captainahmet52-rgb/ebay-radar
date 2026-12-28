@@ -58,6 +58,8 @@ export const IntakeProductSchema = z.object({
   amazonPrice: z.number().positive().nullable().optional(),
   competitorPrice: z.number().positive().nullable().optional(), // rakibin eBay fiyatı
   soldCount: z.number().int().min(0).nullable().optional(), // talep kanıtı
+  // Son 30 günde kanıtlı satış (soldCount ömür boyu sayaçtır); Radar eski sürümse gelmez.
+  recentSold: z.number().int().min(0).nullable().optional(),
   // Rakipte en son gözlenen satış anı (ISO) — "son X günde satılmış" filtresi
   lastSoldAt: z.coerce.date().nullable().optional(),
   projectedProfit: z.number().nullable().optional(),
@@ -76,13 +78,18 @@ export const IntakeProductSchema = z.object({
 
 export type IntakeProduct = z.infer<typeof IntakeProductSchema>;
 
-/** Dağıtım sırası skoru: kâr × talep (rankScore) — distribute-products job'ı en
- * yüksek skordan dağıtır. Veri eksikse 0 (sona düşer). */
+/**
+ * Yükleme sırası skoru (saf): son 30 günde en çok satan önce; eşitlikte kârı yüksek olan
+ * (kâr payı hep < 1, bir fazla satışı geçemez). Son 30 gün bilinmiyorsa 1 satış sayılır. Kâr/satış yoksa 0.
+ */
+export function depotRankScore(p: Pick<IntakeProduct, "projectedProfit" | "soldCount" | "recentSold">): number {
+  const profit = p.projectedProfit ?? 0;
+  if (!(profit > 0) || !((p.soldCount ?? 0) > 0)) return 0;
+  return Math.max(1, p.recentSold ?? 1) + profit / (1 + profit);
+}
+
 export function buildDepotData(p: IntakeProduct) {
-  const rankScore =
-    (p.projectedProfit ?? 0) > 0 && (p.soldCount ?? 0) > 0
-      ? (p.projectedProfit ?? 0) * Math.log2(1 + (p.soldCount ?? 0))
-      : 0;
+  const rankScore = depotRankScore(p);
   return {
     title: p.title ?? undefined,
     imageUrl: p.imageUrl ?? undefined,

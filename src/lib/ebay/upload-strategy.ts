@@ -191,7 +191,7 @@ export function pricingFormulaTr(p: PricingParams): string {
 
 // ─── Fiyat stratejisi sıralaması ──────────────────────────────────────────────
 
-/** Depo adaylarının sıralaması: ucuz önce / karışık (rankScore) / pahalı önce. */
+/** Depo adaylarının sıralaması: ucuz önce / karışık (rankScore: son 30 günde en çok satan) / pahalı önce. */
 export function depotOrderBy(strategy: PriceStrategy): Prisma.DepotProductOrderByWithRelationInput[] {
   if (strategy === "cheap") return [{ amazonPrice: "asc" }, { rankScore: "desc" }, { createdAt: "desc" }];
   if (strategy === "expensive") return [{ amazonPrice: "desc" }, { rankScore: "desc" }, { createdAt: "desc" }];
