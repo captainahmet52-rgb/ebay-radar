@@ -68,7 +68,7 @@ describe("Amazon ayrıntıları", () => {
 
 describe("SharkAPI görsel durumu", () => {
   const done = (kind: ImageJob["kind"], url: string): ImageJob => ({
-    kind, jobId: "j", status: "done", imageUrl: url, attempts: 1, error: null,
+    kind, jobId: "j", status: "done", imageUrl: url, attempts: 1, error: null, prompt: null, texts: [], checked: true,
   });
 
   it("3 görsel türü için prompt ürünü birebir korumayı şart koşar", () => {

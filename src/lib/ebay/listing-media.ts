@@ -1,20 +1,22 @@
-// eBay ilanı için 3 AI görsel (SharkAPI) — ürün başına BİR KEZ.
+// eBay ilanı için AI görseller (SharkAPI) — ürün başına BİR KEZ.
 //
-//   1) main      — saf beyaz zemin, ürün ortada (eBay ana görsel kuralı)
-//   2) lifestyle — ürün doğal kullanım ortamında
-//   3) detail    — yakın çekim, malzeme/yapı detayı
+//   main         — kapak: saf beyaz zemin, YAZISIZ (eBay kapakta yazıyı en sıkı denetler)
+//   info1..info6 — satan ilanlardaki gibi başlık + simge + kullanım sahnesi; yazılar yalnız
+//                  ürünün gerçek bilgisinden gelir (image-plan.ts)
+//   lifestyle, detail — yazısız yedekler: bilgi az olup 3'ten az sahne çıkarsa eklenir
+//                  (eski kayıtlardaki 3'lü set de bu türlerle okunur)
 //
 // SharkAPI asenkron: iş açılır, dakikalar sonra biter. Bu modül BEKLEMEZ;
 // advanceEbayImages her çağrıldığında durumu bir adım ilerletir ve
-//   ready   → görseller hazır (ilan bunlarla çıkar)
-//   pending → hâlâ üretiliyor (çağıran ilanı birkaç dk sonra yeniden dener)
-//   failed / unavailable → orijinal Amazon görsellerine düşülür (ilan DURMAZ)
+//   ready     → görseller hazır (ilan bunlarla çıkar)
+//   pending   → hâlâ üretiliyor (çağıran ilanı birkaç dk sonra yeniden dener)
+//   ai_failed → plan ya da kontrol yapay zekâsı çalışmadı (görsel parası harcanmaz, sonra denenir)
+//   failed / unavailable → kapak üretilemedi / kurulum eksik
 // döner. Eşzamanlı iki yayın aynı ürün için iki kez para harcamasın diye iş
 // açma hakkı DB'de koşullu güncellemeyle "kapılır" (updateMany where status=null).
 //
-// eBay kuralı: görsel ürünü OLDUĞU GİBİ göstermeli (renk/parça farkı → "ürün
-// tarif edildiği gibi değil" iadesi). Prompt'lar bu yüzden "birebir aynı ürün,
-// ekleme/çıkarma yok, yazı/logo yok" diye sıkı yazıldı.
+// Biten görseller yayından önce kontrol edilir (image-check.ts): yazısı ya da ürünü yanlış
+// olan bir kez yeniden üretilir, yine yanlışsa ilana girmez.
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -27,8 +29,22 @@ import {
   SharkApiError,
   type SharkJobStatus,
 } from "@/lib/sharkapi";
+import {
+  MIN_SCENES,
+  PRODUCT_FIDELITY,
+  buildInfoPrompt,
+  generateImagePlan,
+  sceneTexts,
+  type ImagePlan,
+} from "@/lib/ebay/image-plan";
+import { checkImages } from "@/lib/ebay/image-check";
 
-export const IMAGE_KINDS = ["main", "lifestyle", "detail"] as const;
+/** Yazısız türler; kapak yalnız bunlardan olur. */
+export const PLAIN_KINDS = ["main", "lifestyle", "detail"] as const;
+export type PlainKind = (typeof PLAIN_KINDS)[number];
+const INFO_KINDS = ["info1", "info2", "info3", "info4", "info5", "info6"] as const;
+/** İlandaki sıra. */
+export const IMAGE_KINDS = ["main", ...INFO_KINDS, "lifestyle", "detail"] as const;
 export type ImageKind = (typeof IMAGE_KINDS)[number];
 
 /** Bir görsel en fazla kaç kez denenir (failed/expired sonrası yeniden iş). */
@@ -44,11 +60,18 @@ export interface ImageJob {
   imageUrl: string | null;
   attempts: number;
   error: string | null;
+  /** Yazılı görselin prompt'u; yeniden denemede plan tekrar yapılmasın diye saklanır. */
+  prompt: string | null;
+  /** Görselde olması gereken yazılar (boş = yazısız). */
+  texts: string[];
+  /** Kontrolden geçti mi? */
+  checked: boolean;
 }
 
 export type MediaResult =
   | { state: "ready"; urls: string[] }
   | { state: "pending" }
+  | { state: "ai_failed"; reason: string }
   | { state: "failed"; reason: string }
   | { state: "unavailable"; reason: string };
 
@@ -63,13 +86,12 @@ function promptTitle(title: string): string {
 }
 
 const FIDELITY =
-  "The product must be IDENTICAL to the reference image: same shape, proportions, colors, materials, " +
-  "buttons, ports, patterns and every visible detail. Do NOT add or remove parts, accessories or variants. " +
+  PRODUCT_FIDELITY +
   "Do NOT add any text, captions, logos, watermarks, badges, stickers, price tags or borders. " +
   "Photorealistic, sharp focus, true-to-life colors, square 1:1 composition.";
 
-/** Görsel türüne göre SharkAPI prompt'u (saf). */
-export function buildImagePrompt(kind: ImageKind, title: string): string {
+/** Yazısız görsel türüne göre SharkAPI prompt'u (saf). */
+export function buildImagePrompt(kind: PlainKind, title: string): string {
   const name = promptTitle(title);
   switch (kind) {
     case "main":
@@ -96,32 +118,46 @@ export function buildImagePrompt(kind: ImageKind, title: string): string {
   }
 }
 
+function newJob(kind: ImageKind, prompt: string | null = null, texts: string[] = []): ImageJob {
+  return { kind, jobId: null, status: "new", imageUrl: null, attempts: 0, error: null, prompt, texts, checked: false };
+}
+
+/** Yazısız 3'lü set (eski kayıtların biçimi). */
 export function initialJobs(): ImageJob[] {
-  return IMAGE_KINDS.map((kind) => ({
-    kind,
-    jobId: null,
-    status: "new",
-    imageUrl: null,
-    attempts: 0,
-    error: null,
-  }));
+  return PLAIN_KINDS.map((kind) => newJob(kind));
+}
+
+/** Kapak + sahne başına bir yazılı görsel; sahne azsa yazısız yedekler de eklenir (saf). */
+export function jobsFromPlan(plan: ImagePlan, title: string): ImageJob[] {
+  const name = promptTitle(title);
+  const infos = plan.scenes
+    .slice(0, INFO_KINDS.length)
+    .map((s, i) => newJob(INFO_KINDS[i], buildInfoPrompt(s, plan.accent, name), sceneTexts(s)));
+  const spares = infos.length < MIN_SCENES ? [newJob("lifestyle"), newJob("detail")] : [];
+  return [newJob("main"), ...infos, ...spares];
+}
+
+function readJob(raw: Partial<ImageJob>): ImageJob {
+  return {
+    kind: raw.kind as ImageKind,
+    jobId: typeof raw.jobId === "string" ? raw.jobId : null,
+    status: (raw.status ?? "new") as ImageJob["status"],
+    imageUrl: typeof raw.imageUrl === "string" ? raw.imageUrl : null,
+    attempts: typeof raw.attempts === "number" ? raw.attempts : 0,
+    error: typeof raw.error === "string" ? raw.error : null,
+    prompt: typeof raw.prompt === "string" ? raw.prompt : null,
+    texts: Array.isArray(raw.texts) ? raw.texts.filter((t): t is string => typeof t === "string") : [],
+    checked: raw.checked === true,
+  };
 }
 
 export function readJobs(value: unknown): ImageJob[] {
-  if (!Array.isArray(value)) return initialJobs();
-  const byKind = new Map<string, ImageJob>();
-  for (const raw of value as Partial<ImageJob>[]) {
-    if (!raw || !IMAGE_KINDS.includes(raw.kind as ImageKind)) continue;
-    byKind.set(raw.kind as string, {
-      kind: raw.kind as ImageKind,
-      jobId: typeof raw.jobId === "string" ? raw.jobId : null,
-      status: (raw.status ?? "new") as ImageJob["status"],
-      imageUrl: typeof raw.imageUrl === "string" ? raw.imageUrl : null,
-      attempts: typeof raw.attempts === "number" ? raw.attempts : 0,
-      error: typeof raw.error === "string" ? raw.error : null,
-    });
-  }
-  return IMAGE_KINDS.map((k) => byKind.get(k) ?? initialJobs().find((j) => j.kind === k)!);
+  const rows = Array.isArray(value) ? (value as (Partial<ImageJob> | null)[]) : [];
+  const jobs = IMAGE_KINDS.flatMap((kind) => {
+    const raw = rows.find((r) => r?.kind === kind);
+    return raw ? [readJob(raw)] : [];
+  });
+  return jobs.length > 0 ? jobs : initialJobs();
 }
 
 /** Bu iş için yeni bir SharkAPI işi açılmalı mı? */
@@ -136,30 +172,35 @@ export function isSettled(job: ImageJob): boolean {
   return !needsSubmit(job) && (job.status === "failed" || job.status === "expired" || job.status === "new");
 }
 
+function isTimedOut(startedAt: Date | null, now: Date): boolean {
+  return startedAt !== null && now.getTime() - startedAt.getTime() > MEDIA_TIMEOUT_MS;
+}
+
 /**
- * İşlerin toplu sonucunu verir (saf): hepsi oturduysa ya da süre dolduysa
- * biten görseller (sırayla) → ready; hiç görsel yoksa failed; yoksa pending.
+ * İşlerin toplu sonucunu verir (saf): hepsi oturduysa ya da süre dolduysa biten görseller
+ * sırayla → ready; yazısız görsel yoksa failed (yazılı görsel kapak olamaz); yoksa pending.
  */
 export function summarizeJobs(jobs: ImageJob[], startedAt: Date | null, now: Date): MediaResult {
-  const timedOut = startedAt !== null && now.getTime() - startedAt.getTime() > MEDIA_TIMEOUT_MS;
+  const timedOut = isTimedOut(startedAt, now);
   if (!timedOut && !jobs.every(isSettled)) return { state: "pending" };
-  const urls = IMAGE_KINDS.map((k) => jobs.find((j) => j.kind === k))
-    .filter((j): j is ImageJob => Boolean(j && j.status === "done" && j.imageUrl))
-    .map((j) => j.imageUrl as string);
-  if (urls.length > 0) return { state: "ready", urls };
+  const done = IMAGE_KINDS.flatMap((k) => jobs.filter((j) => j.kind === k && j.status === "done" && j.imageUrl));
+  const cover = done.find((j) => (PLAIN_KINDS as readonly string[]).includes(j.kind));
+  if (cover) {
+    return { state: "ready", urls: [cover, ...done.filter((j) => j !== cover)].map((j) => j.imageUrl as string) };
+  }
   const reasons = jobs.map((j) => j.error).filter(Boolean).join("; ");
-  return { state: "failed", reason: timedOut ? "SharkAPI 2 saatte bitmedi" : reasons || "görsel üretilemedi" };
+  return { state: "failed", reason: reasons || (timedOut ? "SharkAPI 2 saatte bitmedi" : "kapak görseli üretilemedi") };
 }
 
 async function submit(job: ImageJob, productId: string, title: string, sourceUrl: string): Promise<ImageJob> {
   const attempt = job.attempts + 1;
   try {
     const created = await createJob({
-      prompt: buildImagePrompt(job.kind, title),
+      prompt: job.prompt ?? buildImagePrompt(job.kind as PlainKind, title),
       imageUrl: sourceUrl,
       clientRef: `ebay:${productId}:${job.kind}:${attempt}`,
     });
-    return { ...job, jobId: created.id, status: created.status, imageUrl: created.image_url, attempts: attempt, error: null };
+    return { ...job, jobId: created.id, status: created.status, imageUrl: created.image_url, attempts: attempt, error: null, checked: false };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     // Geçici hata (limit/sunucu): deneme hakkı yanmaz, sonraki turda yeniden
@@ -183,11 +224,64 @@ async function poll(job: ImageJob): Promise<ImageJob> {
 }
 
 /**
- * Ürünün eBay görsellerini bir adım ilerletir. Asla fırlatmaz (DB hatası hariç);
- * failed/unavailable durumunda çağıran orijinal görsele düşer.
+ * Biten ama kontrol edilmemiş görselleri denetler. Yanlış çıkan "failed" olur: hakkı varsa
+ * yeniden üretilir, yoksa ilana girmez. Kontrol yapılamazsa fırlatır.
  */
-export async function advanceEbayImages(productId: string): Promise<MediaResult> {
-  let product = await prisma.product.findUnique({
+async function verifyJobs(jobs: ImageJob[], sourceUrl: string): Promise<ImageJob[]> {
+  const waiting = jobs.filter((j) => j.status === "done" && j.imageUrl && !j.checked);
+  if (waiting.length === 0) return jobs;
+  const results = await checkImages(sourceUrl, waiting.map((j) => ({ url: j.imageUrl as string, texts: j.texts })));
+  return jobs.map((job) => {
+    const i = waiting.indexOf(job);
+    if (i === -1) return job;
+    if (results[i].ok) return { ...job, checked: true };
+    return { ...job, status: "failed", imageUrl: null, error: `kontrol: ${results[i].reason}`.slice(0, 200) };
+  });
+}
+
+function step(job: ImageJob, productId: string, title: string, sourceUrl: string): Promise<ImageJob> {
+  if (needsSubmit(job)) return submit(job, productId, title, sourceUrl);
+  if (job.jobId && !isFinalStatus(job.status)) return poll(job);
+  return Promise.resolve(job);
+}
+
+const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+/** İşleri bir adım ilerletir, hepsi bitince kontrol eder ve kaydeder. */
+async function advanceJobs(
+  productId: string,
+  current: ImageJob[],
+  ctx: { title: string; sourceUrl: string; startedAt: Date | null }
+): Promise<MediaResult> {
+  let jobs = await Promise.all(current.map((j) => step(j, productId, ctx.title, ctx.sourceUrl)));
+  let result: MediaResult;
+  if (jobs.every(isSettled) || isTimedOut(ctx.startedAt, new Date())) {
+    try {
+      jobs = await verifyJobs(jobs, ctx.sourceUrl);
+      result = summarizeJobs(jobs, ctx.startedAt, new Date());
+    } catch (err) {
+      result = { state: "ai_failed", reason: errorText(err) };
+    }
+  } else {
+    result = { state: "pending" };
+  }
+  await prisma.product.update({
+    where: { id: productId },
+    data: {
+      ebayImageJobs: jobs as unknown as object,
+      ...(result.state === "ready" ? { ebayImageStatus: "ready", ebayImageUrls: result.urls, ebayImageError: null } : {}),
+      ...(result.state === "failed" ? { ebayImageStatus: "failed", ebayImageError: result.reason.slice(0, 500) } : {}),
+    },
+  });
+  return result;
+}
+
+/**
+ * Ürünün eBay görsellerini bir adım ilerletir. Asla fırlatmaz (DB hatası hariç).
+ * `language`: görsellerdeki yazıların dili.
+ */
+export async function advanceEbayImages(productId: string, language: "en" | "de" = "en"): Promise<MediaResult> {
+  const product = await prisma.product.findUnique({
     where: { id: productId },
     select: {
       title: true,
@@ -210,43 +304,34 @@ export async function advanceEbayImages(productId: string): Promise<MediaResult>
   }
   if (!isSharkApiConfigured()) return { state: "unavailable", reason: "SHARKAPI_KEY tanımlı değil" };
 
-  const sourceUrl = readStoredDetails(product.amazonDetails)?.images[0] ?? product.imageUrl;
+  const details = readStoredDetails(product.amazonDetails);
+  const sourceUrl = details?.images[0] ?? product.imageUrl;
   if (!sourceUrl) return { state: "unavailable", reason: "referans görsel yok" };
   const title = product.title ?? "product";
-
-  if (!product.ebayImageStatus) {
-    // İş açma hakkını kap — aynı anda ikinci yayın ikinci kez ödeme yapmasın
-    const claimed = await prisma.product.updateMany({
-      where: { id: productId, ebayImageStatus: null },
-      data: {
-        ebayImageStatus: "processing",
-        ebayImageStartedAt: new Date(),
-        ebayImageJobs: initialJobs() as unknown as object,
-        ebayImageError: null,
-      },
-    });
-    if (claimed.count === 0) return { state: "pending" };
-    product = { ...product, ebayImageStatus: "processing", ebayImageStartedAt: new Date(), ebayImageJobs: initialJobs() as unknown as object };
+  if (product.ebayImageStatus) {
+    return advanceJobs(productId, readJobs(product.ebayImageJobs), { title, sourceUrl, startedAt: product.ebayImageStartedAt });
   }
 
-  const current = readJobs(product.ebayImageJobs);
-  const next: ImageJob[] = [];
-  for (const job of current) {
-    if (needsSubmit(job)) next.push(await submit(job, productId, title, sourceUrl));
-    else if (job.jobId && !isFinalStatus(job.status)) next.push(await poll(job));
-    else next.push(job);
+  // Plan, iş açma hakkından ÖNCE yapılır: yarıda kalırsa ürün kilitli kalmaz
+  let jobs: ImageJob[];
+  try {
+    jobs = jobsFromPlan(await generateImagePlan({ title, details, language }), title);
+  } catch (err) {
+    return { state: "ai_failed", reason: errorText(err) };
   }
-
-  const result = summarizeJobs(next, product.ebayImageStartedAt, new Date());
-  await prisma.product.update({
-    where: { id: productId },
+  // İş açma hakkını kap — aynı anda ikinci yayın ikinci kez ödeme yapmasın
+  const startedAt = new Date();
+  const claimed = await prisma.product.updateMany({
+    where: { id: productId, ebayImageStatus: null },
     data: {
-      ebayImageJobs: next as unknown as object,
-      ...(result.state === "ready" ? { ebayImageStatus: "ready", ebayImageUrls: result.urls, ebayImageError: null } : {}),
-      ...(result.state === "failed" ? { ebayImageStatus: "failed", ebayImageError: result.reason.slice(0, 500) } : {}),
+      ebayImageStatus: "processing",
+      ebayImageStartedAt: startedAt,
+      ebayImageJobs: jobs as unknown as object,
+      ebayImageError: null,
     },
   });
-  return result;
+  if (claimed.count === 0) return { state: "pending" };
+  return advanceJobs(productId, jobs, { title, sourceUrl, startedAt });
 }
 
 /** Admin/kullanıcı "görselleri yeniden üret" dediğinde: durumu sıfırlar. */

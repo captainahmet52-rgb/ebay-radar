@@ -26,6 +26,8 @@ export interface GenerateTextOptions {
   maxTokens: number;
   /** Anthropic yedeğinde kullanılacak model (OmniRoute modeli OMNIROUTE_MODEL'den gelir). */
   anthropicModel: string;
+  /** Modele gösterilecek görseller (base64 data: URL). */
+  images?: string[];
   /** Test için enjekte edilebilir; varsayılan global fetch. */
   fetchImpl?: typeof fetch;
 }
@@ -39,13 +41,15 @@ function anthropicKey(): string {
   return process.env.ANTHROPIC_API_KEY?.trim() ?? "";
 }
 
-/** Tanımlı sağlayıcılar, öncelik sırasıyla (omniroute → codex → anthropic). */
-function configuredProviders(): TextAiProvider[] {
-  const list: TextAiProvider[] = [];
-  if (normalizedBaseUrl("OMNIROUTE_BASE_URL")) list.push("omniroute");
-  if (normalizedBaseUrl("CODEX_BASE_URL")) list.push("codex");
-  if (anthropicKey()) list.push("anthropic");
-  return list;
+/**
+ * Tanımlı sağlayıcılar, öncelik sırasıyla (omniroute → codex → anthropic).
+ * Görselli istekte codex önce: ücretsiz ağ geçidi görsel göremeyen bir modele düşebilir.
+ */
+function configuredProviders(withImages = false): TextAiProvider[] {
+  const omniroute: TextAiProvider[] = normalizedBaseUrl("OMNIROUTE_BASE_URL") ? ["omniroute"] : [];
+  const codex: TextAiProvider[] = normalizedBaseUrl("CODEX_BASE_URL") ? ["codex"] : [];
+  const anthropic: TextAiProvider[] = anthropicKey() ? ["anthropic"] : [];
+  return withImages ? [...codex, ...omniroute, ...anthropic] : [...omniroute, ...codex, ...anthropic];
 }
 
 export function isTextAiConfigured(): boolean {
@@ -77,6 +81,14 @@ interface OpenAiCompatTarget {
   apiKey?: string;
 }
 
+function openAiContent(opts: GenerateTextOptions) {
+  if (!opts.images?.length) return opts.prompt;
+  return [
+    { type: "text", text: opts.prompt },
+    ...opts.images.map((url) => ({ type: "image_url", image_url: { url } })),
+  ];
+}
+
 async function generateViaOpenAiCompat(opts: GenerateTextOptions, t: OpenAiCompatTarget): Promise<string> {
   const doFetch = opts.fetchImpl ?? fetch;
   const res = await doFetch(`${t.baseUrl}/v1/chat/completions`, {
@@ -89,7 +101,7 @@ async function generateViaOpenAiCompat(opts: GenerateTextOptions, t: OpenAiCompa
       model: t.model,
       max_tokens: opts.maxTokens,
       stream: false,
-      messages: [{ role: "user", content: opts.prompt }],
+      messages: [{ role: "user", content: openAiContent(opts) }],
     }),
     signal: AbortSignal.timeout(OPENAI_COMPAT_TIMEOUT_MS),
   });
@@ -104,12 +116,22 @@ async function generateViaOpenAiCompat(opts: GenerateTextOptions, t: OpenAiCompa
   return text;
 }
 
+function anthropicContent(opts: GenerateTextOptions): Anthropic.MessageParam["content"] {
+  if (!opts.images?.length) return opts.prompt;
+  const images = opts.images.map((url): Anthropic.ImageBlockParam => {
+    const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(url);
+    if (!m) throw new Error("Görsel base64 data URL olmalı");
+    return { type: "image", source: { type: "base64", media_type: m[1] as "image/jpeg", data: m[2] } };
+  });
+  return [...images, { type: "text", text: opts.prompt }];
+}
+
 async function generateViaAnthropic(opts: GenerateTextOptions, apiKey: string): Promise<string> {
   const client = new Anthropic({ apiKey, timeout: ANTHROPIC_TIMEOUT_MS, maxRetries: 1 });
   const res = await client.messages.create({
     model: opts.anthropicModel,
     max_tokens: opts.maxTokens,
-    messages: [{ role: "user", content: opts.prompt }],
+    messages: [{ role: "user", content: anthropicContent(opts) }],
   });
   return res.content
     .filter((b): b is Anthropic.TextBlock => b.type === "text")
@@ -134,7 +156,7 @@ function runProvider(provider: TextAiProvider, opts: GenerateTextOptions): Promi
 }
 
 export async function generateText(opts: GenerateTextOptions): Promise<string> {
-  const providers = configuredProviders();
+  const providers = configuredProviders(Boolean(opts.images?.length));
   if (providers.length === 0) {
     throw new Error("Metin yapay zekası tanımlı değil (OMNIROUTE_BASE_URL veya ANTHROPIC_API_KEY)");
   }

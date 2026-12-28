@@ -71,8 +71,8 @@ const HOUR_MS = 60 * 60 * 1000;
 export const HOLD_POLICY: Record<HoldKind, { delayMs: number; max: number }> = {
   // Anahtarlar girilene kadar saatte bir bak (3 gün)
   missing_keys: { delayMs: HOUR_MS, max: 72 },
-  // Görseller üretilemedi → 6 saat sonra baştan üret (en fazla 2 kez, para harcar)
-  images_failed: { delayMs: 6 * HOUR_MS, max: 2 },
+  // Kapak üretilemedi → 6 saat sonra baştan üret (en fazla 1 kez: her tur 7 görsel parası)
+  images_failed: { delayMs: 6 * HOUR_MS, max: 1 },
   // AI metin hatası (geçici API hatası / kurala uymayan çıktı / ücretsiz günlük kota bitti) →
   // saatte bir, 24 kez: günlük kota yenilenene kadar (1 gün) denemeye devam
   copy_failed: { delayMs: HOUR_MS, max: 24 },
@@ -239,8 +239,15 @@ export async function prepareListingContent(opts: PrepareOptions): Promise<Prepa
   });
   if (risky) throw new VeroBlockedError(`Gıda/medikal risk: ${risky}`);
 
-  const media = await advanceEbayImages(opts.productId);
+  const media = await advanceEbayImages(opts.productId, languageFor(opts.marketplace));
   if (media.state === "pending") throw new MediaPendingError();
+  if (media.state === "ai_failed") {
+    throw new ContentHoldError(
+      "copy_failed",
+      `AI görsel planı/kontrolü yapılamadı (${media.reason}) — Amazon görseli kullanılmaz, ilan bekliyor`,
+      opts.productId
+    );
+  }
   if (media.state === "failed" || media.state === "unavailable") {
     throw new ContentHoldError(
       "images_failed",

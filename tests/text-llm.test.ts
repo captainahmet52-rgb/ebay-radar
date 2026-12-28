@@ -311,3 +311,30 @@ describe("parseEbayCopy — Gemini tarzı ```json çitli yanıt", () => {
     expect(copy.description).toContain("<ul>");
   });
 });
+
+describe("generateText — görselli istek", () => {
+  const images = ["data:image/jpeg;base64,QUJD"];
+
+  it("önce Codex'e gider, görsel içerik parçası olarak eklenir", async () => {
+    vi.stubEnv("CODEX_BASE_URL", "http://radar-codex:8787");
+    vi.stubEnv("OMNIROUTE_BASE_URL", "http://x:20128");
+    const f = fetchReturning(okResponse("tamam"));
+    await generateText({ ...BASE, images, fetchImpl: f });
+    const { url, body } = callOf(f);
+    expect(url).toContain("radar-codex");
+    expect(body.messages[0].content).toEqual([
+      { type: "text", text: "merhaba" },
+      { type: "image_url", image_url: { url: images[0] } },
+    ]);
+  });
+
+  it("Anthropic'e base64 blok olarak gider", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-test");
+    anthropicCreate.mockResolvedValue({ content: [{ type: "text", text: "ok" }] });
+    await generateText({ ...BASE, images });
+    expect(anthropicCreate.mock.calls[0][0].messages[0].content[0]).toEqual({
+      type: "image",
+      source: { type: "base64", media_type: "image/jpeg", data: "QUJD" },
+    });
+  });
+});
