@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { ebayAutoUploadQueue } from "@/lib/queues";
 
@@ -8,12 +8,7 @@ import { ebayAutoUploadQueue } from "@/lib/queues";
  * Kullanıcı için oto-yüklemeyi HEMEN tetikler (BullMQ ebay-auto-upload job'ı).
  * Worker depodan filtreye uyan ürünleri seçer → Listing + publish-listing ile eBay'e yayınlar.
  */
-export async function POST() {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Yetkisiz" }, { status: 401 });
-
-  const userId = session.user.id;
-
+export const POST = requireAuth(async (_req, { userId }) => {
   // Aktif mağaza var mı, hızlı kontrol
   const account = await prisma.ebayAccount.findFirst({ where: { userId, isActive: true }, select: { id: true } });
   if (!account) {
@@ -41,4 +36,4 @@ export async function POST() {
     ok: true,
     message: "Otomatik yükleme başlatıldı. Geçmiş sekmesinden takip edebilirsiniz.",
   });
-}
+});

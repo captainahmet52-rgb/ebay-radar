@@ -20,7 +20,4 @@ export async function sellerContext(): Promise<SellerContext | NextResponse> {
   return { userId: session.user.id, profileId };
 }
 
-export function isAdminEmail(email: string | null | undefined): boolean {
-  const admins = (process.env.ADMIN_EMAIL ?? "").split(",").map((e) => e.trim()).filter(Boolean);
-  return Boolean(email && admins.includes(email));
-}
+export { isAdminEmail } from "@/lib/shared-store";

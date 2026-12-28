@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
@@ -36,12 +36,9 @@ const settingsSchema = z.object({
   ebayPhotosInDescription: z.boolean().optional(),
 });
 
-export async function GET() {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Yetkisiz" }, { status: 401 });
-
+export const GET = requireAuth(async (_req, { userId }) => {
   const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
+    where: { id: userId },
     select: {
       autoUploadEnabled:     true,
       uploadSchedule:        true,
@@ -73,12 +70,9 @@ export async function GET() {
 
   if (!user) return NextResponse.json({ error: "Kullanıcı bulunamadı" }, { status: 404 });
   return NextResponse.json(user);
-}
+});
 
-export async function PATCH(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Yetkisiz" }, { status: 401 });
-
+export const PATCH = requireAuth(async (req, { userId }) => {
   const body = await req.json().catch(() => null);
   const parsed = settingsSchema.safeParse(body);
   if (!parsed.success) {
@@ -92,7 +86,7 @@ export async function PATCH(req: NextRequest) {
 
   const { uploadMarginTiers, ...rest } = parsed.data;
   const updated = await prisma.user.update({
-    where: { id: session.user.id },
+    where: { id: userId },
     data: {
       ...rest,
       ...(uploadMarginTiers === undefined ? {} : { uploadMarginTiers: uploadMarginTiers === null ? Prisma.DbNull : uploadMarginTiers }),
@@ -127,4 +121,4 @@ export async function PATCH(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, data: updated });
-}
+});

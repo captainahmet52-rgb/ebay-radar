@@ -15,6 +15,7 @@ import {
 import { PlatformShell, type ShellNavGroup, type ShellNavItem } from "@/components/layout/platform-shell";
 import { TrialBanner } from "@/components/layout/trial-banner";
 import { ReauthBanner } from "@/components/layout/reauth-banner";
+import { SharedStoreBar } from "@/components/layout/shared-store-bar";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -151,6 +152,7 @@ export function EbayShell({ children }: { children: React.ReactNode }) {
       topEnd={<TelegramChip />}
       banner={
         <>
+          <SharedStoreBar />
           <ReauthBanner />
           <TrialBanner />
         </>

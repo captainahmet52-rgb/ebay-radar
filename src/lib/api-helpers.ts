@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { isAdminEmail, resolveSharedRequest, SHARED_READONLY_MESSAGE } from "@/lib/shared-store";
 import { NextRequest, NextResponse } from "next/server";
 
 // Handler'a geçen birleşik context: oturum bilgisi + Next.js 15 route params
@@ -23,8 +24,10 @@ export function requireAuth(handler: Handler) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
     }
+    const shared = resolveSharedRequest(req, session.user.email);
+    if (shared === "blocked") return NextResponse.json({ error: SHARED_READONLY_MESSAGE }, { status: 403 });
     return handler(req, {
-      userId: session.user.id,
+      userId: shared?.ownerId ?? session.user.id,
       plan: session.user.plan ?? "free",
       params: routeCtx.params,
     });
@@ -43,18 +46,13 @@ export function requireSeller(handler: Handler) {
 
 /** Sadece admin route'ları için — ADMIN_EMAIL env'den kontrol edilir */
 export function requireAdmin(handler: Handler) {
-  return requireAuth(async (req, ctx) => {
-    // ADMIN_EMAIL virgülle ayrılmış email listesi olabilir
-    const adminEmails = (process.env.ADMIN_EMAIL ?? "")
-      .split(",")
-      .map((e) => e.trim())
-      .filter(Boolean);
+  // requireAuth'tan geçmez: yönetici işleri paylaşılan mağazaya bakarken de kendi kimliğiyle çalışır
+  return async (req: NextRequest, routeCtx: NextRouteContext): Promise<NextResponse> => {
     const session = await auth();
-    if (!session?.user?.email || !adminEmails.includes(session.user.email)) {
-      return NextResponse.json({ error: "Yetkisiz" }, { status: 403 });
-    }
-    return handler(req, ctx);
-  });
+    if (!session?.user?.id) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
+    if (!isAdminEmail(session.user.email)) return NextResponse.json({ error: "Yetkisiz" }, { status: 403 });
+    return handler(req, { userId: session.user.id, plan: session.user.plan ?? "free", params: routeCtx.params });
+  };
 }
 
 /** Cron job'ları için Bearer token doğrulama */

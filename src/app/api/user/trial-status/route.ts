@@ -1,17 +1,12 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { isOnTrial, trialDaysLeft } from "@/lib/plans";
 import { summarizePaidStores } from "@/lib/store-access";
 
-export async function GET() {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
+export const GET = requireAuth(async (_req, { userId }) => {
   const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
+    where: { id: userId },
     select: { trialEndsAt: true, plan: true, lemonSqueezySubscriptionId: true },
   });
 
@@ -21,7 +16,7 @@ export async function GET() {
 
   // Admin aktivasyonu / paket alımı mağaza (EbayAccount) seviyesinde tutulur.
   const stores = await prisma.ebayAccount.findMany({
-    where: { userId: session.user.id, paidUntil: { not: null } },
+    where: { userId, paidUntil: { not: null } },
     select: { paidUntil: true, plan: true },
     take: 100,
   });
@@ -45,4 +40,4 @@ export async function GET() {
       ? { plan: paid.plan, paidUntil: paid.paidUntil, isComp: paid.isComp }
       : null,
   });
-}
+});

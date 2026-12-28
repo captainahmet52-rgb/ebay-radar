@@ -8,7 +8,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: { user: { update: (...a: unknown[]) => 
 import { PATCH } from "@/app/api/auto-upload/settings/route";
 
 const legacy = { autoUploadEnabled: true, uploadSchedule: "daily", uploadScheduleHour: 1, uploadDailyLimit: 10, uploadMinProfit: 0, uploadMinMarginPct: 0, uploadMinAmazonPrice: 0, uploadMaxAmazonPrice: 100, uploadPrimeOnly: false, uploadSoldWithinDays: null, uploadSourceMarket: "US", uploadEbaySite: "EBAY_US", uploadProfitMarginPct: 20, uploadQuantity: 1, uploadAutoPublish: false };
-const call = (body: unknown) => PATCH(new Request("http://local", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) as never);
+const call = (body: unknown) => PATCH(new Request("http://local", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) as never, { params: Promise.resolve({}) });
 beforeEach(() => { auth.mockReset(); update.mockReset(); auth.mockResolvedValue({ user: { id: "u1" } }); update.mockResolvedValue({}); });
 
 describe("PATCH /api/auto-upload/settings", () => {
