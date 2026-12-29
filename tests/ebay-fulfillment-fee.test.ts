@@ -32,3 +32,15 @@ describe("getNewOrders filtresi", () => {
     expect(orders.map((o) => o.orderId)).toEqual(["yeni"]);
   });
 });
+
+describe("satış tutarı", () => {
+  it("eBay'in topladığı vergi satışa sayılmaz; özet yoksa ücret matrahına düşer", async () => {
+    get.mockResolvedValue({
+      orders: [
+        { orderId: "vergili", totalFeeBasisAmount: { value: "52.57" }, pricingSummary: { total: { value: "47.68" } } },
+        { orderId: "özetsiz", totalFeeBasisAmount: { value: "30.00" } },
+      ],
+    });
+    expect((await getNewOrders("a1")).map((o) => o.totalAmount)).toEqual(["47.68", "30.00"]);
+  });
+});

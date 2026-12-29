@@ -31,7 +31,7 @@ export interface EbayShipTo {
 export interface EbayOrder {
   orderId: string;
   lineItems: Array<{ sku?: string; listingId?: string; lineItemId: string }>;
-  /** totalFeeBasisAmount.value — komisyon/kâr hesabı için */
+  /** Satıcının satış tutarı (eBay'in toplayıp kendi ödediği vergi hariç) — kâr hesabı için */
   totalAmount?: string;
   buyerUsername?: string;
   shipTo?: EbayShipTo;
@@ -83,6 +83,7 @@ interface EbayRawOrder {
   cancelStatus?: { cancelState?: string };
   lineItems?: EbayLineItem[];
   totalFeeBasisAmount?: EbayAmount;
+  pricingSummary?: { total?: EbayAmount };
   totalMarketplaceFee?: EbayAmount;
   creationDate?: string;
   buyer?: { username?: string };
@@ -152,7 +153,8 @@ function mapOrder(raw: EbayRawOrder): EbayOrder | null {
     soldViaAd: (raw.lineItems ?? []).some((li) => li.properties?.soldViaAdCampaign === true) || undefined,
     creationDate: raw.creationDate,
     lineItems,
-    totalAmount: raw.totalFeeBasisAmount?.value ?? undefined,
+    // totalFeeBasisAmount eBay'in topladığı vergiyi içerir; satıcıya geçmez, kârı şişirir
+    totalAmount: raw.pricingSummary?.total?.value ?? raw.totalFeeBasisAmount?.value ?? undefined,
     buyerUsername: raw.buyer?.username ?? undefined,
     shipTo: mapShipTo(raw),
   };
