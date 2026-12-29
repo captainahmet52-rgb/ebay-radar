@@ -64,6 +64,8 @@ export async function setupScheduler(): Promise<void> {
   await opsWatchQueue.add("events-cleanup", {}, { repeat: { pattern: "0 1 * * *" } });
   // Bağlantısı kopuk mağazanın sahibine hatırlatma: her gün 10:00 TR (07:00 UTC)
   await opsWatchQueue.add("reauth-reminder", {}, { repeat: { pattern: "0 7 * * *" } });
+  // Ürünü takibe alan alıcıya otomatik teklif: 2 saatte bir
+  await opsWatchQueue.add("auto-offers", {}, { repeat: { pattern: "20 */2 * * *" } });
 
   // ── kaptan-watch: her 10 dk Kaptan görev nöbeti + satış bakımı + 09:00/19:00 Telegram ──
   await clearRepeatableJobs(kaptanWatchQueue, "kaptan-watch");

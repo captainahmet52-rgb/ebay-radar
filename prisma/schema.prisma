@@ -238,6 +238,8 @@ model EbayAccount {
   adRatePct               Float     @default(5) // 2–15
   adCampaignId            String?
   adsSyncedAt             DateTime?
+  // İlgilenen alıcıya otomatik indirim teklifi (src/lib/ebay/auto-offers.ts)
+  autoOfferEnabled        Boolean   @default(false)
   // ─── Hesap Kalkanı (satıcı standartları + otomatik koruma) ───
   oauthScopeVersion       Int       @default(1) // 2 = sell.analytics.readonly + sell.marketing izni var
   // ─── Bağlantı koptu (refresh token invalid_grant) — yeniden bağlanana kadar yükleme/yayın durur ───

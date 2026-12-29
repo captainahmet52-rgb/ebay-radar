@@ -28,7 +28,9 @@ export class EbayClient {
     accessToken: string,
     sandbox?: boolean,
     onRefresh?: () => Promise<string>,
-    private readonly locale = "en-US"
+    private readonly locale = "en-US",
+    /** Yalnız isteyen API'ler için (Negotiation): X-EBAY-C-MARKETPLACE-ID. */
+    private readonly marketplaceId?: string
   ) {
     const useSandbox = sandbox ?? process.env.EBAY_SANDBOX === "true";
     this.baseUrl = useSandbox
@@ -70,6 +72,7 @@ export class EbayClient {
           // Node fetch Accept-Language: * gönderir, eBay 25709 ile reddeder; Content-Language de yazmalarda şart.
           "Accept-Language": this.locale,
           "Content-Language": this.locale,
+          ...(this.marketplaceId ? { "X-EBAY-C-MARKETPLACE-ID": this.marketplaceId } : {}),
         },
         // Askıda kalan bağlantı retry döngüsünü/worker slotunu süresiz kilitlemesin
         signal: AbortSignal.timeout(30_000),

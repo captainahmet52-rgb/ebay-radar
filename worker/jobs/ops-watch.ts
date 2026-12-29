@@ -2,6 +2,7 @@
 // "summary" (her akşam): sahibe günün özeti; "limits" (her gün): eBay satış limiti yenileme;
 // "setup-retry" (30 dk): eksik mağaza kurulumunu (politika/konum) tamamlama;
 // "reauth-reminder" (her gün): bağlantısı kopuk mağazanın sahibine hatırlatma;
+// "auto-offers" (2 saatte bir): ürünü takibe alan alıcıya indirim teklifi;
 // Depoyu yalnız Radar besler (POST /api/depot/intake); depot-seed işi kaldırıldı. Ayrıntı: src/lib/ops/watch.ts
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
@@ -9,6 +10,7 @@ import { runOpsWatch, sendDailySummary } from "@/lib/ops/watch";
 import { refreshAllAccountLimits } from "@/lib/ebay/selling-limits";
 import { retryIncompleteSellerSetups, syncAllReturnPolicies } from "@/lib/ebay/setup-retry";
 import { cleanupOldListingEvents } from "@/lib/listing-events";
+import { sendAllAutoOffers } from "@/lib/ebay/auto-offers";
 import { remindDisconnectedStores } from "@/lib/store-disconnect-notify";
 import type { OpsWatchJobData } from "@/lib/queues";
 
@@ -49,6 +51,10 @@ export async function processOpsWatch(job: Job<OpsWatchJobData>): Promise<void> 
   if (job.name === "reauth-reminder") {
     const r = await remindDisconnectedStores();
     await job.log(`kopuk mağaza hatırlatması: ${r.sent}/${r.total} ulaştı`);
+    return;
+  }
+  if (job.name === "auto-offers") {
+    for (const line of await sendAllAutoOffers()) await job.log(line);
     return;
   }
   const errors = await runOpsWatch();

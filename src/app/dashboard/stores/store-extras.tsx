@@ -3,7 +3,7 @@
 // Mağaza kartı eklentileri: Reklam (Promoted Listings Standard), İlan politikaları, Mağaza kurulumu.
 // Veri: GET /api/ebay/accounts (kimlikler gelmez; yalnız var/yok bilgisi).
 import { useState } from "react";
-import { CheckCircle2, Circle, ChevronDown, Megaphone, ShieldCheck, ListChecks, AlertCircle } from "lucide-react";
+import { CheckCircle2, Circle, ChevronDown, Megaphone, ShieldCheck, ListChecks, AlertCircle, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, formatDate } from "@/lib/utils";
 import { LEAN_POLICY_RULES, POLICY_NAMES } from "@/lib/ebay/policy-defaults";
@@ -19,6 +19,7 @@ export interface StoreExtrasAccount {
   adsEnabled: boolean;
   adRatePct: number;
   adsSyncedAt: string | null;
+  autoOfferEnabled: boolean;
   ads: { campaignReady: boolean; adCount: number | null; eligible: number; lastDetail: string | null; lastRunAt: string | null };
   shipFrom: ShipFromInfo;
   policies: { fulfillment: boolean; payment: boolean; returns: boolean; location: boolean };
@@ -41,6 +42,7 @@ export function StoreExtras({ account: a, onChanged, onReconnect }: Props) {
     <div className="space-y-2.5">
       <RecheckSection id={a.id} onChanged={onChanged} />
       <AdsSection a={a} onChanged={onChanged} onReconnect={onReconnect} />
+      <OffersSection a={a} onChanged={onChanged} />
       <ShipFromSection id={a.id} info={a.shipFrom} onChanged={onChanged} />
       <PoliciesSection a={a} />
       <SetupSection a={a} />
@@ -156,6 +158,60 @@ function AdsSection({ a, onChanged, onReconnect }: AdsProps) {
         </p>
       )}
       {msg && <p className="text-xs text-slate-300">{msg}</p>}
+    </div>
+  );
+}
+
+// ─── Otomatik teklif ────────────────────────────────────────────────────────
+function OffersSection({ a, onChanged }: Pick<AdsProps, "a" | "onChanged">) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function toggle() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/ebay/accounts/${a.id}/offers`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ autoOfferEnabled: !a.autoOfferEnabled }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error ?? "Kaydedilemedi");
+      onChanged();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Kaydedilemedi");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={sectionCls}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-white flex items-center gap-1.5">
+          <Tag className="h-4 w-4 text-violet-400" /> Otomatik teklif
+        </p>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={a.autoOfferEnabled}
+          aria-label="Otomatik teklifi aç/kapat"
+          disabled={busy}
+          onClick={toggle}
+          className={cn(
+            "relative h-6 w-11 rounded-full transition-colors disabled:opacity-40",
+            a.autoOfferEnabled ? "bg-violet-600" : "bg-slate-600"
+          )}
+        >
+          <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all", a.autoOfferEnabled ? "left-[22px]" : "left-0.5")} />
+        </button>
+      </div>
+      <p className="text-[11px] leading-relaxed text-slate-500">
+        Ürününü takibe alan alıcıya %5 ile %10 arası indirimli, 2 gün geçerli teklif gönderilir. Komisyon ve reklam payından sonra
+        kâr yetmiyorsa ya da Amazon fiyatı güncel değilse teklif gitmez.
+      </p>
+      {msg && <p role="alert" className="text-xs text-red-300">{msg}</p>}
     </div>
   );
 }

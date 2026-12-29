@@ -45,6 +45,7 @@ export const GET = requireAuth(async (_req, { userId }) => {
           adRatePct: true,
           adCampaignId: true,
           adsSyncedAt: true,
+          autoOfferEnabled: true,
           oauthScopeVersion: true,
           fulfillmentPolicyId: true,
           paymentPolicyId: true,
