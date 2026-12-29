@@ -187,6 +187,24 @@ describe("fetchStoreCandidates", () => {
     expect(r.candidates[0].ebayPrice).toBeGreaterThan(10);
   });
 
+  it("rakipten pahalı aday, sırası önde olsa da ucuz adaylardan sonra gelir; sayı dolduysa hiç alınmaz", async () => {
+    const rows = [
+      { ...depot("d1", "PAHALI", 10), competitorPrice: 11 },
+      { ...depot("d2", "UCUZ", 10), competitorPrice: 40 },
+      { ...depot("d3", "BILINMEZ", 10), competitorPrice: null },
+    ];
+    const run = async (need: number) => {
+      depotFindMany.mockResolvedValueOnce(rows);
+      const exclude = new Set<string>();
+      const r = await fetchStoreCandidates({ profile: { ...baseProfile, depotSource: "prime" }, ctx, need, exclude, storeId: "me" });
+      return { asins: r.candidates.map((c) => c.asin), pahaliAlindi: exclude.has("d1") };
+    };
+    expect(await run(3)).toEqual({ asins: ["UCUZ", "BILINMEZ", "PAHALI"], pahaliAlindi: true });
+    depotFindMany.mockReset();
+    depotFindMany.mockResolvedValue([]);
+    expect(await run(2)).toEqual({ asins: ["UCUZ", "BILINMEZ"], pahaliAlindi: false });
+  });
+
   it("KESİN fiyat bandı dışında kalan adayı eler", async () => {
     // Amazon $5 → eBay ≈ $8 (band 15–25 dışı); Amazon $14 → ≈ $22 (içeride)
     depotFindMany.mockResolvedValueOnce([depot("d1", "LOW", 5), depot("d2", "OK", 14)]);

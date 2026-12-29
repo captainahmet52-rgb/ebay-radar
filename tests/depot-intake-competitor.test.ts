@@ -85,7 +85,7 @@ describe("depot intake: rakip ilan alanları (hepsi isteğe bağlı)", () => {
     expect(r.success).toBe(true);
     if (!r.success) return;
     const data = buildDepotData(r.data) as Record<string, unknown>;
-    expect(data.rankScore).toBe(1); // son 30 gün bilinmiyor → 1 satış
+    expect(Math.floor(data.rankScore as number)).toBe(1); // son 30 gün bilinmiyor → 1 satış
     expect(data).not.toHaveProperty("sourceKeyword");
   });
 });
@@ -105,6 +105,12 @@ describe("depotRankScore: çok satan önce", () => {
       score({ recentSold: 3, projectedProfit: 90, lastSoldAt: "2026-12-10T00:00:00Z" })
     );
     expect(score({ recentSold: 3, lastSoldAt: "2026-12-28T00:00:00Z" })).toBeLessThan(score({ recentSold: 4 }));
+  });
+  it("30 günlük satış eşit ya da bilinmiyorsa toplamda çok satan öne geçer; tarihin bilinmemesi sona atmaz", () => {
+    const tek = score({ soldCount: 1, lastSoldAt: "2026-12-28T00:00:00Z" });
+    expect(score({ soldCount: 36, lastSoldAt: undefined })).toBeGreaterThan(tek);
+    expect(score({ soldCount: 2, lastSoldAt: undefined })).toBeGreaterThan(tek);
+    expect(score({ soldCount: 97 })).toBeGreaterThan(score({ soldCount: 36, lastSoldAt: "2026-12-28T00:00:00Z" }));
   });
   it("kâr ya da satış yoksa 0", () => {
     expect(score({ projectedProfit: -1, recentSold: 9 })).toBe(0);

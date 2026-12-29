@@ -79,16 +79,19 @@ export const IntakeProductSchema = z.object({
 export type IntakeProduct = z.infer<typeof IntakeProductSchema>;
 
 /**
- * Yükleme sırası skoru (saf): son 30 günde en çok satan önce; eşitlikte en yakın zamanda satan
- * (tarih payı hep < 1, bir fazla satışı geçemez). Kâra göre sıralanmaz: en pahalı ürünleri öne alıyordu.
+ * Yükleme sırası skoru (saf): son 30 günde en çok satan önce; eşitlikte toplamda çok satan, o da eşitse
+ * en yakın zamanda satan (iki pay birlikte hep < 1, bir fazla 30 günlük satışı geçemez).
+ * Son satış tarihi çoğu üründe bilinmez: tek başına ölçüt olursa çok satan ürün sona düşer.
+ * Kâra göre sıralanmaz: en pahalı ürünleri öne alıyordu.
  * Son 30 gün bilinmiyorsa 1 satış sayılır. Kâr/satış yoksa 0.
  */
 export function depotRankScore(
   p: Pick<IntakeProduct, "projectedProfit" | "soldCount" | "recentSold" | "lastSoldAt">
 ): number {
   const profit = p.projectedProfit ?? 0;
-  if (!(profit > 0) || !((p.soldCount ?? 0) > 0)) return 0;
-  return Math.max(1, p.recentSold ?? 1) + (p.lastSoldAt?.getTime() ?? 0) / 1e13;
+  const sold = p.soldCount ?? 0;
+  if (!(profit > 0) || !(sold > 0)) return 0;
+  return Math.max(1, p.recentSold ?? 1) + (0.99 * sold) / (sold + 20) + (p.lastSoldAt?.getTime() ?? 0) / 1e15;
 }
 
 export function buildDepotData(p: IntakeProduct) {

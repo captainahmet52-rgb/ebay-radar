@@ -99,6 +99,7 @@ const SELECT = {
   amazonMarket: true,
   amazonPrice: true,
   ebayFeeRate: true,
+  competitorPrice: true,
 } as const;
 
 /** Kullanıcı ayarlarından fiyat motoru girdileri (poll-product ile AYNI kaynak: marj, kur, ek maliyetler). */
@@ -204,6 +205,8 @@ interface PhaseArgs {
    * kabul edilen adayın ailesi içine eklenir (aile başına en fazla 1 ürün).
    */
   families: Set<string>;
+  /** Fiyatı rakibi geçen adaylar (id → aday): yalnız rakipten ucuz aday yetmezse kullanılır. */
+  pricey: Map<string, DepotCandidate>;
   /** Kullanıcının yasaklı markaları. */
   blocked: readonly VeroBrand[];
 }
@@ -281,6 +284,10 @@ async function collectPhase(a: PhaseArgs): Promise<DepotCandidate[]> {
       // KESİN eBay fiyatı: ürünün gerçek komisyonuyla, yükleme fiyatıyla birebir aynı formül
       const price = r.amazonPrice === null ? null : ebayPriceForAmazon(r.amazonPrice, { ...a.ctx.pricing, commission: r.ebayFeeRate });
       if (bandActive && !isInEbayBand(price, a.profile.ebayPriceMin, a.profile.ebayPriceMax)) continue;
+      if (price !== null && r.competitorPrice != null && price > r.competitorPrice) {
+        a.pricey.set(r.id, { ...r, ebayPrice: price });
+        continue;
+      }
       if (!claimFamily(a.families, r.title)) continue;
       out.push({ ...r, ebayPrice: price });
       a.exclude.add(r.id);
@@ -330,6 +337,7 @@ export async function fetchStoreCandidates(args: {
   // geçerli: önce öncelikli tema kelimesi, sonra rakip mağaza, sonra fiyat stratejisi + mağaza tavanı adaleti.
   // "prime"/"normal" seçiliyse diğer depoya ASLA düşülmez.
   const candidates: DepotCandidate[] = [];
+  const pricey = new Map<string, DepotCandidate>();
   let priorityMatched = 0;
   for (const { group, target } of depotSteps(asDepotSource(profile.depotSource), need)) {
     for (const kw of keyword ? [keyword, null] : [null]) {
@@ -337,11 +345,18 @@ export async function fetchStoreCandidates(args: {
         const left = target - candidates.length;
         if (left <= 0) break;
         const where = withPrimeGroup({ ...buildCandidateWhere(profile, ctx, kw), ...rival }, group);
-        const found = await collectPhase({ where, orderBy, need: left, profile, ctx, exclude, excludeAsins, storeId, cap, families, blocked });
+        const found = await collectPhase({ where, orderBy, need: left, profile, ctx, exclude, excludeAsins, storeId, cap, families, pricey, blocked });
         if (kw) priorityMatched += found.length;
         candidates.push(...found);
       }
     }
+  }
+  // Rakipten pahalı ürün en son çare: yalnız günlük sayı dolmadıysa
+  for (const p of pricey.values()) {
+    if (candidates.length >= need) break;
+    if (!claimFamily(families, p.title)) continue;
+    candidates.push(p);
+    exclude.add(p.id);
   }
   return { candidates, priorityMatched };
 }
