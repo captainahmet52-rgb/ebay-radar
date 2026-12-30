@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import Redis from "ioredis";
+import { isIP } from "node:net";
+import { isCloudflareIp } from "@/lib/cloudflare-ip";
 
 /**
  * Rate limiter — kalıcı (Redis) tercih edilir, Redis yoksa/erişilemezse in-memory'ye düşer.
@@ -166,13 +168,20 @@ export async function releaseOnce(key: string): Promise<void> {
  * IP'sini listenin SONUNA ekler. İlk girişler istemcinin kendisi tarafından
  * sahte gönderilebilir (rate-limit bypass) — son giriş bizim proxy'nin yazdığı,
  * güvenilir olan değerdir.
+ * Cloudflare son proxy ise geçerli cf-connecting-ip başlığı ziyaretçi IP'sini verir.
  */
 export function getClientIpFromHeaders(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for");
   if (forwarded) {
     const parts = forwarded.split(",");
     const last = parts[parts.length - 1]?.trim();
-    if (last) return last;
+    if (last) {
+      const cloudflareClientIp = headers.get("cf-connecting-ip")?.trim();
+      if (isCloudflareIp(last) && cloudflareClientIp && isIP(cloudflareClientIp)) {
+        return cloudflareClientIp;
+      }
+      return last;
+    }
   }
   return headers.get("x-real-ip")?.trim() || "unknown";
 }
