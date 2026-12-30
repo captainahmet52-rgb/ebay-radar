@@ -356,7 +356,22 @@ function readTrackingInPage() {
     else if (/^\d{12}$|^\d{15}$/.test(number)) carrier = "FedEx";
     else carrier = "USPS";
   }
-  return { found: true, trackingNumber: number, carrier };
+  return { found: true, trackingNumber: number, carrier, ...(/^TBA/i.test(number) ? { html: document.documentElement.outerHTML } : {}) };
+}
+
+/** Takip HTML'ini CAPTCHA veya giriş sayfasından almaz. */
+function readTrackingHtmlInPage() {
+  if (document.querySelector('form[action*="validateCaptcha"], #captchacharacters') || /\/ap\/signin/.test(location.pathname)) return null;
+  return document.documentElement.outerHTML;
+}
+
+function trackingBody(tr, url) {
+  return {
+    action: "tracking",
+    trackingNumber: tr.trackingNumber,
+    carrier: tr.carrier,
+    ...(tr.html ? { trackingUrl: url, html: tr.html } : {}),
+  };
 }
 
 async function readInTempTab(url, func) {
@@ -580,15 +595,24 @@ async function runScan(trigger) {
       try {
         const tr = await readInTempTab(t.trackingUrl, readTrackingInPage);
         if (!tr?.found) continue; // henüz kargoya verilmemiş — sonraki turda
-        await api(`/api/extension/orders/${t.orderId}`, "POST", {
-          action: "tracking",
-          trackingNumber: tr.trackingNumber,
-          carrier: tr.carrier,
-        });
+        await api(`/api/extension/orders/${t.orderId}`, "POST", trackingBody(tr, t.trackingUrl));
         sent++;
         await addLog(`Takip yüklendi: ${tr.carrier} ${tr.trackingNumber}`);
       } catch (err) {
         // Bir takip düşerse tur durmaz
+        failed.push(`${t.amazonOrderId}: ${err instanceof Error ? err.message : String(err)}`.slice(0, 160));
+      }
+    }
+
+    let trackingRefreshed = 0;
+    for (const t of result.refreshTasks || []) {
+      scanStep = `Takip sayfası yenileniyor: ${t.amazonOrderId}…`;
+      try {
+        const html = await readInTempTab(t.trackingUrl, readTrackingHtmlInPage);
+        if (!html) continue;
+        await api(`/api/extension/orders/${t.orderId}`, "POST", { action: "tracking_page", trackingUrl: t.trackingUrl, html });
+        trackingRefreshed++;
+      } catch (err) {
         failed.push(`${t.amazonOrderId}: ${err instanceof Error ? err.message : String(err)}`.slice(0, 160));
       }
     }
@@ -601,6 +625,7 @@ async function runScan(trigger) {
       linked: result.linked ?? 0,
       ambiguous: (result.ambiguous || []).length,
       trackingSent: sent,
+      trackingRefreshed,
       photosSaved: await runPhotoTasks(result.photoTasks, "/api/extension/orders", addLog),
       failed: failed.slice(0, 5),
     };
@@ -679,7 +704,7 @@ async function huntOne(t) {
   for (const u of d.trackingUrls) {
     const tr = await readInTempTab(u, readTrackingInPage).catch(() => null);
     if (!tr || !tr.found) continue;
-    await api(`/api/extension/orders/${t.orderId}`, "POST", { action: "tracking", trackingNumber: tr.trackingNumber, carrier: tr.carrier });
+    await api(`/api/extension/orders/${t.orderId}`, "POST", trackingBody(tr, u));
     await report("found");
     await addLog(`Kayıp sipariş bulundu, takip yüklendi: ${t.amazonOrderId}`);
     return "found";

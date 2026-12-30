@@ -67,7 +67,7 @@ export default function ExtensionPage() {
       <div className="ln-renk ln-z1 ln-vitrin !flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <p className="text-lg font-extrabold">Lean Automation — ASIN Grabber + Kendin Gönder</p>
-          <p className="text-sm mt-1">Sürüm 0.9.1 · Chrome / Edge · ~30 KB</p>
+          <p className="text-sm mt-1">Sürüm 0.9.2 · Chrome / Edge · ~30 KB</p>
         </div>
         <a
           href={EXTENSION_ZIP}

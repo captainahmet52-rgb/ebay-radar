@@ -8,10 +8,11 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authenticateExtension } from "@/lib/extension-auth";
 import { isAmazonTbaNumber } from "@/lib/carriers";
-import { matchScan } from "@/lib/extension/scan-match";
+import { isAmazonTrackingUrl, matchScan } from "@/lib/extension/scan-match";
 import { recomputeOrderProfit } from "@/lib/orders/real-profit";
 import { Device, upsertDeviceBuyer } from "@/lib/orders/amazon-buyer";
 import { photoTasksForUser } from "@/lib/delivery-photo/service";
+import { isAquilineEnabled, isAquilinePageDue } from "@/lib/aquiline";
 
 const AMAZON_ID = /^\d{3}-\d{7}-\d{7}$/;
 const MAX_ORDERS = 80;
@@ -138,7 +139,19 @@ export async function POST(req: NextRequest) {
   );
 
   // TBA kodu zaten alınmış sipariş Aquiline numarası bekliyor; takip sayfasını her turda yeniden açma
-  const waitingConversion = new Set(rows.filter((r) => isAmazonTbaNumber(r.amazonTrackingNo ?? "")).map((r) => r.id));
+  const waitingConversion = isAquilineEnabled() ? new Set<string>() : new Set(rows.filter((r) => isAmazonTbaNumber(r.amazonTrackingNo ?? "")).map((r) => r.id));
+  let refreshTasks: { orderId: string; amazonOrderId: string; trackingUrl: string }[] = [];
+  if (isAquilineEnabled()) {
+    try {
+      const liveIds = new Set(orders.filter((o) => !o.cancelled).map((o) => o.amazonOrderId));
+      const candidates = await prisma.order.findMany({ where: { userId, carrierCode: "aquiline", fulfillmentStatus: { not: "cancelled" }, amazonOrderId: { in: [...liveIds] } }, take: CANDIDATE_LIMIT, select: { id: true, amazonOrderId: true, ebayFulfillmentId: true, aquilineUploadedAt: true, deliveredAt: true } });
+      refreshTasks = candidates.flatMap((o) => {
+        const scanned = orders.find((s) => !s.cancelled && s.amazonOrderId === o.amazonOrderId);
+        const trackingUrl = scanned?.trackingUrls?.find(isAmazonTrackingUrl);
+        return o.amazonOrderId && trackingUrl && isAquilinePageDue(o, new Date()) ? [{ orderId: o.id, amazonOrderId: o.amazonOrderId, trackingUrl }] : [];
+      });
+    } catch { refreshTasks = []; }
+  }
 
   return NextResponse.json({
     ok: true,
@@ -147,6 +160,7 @@ export async function POST(req: NextRequest) {
     linked,
     ambiguous: result.ambiguous,
     trackingTasks: result.trackingTasks.filter((t) => !waitingConversion.has(t.orderId)),
+    refreshTasks,
     // Teslim edilmiş siparişlerde kapıdaki teslim fotoğrafı aranır
     photoTasks: await photoTasksForUser(userId, orders).catch(() => []),
   });

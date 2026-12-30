@@ -8,7 +8,9 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authenticateExtension } from "@/lib/extension-auth";
 import { isAmazonTbaNumber, TBA_HOLD_MESSAGE } from "@/lib/carriers";
-import { pushTrackingToEbay, setOrderTracking } from "@/lib/ebay/fulfill-order";
+import { InsufficientWalletError, pushTrackingToEbay, setOrderTracking } from "@/lib/ebay/fulfill-order";
+import { isAquilineEnabled } from "@/lib/aquiline";
+import { deliverViaAquiline, refreshAquilinePage } from "@/lib/ebay/aquiline-tracking";
 import { recordPhotoMiss, saveDeliveryPhoto } from "@/lib/delivery-photo/service";
 import { Device, upsertDeviceBuyer } from "@/lib/orders/amazon-buyer";
 import { recordHuntResult } from "@/lib/order-bot/lost-hunt";
@@ -21,7 +23,8 @@ const Body = z.discriminatedUnion("action", [
     device: Device.optional(),
   }),
   z.object({ action: z.literal("failed"), error: z.string().max(300) }),
-  z.object({ action: z.literal("tracking"), trackingNumber: z.string().min(8).max(60), carrier: z.string().min(2).max(40) }),
+  z.object({ action: z.literal("tracking"), trackingNumber: z.string().min(8).max(60), carrier: z.string().min(2).max(40), trackingUrl: z.string().max(1000).optional(), html: z.string().max(5_000_000).optional() }),
+  z.object({ action: z.literal("tracking_page"), trackingUrl: z.string().max(1000), html: z.string().max(5_000_000) }),
   z.object({
     action: z.literal("delivery_photo"),
     image: z.string().max(4_500_000),
@@ -104,13 +107,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Recor
         data: { autoOrderStatus: "failed", autoOrderError: body.error, managedStatus: "awaiting_admin" },
       });
       return NextResponse.json({ ok: true });
-    case "tracking":
+    case "tracking": {
       // Ham TBA eBay'e giderse sonradan Aquiline numarası girilemez
       if (isAmazonTbaNumber(body.trackingNumber)) {
         await prisma.order.updateMany({
           where: { id, userId, trackingNumber: null },
           data: { amazonTrackingNo: body.trackingNumber.replace(/\s+/g, "") },
         });
+        if (isAquilineEnabled() && body.html && body.trackingUrl) {
+          try {
+            const result = await deliverViaAquiline(id, userId, { trackingUrl: body.trackingUrl, html: body.html });
+            return NextResponse.json({ ok: true, ...result });
+          } catch (err) {
+            if (err instanceof InsufficientWalletError) return NextResponse.json({ error: "Takip numarası için bakiye yetersiz (0,30 $)", needTopUp: true }, { status: 402 });
+            return NextResponse.json({ error: err instanceof Error ? err.message : "Aquiline takibi yüklenemedi" }, { status: 400 });
+          }
+        }
         return NextResponse.json({ error: TBA_HOLD_MESSAGE }, { status: 409 });
       }
       try {
@@ -119,6 +131,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Recor
         return NextResponse.json({ ok: true, ...pushed });
       } catch (err) {
         return NextResponse.json({ error: err instanceof Error ? err.message : "Takip yüklenemedi" }, { status: 400 });
+      }
+    }
+    case "tracking_page":
+      try {
+        const result = await refreshAquilinePage(id, userId, body);
+        return NextResponse.json({ ok: true, ...result });
+      } catch (err) {
+        return NextResponse.json({ error: err instanceof Error ? err.message : "Aquiline sayfası yüklenemedi" }, { status: 400 });
       }
     case "delivery_photo": {
       const ok = await saveDeliveryPhoto(id, body);

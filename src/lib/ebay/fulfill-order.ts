@@ -50,6 +50,22 @@ export interface FulfillResult {
   carrierCode: string;
 }
 
+export async function reserveTrackingFee(userId: string, orderId: string, fee: number, note: string): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const r = await tx.user.updateMany({ where: { id: userId, creditBalanceUsd: { gte: fee } }, data: { creditBalanceUsd: { decrement: fee } } });
+    if (r.count === 0) return false;
+    await tx.creditTransaction.create({ data: { userId, amountUsd: -fee, type: "tracking_conversion", refId: orderId, note } });
+    return true;
+  });
+}
+
+export async function refundTrackingFee(userId: string, orderId: string, fee: number, note: string): Promise<void> {
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { creditBalanceUsd: { increment: fee } } }),
+    prisma.creditTransaction.create({ data: { userId, amountUsd: fee, type: "refund", refId: orderId, note } }),
+  ]);
+}
+
 /**
  * 1. AŞAMA — Takip numarası üret (çevirme sağlayıcısı) + cüzdandan $0.43 düş + kaydet.
  * eBay'e YÜKLEMEZ; numarayı döndürür (kullanıcı ekranında gösterilir).
@@ -76,17 +92,7 @@ export async function claimTrackingForOrder(orderId: string): Promise<ClaimResul
   // HER ZAMAN denetlenebilir (ledger'da iz kalır) — decrement sonrası kilitlenme
   // penceresinde "parası gitti ama kaydı yok" durumu olmaz. updateMany koşulu (yeterli
   // bakiye) atomik overdraft korumasını sağlar.
-  const reserved = await prisma.$transaction(async (tx) => {
-    const r = await tx.user.updateMany({
-      where: { id: order.userId, creditBalanceUsd: { gte: FEE } },
-      data: { creditBalanceUsd: { decrement: FEE } },
-    });
-    if (r.count === 0) return false;
-    await tx.creditTransaction.create({
-      data: { userId: order.userId, amountUsd: -FEE, type: "tracking_conversion", refId: order.id, note: "eBay takip kodu üretimi" },
-    });
-    return true;
-  });
+  const reserved = await reserveTrackingFee(order.userId, order.id, FEE, "eBay takip kodu üretimi");
   if (!reserved) {
     await notifyInsufficientBalance(order.userId, "takip kodu oluşturma").catch(() => {});
     await notifyCustomerLowBalance(order.userId, "takip kodu oluşturma", FEE).catch(() => {});
@@ -116,12 +122,7 @@ export async function claimTrackingForOrder(orderId: string): Promise<ClaimResul
     return { trackingNumber: conv.trackingNumber, carrierCode: conv.carrierCode };
   } catch (err) {
     // Hata → cüzdanı iade et + ledger
-    await prisma.$transaction([
-      prisma.user.update({ where: { id: order.userId }, data: { creditBalanceUsd: { increment: FEE } } }),
-      prisma.creditTransaction.create({
-        data: { userId: order.userId, amountUsd: FEE, type: "refund", refId: order.id, note: "Takip üretimi başarısız — iade" },
-      }),
-    ]);
+    await refundTrackingFee(order.userId, order.id, FEE, "Takip üretimi başarısız — iade");
 
     throw err;
   }

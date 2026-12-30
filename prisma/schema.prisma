@@ -531,6 +531,8 @@ model Order {
   sourceCostUsd        Float?
   markupUsd            Float?
   amazonTrackingNo     String?
+  aquilineClaimedAt    DateTime?
+  aquilineUploadedAt   DateTime?
   // Kullanıcı ödemeleri (cüzdandan)
   // Eklentiyle otomatik sipariş (kullanıcının KENDİ Amazon hesabı)
   // queued | placing | placed | failed
