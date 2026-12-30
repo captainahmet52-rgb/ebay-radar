@@ -1,7 +1,7 @@
 "use strict";
 const API = "https://leanautomation.pro/api/etsy/radar/collect";
 const ALARM = "lean-radar-next";
-const defaults = { skip1688: false, running: false, blocked: false, searchIndex: null, pageCount: 0, zeroSearches: 0, searchesToday: 0, shopsToday: 0, listingsToday: 0, matchesToday: 0, tabId: null, waitingSince: 0, shopQueue: [], day: new Date().toISOString().slice(0, 10), lastError: "", job: null, retry: 0 };
+const defaults = { skip1688: false, running: false, blocked: false, searchIndex: null, pageCount: 0, zeroSearches: 0, searchesToday: 0, shopsToday: 0, listingsToday: 0, matchesToday: 0, tabId: null, waitingSince: 0, shopQueue: [], day: new Date().toISOString().slice(0, 10), lastError: "", lastOkAt: 0, job: null, retry: 0 };
 let busy = false;
 const random = (min, max) => Math.floor(min + Math.random() * (max - min + 1));
 async function state() { const s = await chrome.storage.local.get(defaults); const day = new Date().toISOString().slice(0, 10); if (s.day === day) return s; const reset = { day, searchesToday: 0, shopsToday: 0, listingsToday: 0, matchesToday: 0 }; await save(reset); return { ...s, ...reset }; }
@@ -9,11 +9,13 @@ async function save(v) { await chrome.storage.local.set(v); }
 async function request(path, method, body) {
   const { apiKey } = await chrome.storage.local.get("apiKey");
   if (!apiKey) throw Object.assign(new Error("Anahtar gerekli"), { status: 401 });
-  const response = await fetch(path, { method, headers: { Authorization: `Bearer ${apiKey}`, ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  let response;
+  try { response = await fetch(path, { method, headers: { Authorization: `Bearer ${apiKey}`, ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(25000) }); }
+  catch (_) { throw new Error("Sunucuya ulaşılamadı; kendisi tekrar deneyecek."); }
   if (!response.ok) throw Object.assign(new Error(response.status === 401 ? "Anahtar geçersiz" : `Sunucu hatası (${response.status})`), { status: response.status });
   return response.json();
 }
-function schedule(ms) { chrome.alarms.clear(ALARM); chrome.alarms.create(ALARM, { when: Date.now() + Math.max(30000, ms) }); }
+function schedule(ms) { chrome.alarms.clear(ALARM); chrome.alarms.create(ALARM, { when: Date.now() + Math.max(30000, ms), periodInMinutes: 2 }); } // Adım yarıda kalırsa zincir yeniden denesin.
 async function pause1688() {
   // 1688 girişi yalnız 1688'i bekletir; iş sunucuda bekler, "failed" bildirilmez.
   await save({ skip1688: true, job: null, waitingSince: 0, lastError: "1688 giriş istiyor. Bu Chrome'da 1688.com'u açıp girişi sen yap, sonra Başlat'a bas. Diğer işler sürüyor." });
@@ -99,9 +101,9 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
         if (s.job.type === "search") {
           const zeroSearches = (msg.result.listings || []).length ? 0 : (s.zeroSearches || 0) + 1;
           if (zeroSearches >= 5) { await save({ running: false, lastError: "Etsy sayfa yapısı değişmiş olabilir", job: null }); await chrome.alarms.clear(ALARM); return { ok: true }; }
-          await save({ searchesToday: s.searchesToday + 1, listingsToday: s.listingsToday + (msg.result.listings || []).length, zeroSearches, pageCount: s.pageCount + 1, retry: 0, job: null });
-        } else if (s.job.type === "match" || s.job.type === "review") await save({ matchesToday: s.matchesToday + 1, pageCount: s.pageCount + 1, retry: 0, job: null });
-        else await save({ shopsToday: s.shopsToday + 1, pageCount: s.pageCount + 1, retry: 0, job: null });
+          await save({ searchesToday: s.searchesToday + 1, listingsToday: s.listingsToday + (msg.result.listings || []).length, zeroSearches, pageCount: s.pageCount + 1, retry: 0, job: null, lastError: "", lastOkAt: Date.now() });
+        } else if (s.job.type === "match" || s.job.type === "review") await save({ matchesToday: s.matchesToday + 1, pageCount: s.pageCount + 1, retry: 0, job: null, lastError: "", lastOkAt: Date.now() });
+        else await save({ shopsToday: s.shopsToday + 1, pageCount: s.pageCount + 1, retry: 0, job: null, lastError: "", lastOkAt: Date.now() });
         if (Number(out.saved) < 0) return { ok: true };
         const count = s.pageCount + 1; schedule(count % 25 === 0 ? random(180000, 360000) : random(30000, 50000));
       } catch (e) { await handleError(e); }
