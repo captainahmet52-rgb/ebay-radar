@@ -2,6 +2,7 @@
 // önce OrderBuyerMessage (orderId, kind) tekil kaydı alınır, sonra gönderilir.
 // Alıcı bilgisi loglanmaz.
 import { Prisma } from "@prisma/client";
+import { storeName } from "@/lib/store-name";
 import { prisma } from "@/lib/prisma";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { sendMessageToPartner } from "@/lib/ebay/trading";
@@ -131,15 +132,15 @@ export async function sendOrderMessagesForAccount(
 export async function sendAllOrderMessages(log: (line: string) => unknown): Promise<void> {
   const accounts = await prisma.ebayAccount.findMany({
     where: { isActive: true, needsReauth: false, user: { orderMessages: { not: Prisma.DbNull } } },
-    select: { id: true, userId: true, ebayUserId: true, marketplace: true, user: { select: { orderMessages: true } } },
+    select: { id: true, userId: true, ebayUserId: true, ebayUsername: true, marketplace: true, user: { select: { orderMessages: true } } },
     take: 500,
   });
   for (const acc of accounts) {
     try {
       const s = await sendOrderMessagesForAccount(acc, acc.user.orderMessages);
-      if (s.sent || s.failed) await log(`${acc.ebayUserId}: ${s.sent} sipariş mesajı gönderildi, ${s.failed} hata`);
+      if (s.sent || s.failed) await log(`${storeName(acc)}: ${s.sent} sipariş mesajı gönderildi, ${s.failed} hata`);
     } catch (err) {
-      await log(`${acc.ebayUserId}: sipariş mesajları gönderilemedi — ${err instanceof Error ? err.name : "hata"}`);
+      await log(`${storeName(acc)}: sipariş mesajları gönderilemedi — ${err instanceof Error ? err.name : "hata"}`);
     }
   }
 }

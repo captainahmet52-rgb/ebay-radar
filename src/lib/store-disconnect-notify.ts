@@ -3,11 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { notifyUserTelegram } from "@/lib/telegram";
 import { notifyEbayStoreDisconnected } from "@/lib/admin-notify";
 import { notifyOwner } from "@/lib/ops/notify";
+import { storeName } from "@/lib/store-name";
 
 export interface DisconnectedStore {
   id: string;
   userId: string;
   ebayUserId: string;
+  ebayUsername?: string | null;
 }
 
 const HOUR_MS = 3600_000;
@@ -22,7 +24,7 @@ async function messageStoreOwner(account: DisconnectedStore, text: string): Prom
   if (!sent) {
     await notifyOwner(
       "urgent",
-      `${account.ebayUserId} mağazasının bağlantısı kopuk ama müşteriye Telegram mesajı ulaşmadı ` +
+      `${storeName(account)} mağazasının bağlantısı kopuk ama müşteriye Telegram mesajı ulaşmadı ` +
         `(Telegram bağlı değil ya da gönderim başarısız). Müşteriye kendin haber ver.`
     );
   }
@@ -32,11 +34,11 @@ async function messageStoreOwner(account: DisconnectedStore, text: string): Prom
 export async function notifyStoreDisconnected(account: DisconnectedStore): Promise<void> {
   await messageStoreOwner(
     account,
-    `⚠️ ${account.ebayUserId} mağazanın eBay bağlantısı koptu. Yeni ilanlar gönderilemiyor. ` +
+    `⚠️ ${storeName(account)} mağazanın eBay bağlantısı koptu. Yeni ilanlar gönderilemiyor. ` +
       `Mağazalarım sayfasından "Yeniden bağla" ile düzelt.`
   );
 
-  await notifyEbayStoreDisconnected(account.userId, account.ebayUserId);
+  await notifyEbayStoreDisconnected(account.userId, storeName(account));
 }
 
 /** Günlük: hâlâ kopuk olan aktif mağazaların sahibine hatırlatma (kopmadan sonraki ilk 7 gün). */
@@ -50,14 +52,14 @@ export async function remindDisconnectedStores(now = new Date()): Promise<{ tota
         lte: new Date(now.getTime() - REMINDER_MIN_AGE_MS),
       },
     },
-    select: { id: true, userId: true, ebayUserId: true },
+    select: { id: true, userId: true, ebayUserId: true, ebayUsername: true },
   });
 
   let sent = 0;
   for (const store of stores) {
     const ok = await messageStoreOwner(
       store,
-      `⏰ Hatırlatma: ${store.ebayUserId} mağazanın eBay bağlantısı hâlâ kopuk. Yeni ilanlar gönderilemiyor. ` +
+      `⏰ Hatırlatma: ${storeName(store)} mağazanın eBay bağlantısı hâlâ kopuk. Yeni ilanlar gönderilemiyor. ` +
         `Mağazalarım sayfasından "Yeniden bağla" ile düzelt.`
     );
     if (ok) sent++;

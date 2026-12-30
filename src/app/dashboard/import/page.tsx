@@ -10,11 +10,13 @@ import {
   Loader2, Package, ShieldCheck, Info, ChevronLeft, ChevronRight, Search, ThumbsUp,
 } from "lucide-react";
 import { fetcher } from "@/lib/fetcher";
+import { storeName } from "@/lib/store-name";
 import { CsvMatchCard } from "./csv-match-card";
 
 interface EbayAccountMeta {
   id: string;
   ebayUserId: string;
+  ebayUsername?: string | null;
   marketplace: string;
   isActive: boolean;
 }
@@ -251,7 +253,7 @@ export default function ImportPage() {
               >
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.ebayUserId} ({a.marketplace.replace("EBAY_", "")})
+                    {storeName(a)} ({a.marketplace.replace("EBAY_", "")})
                   </option>
                 ))}
               </select>

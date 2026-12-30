@@ -12,6 +12,7 @@ import { syncAccountNotices } from "@/lib/ebay/notices";
 import { syncAccountInquiries } from "@/lib/delivery-photo/inquiries";
 import { sendAllOrderMessages } from "@/lib/ebay/order-messages";
 import type { EbayMessagesJobData } from "@/lib/queues";
+import { storeName } from "@/lib/store-name";
 
 async function processEbayMessages(job: Job<EbayMessagesJobData>): Promise<void> {
   // Otomatik cevap açık YA DA Telegram bağlı kullanıcıların aktif mağazaları
@@ -20,7 +21,7 @@ async function processEbayMessages(job: Job<EbayMessagesJobData>): Promise<void>
       isActive: true,
       user: { OR: [{ ebayAutoReplyEnabled: true }, { telegramChatId: { not: null } }] },
     },
-    select: { id: true, ebayUserId: true },
+    select: { id: true, ebayUserId: true, ebayUsername: true },
     take: 500,
   });
   let replied = 0;
@@ -30,9 +31,9 @@ async function processEbayMessages(job: Job<EbayMessagesJobData>): Promise<void>
       const s = await syncAccountMessages(acc.id);
       replied += s.replied;
       escalated += s.escalated;
-      if (s.fetched) await job.log(`${acc.ebayUserId}: ${s.fetched} mesaj, ${s.replied} cevap, ${s.escalated} insana, ${s.failed} hata`);
+      if (s.fetched) await job.log(`${storeName(acc)}: ${s.fetched} mesaj, ${s.replied} cevap, ${s.escalated} insana, ${s.failed} hata`);
     } catch (err) {
-      await job.log(`${acc.ebayUserId}: mesajlar alınamadı — ${err instanceof Error ? err.message : String(err)}`);
+      await job.log(`${storeName(acc)}: mesajlar alınamadı — ${err instanceof Error ? err.message : String(err)}`);
     }
   }
   await job.log(`Bitti: ${accounts.length} mağaza, ${replied} otomatik cevap, ${escalated} Telegram'a`);
@@ -40,23 +41,23 @@ async function processEbayMessages(job: Job<EbayMessagesJobData>): Promise<void>
   // "Ürün gelmedi" vakaları: TÜM aktif mağazalar (yapay zekâ yok, kalıp cevap + teslim fotoğrafı)
   const all = await prisma.ebayAccount.findMany({
     where: { isActive: true },
-    select: { id: true, ebayUserId: true },
+    select: { id: true, ebayUserId: true, ebayUsername: true },
     take: 500,
   });
   for (const acc of all) {
     // eBay'in kendi bildirimleri: tüm aktif mağazalar (pasif/needsReauth syncAccountNotices'ta elenir)
     try {
       const n = await syncAccountNotices(acc.id);
-      if (n.created) await job.log(`${acc.ebayUserId}: ${n.created} eBay bildirimi, ${n.alerted} uyarı, ${n.skippedOld} eski atlandı`);
+      if (n.created) await job.log(`${storeName(acc)}: ${n.created} eBay bildirimi, ${n.alerted} uyarı, ${n.skippedOld} eski atlandı`);
     } catch (err) {
-      console.warn(`[ebay-messages] ${acc.ebayUserId}: eBay bildirimleri alınamadı —`, err instanceof Error ? err.message : "hata");
-      await job.log(`${acc.ebayUserId}: eBay bildirimleri alınamadı — ${err instanceof Error ? err.message : String(err)}`);
+      console.warn(`[ebay-messages] ${storeName(acc)}: eBay bildirimleri alınamadı —`, err instanceof Error ? err.message : "hata");
+      await job.log(`${storeName(acc)}: eBay bildirimleri alınamadı — ${err instanceof Error ? err.message : String(err)}`);
     }
     try {
       const s = await syncAccountInquiries(acc.id);
-      if (s.found) await job.log(`${acc.ebayUserId}: ${s.found} vaka, ${s.answered} cevaplandı, ${s.escalated} insana`);
+      if (s.found) await job.log(`${storeName(acc)}: ${s.found} vaka, ${s.answered} cevaplandı, ${s.escalated} insana`);
     } catch (err) {
-      await job.log(`${acc.ebayUserId}: vakalar alınamadı — ${err instanceof Error ? err.message : String(err)}`);
+      await job.log(`${storeName(acc)}: vakalar alınamadı — ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 

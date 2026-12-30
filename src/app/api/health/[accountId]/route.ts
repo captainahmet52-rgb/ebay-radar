@@ -20,7 +20,7 @@ async function ownedAccount(userId: string, accountId: string) {
   return prisma.ebayAccount.findFirst({
     where: { id: accountId, userId },
     select: {
-      id: true, ebayUserId: true, marketplace: true, isActive: true, oauthScopeVersion: true,
+      id: true, ebayUserId: true, ebayUsername: true, marketplace: true, isActive: true, oauthScopeVersion: true,
       sellerLevel: true, healthMetrics: true, healthCheckedAt: true, shieldMode: true, shieldReason: true,
       rotationPerDay: true, rotationMinAgeDays: true, rotationLastRunAt: true, rotationLastResult: true,
       sellingLimitQty: true, sellingLimitAmount: true,
@@ -57,6 +57,7 @@ export const GET = requireAuth(async (_req, { userId, params }) => {
         account: {
           id: acc.id,
           ebayUserId: acc.ebayUserId,
+          ebayUsername: acc.ebayUsername,
           marketplace: acc.marketplace,
           isActive: acc.isActive,
         },

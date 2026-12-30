@@ -4,6 +4,7 @@
 // en az offerProfitFloor() kadar kâr bırakır. Amazon fiyatı bayatsa ya da stok kesin değilse teklif gitmez.
 // Aynı alıcıya ikinci teklifi eBay engeller: find_eligible_items yalnız teklif gönderilebilecek ilanları döner.
 import { prisma } from "@/lib/prisma";
+import { storeName } from "@/lib/store-name";
 import { runBatched } from "@/lib/batch";
 import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
@@ -138,17 +139,17 @@ export async function sendAutoOffers(ebayAccountId: string, now: Date = new Date
 export async function sendAllAutoOffers(): Promise<string[]> {
   const accounts = await prisma.ebayAccount.findMany({
     where: { autoOfferEnabled: true, isActive: true, needsReauth: false },
-    select: { id: true, ebayUserId: true },
+    select: { id: true, ebayUserId: true, ebayUsername: true },
     orderBy: { id: "asc" },
   });
   return runBatched(accounts, CONCURRENCY, async (a) => {
     try {
       const r = await sendAutoOffers(a.id);
-      return `${a.ebayUserId}: uygun ${r.eligible}, gönderildi ${r.sent}, zarar koruması ${r.skipped}, hata ${r.failed}`;
+      return `${storeName(a)}: uygun ${r.eligible}, gönderildi ${r.sent}, zarar koruması ${r.skipped}, hata ${r.failed}`;
     } catch (err) {
       const msg = err instanceof Error ? err.message.slice(0, 300) : "hata";
-      console.error(`[auto-offers] ${a.ebayUserId}:`, msg);
-      return `${a.ebayUserId}: HATA ${msg}`;
+      console.error(`[auto-offers] ${storeName(a)}:`, msg);
+      return `${storeName(a)}: HATA ${msg}`;
     }
   });
 }

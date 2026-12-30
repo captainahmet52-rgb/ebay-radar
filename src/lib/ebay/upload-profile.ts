@@ -53,6 +53,7 @@ export interface UploadProfileView {
   account: {
     id: string;
     ebayUserId: string;
+    ebayUsername: string | null;
     marketplace: string;
     shieldMode: string;
     shieldReason: string | null;
@@ -210,6 +211,7 @@ export async function getUploadProfileView(userId: string, accountId: string): P
     account: {
       id: account.id,
       ebayUserId: account.ebayUserId,
+      ebayUsername: account.ebayUsername,
       marketplace: account.marketplace,
       shieldMode: account.shieldMode,
       shieldReason: account.shieldReason,

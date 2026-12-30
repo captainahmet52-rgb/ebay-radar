@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { AltBolum, Foto, Siparisler } from "./parcalar";
-import { money, monthLine, profit30, Say, shortName, type EvProps, type Stats } from "./veri";
+import { money, monthLine, profit30, Say, shortName, waitingLine, type EvProps, type Stats } from "./veri";
 
 /** 3 günlük ortalamalardan yumuşak kâr çizgisi. */
 function Cizgi({ days }: { days: Stats["dailyProfit"] }) {
@@ -37,7 +37,7 @@ export function EvDeniz({ stats, home, greeting }: EvProps) {
         <div>
           <h1>{greeting} kaptan, son 30 günde</h1>
           <p className="ln-dz-bg"><Say value={profit30(stats)} /></p>
-          <p>net kâr. {month}</p>
+          <p>net kâr. {month} {waitingLine(stats)}</p>
           <Cizgi days={stats.dailyProfit} />
           <Link href="/dashboard/orders" className="ln-dz-tus">
             {stats.pendingOrders > 0 ? "Bekleyen siparişlere bak" : "Siparişlere bak"}

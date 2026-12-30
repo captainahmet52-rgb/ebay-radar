@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { AltBolum, Foto, Siparisler } from "./parcalar";
-import { money, monthLine, profit30, reducedMotion, Say, shortName, type EvProps } from "./veri";
+import { money, monthLine, profit30, reducedMotion, Say, shortName, waitingLine, type EvProps } from "./veri";
 
 const RENK = ["#FFC93C", "#8FE9CC", "#C3A6FF", "#FF9C86", "#8CCBFF", "#FFB3D1"];
 
@@ -94,7 +94,7 @@ export function EvVitrin({ stats, home, greeting }: EvProps) {
         <section>
           <h2>Son 30 günün kârı</h2>
           <p className="ln-vt-bg"><Say value={profit30(stats)} /></p>
-          <p>{monthLine(stats)}</p>
+          <p>{monthLine(stats)} {waitingLine(stats)}</p>
           <div className="ln-vt-mini" aria-hidden="true">
             {stats.dailyProfit.slice(-20).map((d) => <i key={d.date} style={{ height: `${Math.max(8, (d.profit / max) * 100)}%` }} />)}
           </div>

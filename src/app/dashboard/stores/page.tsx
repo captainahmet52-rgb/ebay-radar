@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { storeAccessState, trialDaysLeft, STORE_TRIAL_PRODUCT_LIMIT } from "@/lib/store-access";
 import { fetcher } from "@/lib/fetcher";
+import { storeName } from "@/lib/store-name";
 import { isMarketplaceDisabled, MARKETPLACE_DISABLED_MESSAGE } from "@/lib/ebay-markets";
 import { recommendationLineTr } from "@/lib/ebay/upload-plan";
 import { StoreExtras, type StoreExtrasAccount } from "./store-extras";
@@ -19,6 +20,7 @@ import { StoreExtras, type StoreExtrasAccount } from "./store-extras";
 interface EbayAccountMeta extends Omit<StoreExtrasAccount, "isActive"> {
   id: string;
   ebayUserId: string;
+  ebayUsername?: string | null;
   marketplace: string;
   isActive: boolean;
   activatedAt: string | null;
@@ -188,9 +190,9 @@ export default function StoresPage() {
                   return (
                     <>
                       <div className={`ln-dkimlik ${a.needsReauth || state === "frozen" ? "ln-z4" : state === "trial" ? "ln-z5" : "ln-z1"}`}>
-                        <span className="ln-avatar" aria-hidden="true">{a.ebayUserId.slice(0, 1)}</span>
+                        <span className="ln-avatar" aria-hidden="true">{storeName(a).slice(0, 1)}</span>
                         <div className="ln-dkimlik-ad">
-                          <p>{a.ebayUserId}</p>
+                          <p>{storeName(a)}</p>
                           <p className="text-sm font-semibold">{marketLabel(a.marketplace)}</p>
                         </div>
                         {a.needsReauth ? (

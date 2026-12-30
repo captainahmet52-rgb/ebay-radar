@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
+import { storeName } from "@/lib/store-name";
 
 const LIMIT = 30;
 const WINDOW_DAYS = 90;
@@ -21,13 +22,13 @@ export const GET = requireAuth(async (_req, { userId }) => {
         kind: true,
         receivedAt: true,
         createdAt: true,
-        ebayAccount: { select: { ebayUserId: true } },
+        ebayAccount: { select: { ebayUserId: true, ebayUsername: true } },
       },
     });
     return NextResponse.json({
       data: rows.map(({ ebayAccount, receivedAt, createdAt, ...n }) => ({
         ...n,
-        store: ebayAccount.ebayUserId,
+        store: storeName(ebayAccount),
         receivedAt: (receivedAt ?? createdAt).toISOString(),
       })),
     });

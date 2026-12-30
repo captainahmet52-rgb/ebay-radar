@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/api-helpers";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isAdminEmail, SHARED_OWNER_IDS, SHARED_STORE_COOKIE, viewedOwnerId } from "@/lib/shared-store";
+import { storeName } from "@/lib/store-name";
 
 const VIEW_SECONDS = 12 * 60 * 60;
 const bodySchema = z.object({ ownerId: z.string().refine((id) => SHARED_OWNER_IDS.includes(id)).nullable() });
@@ -14,11 +15,11 @@ export async function GET(req: NextRequest) {
   if (!isAdminEmail(session?.user?.email)) return NextResponse.json({ stores: [], viewing: null });
   const accounts = await prisma.ebayAccount.findMany({
     where: { userId: { in: [...SHARED_OWNER_IDS] } },
-    select: { userId: true, ebayUserId: true },
+    select: { userId: true, ebayUserId: true, ebayUsername: true },
     orderBy: { createdAt: "asc" },
   });
   return NextResponse.json({
-    stores: accounts.map((a) => ({ ownerId: a.userId, name: a.ebayUserId })),
+    stores: accounts.map((a) => ({ ownerId: a.userId, name: storeName(a) })),
     viewing: viewedOwnerId(req, session?.user?.email),
   });
 }

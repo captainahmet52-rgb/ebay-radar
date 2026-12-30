@@ -4,6 +4,7 @@
 // yoksa kullanıcıya Telegram'dan haber verilir. Aynı vaka iki kez işlenmez
 // (EbayBuyerMessage'a "inquiry:<id>" olarak kaydedilir).
 import { prisma } from "@/lib/prisma";
+import { storeName } from "@/lib/store-name";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { searchInquiriesAwaitingSeller, sendInquiryMessage } from "@/lib/ebay/post-order";
 import { answerInquiryWithPhoto } from "@/lib/delivery-photo/service";
@@ -19,7 +20,7 @@ export async function syncAccountInquiries(ebayAccountId: string): Promise<Inqui
   const summary: InquirySyncSummary = { found: 0, answered: 0, escalated: 0 };
   const account = await prisma.ebayAccount.findUnique({
     where: { id: ebayAccountId },
-    select: { id: true, userId: true, ebayUserId: true, marketplace: true },
+    select: { id: true, userId: true, ebayUserId: true, ebayUsername: true, marketplace: true },
   });
   if (!account) return summary;
 
@@ -64,7 +65,7 @@ export async function syncAccountInquiries(ebayAccountId: string): Promise<Inqui
       await notifyUserTelegram(
         account.userId,
         [
-          `📸 eBay (${account.ebayUserId}) — "ürün gelmedi" vakası otomatik cevaplandı`,
+          `📸 eBay (${storeName(account)}) — "ürün gelmedi" vakası otomatik cevaplandı`,
           `Vaka: #${inq.inquiryId} · Ürün: ${inq.itemId ?? "?"}`,
           r.photoSent ? "Teslim fotoğrafı alıcıya eBay mesajıyla gönderildi." : "Fotoğraf mesajı gitmedi; vakaya teslim bilgisi yazıldı.",
           "Alıcı vakayı eBay'e taşırsa (escalate) sen bak.",
@@ -79,7 +80,7 @@ export async function syncAccountInquiries(ebayAccountId: string): Promise<Inqui
       await notifyUserTelegram(
         account.userId,
         [
-          `⚠️ eBay (${account.ebayUserId}) — "ürün gelmedi" vakası açıldı, SENİN bakman gerekiyor`,
+          `⚠️ eBay (${storeName(account)}) — "ürün gelmedi" vakası açıldı, SENİN bakman gerekiyor`,
           `Vaka: #${inq.inquiryId} · Ürün: ${inq.itemId ?? "?"}`,
           r.reason === "no_photo" ? "Bu sipariş için teslim fotoğrafı yok." : `Otomatik cevap gönderilemedi: ${r.error ?? ""}`,
         ].join("\n")

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import { csvDay, csvDownload, EXPORT_PAGE } from "@/lib/csv";
 import { marketCurrency, orderCost } from "@/lib/orders/order-cost";
+import { storeName } from "@/lib/store-name";
 
 const STATUS: Record<string, string> = {
   pending: "Bekliyor",
@@ -55,7 +56,7 @@ export const GET = requireAuth(async (req, { userId }) => {
         listing: {
           select: {
             product: { select: { asin: true, title: true, amazonMarket: true } },
-            ebayAccount: { select: { ebayUserId: true, marketplace: true } },
+            ebayAccount: { select: { ebayUserId: true, ebayUsername: true, marketplace: true } },
           },
         },
       },
@@ -67,7 +68,7 @@ export const GET = requireAuth(async (req, { userId }) => {
         cells: [
           o.ebayOrderId,
           csvDay(o.createdAt),
-          o.listing.ebayAccount.ebayUserId,
+          storeName(o.listing.ebayAccount),
           o.listing.product.asin,
           o.listing.product.title,
           money(o.soldPrice),

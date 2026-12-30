@@ -5,6 +5,7 @@
 // Alıcı adresi/telefonu saklanmaz — yalnız kullanıcı adı. Salt okunur: otomatik cevap YOK
 // (INR için otomatik teslim fotoğrafı akışı src/lib/delivery-photo/inquiries.ts'te ayrıca sürer).
 import { prisma } from "@/lib/prisma";
+import { storeName } from "@/lib/store-name";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { searchOpenInquiries, searchOpenReturns, searchOpenCases } from "@/lib/ebay/post-order";
 import { sendTelegram, isTelegramConfigured } from "@/lib/telegram";
@@ -130,7 +131,7 @@ async function closeMissing(ebayAccountId: string, kind: CaseKind, seen: Set<str
 }
 
 async function notify(
-  account: { userId: string; ebayUserId: string },
+  account: { userId: string; ebayUserId: string; ebayUsername?: string | null },
   rows: ParsedCase[],
   existingByKey: Map<string, ExistingRow>,
   ebayAccountId: string,
@@ -161,14 +162,14 @@ async function notify(
     for (const c of plan.individual) {
       const r = rowByKey.get(c.key);
       if (!r) continue;
-      const ok = await sendTelegram(chatId as string, caseTelegramText(account.ebayUserId, r, c.decision, now));
+      const ok = await sendTelegram(chatId as string, caseTelegramText(storeName(account), r, c.decision, now));
       if (ok) {
         markKeys.push(c.key);
         sent++;
       }
     }
     if (plan.summarized.length) {
-      const ok = await sendTelegram(chatId as string, casesSummaryText(account.ebayUserId, plan.summarized.length));
+      const ok = await sendTelegram(chatId as string, casesSummaryText(storeName(account), plan.summarized.length));
       if (ok) {
         markKeys.push(...plan.summarized.map((c) => c.key));
         sent++;
@@ -194,7 +195,7 @@ export async function syncAccountCases(ebayAccountId: string): Promise<CasesSync
   const summary: CasesSyncSummary = { found: 0, created: 0, closed: 0, notified: 0, errors: [] };
   const account = await prisma.ebayAccount.findUnique({
     where: { id: ebayAccountId },
-    select: { id: true, userId: true, ebayUserId: true, marketplace: true, casesSyncedAt: true },
+    select: { id: true, userId: true, ebayUserId: true, ebayUsername: true, marketplace: true, casesSyncedAt: true },
   });
   if (!account) return summary;
 
@@ -244,7 +245,7 @@ export async function syncAllCases(): Promise<{ total: number; ok: number; faile
   for (;;) {
     const accounts = await prisma.ebayAccount.findMany({
       where: { isActive: true },
-      select: { id: true, ebayUserId: true },
+      select: { id: true, ebayUserId: true, ebayUsername: true },
       orderBy: { id: "asc" },
       take: ACCOUNT_PAGE,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -258,10 +259,10 @@ export async function syncAllCases(): Promise<{ total: number; ok: number; faile
         const s = await syncAccountCases(acc.id);
         result.ok++;
         result.notified += s.notified;
-        if (s.errors.length) result.logs.push(`${acc.ebayUserId}: ${s.errors.join(" | ")}`);
+        if (s.errors.length) result.logs.push(`${storeName(acc)}: ${s.errors.join(" | ")}`);
       } catch (err) {
         result.failed++;
-        result.logs.push(`${acc.ebayUserId}: ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}`);
+        result.logs.push(`${storeName(acc)}: ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}`);
       }
     });
     if (accounts.length < ACCOUNT_PAGE) break;

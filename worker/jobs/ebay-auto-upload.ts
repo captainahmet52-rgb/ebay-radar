@@ -40,6 +40,7 @@ import {
 import { isProductOpenForStore, maxStoresPerProduct } from "@/lib/ebay/store-cap";
 import { adFeeRate } from "@/lib/cross-market";
 import { resolveMarginPct } from "@/lib/margin-tiers";
+import { storeName } from "@/lib/store-name";
 
 /** Onay modunda hazırlanan ilanların durumu (eBay'e GİTMEZ; limite sayılmaz, günlük tavana sayılır). */
 const STATUS_PENDING_APPROVAL = "pending_approval";
@@ -138,11 +139,11 @@ async function buildQuotas(
   let poolToday = 0;
   for (const original of accounts) {
     if (original.shieldMode === "paused") {
-      notes.push(`${original.ebayUserId}: Hesap Kalkanı yüklemeyi durdurdu${original.shieldReason ? ` (${original.shieldReason})` : ""}`);
+      notes.push(`${storeName(original)}: Hesap Kalkanı yüklemeyi durdurdu${original.shieldReason ? ` (${original.shieldReason})` : ""}`);
       continue;
     }
     if (original.limitPausedUntil && isLimitPaused(original.limitPausedUntil)) {
-      notes.push(`${original.ebayUserId}: ${limitPauseReason(original.limitPausedUntil)}`);
+      notes.push(`${storeName(original)}: ${limitPauseReason(original.limitPausedUntil)}`);
       continue;
     }
     const account = await applyAutoIncrease(original, user.uploadDailyLimit);
@@ -173,7 +174,7 @@ async function buildQuotas(
       shieldMode: account.shieldMode,
       limitPausedUntil: account.limitPausedUntil,
     });
-    if (shielded && remaining === 0) notes.push(`${account.ebayUserId}: Hesap Kalkanı (dikkatli mod) günlük tavanı yarıya indirdi`);
+    if (shielded && remaining === 0) notes.push(`${storeName(account)}: Hesap Kalkanı (dikkatli mod) günlük tavanı yarıya indirdi`);
     if (remaining > 0) quotas.push({ account, remaining, pooled });
   }
   return { quotas, poolToday };
@@ -260,7 +261,7 @@ async function uploadForStore(args: {
     skipped,
     checked: candidates.length,
     shortfall: lowOnCategory
-      ? `${account.ebayUserId}: seçili kategorilerde/fiyat bandında yalnız ${candidates.length} hazır ürün bulundu (istenen ${take})`
+      ? `${storeName(account)}: seçili kategorilerde/fiyat bandında yalnız ${candidates.length} hazır ürün bulundu (istenen ${take})`
       : null,
   };
 }
@@ -284,7 +285,7 @@ async function processForUser(userId: string): Promise<void> {
   });
   // Kapalı pazar (Avrupa/DE) mağazaları atlanır — kod yolu silinmedi, yalnız listeden çıkınca açılır
   // Bağlantısı kopmuş (refresh token ölü) mağazalar atlanır — ölü mağazaya yeni ilan basılmaz.
-  const reauthNotes = allAccounts.filter((a) => a.needsReauth).map((a) => reauthAutoUploadMessage(a.ebayUserId));
+  const reauthNotes = allAccounts.filter((a) => a.needsReauth).map((a) => reauthAutoUploadMessage(storeName(a)));
   const accounts = allAccounts.filter((a) => !a.needsReauth && !isMarketplaceDisabled(a.marketplace));
   if (accounts.length === 0 || isMarketplaceDisabled(user.uploadEbaySite)) {
     const onlyReauthLeft = reauthNotes.length > 0 && !isMarketplaceDisabled(user.uploadEbaySite) &&

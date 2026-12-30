@@ -3,10 +3,12 @@ import { useState } from "react";
 import useSWR from "swr";
 import { PLAN_LIST, PRO_PLUS_PLANS, type PlanId } from "@/lib/plans";
 import { ADMIN_COMP_UNTIL, type AdminDuration } from "@/lib/store-access";
+import { storeName } from "@/lib/store-name";
 
 interface UserStore {
   id: string;
   ebayUserId: string;
+  ebayUsername?: string | null;
   marketplace: string;
   isActive: boolean;
   activatedAt: string | null;
@@ -76,7 +78,8 @@ export default function AdminUserStoresPage() {
     ? stores.filter(
         (s) =>
           s.user.email.toLowerCase().includes(q.toLowerCase()) ||
-          s.ebayUserId.toLowerCase().includes(q.toLowerCase())
+          s.ebayUserId.toLowerCase().includes(q.toLowerCase()) ||
+          (s.ebayUsername ?? "").toLowerCase().includes(q.toLowerCase())
       )
     : stores;
 
@@ -207,7 +210,7 @@ export default function AdminUserStoresPage() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-white font-medium">
-                    {s.ebayUserId}
+                    {storeName(s)}
                     {s.needsReauth && (
                       <span
                         title={s.reauthSince ? `Kopma: ${new Date(s.reauthSince).toLocaleString("tr-TR")}` : undefined}

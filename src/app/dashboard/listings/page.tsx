@@ -5,6 +5,7 @@ import useSWR from "swr";
 import { Download, Layers, Package, Pause, Play, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { fetcher } from "@/lib/fetcher";
+import { storeName } from "@/lib/store-name";
 import type { ListingStatus } from "@/types";
 import { FunnelCards } from "./funnel-cards";
 import { DoctorChip } from "./doctor-chip";
@@ -44,6 +45,7 @@ interface Listing {
   };
   ebayAccount: {
     ebayUserId: string;
+    ebayUsername?: string | null;
   };
 }
 
@@ -240,7 +242,7 @@ export default function ListingsPage() {
               <div className="ln-s-ad">
                 <p className="ln-s-baslik" title={listing.product?.title}>{listing.product?.title}</p>
                 <p className="ln-s-alt">
-                  <span className="font-mono">{listing.product?.asin}</span> · {listing.ebayAccount?.ebayUserId}
+                  <span className="font-mono">{listing.product?.asin}</span> · {listing.ebayAccount ? storeName(listing.ebayAccount) : "—"}
                   {listing.ebayListingId && <> · eBay ID <span className="font-mono">{listing.ebayListingId}</span></>}
                 </p>
                 {listing.variationGroupId && (

@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import useSWR from "swr";
 import { AlertTriangle, ShieldCheck, Stethoscope } from "lucide-react";
 import { fetcher } from "@/lib/fetcher";
+import { storeName } from "@/lib/store-name";
 import { MetricBars } from "./metric-bars";
 import { RotationPanel } from "./rotation-panel";
 import { RotationHistory } from "./rotation-history";
@@ -91,7 +92,7 @@ export default function HealthPage() {
           >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.ebayUserId} ({a.marketplace.replace("EBAY_", "")})
+                {storeName(a)} ({a.marketplace.replace("EBAY_", "")})
               </option>
             ))}
           </select>

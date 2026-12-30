@@ -10,6 +10,7 @@ export const GET = requireAuth(async (_req, { userId }) => {
       select: {
         id: true,
         ebayUserId: true,
+        ebayUsername: true,
         marketplace: true,
         isActive: true,
         oauthScopeVersion: true,

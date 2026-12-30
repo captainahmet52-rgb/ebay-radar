@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
+import { NOT_WAITING } from "@/lib/dashboard-home";
 
 const DAYS_WINDOW = 30;
 
@@ -20,6 +21,7 @@ export const GET = requireAuth(async (_req, { userId }) => {
 
     const [
       totalProfitResult,
+      waitingProfitResult,
       totalOrders,
       fulfilledCount,
       verifiedOrFulfilledCount,
@@ -38,6 +40,7 @@ export const GET = requireAuth(async (_req, { userId }) => {
         where: { userId, fulfillmentStatus: "fulfilled" },
         _sum: { netProfit: true },
       }),
+      prisma.order.aggregate({ where: { userId, fulfillmentStatus: { notIn: NOT_WAITING }, createdAt: { gte: windowStart } }, _sum: { netProfit: true } }),
       // Toplam sipariş sayısı
       prisma.order.count({ where: { userId } }),
       // Tamamlanan (fulfilled) sipariş sayısı — ort. kâr/sipariş için
@@ -49,7 +52,7 @@ export const GET = requireAuth(async (_req, { userId }) => {
       // Aktif listing sayısı (gerçek "Aktif Listeler")
       prisma.listing.count({ where: { userId, status: "active" } }),
       // Bekleyen sipariş sayısı
-      prisma.order.count({ where: { userId, fulfillmentStatus: "pending" } }),
+      prisma.order.count({ where: { userId, fulfillmentStatus: { notIn: NOT_WAITING } } }),
       // Bu ay kâr
       prisma.order.aggregate({
         where: { userId, fulfillmentStatus: "fulfilled", createdAt: { gte: startOfMonth } },
@@ -91,6 +94,7 @@ export const GET = requireAuth(async (_req, { userId }) => {
     ]);
 
     const totalProfit = totalProfitResult._sum.netProfit ?? 0;
+    const waitingProfit = waitingProfitResult._sum.netProfit ?? 0;
     const thisMonthProfit = thisMonthProfitResult._sum.netProfit ?? 0;
     const lastMonthProfit = lastMonthProfitResult._sum.netProfit ?? 0;
 
@@ -137,6 +141,7 @@ export const GET = requireAuth(async (_req, { userId }) => {
 
     return NextResponse.json({
       totalProfit: Math.round(totalProfit * 100) / 100,
+      waitingProfit: Math.round(waitingProfit * 100) / 100,
       totalOrders,
       activeListings,
       pendingOrders,

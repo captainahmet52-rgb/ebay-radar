@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { storeName } from "@/lib/store-name";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { Search, ShoppingCart, AlertCircle } from "lucide-react";
 interface EbayAccount {
   id: string;
   ebayUserId: string;
+  ebayUsername?: string | null;
 }
 
 interface ProductResult {
@@ -194,7 +196,7 @@ export function AddProductModal({ open, onClose, ebayAccounts = [], onSuccess }:
                     <option value="" disabled>Mağaza seçin...</option>
                     {ebayAccounts.map((acc) => (
                       <option key={acc.id} value={acc.id}>
-                        {acc.ebayUserId}
+                        {storeName(acc)}
                       </option>
                     ))}
                   </select>

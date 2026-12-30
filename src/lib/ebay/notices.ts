@@ -2,6 +2,7 @@
 // EbayBuyerMessage'tan ayrı: otomatik cevap botu bu mesajlara asla cevap yazamaz.
 // Sahip: notifyOwner (ekip botu). Müşteri: müşteri botu (Telegram bağlıysa) + panelde Mesajlar sayfası.
 import { prisma } from "@/lib/prisma";
+import { storeName } from "@/lib/store-name";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { fetchEbayNoticeBodies, fetchEbayNoticeHeaders } from "@/lib/ebay/trading";
 import { ALERT_KINDS, classifyNotice, customerNoticeText, ownerNoticeText } from "@/lib/ebay/notices-core";
@@ -29,7 +30,7 @@ export async function syncAccountNotices(ebayAccountId: string): Promise<NoticeS
   const summary: NoticeSyncSummary = { fetched: 0, created: 0, alerted: 0, skippedOld: 0 };
   const account = await prisma.ebayAccount.findUnique({
     where: { id: ebayAccountId },
-    select: { id: true, userId: true, ebayUserId: true, marketplace: true, isActive: true, needsReauth: true },
+    select: { id: true, userId: true, ebayUserId: true, ebayUsername: true, marketplace: true, isActive: true, needsReauth: true },
   });
   if (!account || !account.isActive || account.needsReauth) return summary;
 
@@ -87,11 +88,11 @@ export async function syncAccountNotices(ebayAccountId: string): Promise<NoticeS
       continue;
     }
 
-    await notifyOwner("urgent", ownerNoticeText(account.ebayUserId, kind, msg.subject, msg.body), {
+    await notifyOwner("urgent", ownerNoticeText(storeName(account), kind, msg.subject, msg.body), {
       dedupeKey: `ebay.notice.${msg.messageId}`,
       dedupeMs: OWNER_DEDUPE_MS,
     });
-    await notifyUserTelegram(account.userId, customerNoticeText(account.ebayUserId, kind, msg.subject, msg.body)).catch((err) =>
+    await notifyUserTelegram(account.userId, customerNoticeText(storeName(account), kind, msg.subject, msg.body)).catch((err) =>
       console.warn("[ebay-notices] müşteri bildirimi gönderilemedi:", err instanceof Error ? err.message : "hata")
     );
     await prisma.ebayNotice.update({ where: { id: created.id }, data: { notifiedAt: new Date() } });

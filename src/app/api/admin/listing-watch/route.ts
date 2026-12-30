@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authenticateOrderBot } from "@/lib/extension-auth";
+import { storeName } from "@/lib/store-name";
 
 const PAGE_MAX = 1000;
 
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
       ebaySite: true,
       createdAt: true,
       product: { select: { title: true } },
-      ebayAccount: { select: { ebayUserId: true } },
+      ebayAccount: { select: { ebayUserId: true, ebayUsername: true } },
       user: { select: { email: true } },
     },
   });
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
       itemId: r.ebayListingId,
       site: r.ebaySite,
       title: (r.product?.title ?? "").slice(0, 80),
-      store: r.ebayAccount.ebayUserId,
+      store: storeName(r.ebayAccount),
       owner: r.user.email,
       listedAt: r.createdAt.toISOString(),
     })),

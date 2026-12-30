@@ -5,10 +5,12 @@ import useSWR from "swr";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { fetcher } from "@/lib/fetcher";
+import { storeName } from "@/lib/store-name";
 
 interface ReauthStore {
   id: string;
   ebayUserId: string;
+  ebayUsername?: string | null;
 }
 
 /** eBay bağlantısı kopan mağaza varsa tüm panel sayfalarında kırmızı uyarı (kapatılamaz — sorun sürüyor). */
@@ -40,7 +42,7 @@ export function ReauthBanner() {
         <div className="text-slate-200 space-y-0.5 min-w-0">
           {stores.map((s) => (
             <p key={s.id} className="break-words">
-              <span className="font-semibold text-white">{s.ebayUserId}</span> mağazanın eBay bağlantısı koptu.{" "}
+              <span className="font-semibold text-white">{storeName(s)}</span> mağazanın eBay bağlantısı koptu.{" "}
               <span className="text-red-300">Yeni ilanlar gönderilemiyor.</span> Hemen yeniden bağla.
             </p>
           ))}

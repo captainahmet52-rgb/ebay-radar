@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 export const GET = requireAuth(async (_req, { userId }) => {
   const stores = await prisma.ebayAccount.findMany({
     where: { userId, needsReauth: true },
-    select: { id: true, ebayUserId: true, reauthSince: true },
+    select: { id: true, ebayUserId: true, ebayUsername: true, reauthSince: true },
     orderBy: { reauthSince: "asc" },
     take: 50,
   });

@@ -8,6 +8,7 @@ import { effectiveDailyCap } from "@/lib/ebay/upload-plan";
 export interface HomeOrder { id: string; title: string; image: string | null; soldPrice: number | null; netProfit: number | null; currency: string }
 export interface HomeProduct { id: string; title: string; image: string; price: number | null; profit: number | null; currency: string; sold30: number; views30: number | null }
 export interface DashboardHome { pendingOrders: HomeOrder[]; uploads: { done: number; limit: number | null }; bestSeller: { title: string; image: string | null; sold30: number } | null; showcase: HomeProduct[] }
+export const NOT_WAITING = ["fulfilled", "cancelled", "refunded"];
 
 const productSelect = { title: true, ebayImageUrls: true, imageUrl: true } satisfies Prisma.ProductSelect;
 const orderSelect = { id: true, soldPrice: true, netProfit: true, listing: { select: { ebaySite: true, product: { select: productSelect } } } } satisfies Prisma.OrderSelect;
@@ -39,7 +40,7 @@ export async function loadDashboardHome(userId: string, now = new Date()): Promi
   // Yükleyicinin gün tanımı (worker/jobs/ebay-auto-upload.ts startOfToday): UTC gece yarısı
   const day = new Date(now); day.setUTCHours(0, 0, 0, 0);
   const [orders, sales, accounts, user, listings] = await Promise.all([
-    prisma.order.findMany({ where: { userId, fulfillmentStatus: "pending" }, orderBy: { createdAt: "asc" }, take: 3, select: orderSelect }),
+    prisma.order.findMany({ where: { userId, fulfillmentStatus: { notIn: NOT_WAITING } }, orderBy: { createdAt: "asc" }, take: 3, select: orderSelect }),
     prisma.order.groupBy({ by: ["listingId"], where: { userId, createdAt: { gte: start }, fulfillmentStatus: { notIn: ["cancelled", "refunded"] } }, _count: { _all: true } }),
     prisma.ebayAccount.findMany({ where: { userId, isActive: true }, select: { id: true, marketplace: true, needsReauth: true, dailyUploadLimit: true, recommendedDailyUpload: true, shieldMode: true } }),
     prisma.user.findUnique({ where: { id: userId }, select: { uploadDailyLimit: true, ebayIntlFeePct: true, ebayFxFeePct: true, crossExtraPct: true, crossExtraFixed: true } }),

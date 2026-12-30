@@ -25,6 +25,7 @@ export function customerStatus(stores: StoreDates[], now: Date): CustomerStatus 
 
 export interface CustomerStoreView {
   ebayUserId: string;
+  ebayUsername: string | null;
   plan: string;
   isActive: boolean;
   paidUntil: string | null;
@@ -46,6 +47,7 @@ export interface CustomerView {
 
 interface StoreRow {
   ebayUserId: string;
+  ebayUsername: string | null;
   plan: string;
   isActive: boolean;
   paidUntil: Date | null;
@@ -75,7 +77,7 @@ export async function listPartnerCustomers(partnerId: string, ratePct: number, n
       email: true,
       createdAt: true,
       ebayAccounts: {
-        select: { ebayUserId: true, plan: true, isActive: true, paidUntil: true, trialEndsAt: true, activatedAt: true },
+        select: { ebayUserId: true, ebayUsername: true, plan: true, isActive: true, paidUntil: true, trialEndsAt: true, activatedAt: true },
       },
     },
   });
@@ -98,6 +100,7 @@ export async function listPartnerCustomers(partnerId: string, ratePct: number, n
       status: customerStatus(u.ebayAccounts, now),
       stores: u.ebayAccounts.map((s) => ({
         ebayUserId: s.ebayUserId,
+        ebayUsername: s.ebayUsername,
         plan: s.plan,
         isActive: s.isActive,
         paidUntil: iso(s.paidUntil),

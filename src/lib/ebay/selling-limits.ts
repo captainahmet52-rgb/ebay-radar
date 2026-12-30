@@ -25,6 +25,7 @@ import { DISABLED_MARKETPLACES } from "@/lib/ebay-markets";
 import { DB_CHUNK, runBatched } from "@/lib/batch";
 import { notifyUserTelegram } from "@/lib/telegram";
 import { resumeAfterLimitRaise } from "@/lib/ebay/limit-resume";
+import { storeName } from "@/lib/store-name";
 
 const PRIVILEGE_PATH = "/sell/account/v1/privilege";
 /** eBay API'sine aynı anda en fazla bu kadar mağaza için gidilir. */
@@ -295,8 +296,8 @@ export function wasNoticedToday(limitNoticeAt: Date | null, now: Date = new Date
   return limitNoticeAt !== null && limitNoticeAt >= startOfUtcDay(now);
 }
 
-const LIMIT_NOTICE_TEXT = (ebayUserId: string) =>
-  `⚠️ eBay limitine yaklaştın, yükleme durdu (${ebayUserId}). ` +
+const LIMIT_NOTICE_TEXT = (store: string) =>
+  `⚠️ eBay limitine yaklaştın, yükleme durdu (${store}). ` +
   "Limitin yenilenince ya da eBay'den limit artışı isteyince otomatik devam eder.";
 
 /**
@@ -304,7 +305,7 @@ const LIMIT_NOTICE_TEXT = (ebayUserId: string) =>
  * Atomik "claim": limitNoticeAt'i güncelleyen tek çağrı bildirir (çift worker'da tekrar yok).
  */
 export async function notifyLimitReachedOncePerDay(
-  account: { id: string; userId: string; ebayUserId: string },
+  account: { id: string; userId: string; ebayUserId: string; ebayUsername?: string | null },
   now: Date = new Date()
 ): Promise<boolean> {
   const claim = await prisma.ebayAccount.updateMany({
@@ -315,5 +316,5 @@ export async function notifyLimitReachedOncePerDay(
     data: { limitNoticeAt: now },
   });
   if (claim.count === 0) return false;
-  return notifyUserTelegram(account.userId, LIMIT_NOTICE_TEXT(account.ebayUserId));
+  return notifyUserTelegram(account.userId, LIMIT_NOTICE_TEXT(storeName(account)));
 }

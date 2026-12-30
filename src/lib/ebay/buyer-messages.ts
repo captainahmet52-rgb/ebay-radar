@@ -10,6 +10,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import { storeName } from "@/lib/store-name";
 import { prisma } from "@/lib/prisma";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { getUnansweredQuestions, replyToQuestion } from "@/lib/ebay/trading";
@@ -151,6 +152,7 @@ export async function syncAccountMessages(ebayAccountId: string): Promise<SyncSu
       id: true,
       userId: true,
       ebayUserId: true,
+      ebayUsername: true,
       marketplace: true,
       messagesSyncedAt: true,
       user: { select: { ebayAutoReplyEnabled: true } },
@@ -203,7 +205,7 @@ export async function syncAccountMessages(ebayAccountId: string): Promise<SyncSu
         await notifyUserTelegram(
           account.userId,
           [
-            `📸 eBay (${account.ebayUserId}) — "paket gelmedi" diyen alıcıya teslim fotoğrafı gönderildi`,
+            `📸 eBay (${storeName(account)}) — "paket gelmedi" diyen alıcıya teslim fotoğrafı gönderildi`,
             `Alıcı: ${msg.senderId ?? "?"}`,
             `Ürün: ${msg.itemTitle ?? msg.itemId ?? "?"}`,
             `Mesaj: ${msg.body.slice(0, 800)}`,
@@ -241,14 +243,14 @@ export async function syncAccountMessages(ebayAccountId: string): Promise<SyncSu
         });
         if (ok) summary.replied++;
         else summary.failed++;
-        await notifyUserTelegram(account.userId, telegramText(account.ebayUserId, msg, decision, ok));
+        await notifyUserTelegram(account.userId, telegramText(storeName(account), msg, decision, ok));
       } else {
         await prisma.ebayBuyerMessage.update({
           where: { id: created.id },
           data: { category: decision.category, status: "escalated", handledAt: new Date() },
         });
         summary.escalated++;
-        await notifyUserTelegram(account.userId, telegramText(account.ebayUserId, msg, decision, false));
+        await notifyUserTelegram(account.userId, telegramText(storeName(account), msg, decision, false));
       }
     } catch (err) {
       summary.failed++;
@@ -258,7 +260,7 @@ export async function syncAccountMessages(ebayAccountId: string): Promise<SyncSu
       });
       await notifyUserTelegram(
         account.userId,
-        telegramText(account.ebayUserId, msg, { category: "other", reply: null }, false)
+        telegramText(storeName(account), msg, { category: "other", reply: null }, false)
       );
     }
   }

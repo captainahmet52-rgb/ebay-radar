@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { MESSAGES_WINDOW_DAYS, canReplyTo } from "@/lib/ebay/messages-core";
+import { storeName } from "@/lib/store-name";
 
 const PAGE_SIZE = 50;
 const BODY_PREVIEW = 2000;
@@ -35,7 +36,7 @@ export const GET = requireAuth(async (req, { userId }) => {
         reply: true,
         error: true,
         createdAt: true,
-        ebayAccount: { select: { ebayUserId: true } },
+        ebayAccount: { select: { ebayUserId: true, ebayUsername: true } },
       },
     });
     const hasMore = rows.length > PAGE_SIZE;
@@ -44,7 +45,7 @@ export const GET = requireAuth(async (req, { userId }) => {
       data: page.map(({ ebayAccount, messageId, ...m }) => ({
         ...m,
         body: m.body.slice(0, BODY_PREVIEW),
-        store: ebayAccount.ebayUserId,
+        store: storeName(ebayAccount),
         canReply: canReplyTo({ messageId, itemId: m.itemId, sender: m.sender, status: m.status }),
       })),
       meta: { nextCursor: hasMore ? page[page.length - 1].id : null },

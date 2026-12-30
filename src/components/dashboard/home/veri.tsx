@@ -9,6 +9,7 @@ import type { FulfillmentStatus } from "@/types";
 export type { DashboardHome };
 
 export interface Stats {
+  waitingProfit: number;
   totalProfit: number;
   totalOrders: number;
   activeListings: number;
@@ -21,6 +22,9 @@ export interface Stats {
   recentOrders: { id: string; asin: string; salePrice: number; netProfit: number; status: FulfillmentStatus; date: string }[];
   onboarding: OnboardingStatus;
 }
+
+// Kâr ancak sipariş kargolanınca sayılır; bu satır bekleyenleri gösterir.
+export const waitingLine = (s: Stats): string | null => s.waitingProfit > 0 ? `Bekleyen siparişlerden ${money(s.waitingProfit)} daha gelecek.` : null;
 
 export interface EvProps {
   stats: Stats;

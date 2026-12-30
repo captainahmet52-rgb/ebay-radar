@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SkinSegment } from "@/components/layout/theme";
+import { storeName } from "@/lib/store-name";
 import { DeleteAccountCard } from "./delete-account-card";
 import { NotificationsCard } from "./notifications-card";
 
@@ -16,6 +17,7 @@ const fetcher = (url: string) => fetch(url).then((r) => r.json());
 interface EbayAccount {
   id: string;
   ebayUserId: string;
+  ebayUsername?: string | null;
   marketplace?: string;
   tokenExpiresAt: string;
 }
@@ -105,7 +107,7 @@ export default function SettingsPage() {
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-white break-all">
-                        {account.ebayUserId}
+                        {storeName(account)}
                         {account.marketplace && (
                           <span className="ml-2 text-xs font-normal text-violet-300">
                             {EBAY_MARKET_LABELS[account.marketplace] ?? account.marketplace}

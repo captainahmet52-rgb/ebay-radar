@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { deliverManagedTracking } from "@/lib/ebay/fulfill-order";
+import { storeName } from "@/lib/store-name";
 
 /** "Siparişi biz verelim" hizmet bedeli (USD, sipariş başına) — admin tek tek değiştirebilir. */
 const DEFAULT_MARKUP_USD = 1;
@@ -41,7 +42,7 @@ export const GET = requireAdmin(async () => {
         select: {
           ebaySite: true,
           product: { select: { asin: true, title: true, amazonMarket: true } },
-          ebayAccount: { select: { ebayUserId: true } },
+          ebayAccount: { select: { ebayUserId: true, ebayUsername: true } },
         },
       },
     },
@@ -61,7 +62,7 @@ export const GET = requireAdmin(async () => {
     asin: o.listing?.product?.asin ?? null,
     title: o.listing?.product?.title ?? null,
     amazonUrl: amazonProductUrl(o.listing?.product?.asin, o.listing?.product?.amazonMarket),
-    store: o.listing?.ebayAccount?.ebayUserId ?? null,
+    store: o.listing?.ebayAccount ? storeName(o.listing.ebayAccount) : null,
     userEmail: o.user?.email ?? null,
     userBalance: o.user?.creditBalanceUsd ?? 0,
     shipTo: {

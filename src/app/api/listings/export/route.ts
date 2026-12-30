@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import { csvDay, csvDownload, EXPORT_PAGE } from "@/lib/csv";
+import { storeName } from "@/lib/store-name";
 
 const STATUS: Record<string, string> = {
   active: "Aktif",
@@ -36,7 +37,7 @@ export const GET = requireAuth(async (req, { userId }) => {
         sales30d: true,
         createdAt: true,
         product: { select: { asin: true, title: true, amazonPrice: true } },
-        ebayAccount: { select: { ebayUserId: true } },
+        ebayAccount: { select: { ebayUserId: true, ebayUsername: true } },
       },
     });
     return rows.map((l) => ({
@@ -44,7 +45,7 @@ export const GET = requireAuth(async (req, { userId }) => {
       cells: [
         l.product.asin,
         l.ebayListingId,
-        l.ebayAccount.ebayUserId,
+        storeName(l.ebayAccount),
         l.product.title,
         STATUS[l.status] ?? l.status,
         l.currentPrice,

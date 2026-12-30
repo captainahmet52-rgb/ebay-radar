@@ -25,8 +25,8 @@ export function isInvalidGrant(status: number, body: string): boolean {
 }
 
 /** Otomatik yükleme günlüğü satırı (mağaza adıyla). */
-export function reauthAutoUploadMessage(ebayUserId: string): string {
-  return `${ebayUserId}: eBay bağlantısı koptu — Mağazalarım'dan yeniden bağla`;
+export function reauthAutoUploadMessage(store: string): string {
+  return `${store}: eBay bağlantısı koptu — Mağazalarım'dan yeniden bağla`;
 }
 
 /** Bekleyen ilanın lastEbayError metni. */

@@ -3,6 +3,7 @@
 // Partner Paneli → Müşterilerim: getirdiğin kişiler, durumları ve senin kazancın.
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { storeName } from "@/lib/store-name";
 import type { CustomerView } from "@/lib/partner/customers";
 import { CARD, usd } from "../_components/ui";
 import { Chip, Empty, ErrorBox, Loading } from "../_components/core-parts";
@@ -26,7 +27,7 @@ function Details({ c }: { c: CustomerView }) {
         <ul className="space-y-1">
           {c.stores.map((s) => (
             <li key={s.ebayUserId} className="rounded-lg bg-slate-800/60 px-3 py-2">
-              <b>{s.ebayUserId}</b> · {s.plan} · {s.isActive ? "aktif" : "pasif"}
+              <b>{storeName(s)}</b> · {s.plan} · {s.isActive ? "aktif" : "pasif"}
               <span className="block text-slate-500">
                 Aktif olma: {fmtDate(s.activatedAt)} · Ödeme bitiş: {fmtDate(s.paidUntil)} · Deneme bitiş: {fmtDate(s.trialEndsAt)}
               </span>

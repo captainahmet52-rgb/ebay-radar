@@ -3,6 +3,7 @@
 import Link from "next/link";
 import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
+import { storeName } from "@/lib/store-name";
 import { storeAccessState } from "@/lib/store-access";
 import { asStoreTier, STORE_TIER_LABEL_TR } from "@/lib/ebay/store-subscription";
 import type { ShipFromInfo } from "@/app/dashboard/stores/ship-from-section";
@@ -13,6 +14,7 @@ import { Hata } from "./genel-bakis-gruplar";
 interface Magaza {
   id: string;
   ebayUserId: string;
+  ebayUsername?: string | null;
   marketplace: string;
   needsReauth: boolean;
   trialEndsAt: string | null;
@@ -71,9 +73,9 @@ function Kart({ a, onChanged }: { a: Magaza; onChanged: () => void }) {
   return (
     <li className="ln-card ln-gb-magaza">
       <div className={`ln-dkimlik ${d.renk}`}>
-        <span className="ln-avatar" aria-hidden="true">{a.ebayUserId.slice(0, 1)}</span>
+        <span className="ln-avatar" aria-hidden="true">{storeName(a).slice(0, 1)}</span>
         <div className="ln-dkimlik-ad">
-          <p>{a.ebayUserId}</p>
+          <p>{storeName(a)}</p>
           <p className="text-sm font-semibold">{PAZAR[a.marketplace] ?? a.marketplace}</p>
         </div>
         <span className={`ln-durum${a.needsReauth ? " ln-gb-kopuk" : ""}`}>{d.metin}</span>

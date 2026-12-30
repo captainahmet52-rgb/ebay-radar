@@ -31,7 +31,7 @@ export async function runStoreHealth(accountId: string, budget: AiBudget, now: D
     const acc = await prisma.ebayAccount.findUnique({
       where: { id: accountId },
       select: {
-        id: true, userId: true, ebayUserId: true, marketplace: true, isActive: true, oauthScopeVersion: true,
+        id: true, userId: true, ebayUserId: true, ebayUsername: true, marketplace: true, isActive: true, oauthScopeVersion: true,
         sellingLimitQty: true, sellingLimitAmount: true, rotationPerDay: true, rotationMinAgeDays: true, shieldMode: true,
       },
     });

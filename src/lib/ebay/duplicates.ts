@@ -1,5 +1,6 @@
 // Çift ilan: aynı mağazada aynı ürünün birden çok yayındaki AKTİF ilanı.
 import { prisma } from "@/lib/prisma";
+import { storeName } from "@/lib/store-name";
 import { getValidToken } from "@/lib/ebay/oauth";
 import { pauseListing } from "@/lib/ebay/inventory";
 import { reviseInventoryStatus } from "@/lib/ebay/trading";
@@ -54,7 +55,7 @@ export async function findDuplicateGroups(userId: string, page: number, pageSize
       impressions30d: true,
       createdAt: true,
       product: { select: { asin: true, title: true } },
-      ebayAccount: { select: { ebayUserId: true } },
+      ebayAccount: { select: { ebayUserId: true, ebayUsername: true } },
     },
   });
   const counts = await prisma.order.groupBy({
@@ -80,7 +81,7 @@ export async function findDuplicateGroups(userId: string, page: number, pageSize
       return {
         key: `${g.ebayAccountId}:${g.productId}`,
         asin: members[0]?.product.asin ?? "",
-        store: members[0]?.ebayAccount.ebayUserId ?? "",
+        store: members[0] ? storeName(members[0].ebayAccount) : "",
         keepId: members[0]?.id ?? "",
         listings: members.map((l) => ({
           id: l.id,

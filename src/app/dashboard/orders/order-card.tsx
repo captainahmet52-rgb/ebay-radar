@@ -3,6 +3,7 @@
 import { ChevronDown, Package } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
+import { storeName } from "@/lib/store-name";
 import type { FulfillmentStatus } from "@/types";
 import { OrderDetails, amazonText, ebaySymbol, money, profitClass, profitText, type OrderMoney } from "./order-details";
 
@@ -27,6 +28,7 @@ export interface Order extends OrderMoney {
     ebayAccount?: {
       id: string;
       ebayUserId: string;
+      ebayUsername?: string | null;
       marketplace: string;
     };
   };
@@ -89,7 +91,7 @@ export function OrderCard({ order, open, onToggle, onSaved, tracking }: {
             <span className="font-mono">{order.listing?.product?.asin ?? "—"}</span>
           </p>
           <p className="ln-s-alt">
-            {order.listing?.ebayAccount?.ebayUserId ?? "—"} · {marketLabel(order.listing?.ebayAccount?.marketplace)} · {formatDate(order.createdAt)}
+            {order.listing?.ebayAccount ? storeName(order.listing.ebayAccount) : "—"} · {marketLabel(order.listing?.ebayAccount?.marketplace)} · {formatDate(order.createdAt)}
           </p>
           <div className="ln-s-rozet" key={order.fulfillmentStatus}>
             <Badge variant={order.fulfillmentStatus} />

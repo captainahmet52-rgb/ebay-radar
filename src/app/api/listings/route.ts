@@ -27,6 +27,7 @@ export const GET = requireAuth(async (req, { userId }) => {
             select: {
               id: true,
               ebayUserId: true,
+              ebayUsername: true,
               tokenExpiresAt: true,
             },
           },

@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { buildFunnel, trafficMissingReason } from "@/lib/listing-health/funnel";
 import { OAUTH_SCOPE_VERSION } from "@/lib/ebay/oauth";
+import { storeName } from "@/lib/store-name";
 
 const QuerySchema = z.object({ ebayAccountId: z.string().min(1).max(64).optional() });
 
@@ -36,7 +37,7 @@ export const GET = requireAuth(async (req, { userId }) => {
       ? await prisma.ebayAccount.findMany({
           where: { userId, id: { in: [...emptyCounts.keys()] } },
           select: {
-            id: true, ebayUserId: true, marketplace: true, isActive: true, oauthScopeVersion: true,
+            id: true, ebayUserId: true, ebayUsername: true, marketplace: true, isActive: true, oauthScopeVersion: true,
             rotationLastRunAt: true, rotationLastResult: true,
           },
         })
@@ -49,7 +50,7 @@ export const GET = requireAuth(async (req, { userId }) => {
         activeListings: stores.reduce((n, s) => n + s._count._all, 0),
         storesWithoutData: emptyAccounts.map((a) => ({
           id: a.id,
-          name: `${a.ebayUserId} (${a.marketplace})`,
+          name: `${storeName(a)} (${a.marketplace})`,
           activeListings: emptyCounts.get(a.id) ?? 0,
           reason: trafficMissingReason(a, OAUTH_SCOPE_VERSION),
         })),

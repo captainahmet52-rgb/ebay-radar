@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { storeName } from "@/lib/store-name";
 import useSWR from "swr";
 import { motion } from "framer-motion";
 import { Modal } from "@/components/ui/modal";
@@ -23,6 +24,7 @@ interface BulkResult {
 interface EbayAccountMeta {
   id: string;
   ebayUserId: string;
+  ebayUsername?: string | null;
   marketplace: string;
   isActive: boolean;
 }
@@ -207,7 +209,7 @@ export function BulkUploadModal({ open, onClose, onSuccess }: BulkUploadModalPro
                       disabled={isMarketplaceDisabled(a.marketplace)}
                       className="bg-slate-800"
                     >
-                      {a.ebayUserId} — {marketLabel(a.marketplace)}
+                      {storeName(a)} — {marketLabel(a.marketplace)}
                       {isMarketplaceDisabled(a.marketplace) ? ` (${MARKETPLACE_DISABLED_MESSAGE})` : ""}
                     </option>
                   ))}

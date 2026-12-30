@@ -14,7 +14,7 @@ export async function markAccountNeedsReauth(accountId: string): Promise<boolean
   try {
     const account = await prisma.ebayAccount.findUnique({
       where: { id: accountId },
-      select: { id: true, userId: true, ebayUserId: true },
+      select: { id: true, userId: true, ebayUserId: true, ebayUsername: true },
     });
     if (account) await notifyStoreDisconnected(account);
   } catch (err) {

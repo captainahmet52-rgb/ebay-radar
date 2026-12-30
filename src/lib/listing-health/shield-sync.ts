@@ -3,6 +3,7 @@
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { storeName } from "@/lib/store-name";
 import { getSellerStandardsProfile } from "@/lib/ebay/analytics";
 import { notifyUserTelegram } from "@/lib/telegram";
 import { decideShield, shieldMessage, type ShieldDecision } from "@/lib/listing-health/shield";
@@ -11,6 +12,7 @@ export interface ShieldAccount {
   id: string;
   userId: string;
   ebayUserId: string;
+  ebayUsername?: string | null;
   marketplace: string;
   shieldMode: string;
 }
@@ -51,7 +53,7 @@ export async function refreshShield(account: ShieldAccount, now: Date = new Date
 
   // Tek bildirim: yalnız mod değişince (günlük tekrar YOK)
   if (changed) {
-    await notifyUserTelegram(account.userId, shieldMessage(account.ebayUserId, account.shieldMode, decision)).catch(
+    await notifyUserTelegram(account.userId, shieldMessage(storeName(account), account.shieldMode, decision)).catch(
       () => false
     );
   }

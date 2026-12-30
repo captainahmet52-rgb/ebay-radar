@@ -1,4 +1,5 @@
 // Promoted Listings Standard (Genel strateji, COST_PER_SALE) — mağaza başına kampanya + günlük reklam ekleme.
+import { storeName } from "@/lib/store-name";
 //
 // Akış (günlük, worker/jobs/ebay-ads.ts; açılışta tek mağaza için de tetiklenir):
 //   1) Mağazada "Lean Automation" kampanyasını ada göre bul, yoksa oluştur → EbayAccount.adCampaignId
@@ -211,7 +212,7 @@ export async function syncAllAds(): Promise<{ total: number; skipped: number; fa
   for (;;) {
     const accounts = await prisma.ebayAccount.findMany({
       where: { adsEnabled: true, isActive: true },
-      select: { id: true, ebayUserId: true },
+      select: { id: true, ebayUserId: true, ebayUsername: true },
       orderBy: { id: "asc" },
       take: ACCOUNT_PAGE,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -225,11 +226,11 @@ export async function syncAllAds(): Promise<{ total: number; skipped: number; fa
         if (r.skipped) out.skipped++;
         else if (r.error) {
           out.failed++;
-          out.logs.push(`${acc.ebayUserId}: ${r.error}`);
+          out.logs.push(`${storeName(acc)}: ${r.error}`);
         } else out.created += r.outcome.created;
       } catch (err) {
         out.failed++;
-        out.logs.push(`${acc.ebayUserId}: ${errMsg(err)}`);
+        out.logs.push(`${storeName(acc)}: ${errMsg(err)}`);
       }
     });
     if (accounts.length < ACCOUNT_PAGE) break;

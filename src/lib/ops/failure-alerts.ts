@@ -7,6 +7,7 @@ import { ALERT_DEDUPE_MS, alertHash, sanitizeAlertText } from "@/lib/ops/alert-t
 import { notifyOwner } from "@/lib/ops/notify";
 import { formatPauseDate, nextMonthStartUtc } from "@/lib/ebay/limit-pause";
 import { prisma } from "@/lib/prisma";
+import { storeName } from "@/lib/store-name";
 
 const EBAY_LIMIT_DEDUPE_MS = 24 * 60 * 60 * 1000;
 const PRODUCT_TITLE_MAX = 40;
@@ -86,13 +87,13 @@ export async function lookupFailureContext(data: unknown): Promise<FailureContex
     if (typeof listingId === "string") {
       const l = await prisma.listing.findUnique({
         where: { id: listingId },
-        select: { ebayAccount: { select: { ebayUserId: true } }, product: { select: { title: true, asin: true } } },
+        select: { ebayAccount: { select: { ebayUserId: true, ebayUsername: true } }, product: { select: { title: true, asin: true } } },
       });
-      return { store: l?.ebayAccount?.ebayUserId, product: l?.product?.title || l?.product?.asin || undefined };
+      return { store: l?.ebayAccount ? storeName(l.ebayAccount) : undefined, product: l?.product?.title || l?.product?.asin || undefined };
     }
     if (typeof ebayAccountId === "string") {
-      const a = await prisma.ebayAccount.findUnique({ where: { id: ebayAccountId }, select: { ebayUserId: true } });
-      return { store: a?.ebayUserId };
+      const a = await prisma.ebayAccount.findUnique({ where: { id: ebayAccountId }, select: { ebayUserId: true, ebayUsername: true } });
+      return { store: a ? storeName(a) : undefined };
     }
   } catch {
     // bağlam yoksa da bildirim gitsin

@@ -22,6 +22,7 @@ export const GET = requireAdmin(async () => {
     select: {
       id: true,
       ebayUserId: true,
+      ebayUsername: true,
       marketplace: true,
       isActive: true,
       activatedAt: true,

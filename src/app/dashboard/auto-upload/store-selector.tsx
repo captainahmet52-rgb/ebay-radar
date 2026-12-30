@@ -3,6 +3,7 @@
 // 2) Birden fazla eBay mağazası varsa seçim şeridi. Alttaki mağaza kartları seçili mağazayı kullanır.
 
 import type { PlanAccount } from "./types";
+import { storeName } from "@/lib/store-name";
 import { C, segBtnStyle } from "./styles";
 
 interface Props {
@@ -27,7 +28,7 @@ export function StoreSelector({ accounts, selectedId, onSelect }: Props) {
             onClick={() => onSelect(a.id)}
             style={{ ...segBtnStyle(a.id === selectedId), flex: "0 1 auto", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
           >
-            {a.ebayUserId}
+            {storeName(a)}
             {!a.isActive && " (pasif)"}
           </button>
         ))}

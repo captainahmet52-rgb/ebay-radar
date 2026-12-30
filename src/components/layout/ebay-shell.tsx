@@ -16,6 +16,7 @@ import { PlatformShell, type ShellNavGroup, type ShellNavItem } from "@/componen
 import { TrialBanner } from "@/components/layout/trial-banner";
 import { ReauthBanner } from "@/components/layout/reauth-banner";
 import { SharedStoreBar } from "@/components/layout/shared-store-bar";
+import { storeName } from "@/lib/store-name";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -23,7 +24,7 @@ const MARKET_LABEL: Record<string, string> = {
   EBAY_US: "ABD", EBAY_GB: "İngiltere", EBAY_DE: "Almanya", EBAY_AU: "Avustralya",
 };
 
-interface EbayAccountLite { ebayUserId: string; marketplace: string; isActive: boolean; needsReauth: boolean }
+interface EbayAccountLite { ebayUserId: string; ebayUsername?: string | null; marketplace: string; isActive: boolean; needsReauth: boolean }
 
 function EbayStoreChip() {
   const { data, isLoading } = useSWR<{ data?: EbayAccountLite[] }>("/api/ebay/accounts", fetcher, { revalidateOnFocus: false });
@@ -38,8 +39,8 @@ function EbayStoreChip() {
   }
   const market = MARKET_LABEL[account.marketplace] ?? account.marketplace.replace("EBAY_", "");
   return (
-    <Link className="ln-store" href="/dashboard/stores" aria-label={`Bağlı mağaza: ${account.ebayUserId}, ${market}`}>
-      <span><b>{account.ebayUserId}</b><small>{account.marketplace}, konum {market}</small></span>
+    <Link className="ln-store" href="/dashboard/stores" aria-label={`Bağlı mağaza: ${storeName(account)}, ${market}`}>
+      <span><b>{storeName(account)}</b><small>{account.marketplace}, konum {market}</small></span>
       {account.needsReauth ? (
         <span className="ln-live warn"><i aria-hidden="true" />Yeniden bağla</span>
       ) : (

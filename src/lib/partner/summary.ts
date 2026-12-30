@@ -6,6 +6,7 @@ import { SITE } from "@/lib/site";
 import { getPartnerBalance, type PartnerBalance } from "@/lib/partner/commission";
 import { listCommissions, listPayouts, maskedEmailMap, RECENT_LIMIT, type CommissionView, type PayoutView } from "@/lib/partner/lists";
 import { num, round2 } from "@/lib/partner/money";
+import { storeName } from "@/lib/store-name";
 
 const OVERDUE_WINDOW_DAYS = 14;
 const ALERT_LIMIT = 20;
@@ -37,7 +38,7 @@ async function loadAlerts(partnerId: string, now: Date): Promise<PartnerAlerts> 
       where: { user: { referredById: partnerId }, paidUntil: { lt: now, gte: since } },
       orderBy: { paidUntil: "desc" },
       take: ALERT_LIMIT,
-      select: { userId: true, ebayUserId: true, paidUntil: true },
+      select: { userId: true, ebayUserId: true, ebayUsername: true, paidUntil: true },
     }),
     prisma.user.findMany({
       where: { referredById: partnerId, ebayAccounts: { none: {} } },
@@ -50,7 +51,7 @@ async function loadAlerts(partnerId: string, now: Date): Promise<PartnerAlerts> 
   return {
     overdue: expired.map((e) => ({
       customer: emails.get(e.userId) ?? "—",
-      storeLabel: e.ebayUserId,
+      storeLabel: storeName(e),
       paidUntil: e.paidUntil!.toISOString(),
       daysLate: Math.max(1, Math.floor((now.getTime() - e.paidUntil!.getTime()) / DAY_MS)),
     })),

@@ -4,6 +4,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import { Download, PackageCheck } from "lucide-react";
 import { fetcher } from "@/lib/fetcher";
+import { storeName } from "@/lib/store-name";
 import { WalletPanel } from "@/components/wallet/wallet-panel";
 import { OrderBotToggle } from "./order-bot-toggle";
 import { isAmazonTbaNumber } from "@/lib/carriers";
@@ -13,6 +14,7 @@ import { OrderCard, isWaiting, marketLabel, type Order } from "./order-card";
 interface StoreMeta {
   id: string;
   ebayUserId: string;
+  ebayUsername?: string | null;
   marketplace: string;
 }
 
@@ -172,7 +174,7 @@ export default function OrdersPage() {
             <option value="">Tüm mağazalar</option>
             {stores.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.ebayUserId} — {marketLabel(s.marketplace)}
+                {storeName(s)} — {marketLabel(s.marketplace)}
               </option>
             ))}
           </select>

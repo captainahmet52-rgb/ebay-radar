@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { AltBolum, Foto } from "./parcalar";
-import { money, monthLine, profit30, Say, shortName, type EvProps } from "./veri";
+import { money, monthLine, profit30, Say, shortName, waitingLine, type EvProps } from "./veri";
 
 export function EvRenkli({ stats, home, greeting }: EvProps) {
   const { uploads, bestSeller, showcase, pendingOrders } = home;
@@ -16,7 +16,7 @@ export function EvRenkli({ stats, home, greeting }: EvProps) {
         <section className="ln-rk-b ln-rk-kar">
           <h2>Son 30 günün kârı</h2>
           <p className="ln-rk-bg"><Say value={profit30(stats)} /></p>
-          <p>{monthLine(stats)}</p>
+          <p>{monthLine(stats)} {waitingLine(stats)}</p>
           <Foto src="/brand/ahtapot-kutluyor.webp" alt="Sevinen ahtapot" className="ln-rk-oc" />
           <div className="ln-rk-sut" aria-hidden="true">
             {days.map((d, i) => (

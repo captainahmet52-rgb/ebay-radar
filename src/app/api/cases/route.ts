@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { ebayCaseUrl, type CaseKind } from "@/lib/ebay/cases-core";
+import { storeName } from "@/lib/store-name";
 
 const PAGE_SIZE = 50;
 
@@ -40,7 +41,7 @@ export const GET = requireAuth(async (req, { userId }) => {
         currency: true,
         openedAt: true,
         closedAt: true,
-        ebayAccount: { select: { ebayUserId: true, marketplace: true } },
+        ebayAccount: { select: { ebayUserId: true, ebayUsername: true, marketplace: true } },
       },
     });
     const hasMore = rows.length > PAGE_SIZE;
@@ -54,7 +55,7 @@ export const GET = requireAuth(async (req, { userId }) => {
     return NextResponse.json({
       data: page.map(({ ebayAccount, ...c }) => ({
         ...c,
-        store: ebayAccount.ebayUserId,
+        store: storeName(ebayAccount),
         marketplace: ebayAccount.marketplace,
         ebayUrl: ebayCaseUrl(c.kind as CaseKind, ebayAccount.marketplace),
       })),
