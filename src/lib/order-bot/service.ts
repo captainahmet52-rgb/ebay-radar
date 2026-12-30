@@ -19,7 +19,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { notifyInsufficientBalance } from "@/lib/admin-notify";
 import { notifyCustomerLowBalance } from "@/lib/customer-notify";
-import { findCarrier, guessCarrierFromNumber, isPlausibleTrackingNumber } from "@/lib/carriers";
+import { findCarrier, guessCarrierFromNumber, isAmazonTbaNumber, isPlausibleTrackingNumber, TBA_HOLD_MESSAGE } from "@/lib/carriers";
 import { pushTrackingToEbay } from "@/lib/ebay/fulfill-order";
 import { convertCurrency, MARKET_CURRENCY } from "@/lib/exchange-rate";
 import { decideCharge, limitForPrice, type LateChargePlan, ORDER_BOT_FEE_USD, planLateCharge, roundUsd, settle } from "@/lib/order-bot/pricing";
@@ -664,6 +664,10 @@ export async function markBotOrderFailed(orderId: string, error: string, certain
 export async function recordBotTracking(orderId: string, trackingNumber: string, carrierText: string): Promise<void> {
   const number = trackingNumber.replace(/\s+/g, "");
   if (!isPlausibleTrackingNumber(number)) throw new Error("Takip numarası geçersiz görünüyor");
+  if (isAmazonTbaNumber(number)) {
+    await prisma.order.updateMany({ where: { id: orderId, trackingNumber: null }, data: { amazonTrackingNo: number } });
+    throw new Error(TBA_HOLD_MESSAGE);
+  }
   const carrier = guessCarrierFromNumber(number) ?? findCarrier(carrierText);
   if (!carrier) throw new Error("Kargo firması tanınmadı");
 

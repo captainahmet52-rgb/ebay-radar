@@ -26,6 +26,7 @@ function huntWhere(now: Date): Prisma.OrderWhereInput {
   return {
     amazonOrderId: { not: null },
     trackingNumber: null,
+    amazonTrackingNo: null, // Amazon kodu geldiyse kargoya çıkmış, kayıp değil
     fulfillmentStatus: { notIn: ["cancelled", "fulfilled"] },
     autoOrderedAt: { lt: new Date(now.getTime() - LOST_AFTER_MS) },
     lostHuntTries: { lt: HUNT_MAX_TRIES },

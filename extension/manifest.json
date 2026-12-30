@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lean Automation — ASIN Grabber + Kendin Gönder",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Amazon'da kârlı ürünleri filtrele, ASIN topla. eBay siparişlerini kendi Amazon hesabınla ver, yeni satışta bildirim al, takipleri otomatik eBay'e yükle, kayıp siparişleri bul.",
   "permissions": [
     "storage",

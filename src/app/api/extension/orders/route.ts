@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
         select: {
           variantAspects: true,
           product: { select: { asin: true, title: true, amazonMarket: true, imageUrl: true, amazonPrice: true } },
-          ebayAccount: { select: { marketplace: true } },
+          ebayAccount: { select: { marketplace: true, ebayUserId: true } },
         },
       },
     },
@@ -52,6 +52,7 @@ export async function GET(req: NextRequest) {
       product: o.listing.product,
       variant: o.listing.variantAspects,
       marketplace: o.listing.ebayAccount.marketplace,
+      store: o.listing.ebayAccount.ebayUserId,
       shipTo: {
         name: o.shipToName,
         line1: o.shipToLine1,

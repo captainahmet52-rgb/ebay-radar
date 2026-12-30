@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authenticateExtension } from "@/lib/extension-auth";
+import { isAmazonTbaNumber } from "@/lib/carriers";
 import { matchScan } from "@/lib/extension/scan-match";
 import { recomputeOrderProfit } from "@/lib/orders/real-profit";
 import { Device, upsertDeviceBuyer } from "@/lib/orders/amazon-buyer";
@@ -96,6 +97,7 @@ export async function POST(req: NextRequest) {
       id: true,
       createdAt: true,
       amazonOrderId: true,
+      amazonTrackingNo: true,
       shipToName: true,
       shipToZip: true,
       listing: { select: { product: { select: { asin: true } } } },
@@ -135,13 +137,16 @@ export async function POST(req: NextRequest) {
     console.error("[extension/scan] ek bilgi yazılamadı", err instanceof Error ? err.name : "hata")
   );
 
+  // TBA kodu zaten alınmış sipariş Aquiline numarası bekliyor; takip sayfasını her turda yeniden açma
+  const waitingConversion = new Set(rows.filter((r) => isAmazonTbaNumber(r.amazonTrackingNo ?? "")).map((r) => r.id));
+
   return NextResponse.json({
     ok: true,
     scanned: orders.length,
     matched: result.links.length,
     linked,
     ambiguous: result.ambiguous,
-    trackingTasks: result.trackingTasks,
+    trackingTasks: result.trackingTasks.filter((t) => !waitingConversion.has(t.orderId)),
     // Teslim edilmiş siparişlerde kapıdaki teslim fotoğrafı aranır
     photoTasks: await photoTasksForUser(userId, orders).catch(() => []),
   });

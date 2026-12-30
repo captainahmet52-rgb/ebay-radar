@@ -57,6 +57,14 @@ export function guessCarrierFromNumber(value: string): Carrier | null {
   return null;
 }
 
+/** eBay'e olduğu gibi gönderilmeyen Amazon Logistics (TBA…) numarası mı? Önce Aquiline numarası alınmalı (saf). */
+export function isAmazonTbaNumber(value: string): boolean {
+  return /^TBA/i.test(value.replace(/[\s-]+/g, ""));
+}
+
+export const TBA_HOLD_MESSAGE =
+  "Amazon kodu (TBA) kaydedildi ama eBay'e gönderilmedi. Aquiline numarasını Siparişler > Takip Gir'den gir.";
+
 /** Takip numarası makul mu? (harf/rakam, 8–40 karakter) — saf. */
 export function isPlausibleTrackingNumber(value: string): boolean {
   const v = value.replace(/\s+/g, "");

@@ -141,6 +141,7 @@ async function startOrder(order, { background = false } = {}) {
     asin: order.product.asin,
     base,
     shipTo: order.shipTo,
+    store: order.store || "",
     startedAt: Date.now(),
   });
 }

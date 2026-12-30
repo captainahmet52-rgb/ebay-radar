@@ -94,6 +94,7 @@ export default function AdminFulfillmentPage() {
       const j = await res.json().catch(() => ({}));
       if (!res.ok) alert(j.error ?? "Hata");
       else if (j.tracking === "unknown_carrier") alert("Kaydedildi ama kargo firması numaradan anlaşılamadı — kullanıcı panelden elle girmeli");
+      else if (j.tracking === "needs_conversion") alert("Amazon kodu (TBA) kaydedildi ama eBay'e gönderilmedi — buraya Aquiline numarası gelince sahibi Siparişler > Takip Gir'den girmeli");
       mutate();
     } finally {
       setBusy(null);

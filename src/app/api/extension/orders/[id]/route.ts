@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authenticateExtension } from "@/lib/extension-auth";
+import { isAmazonTbaNumber, TBA_HOLD_MESSAGE } from "@/lib/carriers";
 import { pushTrackingToEbay, setOrderTracking } from "@/lib/ebay/fulfill-order";
 import { recordPhotoMiss, saveDeliveryPhoto } from "@/lib/delivery-photo/service";
 import { Device, upsertDeviceBuyer } from "@/lib/orders/amazon-buyer";
@@ -104,6 +105,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Recor
       });
       return NextResponse.json({ ok: true });
     case "tracking":
+      // Ham TBA eBay'e giderse sonradan Aquiline numarası girilemez
+      if (isAmazonTbaNumber(body.trackingNumber)) {
+        await prisma.order.updateMany({
+          where: { id, userId, trackingNumber: null },
+          data: { amazonTrackingNo: body.trackingNumber.replace(/\s+/g, "") },
+        });
+        return NextResponse.json({ error: TBA_HOLD_MESSAGE }, { status: 409 });
+      }
       try {
         await setOrderTracking(id, userId, body.trackingNumber, body.carrier);
         const pushed = await pushTrackingToEbay(id);

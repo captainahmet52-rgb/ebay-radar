@@ -161,6 +161,12 @@
     return Boolean(name && zip && text.includes(name) && text.includes(zip));
   }
 
+  /** Son onaydan önce insanın bakacakları: hediye notu (yalnız ücretsizse), USD, kargo tarihi. */
+  function checkoutReminder(task) {
+    const from = task.store ? `"From" kısmına ${task.store} yaz` : '"From" kısmına eBay mağazanın adını yaz';
+    return `Hediye notu ücretsizse aç, ${from}; paralıysa açma. USD seç, en hızlı kargoyu seç, sonra 'Place your order'a bas`;
+  }
+
   async function doCheckout(task, autoPlace) {
     await waitFor(() => /place your order|siparişi ver|jetzt kaufen|bestellung/i.test(pageText()), 20000);
     if (!addressLooksRight(task)) {
@@ -168,7 +174,7 @@
       return;
     }
     if (!autoPlace) {
-      banner(`Adres doğru ✓ (${task.shipTo.name}). Fiyatı kontrol et ve Amazon'daki 'Siparişi ver' butonuna bas`);
+      banner(`Adres doğru ✓ (${task.shipTo.name}). ${checkoutReminder(task)}`);
       await update({ step: "placing" });
       return;
     }
@@ -209,7 +215,7 @@
       if (task.step === "address_submitted" && path.includes("/a/addresses/add")) return; // öneri ekranı
       if (task.step === "buy" && /\/dp\/|\/gp\/product\//.test(path)) return doBuy(task);
       if ((task.step === "checkout" || task.step === "placing") && /\/gp\/buy\/|\/checkout\/|turbo|spc/i.test(path)) {
-        if (task.step === "placing") return banner("Sipariş onayı bekleniyor…");
+        if (task.step === "placing") return banner(res.autoPlace ? "Sipariş onayı bekleniyor…" : checkoutReminder(task));
         return doCheckout(task, res.autoPlace);
       }
       return;

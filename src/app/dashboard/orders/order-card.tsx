@@ -10,6 +10,7 @@ export interface Order extends OrderMoney {
   ebayOrderId?: string;
   fulfillmentStatus: FulfillmentStatus;
   trackingNumber?: string | null;
+  amazonTrackingNo?: string | null;
   carrierCode?: string | null;
   managedStatus?: string | null;
   deliveryPhoto?: { token: string; sentAt: string | null } | null;

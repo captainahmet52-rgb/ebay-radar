@@ -6,6 +6,7 @@ import { Download, PackageCheck } from "lucide-react";
 import { fetcher } from "@/lib/fetcher";
 import { WalletPanel } from "@/components/wallet/wallet-panel";
 import { OrderBotToggle } from "./order-bot-toggle";
+import { isAmazonTbaNumber } from "@/lib/carriers";
 import { money, profitClass } from "./order-details";
 import { OrderCard, isWaiting, marketLabel, type Order } from "./order-card";
 
@@ -127,6 +128,10 @@ export default function OrdersPage() {
                           {busyId === order.id ? "…" : `Sipariş Öde ${((order.sourceCostUsd ?? 0) + (order.markupUsd ?? 0)).toFixed(2)}`}
                         </button>
                       ) : (
+                        <div className="space-y-1">
+                        {isAmazonTbaNumber(order.amazonTrackingNo ?? "") && (
+                          <p className="text-xs text-amber-400">Amazon kodu geldi ({order.amazonTrackingNo}). Aquiline numarasını gir.</p>
+                        )}
                         <button
                           onClick={() => enterTracking(order.id)}
                           disabled={busyId === order.id}
@@ -135,6 +140,7 @@ export default function OrdersPage() {
                         >
                           {busyId === order.id ? "…" : "Takip Gir"}
                         </button>
+                        </div>
                       )}
     </>
   );

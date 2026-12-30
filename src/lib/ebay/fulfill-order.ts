@@ -22,7 +22,7 @@ import {
   TRACKING_CONVERSION_FEE_USD,
   TrackingConversionDisabledError,
 } from "@/lib/tracking";
-import { findCarrier, guessCarrierFromNumber, isPlausibleTrackingNumber } from "@/lib/carriers";
+import { findCarrier, guessCarrierFromNumber, isAmazonTbaNumber, isPlausibleTrackingNumber } from "@/lib/carriers";
 import { createShippingFulfillment } from "@/lib/ebay/fulfillment";
 import { notifyInsufficientBalance } from "@/lib/admin-notify";
 import { notifyCustomerLowBalance } from "@/lib/customer-notify";
@@ -203,7 +203,7 @@ export async function pushTrackingToEbay(orderId: string): Promise<FulfillResult
   return { trackingNumber: order.trackingNumber, carrierCode: order.carrierCode ?? "usps" };
 }
 
-export type ManagedTrackingResult = "pushed" | "not_ready" | "unknown_carrier";
+export type ManagedTrackingResult = "pushed" | "not_ready" | "unknown_carrier" | "needs_conversion";
 
 /**
  * "Siparişi biz verelim" ($1 hizmet) akışı: kullanıcı ödemiş + admin Amazon takip
@@ -222,6 +222,7 @@ export async function deliverManagedTracking(orderId: string): Promise<ManagedTr
   if (order.trackingNumber || !order.amazonTrackingNo) return "not_ready";
 
   const number = order.amazonTrackingNo.replace(/\s+/g, "");
+  if (isAmazonTbaNumber(number)) return "needs_conversion";
   const carrier = guessCarrierFromNumber(number);
   if (!carrier || !isPlausibleTrackingNumber(number)) return "unknown_carrier";
 
