@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { parseYoutubeId, trainingVideoCreate, youtubeEmbedUrl } from "@/lib/training-videos";
+import { parseYoutubeId, trainingVideoCreate, videosForPanel, youtubeEmbedUrl } from "@/lib/training-videos";
 
 const ID = "dQw4w9WgXcQ";
+
+describe("videosForPanel", () => {
+  const videos = (["amazon", "genel", "etsy", "shopify", "ebay"] as const).map((platform) => ({ platform }));
+  it("yalnız panel ve genel videolarını sırayı koruyarak döndürür", () => {
+    expect(videosForPanel(videos, "ebay").map((v) => v.platform)).toEqual(["genel", "ebay"]);
+    expect(videosForPanel(videos, "etsy").map((v) => v.platform)).toEqual(["genel", "etsy"]);
+  });
+  it("yalnız ebay videoları varken etsy paneli boş döner", () => {
+    expect(videosForPanel([{ platform: "ebay" }], "etsy")).toEqual([]);
+  });
+  it("amazon ve shopify videolarını iki panelde de göstermez", () => {
+    expect(videosForPanel([{ platform: "amazon" }, { platform: "shopify" }], "ebay")).toEqual([]);
+    expect(videosForPanel([{ platform: "amazon" }, { platform: "shopify" }], "etsy")).toEqual([]);
+  });
+});
 
 describe("parseYoutubeId", () => {
   it("bilinen link biçimlerinden kimliği çıkarır", () => {

@@ -12,6 +12,11 @@ export const TRAINING_PLATFORMS = [
 ] as const;
 
 export type TrainingPlatform = (typeof TRAINING_PLATFORMS)[number]["key"];
+export type TrainingPanel = "ebay" | "etsy";
+// Genel (Başlangıç) videoları iki panelde de görünür.
+export function videosForPanel<T extends { platform: TrainingPlatform }>(videos: T[], panel: TrainingPanel): T[] {
+  return videos.filter((video) => video.platform === panel || video.platform === "genel");
+}
 
 const PLATFORM_KEYS = TRAINING_PLATFORMS.map((p) => p.key) as [TrainingPlatform, ...TrainingPlatform[]];
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;

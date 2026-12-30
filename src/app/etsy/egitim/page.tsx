@@ -7,7 +7,7 @@ export default function EtsyTrainingPage() {
   return (
     <div className="ln-etsy ln-video max-w-6xl">
       <PageHeader title="Eğitim Videoları" subtitle="Etsy mağazanı kurmaktan sipariş göndermeye kadar her adımın videosu." />
-      <TrainingVideos initialPlatform="etsy" />
+      <TrainingVideos panel="etsy" />
     </div>
   );
 }

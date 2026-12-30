@@ -9,7 +9,7 @@ export default function TrainingPage() {
         <h1>Eğitim Videoları</h1>
         <p>Sistemi adım adım öğren: mağaza bağlama, ürün yükleme, sipariş ve kargo.</p>
       </div>
-      <TrainingVideos initialPlatform="all" />
+      <TrainingVideos panel="ebay" />
     </div>
   );
 }

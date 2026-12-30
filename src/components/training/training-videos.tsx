@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PlayCircle, Loader2 } from "lucide-react";
-import { TRAINING_PLATFORMS, youtubeEmbedUrl, youtubeThumbUrl, type TrainingPlatform } from "@/lib/training-videos";
+import { TRAINING_PLATFORMS, videosForPanel, youtubeEmbedUrl, youtubeThumbUrl, type TrainingPanel, type TrainingPlatform } from "@/lib/training-videos";
 import { cn } from "@/lib/utils";
 
 interface Video {
@@ -43,51 +43,48 @@ function VideoCard({ v }: { v: Video }) {
   );
 }
 
-export function TrainingVideos({ initialPlatform = "all" }: { initialPlatform?: TrainingPlatform | "all" }) {
+export function TrainingVideos({ panel }: { panel: TrainingPanel }) {
   const [videos, setVideos] = useState<Video[] | null>(null);
   const [error, setError] = useState("");
-  const [platform, setPlatform] = useState<TrainingPlatform | "all">(initialPlatform);
+  const [platform, setPlatform] = useState<TrainingPlatform | "all">("all");
 
   useEffect(() => {
     void (async () => {
       const res = await fetch("/api/training-videos", { cache: "no-store" }).catch(() => null);
       const body = (await res?.json().catch(() => null)) as { items?: Video[]; error?: string } | null;
       if (!res?.ok || !body?.items) return setError(body?.error ?? "Videolar yüklenemedi");
-      setVideos(body.items);
+      setVideos(videosForPanel(body.items, panel));
     })();
-  }, []);
+  }, [panel]);
 
   if (error) return <p className="text-sm text-red-400">{error}</p>;
   if (!videos) return <Loader2 className="w-6 h-6 animate-spin text-slate-400" />;
   if (videos.length === 0) return <p className="text-sm text-slate-400">Eğitim videoları çok yakında burada.</p>;
 
   const count = (k: TrainingPlatform) => videos.filter((v) => v.platform === k).length;
-  // Seçili bölüm boşsa (örn. Etsy'ye henüz video eklenmediyse) hepsini göster
-  const active = platform !== "all" && count(platform) === 0 ? "all" : platform;
-  const shown = active === "all" ? videos : videos.filter((v) => v.platform === active);
+  const shown = platform === "all" ? videos : videos.filter((v) => v.platform === platform);
   const tabs = [{ key: "all" as const, label: "Tümü", n: videos.length }, ...TRAINING_PLATFORMS.map((p) => ({ ...p, n: count(p.key) }))];
+  const sectionCount = TRAINING_PLATFORMS.filter((p) => count(p.key) > 0).length;
 
   return (
     <div>
-      <div className="flex flex-wrap gap-2 mb-5">
-        {tabs.filter((t) => t.n > 0).map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setPlatform(t.key)}
-            className={cn(
-              "text-xs px-3 py-1.5 rounded-full border",
-              active === t.key ? "border-sky-400 text-sky-300 bg-sky-400/10" : "border-white/10 text-slate-400 hover:text-white"
-            )}
-          >
-            {t.label} ({t.n})
-          </button>
-        ))}
-      </div>
-      {shown.length === 0 ? (
-        <p className="text-sm text-slate-400">Bu bölümde henüz video yok.</p>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{shown.map((v) => <VideoCard key={v.id} v={v} />)}</div>
+      {sectionCount > 1 && (
+        <div className="flex flex-wrap gap-2 mb-5">
+          {tabs.filter((t) => t.n > 0).map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setPlatform(t.key)}
+              className={cn(
+                "text-xs px-3 py-1.5 rounded-full border",
+                platform === t.key ? "border-sky-400 text-sky-300 bg-sky-400/10" : "border-white/10 text-slate-400 hover:text-white"
+              )}
+            >
+              {t.label} ({t.n})
+            </button>
+          ))}
+        </div>
       )}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{shown.map((v) => <VideoCard key={v.id} v={v} />)}</div>
     </div>
   );
 }
