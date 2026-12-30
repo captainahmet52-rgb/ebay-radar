@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ update: vi.fn(), updateMany: vi.fn(), fetchSellerUserInfo: vi.fn(), fetchSellingLimitsLeft: vi.fn() }));
+const m = vi.hoisted(() => ({ update: vi.fn(), updateMany: vi.fn(), fetchSellerUserInfo: vi.fn(), fetchSellingLimitsLeft: vi.fn(), fetchEbayUsername: vi.fn() }));
+vi.mock("@/lib/ebay/identity", () => ({ fetchEbayUsername: m.fetchEbayUsername }));
 vi.mock("@/lib/prisma", () => ({ prisma: { ebayAccount: { update: m.update, updateMany: m.updateMany } } }));
 vi.mock("@/lib/ebay/oauth", () => ({ getValidToken: vi.fn() }));
 vi.mock("@/lib/ebay/trading", () => ({ fetchSellerUserInfo: m.fetchSellerUserInfo, fetchSellingLimitsLeft: m.fetchSellingLimitsLeft }));
@@ -82,6 +83,15 @@ describe("refreshAccountLimits — ABD'de kayıtlı hesabı otomatik algılar", 
     m.fetchSellingLimitsLeft.mockRejectedValueOnce(new Error("500"));
     await run("EBAY_US", null);
     expect(m.update.mock.calls[1][0].data).toMatchObject({ sellingLimitQtyLeft: null, sellingLimitAmountLeft: null });
+  });
+
+  it("mağaza adı okunursa yazılır, okunamazsa eski ad korunur", async () => {
+    m.fetchEbayUsername.mockResolvedValueOnce("brightness_home");
+    await run("EBAY_US", null);
+    expect(m.update.mock.calls[0][0].data.ebayUsername).toBe("brightness_home");
+    m.fetchEbayUsername.mockRejectedValueOnce(new Error("500"));
+    await run("EBAY_US", null);
+    expect(m.update.mock.calls[1][0].data).not.toHaveProperty("ebayUsername");
   });
 
   it.each([["EBAY_US", "TR"], ["EBAY_US", null], ["EBAY_GB", "US"]])("%s + %s → dokunulmaz", async (mp, country) => {

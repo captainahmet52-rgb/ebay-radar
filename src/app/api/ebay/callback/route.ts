@@ -10,18 +10,10 @@ import { isMarketplaceDisabled, normalizeEbayMarketplaceId } from "@/lib/ebay-ma
 import { addDays, STORE_TRIAL_DAYS } from "@/lib/store-access";
 import { REFERRAL_MAX_BONUS_PER_STORE } from "@/lib/referral";
 import { listingImportQueue, opsWatchQueue } from "@/lib/queues";
+import { getIdentityUserUrl } from "@/lib/ebay/identity";
 import { ensureSellerSetup } from "@/lib/ebay/policy-setup";
 import { refreshAccountLimitsById } from "@/lib/ebay/selling-limits";
 import { requeuePendingListings } from "@/lib/ebay/reauth-requeue";
-
-// Commerce Identity API'si diğer eBay REST API'lerinden farklı olarak "apiz"
-// gateway'inde yaşıyor — "api.ebay.com/commerce/identity/..." hep 404 döner.
-// (apiz.ebay.com / apiz.sandbox.ebay.com curl ile doğrulandı, 2026-07-21.)
-function getIdentityApiBaseUrl(): string {
-  return process.env.EBAY_SANDBOX === "true"
-    ? "https://apiz.sandbox.ebay.com"
-    : "https://apiz.ebay.com";
-}
 
 /**
  * Fetches the immutable eBay userId from the Commerce Identity API.
@@ -37,7 +29,7 @@ interface EbayIdentity {
 }
 
 async function fetchEbayIdentity(accessToken: string): Promise<EbayIdentity> {
-  const url = `${getIdentityApiBaseUrl()}/commerce/identity/v1/user/`;
+  const url = getIdentityUserUrl();
 
   const response = await fetch(url, {
     method: "GET",

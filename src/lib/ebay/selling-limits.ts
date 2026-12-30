@@ -3,6 +3,7 @@
 // Kaynaklar:
 //   - Sell Account API  GET /sell/account/v1/privilege  → aylık adet/tutar limiti
 //   - Trading API       GetUser                         → geri bildirim puanı + kayıt tarihi + kayıtlı ülke
+//   - Identity API      /commerce/identity/v1/user     → alıcının gördüğü mağaza adı
 //   - Trading API       GetMyeBaySelling (özet)         → aylık limitten kalan adet/tutar
 //   - Kendi DB'miz                                      → aktif (bitmemiş) ilan sayısı
 //
@@ -15,6 +16,7 @@
 import { prisma } from "@/lib/prisma";
 import { EbayClient } from "@/lib/ebay/client";
 import { getValidToken } from "@/lib/ebay/oauth";
+import { fetchEbayUsername } from "@/lib/ebay/identity";
 import { fetchSellerUserInfo, fetchSellingLimitsLeft } from "@/lib/ebay/trading";
 import { accountAgeDays, recommendUploadPlan, UNCOUNTED_LISTING_STATUSES } from "@/lib/ebay/upload-plan";
 import { isUsRegisteredStore, US_REGISTERED_OK } from "@/lib/ebay/ship-from";
@@ -109,6 +111,15 @@ async function readUserInfo(marketplace: string, token: string, label: string) {
   }
 }
 
+async function readUsername(token: string, label: string) {
+  try {
+    return await fetchEbayUsername(token);
+  } catch (err) {
+    console.warn(`[selling-limits] ${label} mağaza adı okunamadı:`, err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 async function readLimitsLeft(marketplace: string, token: string, label: string) {
   try {
     return await fetchSellingLimitsLeft(marketplace, token);
@@ -140,13 +151,14 @@ export async function refreshAccountLimits(
   const token = await getValidToken(account.id);
   const client = new EbayClient(token, undefined, () => getValidToken(account.id));
 
-  const [limits, userInfo, counted, storeTier, left] = await Promise.all([
+  const [limits, userInfo, counted, storeTier, left, username] = await Promise.all([
     readPrivilege(client, account.id),
     readUserInfo(account.marketplace, token, account.id),
     counts ?? readListingCounts(account.id),
     // Mağaza paketi: yalnız bilgi. Okunamazsa null → eski değer korunur.
     fetchStoreTier(client),
     readLimitsLeft(account.marketplace, token, account.id),
+    readUsername(token, account.id),
   ]);
 
   // Okunamayan kaynakta eski değer korunur; hiç yoksa null (öneri güvenli varsayılan)
@@ -180,6 +192,7 @@ export async function refreshAccountLimits(
       limitsCheckedAt: new Date(),
       recommendedDailyUpload: plan.daily,
       ...(storeTier ? storeTierData(storeTier) : {}),
+      ...(username ? { ebayUsername: username } : {}),
     },
   });
   // Yalnız henüz bilinmiyorsa (null) yazılır: konum testinin sonucu ezilmez.

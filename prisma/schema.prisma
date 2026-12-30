@@ -173,6 +173,8 @@ model EbayAccount {
   id                      String    @id @default(cuid())
   userId                  String
   ebayUserId              String
+  // Alıcının gördüğü mağaza adı (Identity API username); ebayUserId değişmez iç kimliktir. null = henüz okunmadı
+  ebayUsername            String?
   // Mağazanın bağlı olduğu eBay pazarı — bağlanırken Identity API'den otomatik tespit edilir.
   // EBAY_US | EBAY_GB | EBAY_DE | EBAY_AU
   marketplace             String    @default("EBAY_US")
