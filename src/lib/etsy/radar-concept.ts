@@ -25,11 +25,13 @@ export async function fetchRadarConcept(input: {
   productDetail: string;
   avoid: string[];
   keywords?: string[];
+  /** Çok satanlar satırı (topSellerHint) */
+  trend?: string;
 }): Promise<{ idea: { subject: string; details: string }; copy: EtsyCopy }> {
   const baseUrl = (process.env.RADAR_API_URL ?? "").trim().replace(/\/+$/, "");
   const password = (process.env.RADAR_APP_PASSWORD ?? "").trim();
-  // Radar şemasını değiştirmemek için kelimeler productDetail'e eklenir.
-  const hint = keywordHint(input.keywords);
+  // Radar şemasını değiştirmemek için çok satanlar ve kelimeler productDetail'e eklenir.
+  const hint = (input.trend ?? "") + keywordHint(input.keywords);
   const res = await fetch(`${baseUrl}/api/etsy/concept`, {
     method: "POST",
     headers: {
@@ -39,7 +41,8 @@ export async function fetchRadarConcept(input: {
     body: JSON.stringify({
       category: RADAR_CATEGORY[input.category] ?? null,
       product: input.product,
-      productDetail: hint ? input.productDetail.slice(0, DETAIL_MAX_CHARS - hint.length) + hint : input.productDetail,
+      // Üretim kuralları kesilmez; sığmayan kelimeler ipucunun sonundan düşer.
+      productDetail: hint ? (input.productDetail + hint).slice(0, DETAIL_MAX_CHARS) : input.productDetail,
       // avoid yeniden eskiye sıralı gelir; kırpınca en yeniler kalır.
       avoid: input.avoid.slice(0, AVOID_MAX_ITEMS).map((item) => item.slice(0, AVOID_ITEM_MAX_CHARS)),
     }),

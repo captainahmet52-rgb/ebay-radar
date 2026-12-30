@@ -13,6 +13,7 @@ const POP_BRANDS: VeroBrand[] = [
   "Blackpink", "Messi", "Ronaldo", "Labubu", "Kuromi", "My Melody", "Cinnamoroll", "Snoopy",
   "Winnie the Pooh", "Cocomelon", "Totoro", "Ghibli", "Kirby", "Zelda", "Genshin", "Grinch",
   "Harley Davidson", "Little Nightmares", "Project Hail Mary",
+  "Lord of the Rings", "LOTR", "Fourth Wing",
 ].map((name) => ({ name, titleMatch: true }));
 
 // 1688 başlıkları Çince ve boşluksuz; kelime sınırı yerine düz alt metin aranır.

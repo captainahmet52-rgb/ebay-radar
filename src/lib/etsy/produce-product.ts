@@ -14,6 +14,7 @@ import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY } from "@/lib/etsy-catalog
 import { ETSY_3D_PRINT_RULES, ETSY_PLA_SURFACE_RULES, ETSY_REAL_PHOTO_RULES, ETSY_SIMPLE_MANUFACTURING_GUIDANCE } from "@/lib/etsy/manufacturing-guidance";
 import { PROMPT_MAX } from "@/lib/sharkapi";
 import { fetchRadarConcept, isRadarConceptConfigured } from "@/lib/etsy/radar-concept";
+import { productTypeWeights, topSellerHint, topSellerTitles } from "@/lib/etsy/radar-trends";
 import { eligibleTypesWhere, etsySalePrice } from "@/lib/etsy/eligible-types";
 
 export type EtsyIdea = { subject: string; details: string };
@@ -41,9 +42,12 @@ async function resolveProductionType(store: { category: string; subCategory: str
     orderBy: { subCategory: "asc" },
   });
   if (!eligible.length) throw new Error("Bu kategoride fiyatı ve referans görseli hazır aktif ürün yok");
+  // Çok satanı bol olan tür havuzda birden fazla kez yer alır; radar verisi yoksa hepsi eşit.
+  const weights = await productTypeWeights(store.category);
+  const pool = eligible.flatMap((type) => Array.from({ length: weights.get(type.subCategory) ?? 1 }, () => type));
   // Stable per run, so retries do not silently switch product type.
-  const index = Number.parseInt(createHash("sha256").update(`${store.category}:${store.subCategory}:${runId}`).digest("hex").slice(0, 8), 16) % eligible.length;
-  return eligible[index].subCategory;
+  const index = Number.parseInt(createHash("sha256").update(`${store.category}:${store.subCategory}:${runId}`).digest("hex").slice(0, 8), 16) % pool.length;
+  return pool[index].subCategory;
 }
 
 function required(name: string, fallback?: string): string {
@@ -125,18 +129,23 @@ async function generateConcept(input: {
 }): Promise<GeneratedConcept> {
   const profile = etsyProductPrompt(input.category, input.subCategory);
   const shape = `${profile.subject}; ${profile.detail}`;
-  const keywords = await goodKeywords(input.category, input.subCategory);
+  const [keywords, topSellers] = await Promise.all([
+    goodKeywords(input.category, input.subCategory),
+    topSellerTitles(input.category, input.subCategory),
+  ]);
+  const trend = topSellerHint(topSellers);
+  console.info(`[etsy/produce] ${input.category} / ${input.subCategory}: fikir için ${topSellers.length} çok satana bakıldı`);
   if (isRadarConceptConfigured()) {
     try {
       const productDetail = profile.detail.includes(ETSY_SIMPLE_MANUFACTURING_GUIDANCE) ? profile.detail : `${profile.detail} ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE}`;
-      const radar = await fetchRadarConcept({ category: input.category, product: profile.subject, productDetail, avoid: input.previousTitles ?? [], keywords });
+      const radar = await fetchRadarConcept({ category: input.category, product: profile.subject, productDetail, avoid: input.previousTitles ?? [], keywords, trend });
       return { idea: assertSupplierFriendlyIdea(radar.idea), copy: radar.copy };
     } catch (error) {
       console.warn("[etsy/produce] Radar fikri alınamadı, yedek yola geçildi:", error instanceof Error ? error.message : String(error));
     }
   }
   try {
-    const idea = await openaiJson<EtsyIdea>(`Invent one original Etsy product concept for ${shape}. Change the product's visible silhouette, pose, motif or geometry—not only the color, lighting or background—while keeping the product type and function. Select a materially different design family from the avoid list; for character-like products vary species and pose instead of repeating one character. The examples in any prior context are guidance only, not a fixed list to repeat. Never return a color-only or scene-only variation. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} Avoid these ideas and product names: ${input.previousTitles?.join("; ") || "none"}. Return JSON: {"subject":"short unique product name","details":"specific visual description with a simple original silhouette, pose when relevant, one or two broad motifs, sturdy geometry, practical materials and a restrained color palette"}. The subject must be materially different from every item in the avoid list.`);
+    const idea = await openaiJson<EtsyIdea>(`Invent one original Etsy product concept for ${shape}. Change the product's visible silhouette, pose, motif or geometry—not only the color, lighting or background—while keeping the product type and function. Select a materially different design family from the avoid list; for character-like products vary species and pose instead of repeating one character. The examples in any prior context are guidance only, not a fixed list to repeat. Never return a color-only or scene-only variation. ${ETSY_SIMPLE_MANUFACTURING_GUIDANCE} Avoid these ideas and product names: ${input.previousTitles?.join("; ") || "none"}. Return JSON: {"subject":"short unique product name","details":"specific visual description with a simple original silhouette, pose when relevant, one or two broad motifs, sturdy geometry, practical materials and a restrained color palette"}. The subject must be materially different from every item in the avoid list.${trend}`);
     const safeIdea = assertSupplierFriendlyIdea(idea);
     const copy = await openaiJson<Copy>(`Create Etsy SEO copy for ${shape}: ${safeIdea.subject}. Details: ${safeIdea.details}. Include relevant search terms naturally, such as ${profile.seo}. Return JSON with title (max 140 characters), description (plain text), and exactly 13 distinct lowercase tags (each max 20 characters). Do not claim materials or features absent from the description.${keywordHint(keywords)}`);
     return { idea: safeIdea, copy: parseEtsyCopy(JSON.stringify(copy)) };
