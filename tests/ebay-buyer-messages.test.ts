@@ -61,6 +61,12 @@ describe("parseDecision", () => {
   it("throws on non-json output", () => {
     expect(() => parseDecision("hello")).toThrow();
   });
+
+  it("rejects replies that promise a later follow-up", () => {
+    for (const reply of ["I will get back to you", "I will check", "I will let you know", "Ich melde mich", "Ich prüfe das"]) {
+      expect(parseDecision(JSON.stringify({ category: "question", reply }))).toEqual({ category: "other", reply: null });
+    }
+  });
 });
 
 describe("quickCategory", () => {
@@ -68,6 +74,15 @@ describe("quickCategory", () => {
     expect(quickCategory("I want a refund please")).toBe("return");
     expect(quickCategory("item arrived damaged")).toBe("complaint");
     expect(quickCategory("Ware nicht angekommen")).toBe("complaint");
+    expect(quickCategory("what color is it?")).toBeNull();
+  });
+
+  it("keeps explicit photo and video requests for a person", () => {
+    expect(quickCategory("Hi, can I see a photo of the front and back of this book please?")).toBe("other");
+  });
+
+  it("routes picture frame mentions to a person and leaves color questions alone", () => {
+    expect(quickCategory("Does this picture frame fit a 5x7?" )).toBe("other");
     expect(quickCategory("what color is it?")).toBeNull();
   });
 });
