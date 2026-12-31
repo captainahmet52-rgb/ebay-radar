@@ -15,6 +15,7 @@ export const viewport = MARKETING_VIEWPORT;
 // Yurt dışında yerleşik hizmet sağlayıcılar (KVKK md. 9 — aktarım şeffaflığı).
 // Yeni bir dış servis eklenince BURAYA da eklenmeli.
 const PROCESSORS: Array<{ name: string; purpose: string; data: string }> = [
+  { name: "Google (ABD)", purpose: "Google ile giriş — yalnız bu yolu seçersen", data: "E-posta adresin ve Google hesap kimliğin" },
   { name: "Sunucu / barındırma sağlayıcısı (yurt dışı veri merkezi)", purpose: "Uygulamanın ve veritabanının çalıştırılması", data: "Tüm hesap ve kullanım verileri" },
   { name: "Anthropic (ABD)", purpose: "Yapay zeka ile ürün metni, reklam ve video senaryosu üretimi; eBay alıcı mesajlarını sınıflandırma ve yanıt taslağı", data: "Ürün başlıkları ve kategorileri; alıcı mesajının konusu ve metni (alıcının kullanıcı adı ayrıca gönderilmez)" },
   { name: "OpenAI (ABD)", purpose: "Etsy ürün fikri, başlık, açıklama ve etiket üretimi", data: "Ürün bilgileri; fotoğraftan ürün üretiminde yüklediğin fotoğraf ve notun" },

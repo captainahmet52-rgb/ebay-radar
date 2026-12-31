@@ -9,6 +9,7 @@ import { Mail, Lock, AlertCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { openSupportChat } from "@/lib/open-support-chat";
+import { GoogleButton } from "@/components/auth/google-button";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -21,6 +22,11 @@ export default function LoginPage() {
   useEffect(() => {
     const cb = new URLSearchParams(window.location.search).get("callbackUrl");
     if (cb && cb.startsWith("/")) setCallbackUrl(cb);
+    const params = new URLSearchParams(window.location.search);
+    const googleError = params.get("hata") ?? params.get("error");
+    if (googleError) setError(googleError === "google-kayitli"
+      ? "Bu e-postayla zaten bir hesabın var. E-posta ve şifrenle giriş yap."
+      : googleError === "google-eposta" ? "Google hesabının e-postası doğrulanmamış." : "Google ile giriş olmadı. Tekrar dene.");
   }, []);
 
   const registerHref = callbackUrl ? `/register?callbackUrl=${encodeURIComponent(callbackUrl)}` : "/register";
@@ -58,7 +64,8 @@ export default function LoginPage() {
         <p>Hesabınıza erişin</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <GoogleButton callbackUrl={callbackUrl} />
+      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
         <Input
           label="E-posta"
           type="email"

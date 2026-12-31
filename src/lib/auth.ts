@@ -1,9 +1,12 @@
 import NextAuth from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
+import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { rateLimitAsync, getClientIpFromHeaders, LOGIN_RATE_LIMIT_MAX } from "@/lib/rate-limit";
+import { isGoogleLoginEnabled, REFERRAL_COOKIE, resolveGoogleLogin } from "@/lib/google-login";
 
 // Kullanıcı bulunamadığında da AYNI maliyette bir bcrypt.compare çalıştır → yanıt
 // süresi eşitlenir, e-posta enumerate edilemez (timing side-channel kapatılır).
@@ -48,8 +51,19 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         return { id: user.id, email: user.email, plan: user.plan, role: user.role };
       },
     }),
+    ...(isGoogleLoginEnabled() ? [Google({ profile(profile) { return { id: profile.sub, email: profile.email }; } })] : []),
   ],
   callbacks: {
+    async signIn({ account, profile }) {
+      if (account?.provider !== "google") return true;
+      const cookieStore = await cookies();
+      return resolveGoogleLogin({
+        googleId: profile?.sub,
+        email: profile?.email,
+        emailVerified: profile?.email_verified,
+        referralCode: cookieStore.get(REFERRAL_COOKIE)?.value,
+      });
+    },
     async jwt({ token, user }) {
       if (user) {
         token.id   = user.id;

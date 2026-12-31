@@ -9,6 +9,7 @@ import { Mail, Lock, AlertCircle, CheckCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { GoogleButton } from "@/components/auth/google-button";
 
 function PasswordStrength({ password }: { password: string }) {
   const getStrength = (pwd: string): { label: string; score: number; color: string } => {
@@ -140,6 +141,8 @@ export default function RegisterPage() {
           <p className="auth-success-sub">Giriş sayfasına yönlendiriliyorsunuz...</p>
         </motion.div>
       ) : (
+        <>
+        <GoogleButton callbackUrl={callbackUrl} referralCode={referralCode} />
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="E-posta"
@@ -210,6 +213,7 @@ export default function RegisterPage() {
             Kayıt Ol — Ücretsiz
           </Button>
         </form>
+        </>
       )}
 
       <p className="auth-foot">

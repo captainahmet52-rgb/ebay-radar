@@ -12,6 +12,7 @@ const m = vi.hoisted(() => {
     notify: vi.fn(),
     prisma: {
       user: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), delete: vi.fn() },
+      account: { findFirst: vi.fn() },
       order: model(), amazonOrder: model(), shopifyOrder: model(), etsySupplierOrder: model(), listing: model(),
       etsyProduct: model(), etsyPhotoProduct: model(), creditTransaction: model(), etsyShopOrder: model(),
       etsyExtensionPing: model(), etsyExtensionKey: model(), etsyRankTarget: model(), etsyRadarResearch: model(),
@@ -35,7 +36,7 @@ const FILE = "11111111-2222-3333-4444-555555555555.png";
 const ctx = { params: Promise.resolve({}) };
 const del = (body: unknown) =>
   DELETE(new Request("http://localhost/api/user/account", { method: "DELETE", body: JSON.stringify(body) }) as any, ctx);
-const user = (extra = {}) => ({ role: "user", isAffiliate: false, creditBalanceUsd: 1.5, passwordHash: HASH, etsyProfileId: "p1", ...extra });
+const user = (extra = {}) => ({ role: "user", isAffiliate: false, creditBalanceUsd: 1.5, email: "me@example.com", passwordHash: HASH, etsyProfileId: "p1", ...extra });
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -46,6 +47,7 @@ beforeEach(() => {
   m.unlink.mockResolvedValue(undefined);
   m.notify.mockResolvedValue(true);
   m.prisma.user.findUnique.mockResolvedValue(user());
+  m.prisma.account.findFirst.mockResolvedValue(null);
   m.prisma.user.findUniqueOrThrow.mockResolvedValue(user());
   for (const k of ["order", "amazonOrder", "shopifyOrder", "etsySupplierOrder", "listing"]) m.prisma[k].count.mockResolvedValue(0);
   m.prisma.etsyProduct.findMany.mockResolvedValue([
@@ -107,6 +109,25 @@ describe("hesabımı sil", () => {
     expect(JSON.stringify(m.notify.mock.calls)).not.toContain("u1");
   });
 
+  it("Google hesabını eşleşen e-postayla siler", async () => {
+    m.prisma.account.findFirst.mockResolvedValue({ id: "a1" });
+    expect((await del({ email: " ME@EXAMPLE.COM " })).status).toBe(200);
+  });
+
+  it("Google hesabında eşleşmeyen e-postayı reddeder", async () => {
+    m.prisma.account.findFirst.mockResolvedValue({ id: "a1" });
+    const res = await del({ email: "other@example.com" });
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe("E-posta eşleşmiyor");
+    expectNothingDeleted();
+  });
+
+  it("Google hesabında şifre gövdesini reddeder", async () => {
+    m.prisma.account.findFirst.mockResolvedValue({ id: "a1" });
+    expect((await del({ password: "dogru-sifre" })).status).toBe(400);
+    expectNothingDeleted();
+  });
+
   it("Etsy kimliği yoksa Etsy tablolarına hiç dokunmaz", async () => {
     m.prisma.user.findUniqueOrThrow.mockResolvedValue(user({ etsyProfileId: null }));
     expect((await del({ password: "dogru-sifre" })).status).toBe(200);
@@ -122,6 +143,6 @@ describe("hesabımı sil", () => {
   it("GET engelleri ve açık ilan sayısını gösterir", async () => {
     m.prisma.listing.count.mockResolvedValue(7);
     const res = await GET(new Request("http://localhost/api/user/account") as any, ctx);
-    expect((await res.json()).data).toEqual({ staff: false, openOrders: 0, activeListings: 7, balanceUsd: 1.5 });
+    expect((await res.json()).data).toEqual({ staff: false, openOrders: 0, activeListings: 7, balanceUsd: 1.5, confirmWith: "password" });
   });
 });

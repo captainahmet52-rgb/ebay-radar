@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { LEGAL } from "@/lib/site";
 
-interface Status { staff: boolean; openOrders: number; activeListings: number; balanceUsd: number }
+interface Status { staff: boolean; openOrders: number; activeListings: number; balanceUsd: number; confirmWith: "email" | "password" }
 
 const fetcher = async (url: string) => {
   const res = await fetch(url);
@@ -20,6 +20,7 @@ const fetcher = async (url: string) => {
 export function DeleteAccountCard() {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { data, error: loadError } = useSWR<{ data: Status }>(open ? "/api/user/account" : null, fetcher);
@@ -34,7 +35,7 @@ export function DeleteAccountCard() {
       const res = await fetch("/api/user/account", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify(s?.confirmWith === "email" ? { email } : { password }),
       });
       if (res.ok) return await signOut({ callbackUrl: "/" });
       const j = await res.json().catch(() => ({}));
@@ -80,18 +81,10 @@ export function DeleteAccountCard() {
                 )}
                 <li>Yedeklerdeki kopyalar en geç 30 gün içinde silinir.</li>
               </ul>
-              <Input
-                id="delete-account-password"
-                label="Onaylamak için şifreni yaz"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              {s.confirmWith === "email" ? <Input id="delete-account-email" label="Onaylamak için e-posta adresini yaz" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /> : <Input id="delete-account-password" label="Onaylamak için şifreni yaz" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}
               {error && <p role="alert" className="text-red-400">{error}</p>}
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" variant="danger" loading={busy} disabled={!password}>Kalıcı olarak sil</Button>
+                <Button type="submit" variant="danger" loading={busy} disabled={s.confirmWith === "email" ? !email : !password}>Kalıcı olarak sil</Button>
                 <Button type="button" variant="ghost" disabled={busy} onClick={() => { setOpen(false); setPassword(""); setError(""); }}>Vazgeç</Button>
               </div>
             </form>
