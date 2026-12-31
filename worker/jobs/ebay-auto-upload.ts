@@ -25,6 +25,7 @@ import {
   limitInListings,
   isShieldActive,
   UNCOUNTED_LISTING_STATUSES,
+  DROPPED_BEFORE_PUBLISH_WHERE,
 } from "@/lib/ebay/upload-plan";
 import { notifyLimitReachedOncePerDay } from "@/lib/ebay/selling-limits";
 import { isLimitPaused, limitPauseReason } from "@/lib/ebay/limit-pause";
@@ -45,6 +46,7 @@ import { storeName } from "@/lib/store-name";
 /** Onay modunda hazırlanan ilanların durumu (eBay'e GİTMEZ; limite sayılmaz, günlük tavana sayılır). */
 const STATUS_PENDING_APPROVAL = "pending_approval";
 const STAGGER_MS = 1500;
+const MAX_DROPPED_PER_DAY = 30; // Yayın hattı toptan bozuksa her saat yeni ürün harcanmasın.
 
 function startOfToday(): Date {
   const d = new Date();
@@ -118,7 +120,7 @@ async function buildQuotas(
   const [todayRows, activeRows] = await Promise.all([
     prisma.listing.groupBy({
       by: ["ebayAccountId"],
-      where: { userId: user.id, ebayAccountId: { in: ids }, createdAt: { gte: startOfToday() } },
+      where: { userId: user.id, ebayAccountId: { in: ids }, createdAt: { gte: startOfToday() }, NOT: DROPPED_BEFORE_PUBLISH_WHERE },
       _count: { _all: true },
     }),
     // eBay limitine yalnız eBay'e gitmiş/gidecek ilanlar sayılır (onay bekleyenler sayılmaz)
@@ -273,7 +275,7 @@ function planTakes(quotas: AccountQuota[], poolLeft: number): number[] {
   return quotas.map((q, i) => (q.pooled ? alloc[pooledIdx.indexOf(i)] : q.remaining));
 }
 
-async function processForUser(userId: string): Promise<void> {
+async function processForUser(userId: string, topUp = false): Promise<void> {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || !user.autoUploadEnabled) return;
 
@@ -288,6 +290,7 @@ async function processForUser(userId: string): Promise<void> {
   const reauthNotes = allAccounts.filter((a) => a.needsReauth).map((a) => reauthAutoUploadMessage(storeName(a)));
   const accounts = allAccounts.filter((a) => !a.needsReauth && !isMarketplaceDisabled(a.marketplace));
   if (accounts.length === 0 || isMarketplaceDisabled(user.uploadEbaySite)) {
+    if (topUp) return;
     const onlyReauthLeft = reauthNotes.length > 0 && !isMarketplaceDisabled(user.uploadEbaySite) &&
       allAccounts.every((a) => a.needsReauth || isMarketplaceDisabled(a.marketplace));
     await prisma.autoUploadLog.create({
@@ -313,6 +316,7 @@ async function processForUser(userId: string): Promise<void> {
   const takes = planTakes(quotas, poolLeft);
 
   if (takes.every((t) => t <= 0)) {
+    if (topUp) return;
     await prisma.autoUploadLog.create({
       data: { userId, status: "success", productsUploaded: 0, errorMessage: ["Limit dolu", ...notes].join(" | ") },
     });
@@ -352,6 +356,8 @@ async function processForUser(userId: string): Promise<void> {
     if (r.shortfall) notes.push(r.shortfall);
   }
 
+  if (topUp && total.uploaded === 0) return;
+
   await prisma.autoUploadLog.create({
     data: {
       userId,
@@ -359,7 +365,7 @@ async function processForUser(userId: string): Promise<void> {
       productsUploaded: total.uploaded,
       productsSkipped: total.skipped,
       productsChecked: total.checked,
-      errorMessage:
+      errorMessage: [topUp && total.uploaded > 0 ? "Tamamlama: düşen ürünlerin yerine yüklendi" : null,
         total.checked === 0
           ? [
               `Filtrelere uyan ürün yok (pazar: ${user.uploadSourceMarket}, fiyat: $${user.uploadMinAmazonPrice}–$${user.uploadMaxAmazonPrice}${user.uploadSoldWithinDays ? ", son " + user.uploadSoldWithinDays + " gün" : ""})`,
@@ -367,7 +373,7 @@ async function processForUser(userId: string): Promise<void> {
             ].join(" | ")
           : notes.length > 0
             ? notes.join(" | ")
-            : null,
+            : null].filter(Boolean).join(" | ") || null,
     },
   });
 }
@@ -379,25 +385,29 @@ async function processForUser(userId: string): Promise<void> {
  * çalıştırma zamanı karşılaştırılır (bkz. lib/auto-upload-schedule.ts —
  * bu ayar daha önce sadece kaydediliyordu, hiç okunmuyordu).
  */
-async function dueForScheduledRun(
-  userId: string,
-  schedule: string,
-  scheduleHour: number
-): Promise<boolean> {
+async function lastRunAt(userId: string): Promise<Date | null> {
   const lastLog = await prisma.autoUploadLog.findFirst({
     where: { userId },
     orderBy: { ranAt: "desc" },
     select: { ranAt: true },
   });
+  return lastLog?.ranAt ?? null;
+}
+
+function dueForScheduledRun(
+  schedule: string,
+  scheduleHour: number,
+  lastAt: Date | null
+): boolean {
   return shouldRunScheduledUpload(
     schedule as AutoUploadSchedule,
     scheduleHour,
-    lastLog?.ranAt ?? null,
+    lastAt,
     new Date()
   );
 }
 
-async function processEbayAutoUpload(job: Job<EbayAutoUploadJobData>): Promise<void> {
+export async function processEbayAutoUpload(job: Job<EbayAutoUploadJobData>): Promise<void> {
   const { userId } = job.data;
 
   if (userId) {
@@ -411,8 +421,12 @@ async function processEbayAutoUpload(job: Job<EbayAutoUploadJobData>): Promise<v
   });
 
   const due: string[] = [];
+  const dueSet = new Set<string>();
+  const lastRuns = new Map<string, Date | null>();
   for (const u of candidates) {
-    if (await dueForScheduledRun(u.id, u.uploadSchedule, u.uploadScheduleHour)) due.push(u.id);
+    const lastAt = await lastRunAt(u.id);
+    lastRuns.set(u.id, lastAt);
+    if (dueForScheduledRun(u.uploadSchedule, u.uploadScheduleHour, lastAt)) { due.push(u.id); dueSet.add(u.id); }
   }
 
   await job.log(`${candidates.length} kullanıcıdan ${due.length}'i zamanlamasına göre çalışacak`);
@@ -426,6 +440,26 @@ async function processEbayAutoUpload(job: Job<EbayAutoUploadJobData>): Promise<v
       await prisma.autoUploadLog
         .create({ data: { userId: id, status: "failed", errorMessage: msg } })
         .catch(() => {});
+    }
+  }
+
+  const dropped = await prisma.listing.groupBy({
+    by: ["userId"],
+    where: { userId: { in: candidates.map((u) => u.id) }, createdAt: { gte: startOfToday() }, ...DROPPED_BEFORE_PUBLISH_WHERE },
+    _count: { _all: true },
+  });
+  const scheduleByUser = new Map(candidates.map((u) => [u.id, u.uploadSchedule]));
+  for (const row of dropped) {
+    if (dueSet.has(row.userId) || row._count._all < 1 || row._count._all > MAX_DROPPED_PER_DAY) continue;
+    const schedule = scheduleByUser.get(row.userId);
+    if (schedule !== "daily" && schedule !== "weekly") continue;
+    const lastAt = lastRuns.get(row.userId) ?? null;
+    if (!lastAt || lastAt < startOfToday()) continue;
+    try { await processForUser(row.userId, true); }
+    catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[ebay-auto-upload] tamamlama ${row.userId} hata: ${msg}`);
+      await prisma.autoUploadLog.create({ data: { userId: row.userId, status: "failed", errorMessage: msg } }).catch(() => {});
     }
   }
 }

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { computeSaleProfit, convertSourceToEbayCurrency } from "@/lib/repricer";
 import { AD_FEE_SELECT, resolveExtraCosts, withAdFee } from "@/lib/cross-market";
 import { isMarketplaceDisabled, resolveEbayMarketplace } from "@/lib/ebay-markets";
-import { effectiveDailyCap } from "@/lib/ebay/upload-plan";
+import { effectiveDailyCap, DROPPED_BEFORE_PUBLISH_WHERE } from "@/lib/ebay/upload-plan";
 
 export interface HomeOrder { id: string; title: string; image: string | null; soldPrice: number | null; netProfit: number | null; currency: string }
 export interface HomeProduct { id: string; title: string; image: string; price: number | null; profit: number | null; currency: string; sold30: number; views30: number | null }
@@ -48,7 +48,7 @@ export async function loadDashboardHome(userId: string, now = new Date()): Promi
   ]);
 
   const open = accounts.filter((a) => !a.needsReauth && !isMarketplaceDisabled(a.marketplace));
-  const done = open.length ? await prisma.listing.count({ where: { userId, ebayAccountId: { in: open.map((a) => a.id) }, createdAt: { gte: day } } }) : 0;
+  const done = open.length ? await prisma.listing.count({ where: { userId, ebayAccountId: { in: open.map((a) => a.id) }, createdAt: { gte: day }, NOT: DROPPED_BEFORE_PUBLISH_WHERE } }) : 0;
   // Yükleyicideki gibi: kendi tavanı olanlar toplanır, ortak havuz (kullanıcı limiti) bir kez eklenir
   const caps = open.map((a) => effectiveDailyCap(a, user?.uploadDailyLimit ?? 0));
   const pooled = caps.some((c) => c.source === "user" && !c.shielded);

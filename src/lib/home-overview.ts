@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { DB_CHUNK } from "@/lib/batch";
 import { isMarketplaceDisabled, resolveEbayMarketplace } from "@/lib/ebay-markets";
-import { UNCOUNTED_LISTING_STATUSES } from "@/lib/ebay/upload-plan";
+import { UNCOUNTED_LISTING_STATUSES, DROPPED_BEFORE_PUBLISH_WHERE } from "@/lib/ebay/upload-plan";
 import { convertCurrency } from "@/lib/exchange-rate";
 import { marketCurrency, orderCost } from "@/lib/orders/order-cost";
 import type { HomeOverview, OverviewLimit, OverviewPeriod, OverviewSales } from "@/lib/home-overview-types";
@@ -139,7 +139,7 @@ export async function loadHomeOverview(userId: string, period: OverviewPeriod, n
     loadSales(userId, range, rate),
     prisma.listing.aggregate({ where: { userId, status: "active", trafficAt: { not: null } }, _sum: { impressions30d: true, views30d: true, sales30d: true }, _count: { _all: true } }),
     prisma.listing.count({ where: { userId, status: "active" } }),
-    prisma.listing.count({ where: { userId, createdAt: { gte: day }, status: { not: "pending_approval" } } }),
+    prisma.listing.count({ where: { userId, createdAt: { gte: day }, status: { not: "pending_approval" }, NOT: DROPPED_BEFORE_PUBLISH_WHERE } }),
     // Bekleyen = sırada (durum boş), bakiye bekleyen (no_balance), Kaptan'ın verdiği (operator_placing), botun verdiği (bot_placing).
     // Botun veremedikleri (failed/escalated/no_price) ve bot_check sayılmaz.
     prisma.order.count({

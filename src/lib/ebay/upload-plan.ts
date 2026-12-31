@@ -4,6 +4,13 @@
 // Limite çarpan satıcı yeni ilan açamaz; bu yüzden otomatik yüklemenin günlük hızı
 // limite göre ayarlanır. Satıcı isterse elle değiştirir (EbayAccount.dailyUploadLimit).
 import { isLimitPaused } from "@/lib/ebay/limit-pause";
+import type { Prisma } from "@prisma/client";
+
+/** eBay'e çıkamadan düşen ilan (stok bitti, VeRO, yayın hatası): günlük adede sayılmaz, yerine yenisi yüklenir. */
+export const DROPPED_BEFORE_PUBLISH_WHERE = {
+  ebayListingId: null,
+  OR: [{ status: "paused" }, { lastEbayError: { not: null } }],
+} satisfies Prisma.ListingWhereInput;
 
 /** Aylık adet limitine göre taban günlük yükleme (satır: üst sınır → günlük). */
 const BASE_TABLE: readonly { maxQty: number; daily: number; tier: UploadTier }[] = [
