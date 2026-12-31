@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { parseYoutubeId, trainingVideoCreate } from "@/lib/training-videos";
+import { parseSiteVideoPath, parseYoutubeId, trainingVideoCreate } from "@/lib/training-videos";
 
 const LIST_LIMIT = 500;
 
@@ -19,8 +19,8 @@ export const POST = requireAdmin(async (req) => {
   const parsed = trainingVideoCreate.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Başlık, link ve bölüm gerekli." }, { status: 400 });
   const { url, ...rest } = parsed.data;
-  const youtubeId = parseYoutubeId(url);
-  if (!youtubeId) return NextResponse.json({ error: "Geçerli bir YouTube linki gir." }, { status: 400 });
+  const youtubeId = parseSiteVideoPath(url) ?? parseYoutubeId(url);
+  if (!youtubeId) return NextResponse.json({ error: "Geçerli bir site video yolu ya da YouTube linki gir." }, { status: 400 });
   const item = await prisma.trainingVideo.create({ data: { ...rest, description: rest.description || null, youtubeId } });
   return NextResponse.json({ item });
 });

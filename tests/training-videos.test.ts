@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseYoutubeId, trainingVideoCreate, videosForPanel, youtubeEmbedUrl } from "@/lib/training-videos";
+import { parseSiteVideoPath, parseYoutubeId, trainingVideoCreate, videosForPanel, videoThumbUrl, youtubeEmbedUrl } from "@/lib/training-videos";
 
 const ID = "dQw4w9WgXcQ";
 
@@ -46,6 +46,23 @@ describe("parseYoutubeId", () => {
 
   it("gömme adresi çerezsiz YouTube'u kullanır", () => {
     expect(youtubeEmbedUrl(ID)).toBe(`https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&rel=0`);
+  });
+});
+
+describe("site video paths", () => {
+  it("accepts a valid trimmed path", () => {
+    expect(parseSiteVideoPath(" /videos/egitim/panel-turu.mp4 ")).toBe("/videos/egitim/panel-turu.mp4");
+  });
+
+  it("rejects invalid and external paths", () => {
+    for (const path of ["https://evil.com/videos/egitim/a.mp4", "//evil.com/a.mp4", "/videos/egitim/../x.mp4", "/videos/egitim/a.mp4?x=1", "/videos/demo.mp4", ""]) {
+      expect(parseSiteVideoPath(path)).toBeNull();
+    }
+  });
+
+  it("returns the adjacent poster or YouTube thumbnail", () => {
+    expect(videoThumbUrl("/videos/egitim/panel-turu.mp4")).toBe("/videos/egitim/panel-turu.jpg");
+    expect(videoThumbUrl(ID)).toBe(`https://i.ytimg.com/vi/${ID}/hqdefault.jpg`);
   });
 });
 

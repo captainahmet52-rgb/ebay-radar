@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import useSWR from "swr";
-import { TRAINING_PLATFORMS, youtubeThumbUrl, type TrainingPlatform } from "@/lib/training-videos";
+import { TRAINING_PLATFORMS, videoThumbUrl, type TrainingPlatform } from "@/lib/training-videos";
 
 interface Video {
   id: string;
@@ -55,7 +55,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={(e) => void submit(e)} className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 mb-6 grid gap-2 md:grid-cols-2">
       <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Başlık (örn. eBay mağazası nasıl bağlanır)" maxLength={120} className={input} />
-      <input required value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="YouTube linki" className={input} />
+      <input required value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="Site yolu (/videos/egitim/...mp4) ya da YouTube linki" className={input} />
       <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Kısa açıklama (isteğe bağlı)" maxLength={500} rows={2} className={`${input} md:col-span-2`} />
       <div className="flex gap-2 items-center">
         <select value={form.platform} onChange={(e) => setForm({ ...form, platform: e.target.value as TrainingPlatform })} className={input}>
@@ -90,7 +90,7 @@ export default function AdminTrainingPage() {
     <div className="max-w-5xl">
       <h1 className="text-xl font-bold mb-1">Eğitim Videoları</h1>
       <p className="text-sm text-slate-400 mb-4">
-        Videoyu YouTube&apos;a &quot;Liste dışı&quot; yükle, linkini buraya yapıştır. Kullanıcılar panelde (Eğitim Videoları) ve Etsy panelinde izler.
+        Videoyu kendi sitemizde (/videos/egitim/) barındırabilir veya YouTube linki girebilirsin. Kullanıcılar panelde (Eğitim Videoları) ve Etsy panelinde izler.
       </p>
       <AddForm onDone={() => void mutate()} />
       {msg && <p className="text-xs text-red-400 mb-2">{msg}</p>}
@@ -98,7 +98,7 @@ export default function AdminTrainingPage() {
         {(data?.items ?? []).map((v) => (
           <div key={v.id} className={`flex flex-wrap items-center gap-2 sm:gap-3 rounded-lg border border-slate-800 p-2 ${v.active ? "" : "opacity-50"}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={youtubeThumbUrl(v.youtubeId)} alt="" className="w-28 aspect-video object-cover rounded" />
+            <img src={videoThumbUrl(v.youtubeId)} alt="" className="w-28 aspect-video object-cover rounded" />
             <div className="min-w-0 flex-1 basis-40">
               <p className="text-sm font-semibold truncate">{v.title}</p>
               <p className="text-xs text-slate-500">{label(v.platform)} · sıra {v.sortOrder}</p>

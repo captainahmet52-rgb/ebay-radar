@@ -1,7 +1,9 @@
-// Eğitim videoları — saf yardımcılar + doğrulama şeması (veritabanı yok).
-// Videolar YouTube'da durur (liste dışı olabilir); burada yalnız video kimliği saklanır.
+// Eğitim videoları için saf yardımcılar ve doğrulama şeması.
+// youtubeId sütunu YouTube kimliği veya site video yolu tutar.
 
 import { z } from "zod";
+
+// youtubeId sütunu YouTube kimliği veya site video yolu tutar.
 
 export const TRAINING_PLATFORMS = [
   { key: "genel", label: "Başlangıç" },
@@ -53,6 +55,20 @@ export function youtubeEmbedUrl(id: string): string {
 
 export function youtubeThumbUrl(id: string): string {
   return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+}
+
+export function parseSiteVideoPath(input: string): string | null {
+  const path = input.trim();
+  return /^\/videos\/egitim\/[a-z0-9-]+\.mp4$/.test(path) ? path : null;
+}
+
+export function isSiteVideo(source: string): boolean {
+  return parseSiteVideoPath(source) !== null;
+}
+
+export function videoThumbUrl(source: string): string {
+  const path = parseSiteVideoPath(source);
+  return path ? path.replace(/\.mp4$/, ".jpg") : youtubeThumbUrl(source);
 }
 
 const fields = {

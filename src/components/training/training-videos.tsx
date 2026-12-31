@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PlayCircle, Loader2 } from "lucide-react";
-import { TRAINING_PLATFORMS, videosForPanel, youtubeEmbedUrl, youtubeThumbUrl, type TrainingPanel, type TrainingPlatform } from "@/lib/training-videos";
+import { TRAINING_PLATFORMS, videosForPanel, youtubeEmbedUrl, isSiteVideo, videoThumbUrl, type TrainingPanel, type TrainingPlatform } from "@/lib/training-videos";
 import { cn } from "@/lib/utils";
 
 interface Video {
@@ -13,13 +13,15 @@ interface Video {
   platform: TrainingPlatform;
 }
 
-/** Kapak görseli; tıklanınca YouTube oynatıcısı yüklenir (sayfa açılışında YouTube'a istek gitmez). */
+/** Kapak görseli; tıklanınca site videosu veya YouTube oynatıcısı yüklenir. */
 function VideoCard({ v }: { v: Video }) {
   const [playing, setPlaying] = useState(false);
   return (
     <div className="ln-video-kart rounded-xl border border-white/10 bg-white/[0.03] overflow-hidden">
       <div className="relative aspect-video bg-black">
-        {playing ? (
+        {playing && isSiteVideo(v.youtubeId) ? (
+          <video src={v.youtubeId} poster={videoThumbUrl(v.youtubeId)} controls autoPlay playsInline controlsList="nodownload" title={v.title} className="absolute inset-0 w-full h-full" />
+        ) : playing ? (
           <iframe
             src={youtubeEmbedUrl(v.youtubeId)}
             title={v.title}
@@ -30,7 +32,7 @@ function VideoCard({ v }: { v: Video }) {
         ) : (
           <button onClick={() => setPlaying(true)} className="group absolute inset-0 w-full h-full" aria-label={`${v.title} videosunu oynat`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={youtubeThumbUrl(v.youtubeId)} alt="" loading="lazy" className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition" />
+            <img src={videoThumbUrl(v.youtubeId)} alt="" loading="lazy" className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition" />
             <PlayCircle className="absolute inset-0 m-auto w-14 h-14 text-white drop-shadow-lg group-hover:scale-110 transition" />
           </button>
         )}
