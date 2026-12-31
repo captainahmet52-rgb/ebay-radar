@@ -84,8 +84,8 @@ export function daysLeftInMonth(now: Date = new Date()): number {
   return Math.max(1, daysInMonth - now.getUTCDate() + 1);
 }
 
-/** Yayındaki bir ilan eBay'de kaç adet tutar (repricer.determineQty: stokta → 2). eBay limiti ilanı değil ADEDİ sayar. */
-export const QTY_PER_LISTING = 2;
+/** Yayındaki bir ilan eBay'de kaç adet tutar (repricer.determineQty: stokta → 1). eBay limiti ilanı değil ADEDİ sayar. */
+export const QTY_PER_LISTING = 1;
 
 export interface LimitUsageInput {
   /** eBay'in aylık limitleri (adet / tutar); null = okunmadı ya da sınırsız. */

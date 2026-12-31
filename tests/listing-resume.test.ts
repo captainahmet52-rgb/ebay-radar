@@ -10,7 +10,7 @@ vi.mock("@/lib/scanner/live-product", () => ({
   AmazonDataPendingError: class extends Error {},
   readLiveAmazonProduct: async () => ({ price: 10, stockStatus: "in_stock", stockQty: null }),
 }));
-vi.mock("@/lib/repricer", () => ({ determineQty: () => 2, calculateEbayPriceForMarket: async () => ({ ebayPrice: 19.99 }) }));
+vi.mock("@/lib/repricer", () => ({ determineQty: () => 1, calculateEbayPriceForMarket: async () => ({ ebayPrice: 19.99 }) }));
 vi.mock("@/lib/cross-market", () => ({ AD_FEE_SELECT: {}, resolveExtraCosts: () => ({}), withAdFee: (extras: object) => extras }));
 vi.mock("@/lib/margin-tiers", () => ({ resolveMarginRate: () => 0.2 }));
 vi.mock("@/lib/ebay/inventory", () => ({ resumeListing: ebay.resume }));
@@ -34,7 +34,7 @@ beforeEach(() => {
 describe("yeniden açma", () => {
   it("legacy ilan Trading ile fiyat + adet gönderir", async () => {
     expect((await resume()).status).toBe(200);
-    expect(ebay.revise).toHaveBeenCalledWith("t", "EBAY_US", "111", 19.99, 2);
+    expect(ebay.revise).toHaveBeenCalledWith("t", "EBAY_US", "111", 19.99, 1);
     expect(ebay.resume).not.toHaveBeenCalled();
   });
   it("eBay reddederse 502, DB değişmez", async () => {

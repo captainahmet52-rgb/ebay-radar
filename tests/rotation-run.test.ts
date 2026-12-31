@@ -21,7 +21,7 @@ vi.mock("@/lib/listing-health/title-revise", () => ({ fetchWatchCount }));
 import { loadRotationCapacity, runRotation } from "@/lib/listing-health/rotation-run";
 
 const NOW = new Date("2026-12-12T05:00:00Z");
-const account = { id: "acc1", marketplace: "EBAY_US", rotationPerDay: 2, sellingLimitQty: 2000, sellingLimitAmount: null, shieldMode: "normal" };
+const account = { id: "acc1", marketplace: "EBAY_US", rotationPerDay: 2, sellingLimitQty: 1000, sellingLimitAmount: null, shieldMode: "normal" };
 /** `n` aktif ilan, ortalama fiyat `avg`. */
 const store = (n: number, avg: number | null = 50) =>
   listingAggregate.mockResolvedValue({ _count: { _all: n }, _avg: { currentPrice: avg } });
@@ -76,7 +76,7 @@ describe("runRotation", () => {
   });
 
   it("aktif ilan sayısı tabana yakınsa yalnız fazlalık kadar kapatır", async () => {
-    store(501); // 2000 adet = 1000 ilan → taban 500 → 1 fazla
+    store(501); // 1000 adet = 1000 ilan → taban 500 → 1 fazla
     const r = await runRotation(account, cands, NOW);
     expect(r.ended).toBe(1);
   });
@@ -88,12 +88,12 @@ describe("runRotation", () => {
     expect(endListing).not.toHaveBeenCalled();
   });
 
-  it("tutar limiti önce doluyorsa taban ona göre: 50.000$ / (50$ × 2 adet) = 500 ilan → 250", async () => {
+  it("tutar limiti önce doluyorsa taban ona göre: 50.000$ / 50$ = 1000 ilan → 500", async () => {
     const acc = { ...account, sellingLimitQty: 5000, sellingLimitAmount: 50000 };
-    store(251);
-    expect(await loadRotationCapacity(acc)).toEqual({ activeCount: 251, limitListings: 500 });
+    store(501);
+    expect(await loadRotationCapacity(acc)).toEqual({ activeCount: 501, limitListings: 1000 });
     expect((await runRotation(acc, cands, NOW)).ended).toBe(1);
-    store(250);
+    store(500);
     expect((await runRotation(acc, cands, NOW)).ended).toBe(0);
   });
 

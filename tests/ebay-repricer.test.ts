@@ -70,7 +70,7 @@ describe("computeSaleProfit — gerçekleşen satış kâr kırılımı (verify-
 });
 
 describe("determineQty", () => {
-  test("in_stock → 2", () => expect(determineQty("in_stock", null)).toBe(2));
+  test("in_stock → 1; stok 1'i aşmaz", () => expect(determineQty("in_stock", 99)).toBe(1));
   test("low ≥3 → 1", () => expect(determineQty("low", 4)).toBe(1));
   test("low <3 → 0", () => expect(determineQty("low", 1)).toBe(0));
   test("out → 0", () => expect(determineQty("out", null)).toBe(0));

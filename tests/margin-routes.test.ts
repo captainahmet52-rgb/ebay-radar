@@ -140,7 +140,7 @@ describe("marjı oran olarak repricer'a ileten route'lar", () => {
     expect(mocks.calculateEbayPriceForMarket.mock.calls[0][6]).toBe(4);
     expect(mocks.listingUpdateMany).toHaveBeenCalledWith({
       where: { userId: "u1", productId: "p1", status: "active", ebaySite: "EBAY_US" },
-      data: { currentPrice: repricerResult.ebayPrice, currentQty: 2 },
+      data: { currentPrice: repricerResult.ebayPrice, currentQty: 1 },
     });
   });
 });

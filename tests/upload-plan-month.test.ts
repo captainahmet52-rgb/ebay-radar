@@ -19,12 +19,12 @@ describe("daysLeftInMonth", () => {
   });
 });
 
-// eBay adedi sayar (1 ilan = 2 adet): yorumlardaki "limit" ve "oda" ilan cinsindendir
+// eBay adedi sayar (1 ilan = 1 adet): yorumlardaki "limit" ve "oda" ilan cinsindendir
 describe("recommendUploadPlan — takvim ayı", () => {
   it("kalan oda ayın kalan gününe bölünür; en küçük olan kazanır", () => {
-    // limit 1000 → oda 900, taban 20; /30 = 30 → 20. Ayın son günü ceil(900/1)=900 → yine 20.
-    const early = recommendUploadPlan({ ...mature, limitQty: 2000, limitAmount: null, now: new Date("2026-12-01T00:00:00Z") });
-    const late = recommendUploadPlan({ ...mature, limitQty: 2000, limitAmount: null, now: new Date("2026-12-31T00:00:00Z") });
+    // limit 1000 ilan → oda 900, taban 20; /30 = 30 → 20. Ayın son günü ceil(900/1)=900 → yine 20.
+    const early = recommendUploadPlan({ ...mature, limitQty: 1000, limitAmount: null, now: new Date("2026-12-01T00:00:00Z") });
+    const late = recommendUploadPlan({ ...mature, limitQty: 1000, limitAmount: null, now: new Date("2026-12-31T00:00:00Z") });
     expect(early.daily).toBe(20);
     expect(late.daily).toBe(20);
     expect(early.monthlyCap).toBe(30); // ceil(900/31)
@@ -32,16 +32,16 @@ describe("recommendUploadPlan — takvim ayı", () => {
   });
 
   it("31 günlük ayda eski /30 kuralından DAHA KÜÇÜK sonuç verebilir (min kuralı)", () => {
-    // limit 1100 → oda 990; eski: floor(990/30)=33 → taban 40 → 33; takvim: ceil(990/31)=32 → 32
-    const r = recommendUploadPlan({ ...mature, limitQty: 2200, limitAmount: null, now: new Date("2026-12-01T00:00:00Z") });
+    // limit 1100 ilan → oda 990; eski: floor(990/30)=33 → taban 40 → 33; takvim: ceil(990/31)=32 → 32
+    const r = recommendUploadPlan({ ...mature, limitQty: 1100, limitAmount: null, now: new Date("2026-12-01T00:00:00Z") });
     expect(r.daily).toBe(32);
     expect(r.reasonTr).toContain("kalan aylık limitine göre");
   });
 
   it("oda ≥1 ise en az 1, oda <1 ise 0", () => {
-    const one = recommendUploadPlan({ ...mature, limitQty: 100, activeListings: 44, limitAmount: null, now: new Date("2026-12-31T00:00:00Z") });
+    const one = recommendUploadPlan({ ...mature, limitQty: 50, activeListings: 44, limitAmount: null, now: new Date("2026-12-31T00:00:00Z") });
     expect(one.daily).toBe(1);
-    const none = recommendUploadPlan({ ...mature, limitQty: 100, activeListings: 45, limitAmount: null });
+    const none = recommendUploadPlan({ ...mature, limitQty: 50, activeListings: 45, limitAmount: null });
     expect(none.daily).toBe(0);
   });
 
@@ -56,29 +56,29 @@ describe("tutar limiti", () => {
       const { qty, binding } = limitInListings({ limitQty, limitAmount, avgEbayPrice, activeListings: 0 });
       return { qty, binding };
     };
-    expect(lim(2000, 5000, 25)).toEqual({ qty: 100, binding: "amount" });
-    expect(lim(200, 50000, 25)).toEqual({ qty: 100, binding: "qty" });
-    expect(lim(200, 5000, null)).toEqual({ qty: 100, binding: "qty" });
+    expect(lim(1000, 5000, 25)).toEqual({ qty: 200, binding: "amount" });
+    expect(lim(100, 50000, 25)).toEqual({ qty: 100, binding: "qty" });
+    expect(lim(100, 5000, null)).toEqual({ qty: 100, binding: "qty" });
     expect(lim(null, null, 20)).toEqual({ qty: null, binding: null });
-    expect(lim(null, 2000, 20)).toEqual({ qty: 50, binding: "amount" });
+    expect(lim(null, 2000, 20)).toEqual({ qty: 100, binding: "amount" });
   });
 
   it("öneri tutar limitine göre düşer ve açıklamada belirtilir", () => {
     const withAmount = recommendUploadPlan({
-      ...mature, limitQty: 2000, limitAmount: 5000, avgEbayPrice: 25, now: new Date("2026-12-01T00:00:00Z"),
+      ...mature, limitQty: 1000, limitAmount: 5000, avgEbayPrice: 25, now: new Date("2026-12-01T00:00:00Z"),
     });
-    // etkin adet = 100 → oda 90 → min(floor(90/30)=3, ceil(90/31)=3)
+    // tutar limiti 200 ilana yeter → oda 180 → min(floor(180/30)=6, ceil(180/31)=6)
     expect(withAmount.binding).toBe("amount");
-    expect(withAmount.daily).toBe(3);
+    expect(withAmount.daily).toBe(6);
     expect(withAmount.reasonTr).toContain("tutar limitin adet limitinden önce doluyor");
-    const noAmount = recommendUploadPlan({ ...mature, limitQty: 2000, limitAmount: 5000, now: new Date("2026-12-01T00:00:00Z") });
+    const noAmount = recommendUploadPlan({ ...mature, limitQty: 1000, limitAmount: 5000, now: new Date("2026-12-01T00:00:00Z") });
     expect(noAmount.binding).toBe("qty");
     expect(noAmount.daily).toBe(20);
   });
 
   it("accountUploadQuota tutar odasını da uygular", () => {
     const q = accountUploadQuota({
-      storeRemaining: 100, dailyRemaining: 100, limitQty: 2000, activeListings: 80, limitAmount: 5000, avgEbayPrice: 25,
+      storeRemaining: 100, dailyRemaining: 100, limitQty: 1000, activeListings: 80, limitAmount: 2500, avgEbayPrice: 25,
     });
     // etkin adet 100 → oda floor(90) − 80 = 10
     expect(q).toBe(10);

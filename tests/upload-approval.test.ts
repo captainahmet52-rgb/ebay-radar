@@ -61,9 +61,9 @@ describe("approveListings", () => {
 
   it("eBay limit odası yetmeyenleri bekletir ve sebebini raporlar", async () => {
     listingFindMany.mockResolvedValueOnce([pending("l1"), pending("l2"), pending("l3")]);
-    // limit 200 adet = 100 ilan → oda 90; aktif 89 → 1 ilan sığar
-    accountFindMany.mockResolvedValueOnce([account({ sellingLimitQty: 200 })]);
-    listingGroupBy.mockResolvedValueOnce([{ ebayAccountId: "acc1", _count: { _all: 89 }, _sum: { currentQty: 178 }, _avg: { currentPrice: null } }]);
+    // limit 100 adet = 100 ilan → oda 90; aktif 89 → 1 ilan sığar
+    accountFindMany.mockResolvedValueOnce([account({ sellingLimitQty: 100 })]);
+    listingGroupBy.mockResolvedValueOnce([{ ebayAccountId: "acc1", _count: { _all: 89 }, _sum: { currentQty: 89 }, _avg: { currentPrice: null } }]);
     listingUpdateMany.mockResolvedValueOnce({ count: 1 });
 
     const r = await approveListings("u1", ["l1", "l2", "l3"]);

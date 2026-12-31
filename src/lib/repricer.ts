@@ -83,7 +83,7 @@ export function calculateEbayPrice(
     ebayFee: Math.round(ebayFee * 100) / 100,
     netProfit: Math.round(netProfit * 100) / 100,
     marginPct: Math.round(marginPct * 10000) / 10000,
-    recommendedQty: 2, // varsayılan, aşağıda determineQty ile güncellenir
+    recommendedQty: 1, // varsayılan, aşağıda determineQty ile güncellenir
   };
 }
 
@@ -152,7 +152,7 @@ export function computeSaleProfit(
 /**
  * Stok durumuna göre eBay adedi belirle.
  * CLAUDE.md Bölüm 4:
- * - in_stock   → 2
+ * - in_stock   → 1
  * - low(qty≥3) → 1
  * - low(qty<3) → 0 (duraklat)
  * - out        → 0 (duraklat)
@@ -171,7 +171,7 @@ export function determineQty(
   }
 
   // in_stock
-  return 2;
+  return 1;
 }
 
 /**
