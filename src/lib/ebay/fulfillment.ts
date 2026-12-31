@@ -95,10 +95,6 @@ interface GetOrdersResponse {
   total?: number;
 }
 
-interface ShippingFulfillmentResponse {
-  fulfillmentId?: string;
-}
-
 // ─── İptal sebebi normalizasyonu (EU iade güvenli varsayılanı) ─────────────────
 
 const SAFE_CANCEL_REASON = "BUYER_ASKED_CANCEL";
@@ -269,9 +265,21 @@ export async function createShippingFulfillment(
   lineItemId: string
 ): Promise<string> {
   const client = await buildClient(ebayAccountId);
+  const path = `/sell/fulfillment/v1/order/${encodeURIComponent(orderId)}/shipping_fulfillment`;
+  const findExisting = async (): Promise<string | undefined> => {
+    const response = await client.get<{ fulfillments?: Array<{ fulfillmentId?: string; shipmentTrackingNumber?: string }> }>(path);
+    const normalizedTracking = trackingNumber.replace(/\s+/g, "").toLowerCase();
+    return response.fulfillments?.find((item) =>
+      item.shipmentTrackingNumber?.replace(/\s+/g, "").toLowerCase() === normalizedTracking
+    )?.fulfillmentId;
+  };
 
-  const response = await client.post<ShippingFulfillmentResponse>(
-    `/sell/fulfillment/v1/order/${encodeURIComponent(orderId)}/shipping_fulfillment`,
+  // eBay'de kabul edilmiş takip numarasını yeniden göndermeden bul.
+  const existingId = await findExisting();
+  if (existingId) return existingId;
+
+  const location = await client.postForLocation(
+    path,
     {
       lineItems: [{ lineItemId }],
       shippingCarrierCode: carrier,
@@ -279,11 +287,15 @@ export async function createShippingFulfillment(
     }
   );
 
-  if (!response.fulfillmentId) {
+  const fulfillmentId = location?.split("?")[0].replace(/\/+$/, "").split("/").pop();
+  const decodedId = fulfillmentId ? decodeURIComponent(fulfillmentId) : undefined;
+  if (decodedId) return decodedId;
+
+  const recoveredId = await findExisting();
+  if (!recoveredId) {
     throw new Error(
       `eBay shipping fulfillment oluşturuldu ama fulfillmentId dönmedi: order=${orderId}`
     );
   }
-
-  return response.fulfillmentId;
+  return recoveredId;
 }

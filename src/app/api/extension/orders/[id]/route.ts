@@ -120,6 +120,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Recor
             return NextResponse.json({ ok: true, ...result });
           } catch (err) {
             if (err instanceof InsufficientWalletError) return NextResponse.json({ error: "Takip numarası için bakiye yetersiz (0,30 $)", needTopUp: true }, { status: 402 });
+            console.error("[extension/orders] takip yüklenemedi", id, err instanceof Error ? err.message : String(err));
             return NextResponse.json({ error: err instanceof Error ? err.message : "Aquiline takibi yüklenemedi" }, { status: 400 });
           }
         }
@@ -130,6 +131,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<Recor
         const pushed = await pushTrackingToEbay(id);
         return NextResponse.json({ ok: true, ...pushed });
       } catch (err) {
+        console.error("[extension/orders] takip yüklenemedi", id, err instanceof Error ? err.message : String(err));
         return NextResponse.json({ error: err instanceof Error ? err.message : "Takip yüklenemedi" }, { status: 400 });
       }
     }

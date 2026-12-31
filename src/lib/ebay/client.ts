@@ -46,6 +46,23 @@ export class EbayClient {
     body?: unknown,
     params?: Record<string, string>
   ): Promise<T> {
+    const response = await this.send(method, path, body, params);
+    if (response.status === 204 || response.headers?.get?.("content-length") === "0") {
+      return undefined as unknown as T;
+    }
+    if (typeof response.text === "function") {
+      const text = await response.text();
+      return (text ? JSON.parse(text) : undefined) as T;
+    }
+    return response.json() as Promise<T>;
+  }
+
+  private async send(
+    method: string,
+    path: string,
+    body?: unknown,
+    params?: Record<string, string>
+  ): Promise<Response> {
     // Media API ayrı sunucuda: api.ebay.com → apim.ebay.com
     const host = path.startsWith("/commerce/media/") ? this.baseUrl.replace("//api.", "//apim.") : this.baseUrl;
     let url = `${host}${path}`;
@@ -85,11 +102,7 @@ export class EbayClient {
       const response = await fetch(url, init);
 
       if (response.ok) {
-        // 204 No Content
-        if (response.status === 204) {
-          return undefined as unknown as T;
-        }
-        return response.json() as Promise<T>;
+        return response;
       }
 
       const status = response.status;
@@ -135,6 +148,11 @@ export class EbayClient {
 
   async post<T = unknown>(path: string, body: unknown): Promise<T> {
     return this.request<T>("POST", path, body);
+  }
+
+  async postForLocation(path: string, body: unknown): Promise<string | null> {
+    const response = await this.send("POST", path, body);
+    return response.headers?.get?.("location") ?? null;
   }
 
   async put<T = unknown>(path: string, body: unknown): Promise<T> {
