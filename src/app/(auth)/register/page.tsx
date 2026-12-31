@@ -142,8 +142,8 @@ export default function RegisterPage() {
         </motion.div>
       ) : (
         <>
-        <GoogleButton callbackUrl={callbackUrl} referralCode={referralCode} />
-        <form onSubmit={handleSubmit} className="space-y-4">
+          <GoogleButton callbackUrl={callbackUrl} referralCode={referralCode} />
+          <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="E-posta"
             type="email"
@@ -212,7 +212,7 @@ export default function RegisterPage() {
           <Button type="submit" loading={loading} className="w-full justify-center" size="lg">
             Kayıt Ol — Ücretsiz
           </Button>
-        </form>
+          </form>
         </>
       )}
 

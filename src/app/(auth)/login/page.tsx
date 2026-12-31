@@ -65,7 +65,7 @@ export default function LoginPage() {
       </div>
 
       <GoogleButton callbackUrl={callbackUrl} />
-      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <Input
           label="E-posta"
           type="email"
