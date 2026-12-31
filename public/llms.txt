@@ -6,12 +6,13 @@ Lean Automation, e-ticaret satıcılarının birden fazla pazar yerindeki işlem
 
 - **eBayBot** (aktif): eBay mağazaları için otomatik listeleme, akıllı fiyatlandırma, stok senkronizasyonu, sipariş ve iade yönetimi, performans raporları.
 - **AmazonBot** (çok yakında): Amazon için stok senkronizasyonu, sipariş otomasyonu, AI ürün yönetimi, Buy Box takibi, kâr analitiği, otomatik yeniden fiyatlandırma.
-- **EtsyBot** (çok yakında): Etsy için ürün yayınlama, mesaj otomasyonu, stok yönetimi, mağaza analitiği, AI müşteri desteği.
+- **EtsyBot** (aktif): Etsy için fotoğraftan ürün ve ilan hazırlığı, üretim kategorileri ve fiyat rehberi, eklentiyle ürün yükleme, sipariş takibi ve tedarikçi akışı, eğitim videoları.
+- **Shopify** (çok yakında): Shopify otomasyonu.
 
 ## Temel Bilgiler
 
 - Ücretsiz deneme: Her mağaza bağlandığında 7 gün / 50 ürün ücretsiz, kredi kartı gerekmez. Süre bitince mağaza otomatik dondurulur, paket alınınca tekrar açılır.
-- Fiyatlandırma: Aylık 29,90$ – 249,90$ arası 5 paket (Starter, Basic, Growth, Pro, Enterprise). Paketler ürün limiti, günlük yükleme ve aktif mağaza sayısına göre değişir.
+- Fiyatlandırma: eBay paketleri aylık 29,90$'dan başlar.
 - Çoklu mağaza: Bir kullanıcı birden fazla eBay mağazası bağlayabilir; her mağaza kendi pazarına (ABD/İngiltere/Almanya) göre fiyatlanır.
 - Davet programı: Arkadaşını davet et, ikiniz de 7 gün bedava kazanın.
 - Fiyat/stok takibi: Ürünler risk grubuna göre kademeli taranır (sık / saatlik / günlük).
@@ -28,7 +29,7 @@ Lean Automation, e-ticaret satıcılarının birden fazla pazar yerindeki işlem
 - Gizlilik Politikası: /privacy
 - Kullanım Şartları: /terms
 
-(AmazonBot ve EtsyBot panelleri uygulama içidir; giriş gerektirir.)
+Paneller uygulama içidir; giriş gerektirir.
 
 ## İletişim
 

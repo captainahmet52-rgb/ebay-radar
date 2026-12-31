@@ -190,8 +190,8 @@ describe("açılış sayfaları", () => {
 });
 
 describe("blog yazıları", () => {
-  test("10 rehber yazısı vardır", () => {
-    expect(BLOG_POSTS).toHaveLength(10);
+  test("12 rehber yazısı vardır", () => {
+    expect(BLOG_POSTS).toHaveLength(12);
   });
 
   test("slug'lar benzersiz ve URL güvenlidir", () => {

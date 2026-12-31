@@ -1,5 +1,7 @@
 import { AMAZON_TO_EBAY_POST } from "./amazondan-ebaye-dropshipping";
 import { EBAY_DROPSHIPPING_POST } from "./ebay-dropshipping-nasil-yapilir";
+import { EBAY_URUN_KONUMU_POST } from "./ebay-urun-konumu-kurali";
+import { EBAYDE_URUN_LISTELEME_POST } from "./ebayde-urun-listeleme";
 import { EBAY_HESABI_ASKIYA_POST } from "./ebay-hesabi-askiya-alindi";
 import { EBAY_SATIS_LIMITI_POST } from "./ebay-satis-limiti";
 import { EBAY_VERO_POST } from "./ebay-vero-nedir";
@@ -14,6 +16,8 @@ export type { BlogPost, BlogSection, BlogTool } from "./types";
 
 /** Yeniden eskiye sıralanır (aynı günde sıra bu listedeki sıradır). */
 export const BLOG_POSTS: readonly BlogPost[] = [
+  EBAY_URUN_KONUMU_POST,
+  EBAYDE_URUN_LISTELEME_POST,
   TURKIYEDEN_EBAYDE_SATIS_POST,
   EBAY_SATIS_LIMITI_POST,
   EBAY_HESABI_ASKIYA_POST,
