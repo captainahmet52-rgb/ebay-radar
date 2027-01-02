@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { etsyStoreView } from "@/lib/etsy/serialize";
 import { ETSY_CURRENCIES, ETSY_MIXED_SUBCATEGORY, isValidCatalogPair } from "@/lib/etsy-catalog";
@@ -17,16 +17,12 @@ const PatchStoreSchema = z.object({
   status: z.enum(["active", "inactive"]).optional(),
 }).refine((value) => Object.keys(value).length > 0, { message: "Değişiklik yok" });
 
-type RouteCtx = { params: Promise<{ id: string }> };
-
-export async function PATCH(req: Request, ctx: RouteCtx) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
-  const { id } = await ctx.params;
+export const PATCH = requireAuth(async (req, { userId, params }) => {
+  const { id } = await params;
   const parsed = PatchStoreSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Geçersiz istek" }, { status: 400 });
   try {
-    const store = await prisma.etsyStore.findFirst({ where: { id, userId: session.user.id } });
+    const store = await prisma.etsyStore.findFirst({ where: { id, userId } });
     if (!store) return NextResponse.json({ error: "Mağaza bulunamadı" }, { status: 404 });
     const input = parsed.data;
     const category = input.category ?? store.category;
@@ -72,14 +68,12 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
     console.error("[etsy/stores PATCH]", err);
     return NextResponse.json({ error: "Mağaza güncellenemedi" }, { status: 500 });
   }
-}
+});
 
-export async function DELETE(_req: Request, ctx: RouteCtx) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
-  const { id } = await ctx.params;
+export const DELETE = requireAuth(async (_req, { userId, params }) => {
+  const { id } = await params;
   try {
-    const store = await prisma.etsyStore.findFirst({ where: { id, userId: session.user.id }, select: { id: true, _count: { select: { products: true } } } });
+    const store = await prisma.etsyStore.findFirst({ where: { id, userId }, select: { id: true, _count: { select: { products: true } } } });
     if (!store) return NextResponse.json({ error: "Mağaza bulunamadı" }, { status: 404 });
     if (store._count.products) return NextResponse.json({ error: "Önce bu mağazanın ürünlerini silmelisin" }, { status: 409 });
     await prisma.etsyStore.delete({ where: { id } });
@@ -88,4 +82,4 @@ export async function DELETE(_req: Request, ctx: RouteCtx) {
     console.error("[etsy/stores DELETE]", err);
     return NextResponse.json({ error: "Mağaza silinemedi" }, { status: 500 });
   }
-}
+});

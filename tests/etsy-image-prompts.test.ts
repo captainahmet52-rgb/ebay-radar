@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), findFirst: vi.fn(), update: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: mocks.auth }));
@@ -8,7 +9,7 @@ import { PUT } from "@/app/api/etsy/stores/[id]/image-prompts/route";
 
 const context = { params: Promise.resolve({ id: "store-1" }) };
 const prompts = Array.from({ length: 10 }, (_, index) => `Photo direction for image ${index + 1}`);
-const request = (items: string[]) => new Request("http://localhost/api/etsy/stores/store-1/image-prompts", {
+const request = (items: string[]) => new NextRequest("http://localhost/api/etsy/stores/store-1/image-prompts", {
   method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompts: items }),
 });
 

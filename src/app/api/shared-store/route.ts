@@ -13,6 +13,14 @@ const bodySchema = z.object({ ownerId: z.string().refine((id) => SHARED_OWNER_ID
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!isAdminEmail(session?.user?.email)) return NextResponse.json({ stores: [], viewing: null });
+  if (new URL(req.url).searchParams.get("panel") === "etsy") {
+    const stores = await prisma.etsyStore.findMany({
+      where: { userId: { in: [...SHARED_OWNER_IDS] }, status: "active" },
+      select: { userId: true, name: true },
+      orderBy: { createdAt: "asc" },
+    });
+    return NextResponse.json({ stores: stores.map((store) => ({ ownerId: store.userId, name: store.name })), viewing: viewedOwnerId(req, session?.user?.email) });
+  }
   const accounts = await prisma.ebayAccount.findMany({
     where: { userId: { in: [...SHARED_OWNER_IDS] } },
     select: { userId: true, ebayUserId: true, ebayUsername: true },

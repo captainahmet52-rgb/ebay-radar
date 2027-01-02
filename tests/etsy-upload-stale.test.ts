@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), gate: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: mocks.auth }));
@@ -12,7 +13,7 @@ import { PATCH as ownerPatch } from "@/app/api/etsy/products/[id]/route";
 import { PATCH as extensionPatch } from "@/app/api/etsy/extension/products/[id]/route";
 
 const ctx = { params: Promise.resolve({ id: "p1" }) };
-const request = (body: unknown) => new Request("http://localhost", { method: "PATCH", body: JSON.stringify(body) });
+const request = (body: unknown) => new NextRequest("http://localhost", { method: "PATCH", body: JSON.stringify(body) });
 const stuck = (minutes: number) => ({ id: "p1", status: "pending", uploadStatus: "processing", updatedAt: new Date(Date.now() - minutes * 60_000) });
 
 beforeEach(() => {

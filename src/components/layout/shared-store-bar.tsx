@@ -13,12 +13,15 @@ interface SharedStores { stores: { ownerId: string; name: string }[]; viewing: s
 const ENTRY_PAGES = ["/dashboard", "/dashboard/stores"];
 
 /** Seninle paylaşılan mağazayı açar; açıkken her sayfada hangi mağazaya bakıldığını söyler. */
-export function SharedStoreBar() {
+export function SharedStoreBar({ panel = "ebay" }: { panel?: "ebay" | "etsy" }) {
   const pathname = usePathname();
-  const { data } = useSWR<SharedStores>("/api/shared-store", fetcher, { revalidateOnFocus: false });
+  const api = panel === "etsy" ? "/api/shared-store?panel=etsy" : "/api/shared-store";
+  const entryPages = panel === "etsy" ? ["/etsy", "/etsy/stores"] : ENTRY_PAGES;
+  const returnPath = panel === "etsy" ? "/etsy" : "/dashboard";
+  const { data } = useSWR<SharedStores>(api, fetcher, { revalidateOnFocus: false });
   const [busy, setBusy] = useState(false);
-  if (!data || data.stores.length === 0) return null;
-  if (!data.viewing && !ENTRY_PAGES.includes(pathname)) return null;
+  if (!data || (data.stores.length === 0 && !data.viewing)) return null;
+  if (!data.viewing && !entryPages.includes(pathname)) return null;
 
   async function open(ownerId: string | null) {
     setBusy(true);
@@ -29,7 +32,7 @@ export function SharedStoreBar() {
         body: JSON.stringify({ ownerId }),
       });
       if (!res.ok) throw new Error();
-      window.location.href = "/dashboard"; // tam yenileme: önceki mağazanın verisi ekranda kalmasın
+      window.location.href = returnPath; // tam yenileme: önceki mağazanın verisi ekranda kalmasın
     } catch {
       alert("Mağaza değiştirilemedi. Tekrar dene.");
       setBusy(false);
@@ -37,10 +40,11 @@ export function SharedStoreBar() {
   }
 
   const shown = data.viewing ? data.stores.filter((s) => s.ownerId === data.viewing) : data.stores;
+  const visible = shown.length ? shown : data.viewing ? [{ ownerId: data.viewing, name: "Paylaşılan mağaza" }] : [];
   return (
     <div role="status" className="mb-4 space-y-2 rounded-2xl border border-violet-500/40 bg-violet-500/15 px-4 py-3">
-      {shown.map((s) => (
-        <div key={s.name} className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
+      {visible.map((s) => (
+        <div key={`${s.ownerId}:${s.name}`} className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
           <p className="flex min-w-0 items-center gap-2">
             <Store className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
             <span className="break-words">

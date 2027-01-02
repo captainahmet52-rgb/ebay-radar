@@ -1,21 +1,17 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { EtsyImagePromptsSchema } from "@/lib/schemas/etsy-image-prompts";
 import { ETSY_CUSTOM_CATEGORY, ETSY_MIXED_SUBCATEGORY } from "@/lib/etsy-catalog";
 
-type RouteCtx = { params: Promise<{ id: string }> };
-
 /** Mağaza sahibinin seçtiği fiziksel ürün türü için 5/10 görsel promptunu kaydet. */
-export async function PUT(req: Request, ctx: RouteCtx) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
+export const PUT = requireAuth(async (req, { userId, params }) => {
   const parsed = EtsyImagePromptsSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "validation", issues: parsed.error.issues }, { status: 400 });
-  const { id } = await ctx.params;
+  const { id } = await params;
   try {
     const store = await prisma.etsyStore.findFirst({
-      where: { id, userId: session.user.id },
+      where: { id, userId },
       select: { id: true, category: true, subCategory: true, extraImages: true },
     });
     if (!store) return NextResponse.json({ error: "Mağaza bulunamadı" }, { status: 404 });
@@ -35,4 +31,4 @@ export async function PUT(req: Request, ctx: RouteCtx) {
     console.error("[etsy/stores/image-prompts PUT]", error);
     return NextResponse.json({ error: "Görsel promptları kaydedilemedi" }, { status: 500 });
   }
-}
+});

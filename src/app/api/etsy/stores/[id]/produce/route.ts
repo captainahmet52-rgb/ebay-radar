@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/api-helpers";
 
-export async function POST(_req: Request) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
+export const POST = requireAuth(async () => {
   return NextResponse.json({ error: "Üretim yalnızca admin panelinden başlatılabilir" }, { status: 403 });
-}
+});

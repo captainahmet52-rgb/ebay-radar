@@ -1,22 +1,18 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { etsyProductView } from "@/lib/etsy/serialize";
 import { isUploadInFlight, isUploadStale } from "@/lib/etsy/upload-stale";
 
 const PatchSchema = z.object({ action: z.enum(["requeue", "cancel"]) });
-type RouteCtx = { params: Promise<{ id: string }> };
-
-export async function PATCH(req: Request, ctx: RouteCtx) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
-  const { id } = await ctx.params;
+export const PATCH = requireAuth(async (req, { userId, params }) => {
+  const { id } = await params;
   const parsed = PatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 });
   try {
-    const product = await prisma.etsyProduct.findFirst({ where: { id, userId: session.user.id, status: { not: "archived" } } });
+    const product = await prisma.etsyProduct.findFirst({ where: { id, userId, status: { not: "archived" } } });
     if (!product) return NextResponse.json({ error: "Ürün bulunamadı" }, { status: 404 });
     if (product.uploadStatus === "uploaded") return NextResponse.json({ error: "Yüklenmiş ürün değiştirilemez" }, { status: 409 });
     if (isUploadInFlight(product.uploadStatus) && !isUploadStale(product.uploadStatus, product.updatedAt)) {
@@ -24,7 +20,7 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
     }
     const updated = await prisma.etsyProduct.update({
       // Okuma ile yazma arasında eklenti sonuç bildirdiyse üzerine yazma.
-      where: { id, userId: session.user.id, uploadStatus: product.uploadStatus },
+      where: { id, userId, uploadStatus: product.uploadStatus },
       data: {
         uploadStatus: parsed.data.action === "requeue" ? "waiting" : "cancelled",
         status: parsed.data.action === "requeue" ? "pending" : product.status,
@@ -38,20 +34,18 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
     console.error("[etsy/products PATCH]", err);
     return NextResponse.json({ error: "Ürün güncellenemedi" }, { status: 500 });
   }
-}
+});
 
-export async function DELETE(_req: Request, ctx: RouteCtx) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
-  const { id } = await ctx.params;
+export const DELETE = requireAuth(async (_req, { userId, params }) => {
+  const { id } = await params;
   try {
-    const product = await prisma.etsyProduct.findFirst({ where: { id, userId: session.user.id, status: { not: "archived" } } });
+    const product = await prisma.etsyProduct.findFirst({ where: { id, userId, status: { not: "archived" } } });
     if (!product) return NextResponse.json({ error: "Ürün bulunamadı" }, { status: 404 });
     if (isUploadInFlight(product.uploadStatus) && !isUploadStale(product.uploadStatus, product.updatedAt)) {
       return NextResponse.json({ error: "Ürün şu anda yükleniyor, biraz sonra dene" }, { status: 409 });
     }
     await prisma.etsyProduct.update({
-      where: { id, userId: session.user.id },
+      where: { id, userId },
       data: {
         status: "archived",
         ...(product.uploadStatus === "waiting" ? { uploadStatus: "cancelled" } : {}),
@@ -62,4 +56,4 @@ export async function DELETE(_req: Request, ctx: RouteCtx) {
     console.error("[etsy/products DELETE]", err);
     return NextResponse.json({ error: "Ürün silinemedi" }, { status: 500 });
   }
-}
+});

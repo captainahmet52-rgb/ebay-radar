@@ -1,4 +1,4 @@
-// Paylaşılan mağaza: yönetici, sahibi izin vermiş bir müşterinin eBay panelini kendi girişiyle GÖRÜR.
+// Paylaşılan mağaza: yönetici, sahibi izin vermiş bir müşterinin eBay ve Etsy panelini kendi girişiyle GÖRÜR.
 // Mağaza ikinci hesaba bağlanmaz; aynı mağaza iki hesapta olursa yükleme ve sipariş iki kez çalışır.
 import type { NextRequest } from "next/server";
 
@@ -8,7 +8,7 @@ export const SHARED_STORE_COOKIE = "lean-paylasilan-magaza";
 export const SHARED_READONLY_MESSAGE = "Paylaşılan mağazayı yalnız görüntülüyorsun. Değişiklik için kendi paneline dön.";
 
 /** Diğer platform panelleri hep girişi yapan kişinin kendi hesabıyla çalışır. */
-const OTHER_PANELS = /^\/api\/(amazon|shopify|etsy)\//;
+const OTHER_PANELS = /^\/api\/(amazon|shopify)\//;
 /** GET olduğu hâlde bağlantı kuran, anahtar gösteren ya da kod üreten adresler. */
 const BLOCKED_READS = /\/connect$|^\/api\/(extension\/token|affiliate|referral)$/;
 

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
@@ -37,46 +38,46 @@ describe("Etsy product archive deletion", () => {
 
   it("returns 404 for another user's product", async () => {
     mocks.findFirst.mockResolvedValue(null);
-    const response = await DELETE(new Request("http://localhost"), ctx);
+    const response = await DELETE(new NextRequest("http://localhost"), ctx);
     expect(response.status).toBe(404);
   });
 
   it("archives uploaded products and reports archived", async () => {
     mocks.findFirst.mockResolvedValue(product("uploaded"));
-    const response = await DELETE(new Request("http://localhost"), ctx);
+    const response = await DELETE(new NextRequest("http://localhost"), ctx);
     expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "archived" } }));
     expect(await responseBody(response)).toEqual({ ok: true, archived: true });
   });
 
   it("rejects recent processing products", async () => {
     mocks.findFirst.mockResolvedValue(product("processing"));
-    const response = await DELETE(new Request("http://localhost"), ctx);
+    const response = await DELETE(new NextRequest("http://localhost"), ctx);
     expect(response.status).toBe(409);
   });
 
   it("archives stale processing products", async () => {
     mocks.findFirst.mockResolvedValue(product("processing", new Date(Date.now() - 31 * 60 * 1000)));
-    const response = await DELETE(new Request("http://localhost"), ctx);
+    const response = await DELETE(new NextRequest("http://localhost"), ctx);
     expect(response.status).toBe(200);
     expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "archived" } }));
   });
 
   it("archives waiting products and cancels extension upload", async () => {
     mocks.findFirst.mockResolvedValue(product("waiting"));
-    await DELETE(new Request("http://localhost"), ctx);
+    await DELETE(new NextRequest("http://localhost"), ctx);
     expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "archived", uploadStatus: "cancelled" } }));
   });
 
   it("hides archived products from GET and returns 404 for PATCH", async () => {
     mocks.findFirst.mockResolvedValue(null);
-    const patchResponse = await PATCH(new Request("http://localhost", {
+    const patchResponse = await PATCH(new NextRequest("http://localhost", {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel" }),
     }), ctx);
     expect(patchResponse.status).toBe(404);
 
     mocks.findMany.mockResolvedValue([]);
     mocks.count.mockResolvedValue(0);
-    const request = new Request("http://localhost/api/etsy/products");
+    const request = new NextRequest("http://localhost/api/etsy/products");
     Object.defineProperty(request, "nextUrl", { value: new URL(request.url) });
     await GET(request as never, { userId: "user-1" } as never);
     expect(mocks.findMany.mock.calls[0]?.[0].where.AND).toContainEqual({ status: { not: "archived" } });

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { etsyStoreView } from "@/lib/etsy/serialize";
 import { ETSY_CURRENCIES, ETSY_MIXED_SUBCATEGORY, isValidCatalogPair } from "@/lib/etsy-catalog";
@@ -17,9 +17,7 @@ const CreateStoreSchema = z.object({
   currency: z.enum(ETSY_CURRENCIES),
 });
 
-export async function POST(req: Request) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
+export const POST = requireAuth(async (req, { userId }) => {
   const parsed = CreateStoreSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Geçersiz istek" }, { status: 400 });
   const input = parsed.data;
@@ -32,7 +30,7 @@ export async function POST(req: Request) {
   try {
     const store = await prisma.etsyStore.create({
       data: {
-        userId: session.user.id,
+        userId,
         name: input.name,
         category: input.category,
         subCategory: input.sub_category,
@@ -49,4 +47,4 @@ export async function POST(req: Request) {
     console.error("[etsy/stores POST]", err);
     return NextResponse.json({ error: "Mağaza eklenemedi" }, { status: 500 });
   }
-}
+});

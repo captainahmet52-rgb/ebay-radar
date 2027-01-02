@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { useSession } from "next-auth/react";
 import { EtsyDataProvider } from "@/components/etsy/shared";
 import { ExtensionUpdateBand } from "@/components/etsy/extension-update-band";
+import { SharedStoreBar } from "@/components/layout/shared-store-bar";
 import { AuthGate } from "@/components/layout/auth-gate";
 import { PlatformShell, type ShellNavGroup, type ShellNavItem } from "@/components/layout/platform-shell";
 
@@ -49,7 +50,7 @@ export function EtsyShell({ children }: { children: React.ReactNode }) {
   return (
     <AuthGate>
       <EtsyDataProvider email={session?.user?.email ?? null}>
-        <PlatformShell platform="etsy" groups={GROUPS} tabs={TABS} signOutCallbackUrl="/" banner={<ExtensionUpdateBand />}>
+        <PlatformShell platform="etsy" groups={GROUPS} tabs={TABS} signOutCallbackUrl="/" banner={<><SharedStoreBar panel="etsy" /><ExtensionUpdateBand /></>}>
           {/* useSearchParams kullanan sayfalar (radar, mağazalar) derlemede Suspense ister */}
           <Suspense fallback={null}>{children}</Suspense>
         </PlatformShell>

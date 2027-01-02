@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { sellerContext, flowError } from "@/lib/etsy/route-utils";
+import { requireAuth } from "@/lib/api-helpers";
+import { getOrCreateEtsyProfileIdByUserId } from "@/lib/etsy/identity";
+import { flowError } from "@/lib/etsy/route-utils";
 import { extensionStatus } from "@/lib/etsy/extension-sync";
 import { canForward, canShip } from "@/lib/etsy/supplier-core";
 import { missingAddressFields, type ShippingAddress } from "@/lib/etsy/order-parse";
@@ -9,13 +11,12 @@ import { isShipToMoreConfigured } from "@/lib/shiptomore";
 const LIST_LIMIT = 200;
 
 /** GET /api/etsy/shop-orders — siparişler + tedarikçi durumu + ürün türleri + bakiye + eklenti durumu. */
-export async function GET() {
-  const ctx = await sellerContext();
-  if (ctx instanceof NextResponse) return ctx;
+export const GET = requireAuth(async (_req, { userId }) => {
+  const profileId = await getOrCreateEtsyProfileIdByUserId(userId);
   try {
     const [orders, types, user, extension] = await Promise.all([
       prisma.etsyShopOrder.findMany({
-        where: { etsyProfileId: ctx.profileId },
+        where: { etsyProfileId: profileId },
         orderBy: [{ orderedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
         take: LIST_LIMIT,
         include: {
@@ -36,8 +37,8 @@ export async function GET() {
         },
       }),
       prisma.etsyProductType.findMany({ where: { active: true }, orderBy: [{ category: "asc" }, { name: "asc" }], take: 500 }),
-      prisma.user.findUnique({ where: { id: ctx.userId }, select: { creditBalanceUsd: true } }),
-      extensionStatus(ctx.profileId),
+      prisma.user.findUnique({ where: { id: userId }, select: { creditBalanceUsd: true } }),
+      extensionStatus(profileId),
     ]);
     return NextResponse.json({
       shippingConfigured: isShipToMoreConfigured(),
@@ -62,4 +63,4 @@ export async function GET() {
   } catch (err) {
     return flowError(err, "etsy/shop-orders GET");
   }
-}
+});

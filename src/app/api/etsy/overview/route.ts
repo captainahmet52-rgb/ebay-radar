@@ -1,32 +1,27 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { etsyOrderView, etsyProductView, etsyStoreView } from "@/lib/etsy/serialize";
 import type { EtsyOverview } from "@/types/etsyflow";
 import { etsyQuota } from "@/lib/etsy/quota";
 
 /** The Etsy panel reads exclusively from the application's PostgreSQL database. */
-export async function GET() {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
-  }
-
+export const GET = requireAuth(async (_req, { userId }) => {
   try {
     const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: userId },
       select: { etsyProfileId: true },
     });
     const [stores, products, orders, totalProducts, waitingProducts, uploadedProducts, failedProducts, totalOrders] = await Promise.all([
-      prisma.etsyStore.findMany({ where: { userId: session.user.id }, orderBy: { createdAt: "desc" } }),
-      prisma.etsyProduct.findMany({ where: { userId: session.user.id, status: { not: "archived" } }, orderBy: { createdAt: "desc" }, take: 100 }),
+      prisma.etsyStore.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }),
+      prisma.etsyProduct.findMany({ where: { userId, status: { not: "archived" } }, orderBy: { createdAt: "desc" }, take: 100 }),
       user?.etsyProfileId
         ? prisma.etsyShopOrder.findMany({ where: { etsyProfileId: user.etsyProfileId }, orderBy: { createdAt: "desc" }, take: 100 })
         : Promise.resolve([]),
-      prisma.etsyProduct.count({ where: { userId: session.user.id, status: { not: "archived" } } }),
-      prisma.etsyProduct.count({ where: { userId: session.user.id, status: { notIn: ["error", "archived"] }, uploadStatus: "waiting" } }),
-      prisma.etsyProduct.count({ where: { userId: session.user.id, status: { not: "archived" }, uploadStatus: "uploaded" } }),
-      prisma.etsyProduct.count({ where: { userId: session.user.id, AND: [{ status: "error" }, { status: { not: "archived" } }] } }),
+      prisma.etsyProduct.count({ where: { userId, status: { not: "archived" } } }),
+      prisma.etsyProduct.count({ where: { userId, status: { notIn: ["error", "archived"] }, uploadStatus: "waiting" } }),
+      prisma.etsyProduct.count({ where: { userId, status: { not: "archived" }, uploadStatus: "uploaded" } }),
+      prisma.etsyProduct.count({ where: { userId, AND: [{ status: "error" }, { status: { not: "archived" } }] } }),
       user?.etsyProfileId
         ? prisma.etsyShopOrder.count({ where: { etsyProfileId: user.etsyProfileId } })
         : Promise.resolve(0),
@@ -44,4 +39,4 @@ export async function GET() {
     console.error("[etsy/overview]", err instanceof Error ? err.message : String(err));
     return NextResponse.json({ error: "Etsy verileri alınamadı" }, { status: 500 });
   }
-}
+});

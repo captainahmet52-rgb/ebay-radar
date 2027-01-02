@@ -10,6 +10,17 @@ export async function getOrCreateEtsyProfileId(email: string): Promise<string> {
   if (!user) throw new Error("Lean kullanıcısı bulunamadı");
   if (user.etsyProfileId) return user.etsyProfileId;
 
+  return getOrCreateEtsyProfileIdByUserId(user.id);
+}
+
+export async function getOrCreateEtsyProfileIdByUserId(userId: string): Promise<string> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, etsyProfileId: true },
+  });
+  if (!user) throw new Error("Lean kullanıcısı bulunamadı");
+  if (user.etsyProfileId) return user.etsyProfileId;
+
   const profileId = randomUUID();
   const updated = await prisma.user.updateMany({
     where: { id: user.id, etsyProfileId: null },

@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { sellerContext, flowError } from "@/lib/etsy/route-utils";
+import { requireAuth } from "@/lib/api-helpers";
+import { flowError } from "@/lib/etsy/route-utils";
 import { forwardToSupplier, type UploadedFile } from "@/lib/etsy/supplier-orders";
 import { DESIGN_MAX_FILES, NOTE_MAX } from "@/lib/etsy/supplier-core";
 
 /** POST /api/etsy/supplier-orders/[id]/forward — multipart: note?, designs[] (≤4 görsel). Tedarikçi ücretini öder, gönderir. */
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const ctx = await sellerContext();
-  if (ctx instanceof NextResponse) return ctx;
+export const POST = requireAuth(async (req, { userId, params }) => {
   const form = await req.formData().catch(() => null);
   if (!form) return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 });
   const note = String(form.get("note") ?? "").trim().slice(0, NOTE_MAX) || null;
@@ -19,9 +18,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   );
   try {
     const { id } = await params;
-    await forwardToSupplier({ userId: ctx.userId, id, note, designs });
+    await forwardToSupplier({ userId, id, note, designs });
     return NextResponse.json({ ok: true });
   } catch (err) {
     return flowError(err, "etsy/supplier-orders forward");
   }
-}
+});

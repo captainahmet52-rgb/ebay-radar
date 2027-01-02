@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
-import { getOrCreateEtsyProfileId } from "@/lib/etsy/identity";
+import { getOrCreateEtsyProfileIdByUserId } from "@/lib/etsy/identity";
 import { createPhotoProduct, isPhotoProductConfigured } from "@/lib/etsy/photo-product";
 import { DAILY_PHOTO_PRODUCT_LIMIT, NOTE_MAX, PHOTO_MAX_BYTES } from "@/lib/etsy/photo-core";
 import { enqueuePhotoProduct } from "@/lib/queues";
@@ -10,12 +10,9 @@ const PRICE_MAX = 100_000;
 const LIST_LIMIT = 30;
 
 /** GET /api/etsy/photo-products — kullanıcının son fotoğraftan ürünleri. */
-export async function GET() {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
-
+export const GET = requireAuth(async (_req, { userId }) => {
   const items = await prisma.etsyPhotoProduct.findMany({
-    where: { userId: session.user.id },
+    where: { userId },
     orderBy: { createdAt: "desc" },
     take: LIST_LIMIT,
     select: {
@@ -44,14 +41,10 @@ export async function GET() {
       scenesTotal: Array.isArray(sceneJobs) ? sceneJobs.length : 0,
     })),
   });
-}
+});
 
 /** POST /api/etsy/photo-products — multipart: photo, storeId, price, note? */
-export async function POST(req: Request) {
-  const session = await auth();
-  if (!session?.user?.id || !session.user.email) {
-    return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
-  }
+export const POST = requireAuth(async (req, { userId }) => {
   if (!isPhotoProductConfigured()) {
     return NextResponse.json(
       { error: "AI görsel/metin servisi henüz açılmadı (yönetici anahtarları girmeli)" },
@@ -79,7 +72,7 @@ export async function POST(req: Request) {
   }
 
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const today = await prisma.etsyPhotoProduct.count({ where: { userId: session.user.id, createdAt: { gte: since } } });
+  const today = await prisma.etsyPhotoProduct.count({ where: { userId, createdAt: { gte: since } } });
   if (today >= DAILY_PHOTO_PRODUCT_LIMIT) {
     return NextResponse.json(
       { error: `Günde en fazla ${DAILY_PHOTO_PRODUCT_LIMIT} fotoğraftan ürün eklenebilir` },
@@ -88,9 +81,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const etsyProfileId = await getOrCreateEtsyProfileId(session.user.email);
+    const etsyProfileId = await getOrCreateEtsyProfileIdByUserId(userId);
     const result = await createPhotoProduct({
-      userId: session.user.id,
+      userId,
       etsyProfileId,
       storeId,
       photo: new Uint8Array(await photo.arrayBuffer()),
@@ -105,4 +98,4 @@ export async function POST(req: Request) {
     console.error("[etsy/photo-products] oluşturulamadı:", err);
     return NextResponse.json({ error: "Ürün oluşturulamadı, tekrar dene" }, { status: 500 });
   }
-}
+});

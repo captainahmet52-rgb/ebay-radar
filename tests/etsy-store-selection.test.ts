@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
 
 const m = vi.hoisted(() => ({ auth: vi.fn(), findFirst: vi.fn(), update: vi.fn(), findUnique: vi.fn(), count: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: m.auth }));
@@ -37,7 +38,7 @@ describe("Etsy mağazasında ürün değiştirme", () => {
   };
   const other = findCatalogCategory("3D")!.subCategories.find((name) => name !== store.subCategory)!;
   const patch = (body: unknown) => PATCH(
-    new Request("http://localhost/api/etsy/stores/s1", { method: "PATCH", body: JSON.stringify(body) }),
+    new NextRequest("http://localhost/api/etsy/stores/s1", { method: "PATCH", body: JSON.stringify(body) }),
     { params: Promise.resolve({ id: "s1" }) },
   );
   const saved = () => m.update.mock.calls[0][0].data;
