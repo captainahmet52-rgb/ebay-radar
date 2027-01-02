@@ -87,20 +87,53 @@ async function setState(patch) {
 
 // ── Etsy Sekmesi ──────────────────────────────────────────────
 
+async function waitForEtsyTab(tabId, startLoad) {
+  return new Promise((resolve, reject) => {
+    let timer;
+    let settled = false;
+    const finish = (error, tab) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      if (error) reject(error);
+      else resolve(tab);
+    };
+    const checkReady = async () => {
+      try {
+        const tab = await chrome.tabs.get(tabId);
+        if (tab.status === "complete" && !tab.discarded) finish(null, tab);
+      } catch (error) {
+        finish(error);
+      }
+    };
+    const onUpdated = (updatedTabId, changeInfo) => {
+      if (updatedTabId === tabId && changeInfo.status === "complete") void checkReady();
+    };
+
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    timer = setTimeout(() => finish(new Error("Etsy sekmesi yüklenemedi (30 saniye).")), 30000);
+    Promise.resolve().then(() => startLoad?.()).then(checkReady).catch(finish);
+  });
+}
+
 async function ensureEtsyTab() {
   const tabs = await chrome.tabs.query({ url: "https://www.etsy.com/*" });
   if (tabs && tabs.length) {
     const preferred =
       tabs.find((t) => (t.url || "").includes("/your/shops/me/tools/listings")) ||
       tabs[0];
-    return preferred;
+    if (preferred.discarded) {
+      console.log("[EtsyFlow] Discarded Etsy tab found, reloading:", preferred.id);
+      return waitForEtsyTab(preferred.id, () => chrome.tabs.reload(preferred.id));
+    }
+    return preferred.status === "complete" ? preferred : waitForEtsyTab(preferred.id);
   }
   const tab = await chrome.tabs.create({
     url: "https://www.etsy.com/your/shops/me/tools/listings",
     active: true
   });
-  await new Promise((r) => setTimeout(r, 2500));
-  return tab;
+  return waitForEtsyTab(tab.id);
 }
 
 // ── Content Script Inject + Mesaj ────────────────────────────
